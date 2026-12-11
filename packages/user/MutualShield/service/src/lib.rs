@@ -1,78 +1,19 @@
 #![allow(non_snake_case)]
 
-#[psibase::service_tables]
-pub mod tables {
-    use async_graphql::SimpleObject;
-    use psibase::services::tokens::{Quantity, TID};
-    use psibase::{AccountNumber, Checksum256, Pack, TimePointSec, ToSchema, Unpack};
-    use serde::{Deserialize, Serialize};
+pub mod domain;
+mod tables;
+#[cfg(test)]
+mod tests;
 
-    #[table(name = "InitTable", index = 0)]
-    #[derive(Serialize, Deserialize, ToSchema, Pack, Unpack, Debug, Default)]
-    pub struct InitRow {}
-    impl InitRow {
-        #[primary_key]
-        fn pk(&self) {}
-    }
+pub use tables::tables as shield_tables;
 
-    /// Mutual Protection Reserve Pool (Takaful Tabarru' Pool)
-    #[table(name = "ShieldPoolTable", index = 1)]
-    #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
-    pub struct ShieldPool {
-        pub pool_id: u32,
-        pub token_id: TID,
-        pub total_contributions: Quantity,
-        pub total_claims_paid: Quantity,
-        pub reserve_balance: Quantity,
-        pub current_epoch: u32,
-        pub surplus_rebate_bps: u16, // e.g. 5000 = 50% surplus returned to lenders/renters
-    }
-    impl ShieldPool {
-        #[primary_key]
-        fn pk(&self) -> u32 {
-            self.pool_id
-        }
-    }
-
-    /// User Tabarru' contribution record per epoch
-    #[table(name = "ContributionRecordTable", index = 2)]
-    #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
-    pub struct ContributionRecord {
-        pub epoch_id: u32,
-        pub account: AccountNumber,
-        pub contributed_amount: Quantity,
-        pub incident_count: u32,
-    }
-    impl ContributionRecord {
-        #[primary_key]
-        fn pk(&self) -> (u32, AccountNumber) {
-            (self.epoch_id, self.account)
-        }
-    }
-
-    /// Damage / repair claim disbursement records
-    #[table(name = "PayoutRecordTable", index = 3)]
-    #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
-    pub struct PayoutRecord {
-        pub claim_id: u64,
-        pub pool_id: u32,
-        pub recipient: AccountNumber,
-        pub amount: Quantity,
-        pub evidence_hash: Checksum256,
-        pub authorized_by: AccountNumber,
-        pub timestamp: TimePointSec,
-    }
-    impl PayoutRecord {
-        #[primary_key]
-        fn pk(&self) -> u64 {
-            self.claim_id
-        }
-    }
-}
-
-#[psibase::service(name = "mut-shield", tables = "tables")]
+#[psibase::service(name = "mut-shield", tables = "tables::tables")]
 pub mod service {
-    use crate::tables::*;
+    pub use crate::domain::{
+        compute_distributable_surplus, validate_contribution, validate_payout,
+        DEFAULT_SURPLUS_REBATE_BPS,
+    };
+    use crate::tables::tables::*;
     use async_graphql::Object;
     use psibase::services::events;
     use psibase::services::tokens::{Quantity, Wrapper as Tokens};
@@ -88,15 +29,17 @@ pub mod service {
             table.put(&InitRow {}).unwrap();
 
             // Default pool 1
-            ShieldPoolTable::new().put(&ShieldPool {
-                pool_id: 1,
-                token_id: 1,
-                total_contributions: 0.into(),
-                total_claims_paid: 0.into(),
-                reserve_balance: 0.into(),
-                current_epoch: 1,
-                surplus_rebate_bps: 5000,
-            }).unwrap();
+            ShieldPoolTable::new()
+                .put(&ShieldPool {
+                    pool_id: 1,
+                    token_id: 1,
+                    total_contributions: 0.into(),
+                    total_claims_paid: 0.into(),
+                    reserve_balance: 0.into(),
+                    current_epoch: 1,
+                    surplus_rebate_bps: DEFAULT_SURPLUS_REBATE_BPS,
+                })
+                .unwrap();
         }
 
         let add_index = |method: &str, col: u8| {
@@ -123,7 +66,7 @@ pub mod service {
     /// Receives Tabarru' protection contribution from LeaseEngine or guild members
     #[action]
     pub fn contribute(pool_id: u32, amount: Quantity, from: AccountNumber) {
-        assert!(amount.value > 0, "Contribution must be positive");
+        validate_contribution(amount);
         let mut pool = ShieldPoolTable::read()
             .get_index_pk()
             .get(&pool_id)
@@ -147,7 +90,9 @@ pub mod service {
         record.contributed_amount = record.contributed_amount + amount;
         contrib_table.put(&record).unwrap();
 
-        Wrapper::emit().history().contributionReceived(pool_id, from, amount);
+        Wrapper::emit()
+            .history()
+            .contributionReceived(pool_id, from, amount);
     }
 
     /// Disburses instant repair / damage payout, strictly authorized by ClaimCouncil triage
@@ -164,9 +109,11 @@ pub mod service {
             sender == CLAIM_COUNCIL || sender == SERVICE,
             "Only ClaimCouncil is authorized to disburse Takaful claims"
         );
-        assert!(amount.value > 0, "Payout amount must be positive");
         assert!(
-            PayoutRecordTable::read().get_index_pk().get(&claim_id).is_none(),
+            PayoutRecordTable::read()
+                .get_index_pk()
+                .get(&claim_id)
+                .is_none(),
             "Payout already disbursed for claim_id"
         );
 
@@ -174,7 +121,7 @@ pub mod service {
             .get_index_pk()
             .get(&pool_id)
             .expect("Pool DNE");
-        assert!(pool.reserve_balance >= amount, "Insufficient shield pool reserves");
+        validate_payout(amount, pool.reserve_balance);
 
         pool.reserve_balance = pool.reserve_balance - amount;
         pool.total_claims_paid = pool.total_claims_paid + amount;
@@ -192,9 +139,16 @@ pub mod service {
         PayoutRecordTable::new().put(&payout).unwrap();
 
         // Credit recipient from shield reserve
-        Tokens::call().credit(pool.token_id, recipient, amount, "MutualShield Takaful Payout".into());
+        Tokens::call().credit(
+            pool.token_id,
+            recipient,
+            amount,
+            "MutualShield Takaful Payout".into(),
+        );
 
-        Wrapper::emit().history().payoutDisbursed(claim_id, recipient, amount);
+        Wrapper::emit()
+            .history()
+            .payoutDisbursed(claim_id, recipient, amount);
     }
 
     /// Distributes underwriting surplus pro-rata back to zero-incident members at epoch end
@@ -214,11 +168,14 @@ pub mod service {
         let total_in = pool.total_contributions.value;
         let total_out = pool.total_claims_paid.value;
 
-        let distributable = compute_distributable_surplus(total_in, total_out, pool.surplus_rebate_bps);
+        let distributable =
+            compute_distributable_surplus(total_in, total_out, pool.surplus_rebate_bps);
         if distributable > 0 {
             pool.reserve_balance = pool.reserve_balance - distributable.into();
 
-            Wrapper::emit().history().surplusDistributed(pool_id, epoch_id, distributable.into());
+            Wrapper::emit()
+                .history()
+                .surplusDistributed(pool_id, epoch_id, distributable.into());
         }
 
         // Advance epoch
@@ -226,23 +183,6 @@ pub mod service {
         pool.total_contributions = 0.into();
         pool.total_claims_paid = 0.into();
         ShieldPoolTable::new().put(&pool).unwrap();
-    }
-
-    pub fn compute_distributable_surplus(
-        total_in: u64,
-        total_out: u64,
-        surplus_rebate_bps: u16,
-    ) -> u64 {
-        assert!(
-            surplus_rebate_bps <= 10_000,
-            "surplus_rebate_bps must be within 0..=10000"
-        );
-        if total_in > total_out {
-            let surplus = total_in - total_out;
-            (surplus as u128 * surplus_rebate_bps as u128 / 10_000) as u64
-        } else {
-            0
-        }
     }
 
     #[event(history)]
@@ -283,29 +223,5 @@ mod wasm_tests {
     #[psibase::test_case(packages("MutualShield"))]
     fn package_installs(_chain: psibase::Chain) -> Result<(), psibase::Error> {
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::service::compute_distributable_surplus;
-
-    #[test]
-    fn test_surplus_distribution_when_contributions_exceed_claims() {
-        // 10,000 in, 4,000 out -> 6,000 surplus * 50% (5000 bps) = 3,000 distributable
-        assert_eq!(compute_distributable_surplus(10_000, 4_000, 5000), 3_000);
-    }
-
-    #[test]
-    fn test_surplus_distribution_zero_when_claims_equal_or_exceed_contributions() {
-        assert_eq!(compute_distributable_surplus(5_000, 5_000, 5000), 0);
-        assert_eq!(compute_distributable_surplus(4_000, 6_000, 5000), 0);
-    }
-
-    #[test]
-    #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "surplus_rebate_bps must be within 0..=10000")]
-    fn given_rebate_bps_over_10000_when_computing_surplus_then_rejected() {
-        let _ = compute_distributable_surplus(10_000, 1_000, 10_001);
     }
 }
