@@ -1,6 +1,9 @@
 name: Submodule regression
 on: [pull_request]
 
+permissions:
+  contents: read
+
 env:
   PR_NUMBER: ${{ toJson(github.event.number) }}
 

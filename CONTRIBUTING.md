@@ -1,0 +1,67 @@
+# Contributing to Muabase
+
+Thank you for your interest in contributing to **Muabase**! This guide covers local setup, coding standards, fast verification checks, and pull request expectations.
+
+## Development Environment
+
+### Recommended: Nix Flake
+If you have Nix with flakes enabled, enter the pinned development shell from the repository root:
+
+```bash
+nix develop
+```
+
+### Manual Setup
+- **Linux (Ubuntu 22.04 / 24.04 / WSL2):** Clang 16+, CMake 3.22+, Make 4.3+, Boost, ICU, OpenSSL, `binaryen`, `WASI_SDK_PREFIX` (wasi-sdk 29), Rust 1.98+ (`wasm32-wasip1`, `wasm32-unknown-unknown`), Node.js 22+, and Yarn 4 via Corepack (`corepack enable`).
+- **macOS (Apple Silicon):** See [OSX_README.md](OSX_README.md).
+
+Initialize submodules before building native C++ components:
+
+```bash
+git submodule update --init --recursive
+```
+
+## Fast Local Checks
+
+Before opening a pull request, run the lightweight checks relevant to your changes:
+
+```bash
+# 1. Offline tools, checkpoint anchor, Merkle verifier, and slug/quickstart drift guards
+node --test tools/test-*.mjs
+
+# 2. Institutional Rust core unit tests & lints
+cargo test --manifest-path rust/Cargo.toml -p muabase_institutional
+cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional --all-targets -- -D warnings
+
+# 3. Headless TypeScript SDK typecheck & tests (requires Yarn 4 / TypeScript)
+cd packages/shared-ui/headless-sdk && npm run typecheck && npm test
+```
+
+If you built the native C++ proof tool (`build-native/muabase-proof-tool`), enforce live C++ Merkle vector verification as well:
+
+```bash
+REQUIRE_PROOF_TOOL=1 node --test tools/test-verify-merkle-proof.mjs
+```
+
+For full C++/Wasm builds:
+
+```bash
+mkdir -p build && cd build
+cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=psidk ..
+make -j "$(nproc)"
+ctest -j "$(nproc)"
+```
+
+## Code Style & Conventions
+
+- **Formatting:** Respect [`.editorconfig`](.editorconfig), [`.clang-format`](.clang-format) (C++), `rustfmt` (Rust), and [`packages/prettier.config.cjs`](packages/prettier.config.cjs) / [`packages/eslint.config.mjs`](packages/eslint.config.mjs) (TypeScript/React).
+- **Commits:** Use concise Conventional Commits prefixes matching repository history (`fix(scope): ...`, `feat(scope): ...`, `docs(scope): ...`, `refactor(scope): ...`, `chore(scope): ...`).
+- **Canonical Service Slugs & Invariants:** Any change touching Wasm service slugs, SDK builders, Studio UI, `llms.txt`, `compliance.md`, or quickstarts must keep `node --test tools/test-quickstarts.mjs` passing.
+- **Documentation:** Update relevant guides in `doc/`, `README.md`, or `llms.txt` when changing public actions, schemas, or CLI flags.
+
+## Pull Request Checklist
+
+1. Keep pull requests focused on a single concern or module.
+2. Add or update unit/BDD tests for behavioral changes and bug fixes.
+3. Ensure no secrets, `.env` files, `.pem` keys, or build artifacts are committed.
+4. Fill out the PR template describing the motivation, verification steps, and any invariant or schema impacts.

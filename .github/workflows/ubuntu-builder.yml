@@ -20,6 +20,9 @@ on:
       publish-package-login:
         required: false
 
+permissions:
+  contents: read
+
 jobs:
   ubuntu-versions:
     runs-on: ubuntu-latest
@@ -49,13 +52,13 @@ jobs:
           temp-reserve-mb: 512
           remove-android: "true"
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
           submodules: false
           fetch-depth: 0
       - name: Preserve ccache
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: .caches
           key: $ubuntu-${{ matrix.ubuntu-version }}-caches-${{ steps.ccache_cache_timestamp.outputs.timestamp }}

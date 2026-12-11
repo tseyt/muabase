@@ -306,6 +306,8 @@ const zakatIntent = await client.externalVault.createZakatRemittanceSplit({
 ## Repository Structure
 
 ```
+├── libraries/
+│   └── muabase_db/          # C++ COW-ART, DWAL Merkle proofs, SAL & transactional storage
 ├── packages/
 │   ├── system/
 │   │   ├── StagedTx/        # Ricardian contracts & dual-witness evidentiary gating
@@ -322,17 +324,23 @@ const zakatIntent = await client.externalVault.createZakatRemittanceSplit({
 │   │   ├── ClaimCouncil/    # 3-peer rapid damage triage & objective bounty ranking
 │   │   ├── CreditClear/     # Bilateral & multilateral B2B invoice netting & bridge liquidity desks
 │   │   ├── ExternalVault/   # Non-custodial Taproot, EVM Safe, Stripe & Zakat Tamlik splits
+│   │   ├── WaqfTreasury/    # Immutable corpus lock & 2-of-3 board quorum treasury OS
+│   │   ├── MuamalatTahkim/  # Scholar-attested commercial milestones & 2-of-3 Tahkim arbitration
 │   │   ├── Evaluations/     # Objective claim/bounty rank-ordering
 │   │   ├── Guilds/          # Cooperative merchant pods & investment committees
 │   │   └── Subgroups/       # 5-7 peer review pods
 │   └── shared-ui/
 │       └── headless-sdk/    # Reactive TypeScript SDK (@muabase/headless-sdk)
+├── rust/
+│   ├── muabase_institutional/ # Deterministic splits, double-entry ledger, Tahkim & privacy primitives
+│   └── psibase/             # Core Wasm-in-Database micro-execution engine
+├── tools/                   # Offline Merkle proof verifier, checkpoint anchor CLI & drift guards
 ├── compliance.md            # Ethical & Shariah compliance specification (Fiqh al-Mu'amalat)
-├── doc/
-│   ├── MUABASE_SPEC.md                      # Mathematical specification, formulas, & regulatory proofs
-│   └── HUMANITARIAN_CORRIDOR_QUICKSTART.md  # Non-custodial Zakat & humanitarian diaspora corridor guide
-└── rust/
-    └── psibase/             # Core Wasm-in-Database micro-execution engine
+└── doc/
+    ├── MUABASE_SPEC.md                      # Mathematical specification, formulas, & regulatory proofs
+    ├── HUMANITARIAN_CORRIDOR_QUICKSTART.md  # Non-custodial Zakat & humanitarian diaspora corridor guide
+    ├── WAQF_MASJID_TREASURY_QUICKSTART.md   # Programmable Waqf & Masjid Treasury OS guide
+    └── MUAMALAT_TAHKIM_QUICKSTART.md        # Commercial Muamalat + native Tahkim arbitration guide
 ```
 
 ---
@@ -362,4 +370,4 @@ make install
 
 ## License
 
-Muabase is released under the Apache 2.0 License.
+Muabase is released under the [MIT License](LICENSE).

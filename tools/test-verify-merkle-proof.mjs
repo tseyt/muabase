@@ -15,8 +15,15 @@ const toolsDir = dirname(fileURLToPath(import.meta.url));
 const proofToolPath =
   process.env.MUABASE_PROOF_TOOL || resolve(toolsDir, '../build-native/muabase-proof-tool');
 
-test('GIVEN live C++ dwal_merkle proofs WHEN verified offline in JS THEN leaf, terminal, subtree, single-entry, and non-inclusion proofs pass and tampering fails', () => {
-  assert.ok(existsSync(proofToolPath), `Expected built C++ binary at ${proofToolPath}`);
+test('GIVEN live C++ dwal_merkle proofs WHEN verified offline in JS THEN leaf, terminal, subtree, single-entry, and non-inclusion proofs pass and tampering fails', (t) => {
+  const requireBinary = Boolean(process.env.REQUIRE_PROOF_TOOL || process.env.MUABASE_PROOF_TOOL);
+  if (!existsSync(proofToolPath)) {
+    if (requireBinary) {
+      assert.fail(`Expected built C++ binary at ${proofToolPath}`);
+    }
+    t.skip(`Skipping live C++ proof vector test (binary not built at ${proofToolPath}; set REQUIRE_PROOF_TOOL=1 to enforce)`);
+    return;
+  }
   const stdout = execFileSync(proofToolPath, ['--emit-vectors'], { encoding: 'utf8' });
   const vectors = JSON.parse(stdout);
 

@@ -1,0 +1,66 @@
+name: Fast Checks & Hygiene
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+      - muabase
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fast-checks-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  tools-and-drift-guards:
+    name: Tools & Quickstart Drift Guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Node tool & drift-guard tests
+        run: node --test tools/test-*.mjs
+
+  muabase-institutional-rust:
+    name: Rust muabase_institutional (test & clippy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Run muabase_institutional unit tests
+        run: cargo test --manifest-path rust/Cargo.toml -p muabase_institutional
+
+      - name: Run clippy on muabase_institutional
+        run: cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional --all-targets -- -D warnings
+
+  headless-sdk:
+    name: Headless SDK (typecheck & tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install TypeScript for headless-sdk
+        working-directory: packages/shared-ui/headless-sdk
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck & test @muabase/headless-sdk
+        working-directory: packages/shared-ui/headless-sdk
+        run: |
+          npm run typecheck
+          npm test

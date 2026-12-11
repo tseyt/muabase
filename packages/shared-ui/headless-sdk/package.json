@@ -56,7 +56,12 @@
     "takaful"
   ],
   "author": "Muabase Systems & Protocol Engineering",
-  "license": "Apache-2.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tseyt/muabase.git",
+    "directory": "packages/shared-ui/headless-sdk"
+  },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"
   },
