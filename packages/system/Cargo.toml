@@ -41,7 +41,7 @@ version = "0.29.0"
 rust-version = "1.64"
 edition = "2021"
 repository = "https://github.com/tseyt/muabase"
-homepage = "https://github.com/tseyt/muabase"
+homepage = "https://github.com/tseyt/muabase#readme"
 license = "MIT"
 publish = false
 
