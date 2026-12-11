@@ -38,6 +38,22 @@
     "./stream": {
       "types": "./dist/stream.d.ts",
       "import": "./dist/stream.js"
+    },
+    "./transport": {
+      "types": "./dist/transport.d.ts",
+      "import": "./dist/transport.js"
+    },
+    "./modules/commerce": {
+      "types": "./dist/modules/commerce.d.ts",
+      "import": "./dist/modules/commerce.js"
+    },
+    "./modules/institutional": {
+      "types": "./dist/modules/institutional.d.ts",
+      "import": "./dist/modules/institutional.js"
+    },
+    "./modules/domains": {
+      "types": "./dist/modules/domains.d.ts",
+      "import": "./dist/modules/domains.js"
     }
   },
   "scripts": {
