@@ -6,7 +6,9 @@ find_package(OpenSSL REQUIRED Crypto)
 add_library(muabase_db
    src/sal.cpp
    src/cow_art.cpp
-   src/dwal_merkle.cpp
+   src/dwal_engine.cpp
+   src/merkleizer.cpp
+   src/merkle_verify.cpp
    src/proof_json.cpp
    src/tx_session.cpp)
 target_include_directories(muabase_db PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
