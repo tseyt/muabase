@@ -301,10 +301,12 @@ add_rs_component_workspace(packages/:Plugins
     host-types
     login-prompt
     host-auth
+    host-login
     host-crypto
     web-crypto
     transact
     transact-admin
+    transact-query-auth
     workshop
     config
     homepage
@@ -348,6 +350,7 @@ psibase_package(
     SERVICE transact
         DATA ${Plugins_OUTPUT_FILE_transact} /plugin.wasm
         DATA ${Plugins_OUTPUT_FILE_transact_admin} /admin.wasm
+        DATA ${Plugins_OUTPUT_FILE_transact_query_auth} /query-auth.wasm
     DEPENDS ${Plugins_DEP}
     PACKAGE_DEPENDS "TransactService(^${PSIBASE_VERSION}.0)" "Accounts(^${PSIBASE_VERSION}.0)" "ClientData(^${PSIBASE_VERSION}.0)" "Host(^${PSIBASE_VERSION}.0)" "Permissions(^${PSIBASE_VERSION}.0)" "Sites(^${PSIBASE_VERSION}.0)" "VirtualServer(^${PSIBASE_VERSION}.0)"
 )
@@ -471,6 +474,7 @@ psibase_package(
         DATA ${Plugins_OUTPUT_FILE_host_prompt} /prompt.wasm
         DATA ${Plugins_OUTPUT_FILE_host_types} /types.wasm
         DATA ${Plugins_OUTPUT_FILE_host_auth} /auth.wasm
+        DATA ${Plugins_OUTPUT_FILE_host_login} /login.wasm
         DATA ${Plugins_OUTPUT_FILE_host_crypto} /crypto.wasm
     DEPENDS ${Plugins_DEP}
     PACKAGE_DEPENDS "Aes(^${PSIBASE_VERSION}.0)" "HttpServer(^${PSIBASE_VERSION}.0)" "Permissions(^${PSIBASE_VERSION}.0)" "Sites(^${PSIBASE_VERSION}.0)" "Transact(^${PSIBASE_VERSION}.0)" "Accounts(^${PSIBASE_VERSION}.0)" "AuthSig(^${PSIBASE_VERSION}.0)"
@@ -652,6 +656,12 @@ cargo_psibase_package(
 cargo_psibase_package(
     OUTPUT ${SERVICE_DIR}/Subgroups.psi
     PATH packages/user/Subgroups
+    TARGET_DIR ${USER_WORKSPACE_TARGET}
+)
+
+cargo_psibase_package(
+    OUTPUT ${SERVICE_DIR}/HostDb.psi
+    PATH packages/user/HostDb
     TARGET_DIR ${USER_WORKSPACE_TARGET}
 )
 
@@ -1020,7 +1030,7 @@ psibase_package(
     OUTPUT ${SERVICE_DIR}/Supervisor.psi
     NAME Supervisor
     VERSION ${PSIBASE_VERSION}.0
-    PACKAGE_DEPENDS "Nft(^${PSIBASE_VERSION}.0)" "HttpServer(^${PSIBASE_VERSION}.0)" "Sites(^${PSIBASE_VERSION}.0)" "Accounts(^${PSIBASE_VERSION}.0)" "CommonApi(^${PSIBASE_VERSION}.0)" "DynLd(^${PSIBASE_VERSION}.0)"
+    PACKAGE_DEPENDS "Nft(^${PSIBASE_VERSION}.0)" "HttpServer(^${PSIBASE_VERSION}.0)" "Sites(^${PSIBASE_VERSION}.0)" "Accounts(^${PSIBASE_VERSION}.0)" "CommonApi(^${PSIBASE_VERSION}.0)" "DynLd(^${PSIBASE_VERSION}.0)" "HostDb(^${PSIBASE_VERSION}.0)"
     POSTINSTALL ${CMAKE_CURRENT_SOURCE_DIR}/packages/user/Supervisor/postinstall.json
     SERVICE supervisor
         DATA GLOB ${CMAKE_CURRENT_SOURCE_DIR}/packages/user/Supervisor/ui/dist/* /
@@ -1352,7 +1362,7 @@ psibase_package(
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with development-only apps, insecure authentication, and no governance."
     PACKAGE_DEPENDS Accounts Aes AuthAny AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi Config CpuLimit CreditClear Credentials Db
-                    Docs DiffAdjust Evaluations Events ExternalVault Guilds Explorer Homepage Host HostLoginPrompt HttpServer Identity Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Docs DiffAdjust Evaluations Events ExternalVault Guilds Explorer Homepage Host HostDb HostLoginPrompt HttpServer Identity Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Subgroups Supervisor Symbol Tokens NameMarket TokenStream TokenSwap Transact VirtualServer WebCrypto Workshop WsAuth
 )
 
@@ -1362,7 +1372,7 @@ psibase_package(
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with production-ready apps, secure authentication, and no governance."
     PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi Config CpuLimit CreditClear Credentials Db
-                    Docs DiffAdjust Evaluations Events Explorer ExternalVault Guilds Homepage Host HostLoginPrompt HttpServer Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Docs DiffAdjust Evaluations Events Explorer ExternalVault Guilds Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Subgroups Supervisor Symbol Tokens NameMarket TokenStream TokenSwap Transact VirtualServer WebCrypto Workshop WsAuth
 )
 
@@ -1372,7 +1382,7 @@ psibase_package(
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with production-ready apps and a single-provider private system token."
     PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi Config CpuLimit CreditClear Credentials Db
-                    Docs DiffAdjust Events Explorer ExternalVault Homepage Host HostLoginPrompt HttpServer Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Docs DiffAdjust Events Explorer ExternalVault Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Supervisor Symbol Tokens NameMarket TokenSwap Transact VirtualServer WebCrypto Workshop WsAuth SingleProd
 )
 
@@ -1427,7 +1437,7 @@ endfunction()
 
 write_package_index(package-index ${SERVICE_DIR} 1
     Accounts AccountsService Aes AuthAny AuthNone AuthDyn AuthDelegate AuthDelegateService AuthRecover AuthSig AuthSigService Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi CpuLimit CreditClear Credentials Db DevDefault ProdDefault PrivDefault
-    Docs DiffAdjust DynLd Events EventsService Evaluations ExternalVault FaucetTok Guilds Explorer Host HostLoginPrompt Identity Invite InviteService Kdf Kvtests LeaseEngine MutualShield Nft Nop Minimal Packages Permissions Producers Profiles SingleProd TestDefault HttpServer Registry
+    Docs DiffAdjust DynLd Events EventsService Evaluations ExternalVault FaucetTok Guilds Explorer Host HostDb HostLoginPrompt Identity Invite InviteService Kdf Kvtests LeaseEngine MutualShield Nft Nop Minimal Packages Permissions Producers Profiles SingleProd TestDefault HttpServer Registry
     Sites SetCode StagedTx Studio Subgroups Supervisor Symbol TokenUsers Tokens TokenStream TokenSwap NameMarket Transact TransactService Homepage VirtualServer WebCrypto Workshop WsAuth Config
     XAdmin XBasic XCommonApi XDb XDefault XHttp XKeys XPackages XPeers XProxy XRun XSites XTimer XTransact)
 
@@ -1470,6 +1480,7 @@ install(
           ${SERVICE_DIR}/FaucetTok.psi
           ${SERVICE_DIR}/Guilds.psi
           ${SERVICE_DIR}/Host.psi
+          ${SERVICE_DIR}/HostDb.psi
           ${SERVICE_DIR}/HostLoginPrompt.psi
           ${SERVICE_DIR}/HttpServer.psi
           ${SERVICE_DIR}/Homepage.psi
