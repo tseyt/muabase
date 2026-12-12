@@ -80,7 +80,7 @@ export const client = createMuabaseClient({
 
 // 1. Record ${term("evidence_gate")} attestation (SHA-256 of POS receipt)
 await client.stagedTx.recordAttestation({
-  service: "eval",
+  service: "evals",
   entityId: 3001,
   evidenceHash: "0x" + "b".repeat(64),
   attester: "${activeAccount.account}",
@@ -92,7 +92,7 @@ await client.stagedTx.recordAttestation({
 });
 
 // 2. Submit pairwise ballot into Wasm Schulze Condorcet tournament (${term("evals")})
-await client.eval.recordPairwiseVote({
+await client.evals.recordPairwiseVote({
   winnerId: 3001,
   loserId: 2042,
   category: "food",

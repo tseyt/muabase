@@ -115,7 +115,7 @@ Muabase equips developers with a set of universal canonical primitives implement
 
 > [!NOTE]
 > **Developer & AI Agent Guidance:**  
-> In TypeScript and client-side code, always interact via the canonical SDK services (`client.tokens`, `client.leaseEngine`, `client.stagedTx`, `client.evaluations`, `client.externalVault`, `client.waqfTreasury`, `client.muamalatTahkim`, `client.branding`) or the corresponding canonical Wasm service accounts (`"tokens"`, `"lease"`, `"staged-tx"`, `"eval"`, `"ext-vault"`, `"waqf"`, `"muamalat"`, `"branding"`). See [`llms.txt`](llms.txt) for machine-readable context.
+> In TypeScript and client-side code, always interact via the canonical SDK services (`client.tokens`, `client.leaseEngine`, `client.stagedTx`, `client.evaluations`, `client.externalVault`, `client.waqfTreasury`, `client.muamalatTahkim`, `client.branding`) or the corresponding canonical Wasm service accounts (`"tokens"`, `"lease"`, `"staged-tx"`, `"evals"`, `"ext-vault"`, `"waqf"`, `"muamalat"`, `"branding"`). See [`llms.txt`](llms.txt) for machine-readable context.
 >
 > For organizations requiring classical Islamic jurisprudence compliance (*Fiqh al-Mu‘amalat*), AAOIFI standard alignment, or Arabic localized terminology (`locale: "muamalat"`), see **[compliance.md](compliance.md)**.
 
@@ -126,14 +126,14 @@ Muabase equips developers with a set of universal canonical primitives implement
 | `equity_lease` | Progressive Lease-to-Own / Equity Lease | Gradual transfer of fractional asset equity alongside decreasing rental installments. | `"lease"` |
 | `mutual_shield` | Mutual Protection Reserve Pool | Member-owned protection reserve based on mutual risk sharing with pro-rata surplus returns. | `"takaful"` / `"yields"` |
 | `claim_council` | Peer Triage Committee | Impartial dispute arbitration by qualified, reliable peers based on verifiable evidence. | `"claims"` |
-| `evals` | Objective Bounty & Claim Ranking | Performance-based compensation for verified deliverables, ranked via Condorcet criteria. | `"eval"` |
+| `evals` | Objective Bounty & Claim Ranking | Performance-based compensation for verified deliverables, ranked via Condorcet criteria. | `"evals"` |
 | `principal_lock` | Trust Principal Preservation Lock | Strict preservation of principal corpus while allowing only productive yield to flow. | `"auth-delg"` / `"waqf"` |
 | `priority_window` | Co-Owner Right of First Refusal | Mandatory exclusive pre-emption window for existing fractional co-owners before external offering. | `"tokens"` / `"token-swap"` |
 | `charity_sink` | Public Endowment Charity Sink | Absolute non-profiteering rule: punitive late fees are routed to charitable public utility. | `"lease"` |
 | `netting` | Multilateral Invoice Netting | Algorithmic debt set-off between reciprocal trading partners extinguishing obligations without cash transfers. | `"netting"` |
 | `liquidity_bridge` | Earned-Respect Liquidity Bridge | Debt novation and liquidity assignment backed by commercial reputation and collateral. | `"netting"` |
-| `trust_score` | Reliability & Audit Score | Non-transferable track record of probity, contract fulfillment, and truthful witness testimony. | `"cred"` |
-| `domain_badge` | Domain Competence Credential | Soulbound domain capability verification (e.g. humanitarian verifier, master appraiser). | `"cred"` |
+| `trust_score` | Reliability & Audit Score | Non-transferable track record of probity, contract fulfillment, and truthful witness testimony. | `"creds"` |
+| `domain_badge` | Domain Competence Credential | Soulbound domain capability verification (e.g. humanitarian verifier, master appraiser). | `"creds"` |
 | `tangible_floor` | Tangible Asset Backing Ratio (>= 51%) | Mathematical floor enforcing >= 51% tangible physical asset/lease backing to bar naked debt trading. | `"tokens"` / `"nft"` |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | 2-witness quorum verification of physical evidence digests prior to escrow release. | `"staged-tx"` |
 | `external_vault` | Non-Custodial Multi-Chain Splits | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript. | `"ext-vault"` |
@@ -142,7 +142,7 @@ Muabase equips developers with a set of universal canonical primitives implement
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | Salted 32-byte SHA-256 beneficiary commitments attested by `witness_quorum >= 2` `"humanitarian-verifier"` credentials (`trust_score >= 8000`). | `"staged-tx"` |
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | Licensed bridge-country liquidity providers publishing non-custodial Safe/Taproot settlement addresses and live FX spreads. | `"netting"` |
 | `waqf_treasury` | Programmable *Waqf* & Masjid Treasury OS | Rule-locked endowment corpus preservation, *shurut* disbursement caps, 2-of-3 board quorum, and key recovery. | `"waqf"` |
-| `escrow` | Commercial *Muamalat* + *Tahkim* Arbitration | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 arbitrator rulings. | `"muamalat"` |
+| `escrow` | Commercial *Muamalat* + *Tahkim* Arbitration | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 arbitrator rulings. | `"escrow"` |
 
 ---
 
@@ -217,7 +217,7 @@ await client.lease.confirmCleanReturn({
 
 // 1. Log verified dining experience with cryptographic proof-of-visit
 await client.stagedTx.recordAttestation({
-  service: "eval",
+  service: "evals",
   entityId: 3001,
   evidenceHash: "0x8f2d...pos_receipt_sha256",
   attester: client.account,
@@ -230,7 +230,7 @@ await client.stagedTx.recordAttestation({
 });
 
 // 2. Submit pairwise comparison into Wasm Condorcet tournament (evals)
-await client.eval.recordPairwiseVote({
+await client.evals.recordPairwiseVote({
   winnerId: 3001,
   loserId: 2042,
   category: "food",

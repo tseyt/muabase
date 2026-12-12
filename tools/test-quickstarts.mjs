@@ -9,17 +9,17 @@ const QUICKSTARTS = [
 ];
 
 const VALID_SERVICES = new Set([
-  'cred',
+  'creds',
   'staged-tx',
   'netting',
   'ext-vault',
   'waqf',
-  'muamalat',
+  'escrow',
   'auth-delg',
   'producers',
   'tokens',
   'lease',
-  'eval',
+  'evals',
   'claims',
   'takaful',
   'yields',
@@ -113,7 +113,7 @@ test('GIVEN headless-sdk example quickstarts WHEN audited THEN no deprecated ser
     assert.ok(existsSync(path), `Missing example quickstart: ${path}`);
     const md = readFileSync(path, 'utf8');
     assert.ok(!md.includes("table: 'Ju'alahBountyTable'"), `${path} contains unescaped quote syntax error`);
-    assert.ok(!/service:\s*['"](?:evals|tokenstream|claimcouncil|creditclear|lease-eng|claim-coun|mut-shield|cred-clear|tok-stream|waqf-treas|evaluation|credential)['"]/.test(md), `${path} uses non-canonical service slug`);
+    assert.ok(!/service:\s*['"](?:eval|tokenstream|claimcouncil|creditclear|lease-eng|claim-coun|mut-shield|cred-clear|tok-stream|waqf-treas|evaluation|credential)['"]/.test(md), `${path} uses non-canonical service slug`);
   }
 });
 

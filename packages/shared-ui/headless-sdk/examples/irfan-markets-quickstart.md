@@ -84,7 +84,7 @@ import { client } from '@/lib/muabase';
 export function MarketBoard() {
   const { data: markets, loading, error } = useMuabaseTable({
     client,
-    service: 'eval',
+    service: 'evals',
     table: 'jualahBountyTable',
     query: '{ jualahBountyTable { marketId question outcomes totalStakedUsd accruedYieldUsd status } }',
     filter: (m: any) => m.status === 'Open',

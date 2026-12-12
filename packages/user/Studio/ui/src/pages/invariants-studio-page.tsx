@@ -481,7 +481,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 className="font-mono text-[10px] text-purple-400"
                             >
-                                staged-tx + cred
+                                staged-tx + creds
                             </Badge>
                         </div>
                         <CardDescription className="text-xs">
@@ -593,7 +593,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 className="font-mono text-[10px] text-amber-400"
                             >
-                                eval (Zero People-Ranking)
+                                evals (Zero People-Ranking)
                             </Badge>
                         </div>
                         <CardDescription className="text-xs">
@@ -647,7 +647,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 onClick={async () => {
                                     const res = await executeStudioAction(
-                                        "eval",
+                                        "evals",
                                         "recordPairwiseVote",
                                         {
                                             winnerId: 3001,
@@ -668,7 +668,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 onClick={async () => {
                                     const res = await executeStudioAction(
-                                        "eval",
+                                        "evals",
                                         "recordPairwiseVote",
                                         {
                                             winnerId: 2042,

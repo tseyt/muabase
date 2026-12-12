@@ -98,7 +98,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
         invariantRule:
             "evidenceHash MUST be 0x + 64 hex chars (SHA-256) and witnessQuorum MUST be >= 2.",
         defaultPayload: {
-            service: "eval",
+            service: "evals",
             entityId: 3001,
             evidenceHash:
                 "0x8f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b0375",
@@ -113,8 +113,8 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.stagedTx.recordAttestation(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "eval.recordPairwiseVote",
-        service: "eval",
+        id: "evals.recordPairwiseVote",
+        service: "evals",
         action: "recordPairwiseVote",
         canonicalKey: "evals",
         description:
@@ -128,7 +128,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             voter: "alice",
         },
         sdkSnippet: (p) =>
-            `await client.eval.recordPairwiseVote(${JSON.stringify(p, null, 2)});`,
+            `await client.evals.recordPairwiseVote(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "ext-vault.generateSplitIntent",

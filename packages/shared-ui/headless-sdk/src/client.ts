@@ -733,20 +733,20 @@ export class MuabaseClient {
   };
 
   /**
-   * Soulbound reliability ('Adalah), precision (Dabt), and domain competence (Ikhtisas) credentials ("cred").
+   * Soulbound reliability ('Adalah), precision (Dabt), and domain competence (Ikhtisas) credentials ("creds").
    */
-  public cred = {
+  public creds = {
     authorizeIssuer: async (args: { issuer: string; badge: string }) => {
-      return this.transact(MUABASE_SERVICES.CRED, "authorizeIssuer", args);
+      return this.transact(MUABASE_SERVICES.CREDS, "authorizeIssuer", args);
     },
     issueDomainBadge: async (args: { account: string; badge: string }) => {
-      return this.transact(MUABASE_SERVICES.CRED, "issueDomainBadge", args);
+      return this.transact(MUABASE_SERVICES.CREDS, "issueDomainBadge", args);
     },
     updateTrustScore: async (args: { account: string; scoreBps: number }) => {
-      return this.transact(MUABASE_SERVICES.CRED, "updateTrustScore", args);
+      return this.transact(MUABASE_SERVICES.CREDS, "updateTrustScore", args);
     },
     updatePrecisionScore: async (args: { account: string; scoreBps: number }) => {
-      return this.transact(MUABASE_SERVICES.CRED, "updatePrecisionScore", args);
+      return this.transact(MUABASE_SERVICES.CREDS, "updatePrecisionScore", args);
     },
   };
 
@@ -758,7 +758,7 @@ export class MuabaseClient {
   public get lease() {
     return this.leaseEngine;
   }
-  public get eval() {
+  public get evals() {
     return this.evaluations;
   }
   public get claims() {
@@ -776,7 +776,7 @@ export class MuabaseClient {
   public get waqf() {
     return this.waqfTreasury;
   }
-  public get muamalat() {
+  public get escrow() {
     return this.muamalatTahkim;
   }
 

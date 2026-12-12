@@ -53,7 +53,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "evals",
         institutional: "Objective Bounty & Claim Ranking",
         muamalat: "Ju‘alah Halaqa",
-        service: "eval",
+        service: "evals",
         description:
             "Wasm Schulze Condorcet pairwise tournaments for verified work, restaurants, and claims (never people).",
     },
@@ -101,7 +101,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "trust_score",
         institutional: "Reliability & Audit Score",
         muamalat: "‘Adalah (Probity / Reliability)",
-        service: "cred",
+        service: "creds",
         description:
             "Soulbound, non-transferable track record in basis points (0–10,000 bps).",
     },
@@ -109,7 +109,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "domain_badge",
         institutional: "Domain Competence Credential",
         muamalat: "Ikhtisas (Domain Specialization)",
-        service: "cred",
+        service: "creds",
         description:
             "Soulbound specialization credential (e.g., humanitarian-verifier, rwa_appraiser, sommelier_l3).",
     },
@@ -117,7 +117,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "precision_score",
         institutional: "Domain Precision & Verification Score",
         muamalat: "Dabt (Verification Precision)",
-        service: "cred",
+        service: "creds",
         description:
             "Domain-scoped technical exactness and defect-free execution score in basis points (0–10,000 bps).",
     },
@@ -205,7 +205,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "escrow",
         institutional: "Commercial Milestone Escrow & 2-of-3 Arbitration",
         muamalat: "Commercial Muamalat & Native Tahkim Arbitration",
-        service: "muamalat",
+        service: "escrow",
         description:
             "Scholar-attested Istisna' / Mudarabah milestone escrow with 2-of-3 Tahkim dispute resolution.",
     },
@@ -215,16 +215,16 @@ export const STUDIO_CANONICAL_SERVICES = [
     { slug: "tokens", category: "Assets", tables: 1, actions: 3 },
     { slug: "lease", category: "Commerce", tables: 1, actions: 5 },
     { slug: "staged-tx", category: "Verification", tables: 1, actions: 9 },
-    { slug: "eval", category: "Governance", tables: 1, actions: 8 },
+    { slug: "evals", category: "Governance", tables: 1, actions: 8 },
     { slug: "claims", category: "Protection", tables: 1, actions: 2 },
     { slug: "takaful", category: "Protection", tables: 1, actions: 3 },
     { slug: "ext-vault", category: "Settlement", tables: 1, actions: 4 },
     { slug: "netting", category: "Clearing", tables: 2, actions: 3 },
     { slug: "yields", category: "Yield", tables: 1, actions: 7 },
     { slug: "auth-delg", category: "Endowment", tables: 1, actions: 1 },
-    { slug: "cred", category: "Identity", tables: 1, actions: 4 },
+    { slug: "creds", category: "Identity", tables: 1, actions: 4 },
     { slug: "waqf", category: "Endowment", tables: 1, actions: 6 },
-    { slug: "muamalat", category: "Escrow", tables: 1, actions: 6 },
+    { slug: "escrow", category: "Escrow", tables: 1, actions: 6 },
     { slug: "branding", category: "Locale", tables: 1, actions: 2 },
 ] as const;
 
@@ -403,7 +403,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
     {
         id: "CondorcetRankingTable",
         tableName: "CondorcetRankingTable",
-        service: "eval",
+        service: "evals",
         canonicalKey: "evals",
         primaryKey: "entityId",
         indexes: ["entityId (PK)", "category + schulzeRank"],
@@ -620,7 +620,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
     {
         id: "MuamalatContractTable",
         tableName: "MuamalatContractTable",
-        service: "muamalat",
+        service: "escrow",
         canonicalKey: "escrow",
         primaryKey: "contractId",
         indexes: ["contractId (PK)", "contractType", "status"],
@@ -651,7 +651,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
     {
         id: "CredentialTable",
         tableName: "CredentialTable",
-        service: "cred",
+        service: "creds",
         canonicalKey: "trust_score",
         primaryKey: "account",
         indexes: ["account (PK)", "trustScoreBps", "precisionScoreBps"],
@@ -762,7 +762,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
     EvidenceAttestationTable: [
         {
             attestationId: 501,
-            service: "eval",
+            service: "evals",
             entityId: 3001,
             attester: "alice",
             witnessQuorum: 2,

@@ -1,7 +1,7 @@
 # Humanitarian & Zakat Corridor Quickstart (App 1)
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
-**Canonical Wasm Services:** `cred`, `staged-tx`, `netting`, `ext-vault`, `producers`  
+**Canonical Wasm Services:** `creds`, `staged-tx`, `netting`, `ext-vault`, `producers`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*), NYDFS `23 NYCRR § 200.2(q)` (Non-Custodial), OFAC GL 6 Personal Remittance.
 
 ---
@@ -79,13 +79,13 @@ Push the accreditation and credential actions as a JSON action array (`corridor-
 [
   {
     "sender": "producers+3",
-    "service": "cred",
+    "service": "creds",
     "method": "authorizeIssuer",
     "data": { "issuer": "majlis", "domain": "humanitarian-verifier" }
   },
   {
     "sender": "majlis",
-    "service": "cred",
+    "service": "creds",
     "method": "issueDomainBadge",
     "data": {
       "account": "verif1",
@@ -95,19 +95,19 @@ Push the accreditation and credential actions as a JSON action array (`corridor-
   },
   {
     "sender": "majlis",
-    "service": "cred",
+    "service": "creds",
     "method": "updateTrustScore",
     "data": { "account": "verif1", "score": 9200, "is_success": true }
   },
   {
     "sender": "majlis",
-    "service": "cred",
+    "service": "creds",
     "method": "updatePrecisionScore",
     "data": { "account": "verif1", "domain": "humanitarian-verifier", "score": 9000, "is_accurate": true }
   },
   {
     "sender": "majlis",
-    "service": "cred",
+    "service": "creds",
     "method": "issueDomainBadge",
     "data": {
       "account": "verif2",
@@ -117,13 +117,13 @@ Push the accreditation and credential actions as a JSON action array (`corridor-
   },
   {
     "sender": "majlis",
-    "service": "cred",
+    "service": "creds",
     "method": "updateTrustScore",
     "data": { "account": "verif2", "score": 8800, "is_success": true }
   },
   {
     "sender": "majlis",
-    "service": "cred",
+    "service": "creds",
     "method": "updatePrecisionScore",
     "data": { "account": "verif2", "domain": "humanitarian-verifier", "score": 8600, "is_accurate": true }
   }
@@ -331,7 +331,7 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 
 ## 8. Troubleshooting
 
-- **`Unauthorized credential issuer`:** Accredit the issuing account first via `credential::authorizeIssuer` from `producers+3` (or `cred`).
+- **`Unauthorized credential issuer`:** Accredit the issuing account first via `credential::authorizeIssuer` from `producers+3` (or `creds`).
 - **`Tamlik Violation`:** Ensure `protocol_fee_deduction` is `0` under `ZAKAT_TAMLIK_100`; route voluntary FX/ops support via `sadaqah_tip_amount`.
 - **`Unauthorized settlement confirmation`:** Only the original `donor` or `ext-vault` governance may call `confirmRemittanceSettlement`, and each intent settles at most once.
 - **Account name errors:** Psibase `AccountNumber` names must be lowercase ASCII `a-z`, `0-9`, `-` fitting within 64-bit base-32 compression (e.g., `majlis`, `verif1`, `netting`, `ext-vault`).

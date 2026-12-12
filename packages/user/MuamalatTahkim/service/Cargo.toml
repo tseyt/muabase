@@ -8,7 +8,7 @@ publish.workspace = true
 [package.metadata.psibase]
 server = "muamalat-tahkim"
 postinstall = [
-    { sender = "muamalat", service = "muamalat", method = "init", data = {} },
+    { sender = "escrow", service = "escrow", method = "init", data = {} },
 ]
 
 [dependencies]

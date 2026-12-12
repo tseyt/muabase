@@ -134,7 +134,7 @@ const INITIAL_EVENTS: StudioEventLog[] = [
         summary:
             "Dual-witness Bayyinah digest verified (quorum: 2, score: 9400 bps)",
         payload: {
-            service: "eval",
+            service: "evals",
             entityId: 3001,
             witnessQuorum: 2,
         },

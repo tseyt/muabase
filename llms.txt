@@ -28,16 +28,16 @@ AI agents must **never hallucinate** service names or action endpoints. Use thes
 | `"tokens"` | `asset_pool`, `tangible_floor`, `priority_window` | `configureAssetPool`, `credit`, `debit` | RWA asset pool creation, par-value floor (>= 51%), ROFR configuration. |
 | `"lease"` | `lease`, `equity_lease`, `charity_sink` | `createLease`, `settleLeasePayment`, `confirmCleanReturn`, `processLateReturn` | Usufruct leases (P2P rentals, supper clubs), zero-*riba* late-return settling. |
 | `"staged-tx"` | `evidence_gate`, `asnaf_gate`, `remittance` | `propose`, `accept`, `reject`, `execute`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment`, `verifyRemittanceQuorum`, `getRemittanceAttestation` | Dual-witness Ricardian evidence & zero-PII humanitarian beneficiary commitment verification (`witness_quorum >= 2`, `"humanitarian-verifier"`). |
-| `"eval"` | `evals` | `create`, `start`, `propose`, `attest`, `close`, `recordPairwiseVote`, `createJu'alahBounty`, `resolveJu'alahBounty` | Objective evaluation, Schulze Condorcet pairwise tournaments, and bounties. (People are NEVER ranked). |
+| `"evals"` | `evals` | `create`, `start`, `propose`, `attest`, `close`, `recordPairwiseVote`, `createJu'alahBounty`, `resolveJu'alahBounty` | Objective evaluation, Schulze Condorcet pairwise tournaments, and bounties. (People are NEVER ranked). |
 | `"claims"` | `claim_council` | `submitDamageClaim`, `voteDamageClaim` | 3-peer rapid damage triage committee for mutual protection reserves. |
 | `"takaful"` | `mutual_shield` | `contribute`, `disburseClaim`, `rebateSurplus` | Member-owned *Takaful* mutual protection reserve pool. |
 | `"ext-vault"` | `external_vault`, `zakat_tamlik`, `sadaqah_tip` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement` | Non-custodial 0-key multi-party payouts (`COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` 100% principal delivery). |
 | `"netting"` | `netting`, `liquidity_bridge`, `fx_bridge` | `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread`, GraphQL `listBridgeCorridors` | Zero-fee multilateral B2B invoice clearing, Wajahah credit limits & licensed non-custodial bridge corridor discovery. |
 | `"yields"` | `principal_lock` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake` | Continuous yield/stream distribution and cooperative yield stabilization vaults. |
 | `"auth-delg"` | `principal_lock` | `setEndowmentPolicy`, GraphQL `endowmentPolicy` | Immutable *Hifz Asl al-Waqf* principal preservation policy lock. |
-| `"cred"` | `trust_score`, `domain_badge`, `precision_score` | `authorizeIssuer`, `issueDomainBadge`, `updateTrustScore`, `updatePrecisionScore` | Soulbound reliability (*‘Adalah*), domain competence (*Ikhtisas*), and precision (*Dabt*) credentials. |
+| `"creds"` | `trust_score`, `domain_badge`, `precision_score` | `authorizeIssuer`, `issueDomainBadge`, `updateTrustScore`, `updatePrecisionScore` | Soulbound reliability (*‘Adalah*), domain competence (*Ikhtisas*), and precision (*Dabt*) credentials. |
 | `"waqf"` | `waqf_treasury` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery` | Programmable *Waqf* & Masjid Treasury OS with *shurut* caps and 2-of-3 board quorum. |
-| `"muamalat"` | `escrow` | `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote` | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow & 2-of-3 *Tahkim* arbitration. |
+| `"escrow"` | `escrow` | `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote` | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow & 2-of-3 *Tahkim* arbitration. |
 | `"branding"` | Dual-Locale Engine | `setNetworkName`, `setTerminologyLocale`, GraphQL `terminologyDictionary`, `translateTerm` | Dynamic switching between `"institutional"` and `"muamalat"` terms. |
 
 ---
@@ -87,15 +87,15 @@ When generating code, always adhere to these exact data scale and validation rul
 | `equity_lease` | Progressive Lease-to-Own / Equity Lease | *Musharakah Mutanaqisah* | `"lease"` |
 | `mutual_shield` | Mutual Protection Reserve Pool | *Takaful (Tabarru‘ & Ta‘awun)* | `"takaful"` |
 | `claim_council` | Peer Triage Committee | *Majlis al-Tahkim & Shura* | `"claims"` |
-| `evals` | Objective Bounty & Claim Ranking | *Ju‘alah Halaqa* | `"eval"` |
+| `evals` | Objective Bounty & Claim Ranking | *Ju‘alah Halaqa* | `"evals"` |
 | `principal_lock`| Trust Principal Preservation Lock | *Hifz Asl al-Waqf* | `"auth-delg"` / `"waqf"` |
 | `priority_window` | Co-Owner Right of First Refusal | *Haqq al-Shuf‘ah* | `"tokens"` / `"token-swap"` |
 | `charity_sink` | Public Endowment Charity Sink | *Masraf al-Sadaqah* | `"lease"` (`charity_sink_account`) |
 | `netting` | Multilateral Invoice Netting | *Muqassah* | `"netting"` |
 | `liquidity_bridge` | Earned-Respect Liquidity Bridge | *Wajahah & Hawalah* | `"netting"` |
-| `trust_score` | Reliability & Audit Score | *‘Adalah (Probity / Reliability)*| `"cred"` |
-| `domain_badge` | Domain Competence Credential | *Ikhtisas (Domain Specialization)*| `"cred"` |
-| `precision_score` | Domain Precision & Verification Score | *Dabt (Verification Precision)* | `"cred"` |
+| `trust_score` | Reliability & Audit Score | *‘Adalah (Probity / Reliability)*| `"creds"` |
+| `domain_badge` | Domain Competence Credential | *Ikhtisas (Domain Specialization)*| `"creds"` |
+| `precision_score` | Domain Precision & Verification Score | *Dabt (Verification Precision)* | `"creds"` |
 | `tangible_floor` | Tangible Asset Backing Floor (>= 51%)| *Nisbat al-‘Ayn al-Haqiqiyyah* | `"tokens"` (`tangible_ratio_bps`) |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | *Bayyinah (Dual Proof / Attestation)*| `"staged-tx"` |
 | `external_vault` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)*| `"ext-vault"` |
@@ -106,7 +106,7 @@ When generating code, always adhere to these exact data scale and validation rul
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | *Tabarru‘ / Sadaqah Nafilah Infrastructure Split* | `"ext-vault"` |
 | `remittance` | Non-Commercial P2P Personal Remittance Attestation | *Hawalah Shakhsiyyah & Iqrar Ghayr Tijari* | `"staged-tx"` |
 | `waqf_treasury` | Programmable Endowment & Masjid Treasury OS | *Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)* | `"waqf"` |
-| `escrow` | Commercial Milestone Escrow & 2-of-3 Arbitration | *Commercial Muamalat & Native Tahkim Arbitration* | `"muamalat"` |
+| `escrow` | Commercial Milestone Escrow & 2-of-3 Arbitration | *Commercial Muamalat & Native Tahkim Arbitration* | `"escrow"` |
 
 ---
 
@@ -142,7 +142,7 @@ await client.tokens.configureAssetPool({
 ### Pattern 2: Binary Bayyinah Evidence Attestation
 ```typescript
 await client.stagedTx.recordAttestation({
-  service: "eval",
+  service: "evals",
   entityId: 3001,
   evidenceHash: "0x" + "b".repeat(64), // SHA-256 of receipt or inspection photo
   attester: client.account,
@@ -153,7 +153,7 @@ await client.stagedTx.recordAttestation({
 
 ### Pattern 3: Condorcet Pairwise Tournament Vote
 ```typescript
-await client.eval.recordPairwiseVote({
+await client.evals.recordPairwiseVote({
   winnerId: 3001,
   loserId: 2042,
   category: "food",

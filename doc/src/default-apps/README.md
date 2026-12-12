@@ -32,4 +32,4 @@ System apps are responsible for core consensus, authorization, and state verific
 - [sites](sites.md)
 - `symbol` *(docs pending)*
 - `tokens` *(docs pending)*
-- Muabase institutional & commerce services (`branding`, `waqf`, `muamalat`, `ext-vault`, `netting`, `lease`, `takaful`, `claims`, `eval`, `yields`) — see [Institutional apps & quickstarts](../institutional/README.md)
+- Muabase institutional & commerce services (`branding`, `waqf`, `escrow`, `ext-vault`, `netting`, `lease`, `takaful`, `claims`, `evals`, `yields`) — see [Institutional apps & quickstarts](../institutional/README.md)

@@ -37,7 +37,7 @@ pub mod Hooks {
     }
 }
 
-#[crate::service(name = "eval", dispatch = false, psibase_mod = "crate")]
+#[crate::service(name = "evals", dispatch = false, psibase_mod = "crate")]
 #[allow(non_snake_case, unused_variables)]
 pub mod Service {
     use crate::AccountNumber;

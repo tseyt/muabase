@@ -19,7 +19,7 @@ pub struct TrustScoreRecord {
     pub last_updated: crate::TimePointSec,
 }
 
-#[crate::service(name = "cred", dispatch = false, psibase_mod = "crate")]
+#[crate::service(name = "creds", dispatch = false, psibase_mod = "crate")]
 #[allow(unused_variables)]
 pub mod service {
     use crate::{

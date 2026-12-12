@@ -1,6 +1,6 @@
 ---
 name: muabase-humanitarian-waqf
-description: Implement zero-fee Zakat Tamlik 100% humanitarian corridors, zero-PII dual-witness Asnaf attestations, programmable Waqf & Masjid Treasury OS (waqf), and Muamalat Tahkim milestone escrow (muamalat). Use when building charitable, endowment, remittance, or arbitration workflows on Muabase.
+description: Implement zero-fee Zakat Tamlik 100% humanitarian corridors, zero-PII dual-witness Asnaf attestations, programmable Waqf & Masjid Treasury OS (waqf), and Muamalat Tahkim milestone escrow (escrow). Use when building charitable, endowment, remittance, or arbitration workflows on Muabase.
 ---
 
 # Muabase Humanitarian Corridor, Waqf Treasury & Tahkim Skill
@@ -24,7 +24,7 @@ Use this skill for high-assurance institutional & charitable workflows governed 
 - Enforces *Hifz Asl al-Waqf* principal preservation lock (`"auth-delg"` `setEndowmentPolicy`), donor *shurut* caps, and 2-of-3 board quorum.
 - Amounts use integer minor units (cents).
 
-## 3. Commercial Muamalat & Native Tahkim (`"muamalat"`)
+## 3. Commercial Muamalat & Native Tahkim (`"escrow"`)
 
 - Core actions: `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote`.
 - Supports scholar-attested *Istisna'* / *Mudarabah* milestone escrow with 2-of-3 *Tahkim* arbitration.

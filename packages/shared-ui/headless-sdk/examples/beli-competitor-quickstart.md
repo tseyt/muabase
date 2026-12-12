@@ -131,7 +131,7 @@ export async function logVerifiedDiningExperience(params: {
 
   // Submit to canonical stagedTx service (Bayyinah Dual-Witness Gate)
   return await client.stagedTx.recordAttestation({
-    service: "eval",
+    service: "evals",
     entityId: params.restaurantId,
     evidenceHash: receiptDigestHash,
     attester: client.account,
@@ -190,7 +190,7 @@ import { client } from '@/lib/muabase';
 export function TastemakerFeed() {
   const { data: logs, loading, error } = useMuabaseTable({
     client,
-    service: 'eval',
+    service: 'evals',
     table: 'AttestationRecordTable',
     query: '{ attestationRecordTable { entityId attester metadata timestamp } }',
     pollIntervalMs: 3000,

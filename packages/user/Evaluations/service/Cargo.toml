@@ -10,7 +10,7 @@ server = "r-evaluations"
 plugins = ["evaluations-plugin"]
 data = [{ src = "../ui/dist", dst = "/" }]
 postinstall = [
-    { sender = "eval", service = "sites", method = "enablespa", data = { enable = true } },
+    { sender = "evals", service = "sites", method = "enablespa", data = { enable = true } },
 ]
 
 [dependencies]

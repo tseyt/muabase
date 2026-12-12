@@ -74,7 +74,7 @@ export const OverviewPage: React.FC = () => {
         } else if (vertical === "beli") {
             const hash = await computeSha256Hex(`pos-receipt-${Date.now()}`);
             await executeStudioAction("staged-tx", "recordAttestation", {
-                service: "eval",
+                service: "evals",
                 entityId: 3001,
                 evidenceHash: hash,
                 attester: activeAccount.account,
@@ -82,7 +82,7 @@ export const OverviewPage: React.FC = () => {
                 metadata: { ratingBps: 9550 },
             });
             const res = await executeStudioAction(
-                "eval",
+                "evals",
                 "recordPairwiseVote",
                 {
                     winnerId: 3001,
@@ -145,7 +145,7 @@ export const OverviewPage: React.FC = () => {
         {
             id: "beli" as const,
             title: "Verified Restaurant Curation (Beli Competitor)",
-            badge: "staged-tx + eval",
+            badge: "staged-tx + evals",
             description:
                 "Hash a POS dining receipt with SHA-256 (2-witness Bayyinah gate) and submit a pairwise ballot to the Wasm Schulze Condorcet tournament.",
             cta: "Simulate Receipt & Ballot",

@@ -107,7 +107,7 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
   try {
     const client = createMuabaseClient({
       endpoint: "https://qirim.node.muabase.org/",
-      locale: "muamalat",
+      locale: "escrow",
       account: "donor-ali",
     });
 
@@ -216,7 +216,7 @@ test("GIVEN subdomain transport and selective-disclosure privacy WHEN querying p
   });
   assert.equal(client.resolveGraphqlUrl("ext-vault"), "https://ext-vault.node.muabase.org/graphql");
   assert.equal(client.resolveGraphqlUrl("waqf"), "https://waqf.node.muabase.org/graphql");
-  assert.equal(client.resolveGraphqlUrl("muamalat"), "https://muamalat.node.muabase.org/graphql");
+  assert.equal(client.resolveGraphqlUrl("escrow"), "https://muamalat.node.muabase.org/graphql");
 
   const auditorSecret = crypto.getRandomValues(new Uint8Array(32));
   const wrongSecret = crypto.getRandomValues(new Uint8Array(32));

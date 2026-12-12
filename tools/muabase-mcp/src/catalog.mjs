@@ -45,7 +45,7 @@ export const MUABASE_SERVICES = [
       "Dual-witness Ricardian evidence digests and zero-PII humanitarian beneficiary commitment verification (witness_quorum >= 2).",
   },
   {
-    slug: "eval",
+    slug: "evals",
     canonicalKeys: ["evals"],
     tables: ["CondorcetRankingTable"],
     actions: [
@@ -129,7 +129,7 @@ export const MUABASE_SERVICES = [
       "Immutable Hifz Asl al-Waqf principal preservation policy lock.",
   },
   {
-    slug: "cred",
+    slug: "creds",
     canonicalKeys: ["trust_score", "domain_badge", "precision_score"],
     tables: ["CredentialTable"],
     actions: [
@@ -157,7 +157,7 @@ export const MUABASE_SERVICES = [
       "Programmable Waqf & Masjid Treasury OS with shurut caps and 2-of-3 board quorum.",
   },
   {
-    slug: "muamalat",
+    slug: "escrow",
     canonicalKeys: ["escrow"],
     tables: ["MuamalatContractTable"],
     actions: [
@@ -217,7 +217,7 @@ export const CANONICAL_TERMINOLOGY = [
     key: "evals",
     institutional: "Objective Bounty & Claim Ranking",
     muamalat: "Ju‘alah Halaqa",
-    service: "eval",
+    service: "evals",
   },
   {
     key: "principal_lock",
@@ -253,19 +253,19 @@ export const CANONICAL_TERMINOLOGY = [
     key: "trust_score",
     institutional: "Reliability & Audit Score",
     muamalat: "‘Adalah (Probity / Reliability)",
-    service: "cred",
+    service: "creds",
   },
   {
     key: "domain_badge",
     institutional: "Domain Competence Credential",
     muamalat: "Ikhtisas (Domain Specialization)",
-    service: "cred",
+    service: "creds",
   },
   {
     key: "precision_score",
     institutional: "Domain Precision & Verification Score",
     muamalat: "Dabt (Verification Precision)",
-    service: "cred",
+    service: "creds",
   },
   {
     key: "tangible_floor",
@@ -331,7 +331,7 @@ export const CANONICAL_TERMINOLOGY = [
     key: "escrow",
     institutional: "Commercial Milestone Escrow & 2-of-3 Arbitration",
     muamalat: "Commercial Muamalat & Native Tahkim Arbitration",
-    service: "muamalat",
+    service: "escrow",
   },
 ];
 

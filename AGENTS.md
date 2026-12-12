@@ -10,7 +10,7 @@ Welcome, AI coding agent! This repository is **Muabase**, a serverless, real-tim
 4. **Agent Skills**: Reusable skills live under [`skills/`](./skills/):
    - `skills/muabase/SKILL.md` — Core Muabase architecture, slugs, invariants, and SDK.
    - `skills/muabase-studio/SKILL.md` — Muabase Studio (`packages/user/Studio/ui`) development & debugging.
-   - `skills/muabase-humanitarian-waqf/SKILL.md` — `ZAKAT_TAMLIK_100` humanitarian corridors, `waqf`, and `muamalat` Tahkim escrow.
+   - `skills/muabase-humanitarian-waqf/SKILL.md` — `ZAKAT_TAMLIK_100` humanitarian corridors, `waqf`, and `escrow` Tahkim escrow.
 5. **One-Command Multi-Agent Setup**: See [`doc/AGENT_SETUP.md`](./doc/AGENT_SETUP.md) or run:
    ```bash
    node tools/muabase-cli/bin/muabase.mjs doctor --json
@@ -19,7 +19,7 @@ Welcome, AI coding agent! This repository is **Muabase**, a serverless, real-tim
 
 ## Hard Rules (Never Violate)
 
-- **Never hallucinate Wasm service slugs**: Use only the 14 canonical slugs (`tokens`, `lease`, `staged-tx`, `eval`, `claims`, `takaful`, `ext-vault`, `netting`, `yields`, `auth-delg`, `cred`, `waqf`, `muamalat`, `branding`). Never use presentation terms (`ijarah`, `takaful`, `zakat_vault`) or legacy slugs (`claimcouncil`, `creditclear`, `tokenstream`, `mutualshield`, `auth-delegate`).
+- **Never hallucinate Wasm service slugs**: Use only the 14 canonical slugs (`tokens`, `lease`, `staged-tx`, `evals`, `claims`, `takaful`, `ext-vault`, `netting`, `yields`, `auth-delg`, `creds`, `waqf`, `escrow`, `branding`). Never use presentation terms (`ijarah`, `takaful`, `zakat_vault`) or legacy slugs (`claimcouncil`, `creditclear`, `tokenstream`, `mutualshield`, `auth-delegate`).
 - **Exact integer units**: Never pass raw floats into `{ value }` or minor-unit cent fields.
 - **Hardcoded invariants**: `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, `protocolFeeDeduction === 0` for `ZAKAT_TAMLIK_100`, 64-hex-char SHA-256 digests with zero PII on-chain, `charitySinkAccount` defaults to `"waqf-sadaqah"`.
 - **Run drift & invariant tests before finishing**:

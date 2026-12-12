@@ -265,7 +265,7 @@ sequenceDiagram
 
 - `packages/system/StagedTx` (`staged-tx`): Ricardian contracts, 2-witness quorums (`witness_quorum >= 2`), multi-sig transaction pipeline.
 - `packages/system/AuthDelegate` (`auth-delg`): Soulbound permissions and immutable `principal_lock` (`EndowmentGuard`) principal locks.
-- `packages/system/Credentials` (`cred`): Non-transferable `trust_score` (reliability / `AdalahScore`), `precision_score` (`Dabt`), and `domain_badge` (competence / `IkhtisasTag`).
+- `packages/system/Credentials` (`creds`): Non-transferable `trust_score` (reliability / `AdalahScore`), `precision_score` (`Dabt`), and `domain_badge` (competence / `IkhtisasTag`).
 - `packages/system/Producers` (`producers`): Consensus parameters and hourly Bitcoin/EVM L2 state-root checkpoints.
 - `packages/user/Branding` (`branding`): Dual-locale institutional/muamalat terminology translations (25 canonical keys) and network branding.
 - `packages/user/Tokens` (`tokens`): `asset_pool` (`RwaSeriesConfig`) metadata, investor count limits, 51% `tangible_floor` (`tangible_ratio_bps >= 5100`) enforcement.
@@ -274,12 +274,12 @@ sequenceDiagram
 - `packages/user/LeaseEngine` (`lease`): General-purpose short-term `lease` rental & progressive `equity_lease` with non-profiteering `charity_sink` penalty routing.
 - `packages/user/MutualShield` (`takaful`): `mutual_shield` protection reserve pool with annual surplus rebates.
 - `packages/user/ClaimCouncil` (`claims`): Rapid 3-peer damage triage (`claim_council`).
-- `packages/user/Evaluations` (`eval`): Objective Schulze Condorcet pairwise ranking and `evals` bounties (zero people-ranking).
+- `packages/user/Evaluations` (`evals`): Objective Schulze Condorcet pairwise ranking and `evals` bounties (zero people-ranking).
 - `packages/user/CreditClear` (`netting`): Multilateral B2B invoice clearing (`netting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
 - `packages/user/TokenStream` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults.
 - `packages/user/ExternalVault` (`ext-vault`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`external_vault`).
 - `packages/user/WaqfTreasury` (`waqf`): Programmable *Waqf* & Masjid Treasury OS (`waqf_treasury`) with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery.
-- `packages/user/MuamalatTahkim` (`muamalat`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
+- `packages/user/MuamalatTahkim` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
 - `packages/user/Studio/ui`: Muabase Studio console — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspection, live Wasm Action & GraphQL playground, commercial invariant simulators (`93/4/3`, `ZAKAT_TAMLIK_100`, `>= 5100 bps`, Bayyinah, Condorcet), Headless SDK generator, and Agents & MCP Hub (`/agents`).
 - `rust/muabase_institutional`: Shared double-entry ledger, `dwal_merkle` receipt leaf hasher, scholar attestation / compliance policy hooks, 2-of-3 *Tahkim* panel, and selective-privacy envelopes.
 - `tools/muabase-mcp` (`@muabase/mcp`) & `tools/muabase-cli` (`@muabase/cli`): Zero-dependency MCP server (12 tools, 10 resources, 2 prompts), JSON-first CLI (`init`, `doctor`, `services`, `query`, `call`, `split`, `hash`, `mcp`, `setup`), Agent Skills (`skills/`), `.mcp.json`, `.claude-plugin/`, `AGENTS.md`, and [`doc/AGENT_SETUP.md`](AGENT_SETUP.md).
@@ -292,6 +292,6 @@ sequenceDiagram
 
 | Application | Core Services | Quickstart Guide |
 |---|---|---|
-| **App 1: Verifiable Humanitarian & Zakat Corridor** | `cred`, `staged-tx`, `netting`, `ext-vault` | [`doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md`](HUMANITARIAN_CORRIDOR_QUICKSTART.md) |
+| **App 1: Verifiable Humanitarian & Zakat Corridor** | `creds`, `staged-tx`, `netting`, `ext-vault` | [`doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md`](HUMANITARIAN_CORRIDOR_QUICKSTART.md) |
 | **App 2: Programmable *Waqf* & Masjid Treasury OS** | `waqf`, `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx` | [`doc/WAQF_MASJID_TREASURY_QUICKSTART.md`](WAQF_MASJID_TREASURY_QUICKSTART.md) |
-| **App 3: Commercial *Muamalat* + Native *Tahkim* Arbitration** | `muamalat`, `staged-tx`, `cred` | [`doc/MUAMALAT_TAHKIM_QUICKSTART.md`](MUAMALAT_TAHKIM_QUICKSTART.md) |
+| **App 3: Commercial *Muamalat* + Native *Tahkim* Arbitration** | `escrow`, `staged-tx`, `creds` | [`doc/MUAMALAT_TAHKIM_QUICKSTART.md`](MUAMALAT_TAHKIM_QUICKSTART.md) |

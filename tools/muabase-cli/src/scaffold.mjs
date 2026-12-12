@@ -12,7 +12,7 @@ export const SCAFFOLD_TEMPLATES = {
   dining: {
     id: "dining",
     title: "Verified Dining & Curation (Bayyinah + Condorcet)",
-    services: ["staged-tx", "eval", "lease", "cred"],
+    services: ["staged-tx", "evals", "lease", "creds"],
     description:
       "POS receipt SHA-256 dual-witness attestation + Wasm Schulze Condorcet pairwise venue ranking (zero people-ranking).",
   },
@@ -26,14 +26,14 @@ export const SCAFFOLD_TEMPLATES = {
   humanitarian: {
     id: "humanitarian",
     title: "Zero-Fee Zakat Tamlik 100% Humanitarian Corridor",
-    services: ["netting", "staged-tx", "ext-vault", "cred"],
+    services: ["netting", "staged-tx", "ext-vault", "creds"],
     description:
       "100% principal delivery Zakat corridor (protocolFeeDeduction === 0), optional separate Sadaqah ops tip, and zero-PII salted SHA-256 beneficiary commitments.",
   },
   waqf: {
     id: "waqf",
     title: "Programmable Waqf & Masjid Treasury OS",
-    services: ["waqf", "auth-delg", "muamalat", "cred"],
+    services: ["waqf", "auth-delg", "escrow", "creds"],
     description:
       "Immutable endowment corpus lock, donor shurut disbursement caps, 2-of-3 board quorum, and native Tahkim arbitration.",
   },
@@ -96,7 +96,7 @@ export function generateScaffoldFiles({
   });`,
     dining: `  // 1. Record 2-witness SHA-256 POS receipt attestation
   await client.stagedTx.recordAttestation({
-    service: "eval",
+    service: "evals",
     entityId: 3001,
     evidenceHash: "0x" + "b".repeat(64),
     attester: client.account,
@@ -105,7 +105,7 @@ export function generateScaffoldFiles({
   });
 
   // 2. Submit objective pairwise Condorcet ballot (people are never ranked)
-  return client.eval.recordPairwiseVote({
+  return client.evals.recordPairwiseVote({
     winnerId: 3001,
     loserId: 2042,
     category: "food",
