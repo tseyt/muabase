@@ -327,7 +327,7 @@ export async function cancelDiningReservation(params: {
   actualKitchenCostCents: number; // Reimbursed to chef for food purchased
   punitiveLateFeeCents: number;   // Punitive penalty routed to charity sink
 }) {
-  // Settle via canonical leaseEngine service with zero-creditor enrichment
+  // Settle via canonical lease service with zero-creditor enrichment
   return await client.lease.settleCancellation({
     leaseId: parseInt(params.bookingId, 10),
     actualKitchenRestitution: { value: params.actualKitchenCostCents * 100 },

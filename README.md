@@ -115,7 +115,7 @@ Muabase equips developers with a set of universal canonical primitives implement
 
 > [!NOTE]
 > **Developer & AI Agent Guidance:**  
-> In TypeScript and client-side code, always interact via the canonical SDK services (`client.tokens`, `client.leaseEngine`, `client.stagedTx`, `client.evaluations`, `client.externalVault`, `client.waqfTreasury`, `client.muamalatTahkim`, `client.branding`) or the corresponding canonical Wasm service accounts (`"tokens"`, `"lease"`, `"staged-tx"`, `"evals"`, `"ext-vault"`, `"waqf"`, `"muamalat"`, `"branding"`). See [`llms.txt`](llms.txt) for machine-readable context.
+> In TypeScript and client-side code, always interact via the canonical 1:1 SDK services (`client.tokens`, `client.lease`, `client.stagedTx`, `client.evals`, `client.claims`, `client.takaful`, `client.extVault`, `client.netting`, `client.yields`, `client.creds`, `client.waqf`, `client.escrow`, `client.branding`) or the corresponding canonical Wasm service slugs (`"tokens"`, `"lease"`, `"staged-tx"`, `"evals"`, `"claims"`, `"takaful"`, `"ext-vault"`, `"netting"`, `"yields"`, `"auth-delg"`, `"creds"`, `"waqf"`, `"escrow"`, `"branding"`). Plural slugs denote countable resource collections; singular slugs denote uncountable protocols/subsystems. See [`llms.txt`](llms.txt) and [`AGENTS.md`](AGENTS.md) for machine-readable context.
 >
 > For organizations requiring classical Islamic jurisprudence compliance (*Fiqh al-Mu‘amalat*), AAOIFI standard alignment, or Arabic localized terminology (`locale: "muamalat"`), see **[compliance.md](compliance.md)**.
 
@@ -287,52 +287,89 @@ const zakatIntent = await client.extVault.createZakatRemittanceSplit({
 
 | Institutional Application | Primary Users | Core Services | Cryptographic & Compliance Guarantees | Quickstart Guide |
 | :--- | :--- | :--- | :--- | :--- |
-| **App 1: Verifiable Humanitarian & Zakat Corridor** | Donors, Diaspora Relief, Bridge Desks, Field Verifiers | `cred`, `staged-tx`, `netting`, `ext-vault` | 100% *Tamlik* zero-fee principal (`ZAKAT_TAMLIK_100`), zero-PII selective disclosure, `>= 2` accredited witness quorum, offline `dwal_merkle` receipt proof | **[Humanitarian Corridor Quickstart](doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md)** |
+| **App 1: Verifiable Humanitarian & Zakat Corridor** | Donors, Diaspora Relief, Bridge Desks, Field Verifiers | `creds`, `staged-tx`, `netting`, `ext-vault` | 100% *Tamlik* zero-fee principal (`ZAKAT_TAMLIK_100`), zero-PII selective disclosure, `>= 2` accredited witness quorum, offline `dwal_merkle` receipt proof | **[Humanitarian Corridor Quickstart](doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md)** |
 | **App 2: Programmable *Waqf* & Masjid Treasury OS** | Endowment Founders, Masjid Boards, Treasurers, Auditors | `waqf`, `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx` | Immutable *Hifz Asl al-Waqf* corpus lock, *shurut* category + cap enforcement, 2-of-3 board disbursements, public aggregate conservation, board-quorum key recovery | **[Waqf & Masjid Treasury Quickstart](doc/WAQF_MASJID_TREASURY_QUICKSTART.md)** |
-| **App 3: Commercial *Muamalat* + Native *Tahkim* Arbitration** | SMEs, Suppliers, Investors, Shariah Scholars, Arbitrators | `muamalat`, `staged-tx`, `cred` | Scholar-attested *Istisna'* / *Mudarabah* template pinning, milestone escrow, zero-plaintext B2B terms, dispute freeze, 2-of-3 *Tahkim* binding award | **[Muamalat & Tahkim Quickstart](doc/ESCROW_TAHKIM_QUICKSTART.md)** |
+| **App 3: Commercial Milestone Escrow + *Tahkim* Arbitration** | SMEs, Suppliers, Investors, Shariah Scholars, Arbitrators | `escrow`, `staged-tx`, `creds` | Scholar-attested *Istisna'* / *Mudarabah* template pinning, milestone escrow, zero-plaintext B2B terms, dispute freeze, 2-of-3 *Tahkim* binding award | **[Escrow & Tahkim Quickstart](doc/ESCROW_TAHKIM_QUICKSTART.md)** |
 
 <a name="reference-guides"></a>
 ### Reference Implementation Guides
-- **[High-Trust P2P Rental Marketplace (Pickle Competitor)](packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md):** 93% take-home yield (`lease`), 4% mutual shield (`mutual_shield`), 3% SaaS operator, non-profiteering charity sink routing (`charity_sink`).
+- **[High-Trust P2P Rental Marketplace (Pickle Competitor)](packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md):** 93% take-home yield (`lease`), 4% mutual shield (`mutual_shield`), 3% platform fee (`"platform"`), non-profiteering charity sink routing (`charity_sink` → `"charity"`).
 - **[Un-Gameable Social Restaurant Ranking & Tastemaker App (Beli Competitor)](packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md):** 93% tastemaker take-home, cryptographic proof-of-visit (`evidence_gate` receipt hashing), Wasm-native Condorcet pairwise tournaments (`evals`), non-custodial supper club escrow (`external_vault`), and zero-penalty food rescue sink (`charity_sink`).
 - **[Real Estate & Solar Infrastructure Cooperative (MizanVest)](packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md):** Workforce housing & commercial solar syndication (`asset_pool`), Yield Stabilization Reserve (8–12% target payout), 100% tangible asset backing (`tangible_floor`), and endowment principal lock (`principal_lock`).
 - **[Positive-Sum Ethical Forecasting Protocol (Irfan.Markets)](packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md):** 100% principal protection, knowledge bounties from redirected yield (`evals`), dual-witness resolution gate (`evidence_gate`), and zero-house extraction charity sink (`charity_sink`).
 - **[Humanitarian & Zakat Remittance Corridors (QırımBridge / Ummah Rails)](doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md):** 100% *tamlik* principal delivery (`ZAKAT_TAMLIK_100`), zero-PII selective disclosure, accredited dual-witness gate, and offline `dwal_merkle` proof verification.
 - **[Programmable *Waqf* & Masjid Treasury OS](doc/WAQF_MASJID_TREASURY_QUICKSTART.md):** Immutable corpus lock (`auth-delg` + `waqf`), 2-of-3 board quorum disbursements, public aggregate conservation, and treasurer key recovery.
-- **[Commercial *Muamalat* + Native *Tahkim* Arbitration](doc/ESCROW_TAHKIM_QUICKSTART.md):** Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitration.
+- **[Commercial Milestone Escrow + Native *Tahkim* Arbitration](doc/ESCROW_TAHKIM_QUICKSTART.md):** Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitration.
+
+---
+
+## AI Agent Tooling (MCP, CLI, Skills) & Muabase Studio
+
+Muabase ships a zero-dependency **Agent Experience (AX)** layer so coding agents (Claude Code, Cursor, OpenAI Codex, Antigravity, VS Code, Windsurf) can scaffold, query, validate invariants, and verify Merkle proofs in one command:
+
+```bash
+# Scaffold a zero-middleware app (rental, dining, coop, humanitarian, waqf, blank)
+node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json
+
+# Run diagnostics (Node, psinode RTT, MCP handshake, canonical catalog, agent configs)
+node tools/muabase-cli/bin/muabase.mjs doctor --json
+
+# Configure MCP server (12 tools) + 3 Agent Skills across all detected coding agents
+node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
+```
+
+- **MCP Server (`@muabase/mcp`)**: [`tools/muabase-mcp/bin/muabase-mcp.mjs`](tools/muabase-mcp/bin/muabase-mcp.mjs) (pre-configured in [`.mcp.json`](.mcp.json) and [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json)).
+- **Agent Skills (`SKILL.md`)**: [`skills/muabase`](skills/muabase/SKILL.md), [`skills/muabase-studio`](skills/muabase-studio/SKILL.md), [`skills/muabase-humanitarian-waqf`](skills/muabase-humanitarian-waqf/SKILL.md).
+- **Setup Guide**: [`doc/AGENT_SETUP.md`](doc/AGENT_SETUP.md) & [`AGENTS.md`](AGENTS.md).
+- **Muabase Studio**: [`packages/user/Studio/ui`](packages/user/Studio/ui) — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspector, live Wasm Action & GraphQL playground, commercial & `ZAKAT_TAMLIK_100` invariant simulators, Headless SDK generator, and Agents & MCP Hub (`/agents`).
 
 ---
 
 ## Repository Structure
 
 ```
+├── .mcp.json & .claude-plugin/ # Auto-discovered MCP server & Claude Code plugin manifest
+├── AGENTS.md & llms.txt        # Cross-agent instructions & canonical machine context
+├── skills/                     # Reusable Agent Skills (muabase, muabase-studio, muabase-humanitarian-waqf)
 ├── packages/
 │   ├── system/
-│   │   ├── StagedTx/        # Ricardian contracts & dual-witness evidentiary gating
-│   │   ├── AuthDelegate/    # Endowment principal locks & permission routing
-│   │   ├── Credentials/     # Soulbound reliability & domain competence credentials
-│   │   └── Producers/       # Consensus & Bitcoin/L2 state-root anchor checkpoints
+│   │   ├── StagedTx/           # Ricardian contracts & dual-witness evidentiary gating ("staged-tx")
+│   │   ├── AuthDelegate/       # Endowment principal locks & permission routing ("auth-delg")
+│   │   ├── Credentials/        # Soulbound reliability & domain competence credentials ("creds")
+│   │   └── Producers/          # Consensus & Bitcoin/L2 state-root anchor checkpoints ("producers")
 │   ├── user/
-│   │   ├── Branding/        # Dual-locale terminology dictionary and network branding
-│   │   ├── Tokens/          # RWA series config, 51% tangible floor, investor caps
-│   │   ├── Nft/             # Individual physical item tokenization & custody tracking
-│   │   ├── TokenSwap/       # Par-value debt protection & pre-emption (ROFR) order books
-│   │   ├── LeaseEngine/     # P2P rentals, progressive buyouts & non-profiteering charity sink
-│   │   ├── MutualShield/    # Mutual protection reserve pool with epoch surplus rebates
-│   │   ├── ClaimCouncil/    # 3-peer rapid damage triage & objective bounty ranking
-│   │   ├── CreditClear/     # Bilateral & multilateral B2B invoice netting & bridge liquidity desks
-│   │   ├── ExternalVault/   # Non-custodial Taproot, EVM Safe, Stripe & Zakat Tamlik splits
-│   │   ├── Evaluations/     # Objective claim/bounty rank-ordering
-│   │   ├── Guilds/          # Cooperative merchant pods & investment committees
-│   │   └── Subgroups/       # 5-7 peer review pods
+│   │   ├── Branding/           # Dual-locale terminology dictionary & network branding ("branding")
+│   │   ├── Tokens/             # RWA series config, 51% tangible floor, investor caps ("tokens")
+│   │   ├── Nft/                # Physical item tokenization & custody tracking ("nft")
+│   │   ├── TokenSwap/          # Par-value debt protection & priority window order books ("token-swap")
+│   │   ├── LeaseEngine/        # P2P rentals, progressive buyouts & charity sink ("lease")
+│   │   ├── MutualShield/       # Mutual protection reserve pool with surplus rebates ("takaful")
+│   │   ├── ClaimCouncil/       # 3-peer rapid damage triage ("claims")
+│   │   ├── Evaluations/        # Objective Condorcet pairwise ranking & bounties ("evals")
+│   │   ├── CreditClear/        # Multilateral B2B invoice netting & FX bridge desks ("netting")
+│   │   ├── TokenStream/        # Continuous yield streams & stabilization vaults ("yields")
+│   │   ├── ExternalVault/      # Non-custodial Taproot, EVM Safe, Stripe & Zakat splits ("ext-vault")
+│   │   ├── WaqfTreasury/       # Programmable Waqf & Masjid Treasury OS ("waqf")
+│   │   ├── Escrow/             # Scholar-attested Istisna'/Mudarabah escrow & Tahkim ("escrow")
+│   │   ├── Studio/ui/          # Muabase Studio browser console
+│   │   ├── Guilds/             # Cooperative merchant pods & investment committees ("guilds")
+│   │   └── Subgroups/          # 5-7 peer review pods ("subgroups")
 │   └── shared-ui/
-│       └── headless-sdk/    # Reactive TypeScript SDK (@muabase/headless-sdk)
-├── compliance.md            # Ethical & Shariah compliance specification (Fiqh al-Mu'amalat)
+│       └── headless-sdk/       # Reactive TypeScript SDK (@muabase/headless-sdk)
+├── tools/
+│   ├── muabase-mcp/            # Zero-dependency MCP server (@muabase/mcp, 12 tools)
+│   ├── muabase-cli/            # Zero-dependency JSON-first CLI (@muabase/cli)
+│   ├── verify-merkle-proof.mjs # Offline muabase.dwal_merkle.v1 proof verifier
+│   └── checkpoint-anchor.mjs   # Bitcoin OP_RETURN / EVM checkpoint anchoring CLI
+├── compliance.md               # Ethical & Shariah compliance specification (Fiqh al-Mu'amalat)
 ├── doc/
+│   ├── AGENT_SETUP.md                       # Multi-agent MCP + Skills setup & verification guide
 │   ├── MUABASE_SPEC.md                      # Mathematical specification, formulas, & regulatory proofs
-│   └── HUMANITARIAN_CORRIDOR_QUICKSTART.md  # Non-custodial Zakat & humanitarian diaspora corridor guide
+│   ├── HUMANITARIAN_CORRIDOR_QUICKSTART.md  # Non-custodial Zakat & humanitarian diaspora corridor guide
+│   ├── WAQF_MASJID_TREASURY_QUICKSTART.md   # Programmable Waqf & Masjid Treasury OS guide
+│   └── ESCROW_TAHKIM_QUICKSTART.md          # Commercial milestone escrow & Tahkim arbitration guide
 └── rust/
-    └── psibase/             # Core Wasm-in-Database micro-execution engine
+    └── psibase/                # Core Wasm-in-Database micro-execution engine
 ```
 
 ---

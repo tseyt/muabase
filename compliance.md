@@ -317,7 +317,7 @@ console.log(poolTerm);
 ### Creating a Shariah-Compliant Usufruct Lease
 ```typescript
 // Execute fixed-term usufruct lease with autonomous fee distribution
-const lease = await client.leaseEngine.createLease({
+const lease = await client.lease.createLease({
   lessor: "asset-owner",
   tokenId: 1042,
   durationSec: 3 * 86400, // 3 days

@@ -80,8 +80,8 @@ export function ItemCatalog() {
   const { data: leases, loading, error } = useMuabaseTable({
     client,
     service: 'lease',
-    table: 'UsufructLeaseTable',
-    query: '{ usufructLeaseTable { leaseId lessor lessee grossPayment status } }',
+    table: 'LeaseTable',
+    query: '{ leaseTable { leaseId lessor lessee grossPayment status } }',
     filter: (lease: any) => lease.status === 'Active',
     pollIntervalMs: 5000, // Fallback interval (ms) if SSE reconnects
   });
