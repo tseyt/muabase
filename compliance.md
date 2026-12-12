@@ -30,14 +30,14 @@ flowchart TD
         CharitySink["charity_sink (Masraf al-Sadaqah)\n100% Punitive Fees to Charity"]
         EvidenceGate["evidence_gate (Binary Bayyinah)\n2-Witness Cryptographic Proof"]
         CondorcetEvals["evals (Ju'alah Halaqa)\nObjective Work-Item Tournaments"]
-        TangibleFloor["tangible_ratio >= 5100 bps\nPhysical Asset Backing Floor"]
+        TangibleFloor["tangible_floor >= 5100 bps\nPhysical Asset Backing Floor"]
     end
 
     subgraph Affirmative_Institutions ["Affirmative Ethical Institutions"]
         Ijarah["lease (Ijarah al-Manafi')\n93% Direct Owner Yield"]
         Takaful["mutual_shield (Takaful Pool)\nMember-Owned Reserve Pool"]
-        Waqf["endowment_policy (Hifz Asl al-Waqf)\nImmutable Corpus Preservation"]
-        Muqassah["credit_clear (Muqassah)\nAutomated Debt Clearance"]
+        Waqf["principal_lock (Hifz Asl al-Waqf)\nImmutable Corpus Preservation"]
+        Muqassah["netting (Muqassah)\nAutomated Debt Clearance"]
     end
 
     Riba --> CharitySink
@@ -93,23 +93,23 @@ Muabase provides a native terminology translation layer in `packages/user/Brandi
 | `mutual_shield` | Mutual Protection Reserve Pool | **Takaful (Tabarru‘ & Ta‘awun)** | *Takāful, Tabarru‘, Ta‘āwun* (تكافل / تبرع) | Member-owned solidarity reserve based on mutual guarantee and unilateral donation (*Tabarru‘*). Underwriting surplus (*Fā’iḍ*) returned pro-rata. **AAOIFI Standard No. 26 (Takaful).** | `"takaful"` / `"yields"` |
 | `claim_council` | Peer Triage Committee | **Majlis al-Tahkim & Shura** | *Majlis al-Taḥkīm* (مجلس التحكيم والشورى) | Impartial arbitration by qualified, reliable peers (*Ḥakam*) evaluating verifiable physical evidence (*Bayyinah*). **AAOIFI Standard No. 5 (Guarantees & Testimony).** | `"claims"` |
 | `evals` | Objective Bounty & Claim Ranking | **Ju‘alah Halaqa** | *Ju‘ālah* (جعالة / حلقة) | Performance-based compensation for verified work items or deliverables, ranked via un-gameable Condorcet tournaments. **AAOIFI Standard No. 15 (Ju'alah).** | `"eval"` |
-| `endowment_policy` | Trust Principal Preservation Lock | **Hifz Asl al-Waqf** | *Ḥifẓ Aṣl al-Waqf* (حفظ أصل الوقف) | Strict preservation of trust corpus (*Aṣl*); state transitions reject outward principal transfers, allowing only generated yield (*Manfa‘ah*) to flow. **AAOIFI Standard No. 33 (Waqf).** | `"auth-delg"` / `"waqf"` |
+| `principal_lock` | Trust Principal Preservation Lock | **Hifz Asl al-Waqf** | *Ḥifẓ Aṣl al-Waqf* (حفظ أصل الوقف) | Strict preservation of trust corpus (*Aṣl*); state transitions reject outward principal transfers, allowing only generated yield (*Manfa‘ah*) to flow. **AAOIFI Standard No. 33 (Waqf).** | `"auth-delg"` / `"waqf"` |
 | `priority_window` | Co-Owner Right of First Refusal | **Haqq al-Shuf‘ah** | *Ḥaqq al-Shuf‘ah* (حق الشفعة) | Mandatory exclusive pre-emption window for existing fractional co-owners (*Shurakā’*) before units can be offered to external parties. **Majallah al-Ahkam al-‘Adliyyah, Arts. 950–1044.** | `"tokens"` / `"token-swap"` |
 | `charity_sink` | Public Endowment Charity Sink | **Masraf al-Sadaqah** | *Maṣraf al-Ṣadaqah* (مصرف الصدقة) | Absolute non-profiteering rule: punitive late fees and deterrence surcharges are irrevocably routed to a public charity endowment. **AAOIFI Standard No. 3 (Default in Payment).** | `"lease"` |
-| `credit_clear` | Multilateral Invoice Netting | **Muqassah** | *Muqāṣṣah* (مقاصة) | Algorithmic set-off between reciprocal trading partners extinguishing obligations without physical money transfers. **AAOIFI Standard No. 4 (Settlement of Debt by Barter).** | `"netting"` |
+| `netting` | Multilateral Invoice Netting | **Muqassah** | *Muqāṣṣah* (مقاصة) | Algorithmic set-off between reciprocal trading partners extinguishing obligations without physical money transfers. **AAOIFI Standard No. 4 (Settlement of Debt by Barter).** | `"netting"` |
 | `liquidity_bridge` | Earned-Respect Liquidity Bridge | **Wajahah & Hawalah** | *Wajāhah wa Ḥawālah* (وجاهة وحوالة) | Debt novation and assignment backed by commercial goodwill, reputation (*Wajāhah*), and mutual trust without interest bearing. **AAOIFI Standard No. 7 (Hawalah).** | `"netting"` |
 | `trust_score` | Reliability & Audit Score | **‘Adalah (Probity / Reliability)** | *‘Adālah* (عدالة) | Non-transferable, soulbound track record of uprightness, contract fulfillment, and truthful witness testimony. **Qur'an 2:282; AAOIFI Standard No. 5.** | `"cred"` |
 | `domain_badge` | Domain Competence Credential | **Ikhtisas (Domain Specialization)** | *Ikhtiṣāṣ* (اختصاص) | Soulbound domain capability verification (e.g. food inspector, master appraiser, mechanical certifier). **AAOIFI Standard No. 5.** | `"cred"` |
 | `precision_score` | Domain Precision & Verification Score | **Dabt (Verification Precision)** | *Ḍabṭ* (ضبط) | Soulbound domain-specific verification accuracy record required alongside *‘Adalah* for accredited verifiers. **AAOIFI Standard No. 5.** | `"cred"` |
-| `tangible_ratio` | Tangible Asset Backing Ratio (>= 51%) | **Nisbat al-‘Ayn al-Haqiqiyyah** | *Nisbat al-‘Ayn* (نسبة العين الحقيقية) | Mathematical floor enforcing $\ge 51\%$ tangible asset/usufruct backing to bar naked debt trading (*Bay‘ al-Dayn*). **AAOIFI Standard No. 21 (Financial Paper) & No. 17 (Investment Sukuk).** | `"tokens"` |
+| `tangible_floor` | Tangible Asset Backing Ratio (>= 51%) | **Nisbat al-‘Ayn al-Haqiqiyyah** | *Nisbat al-‘Ayn* (نسبة العين الحقيقية) | Mathematical floor enforcing $\ge 51\%$ tangible asset/usufruct backing to bar naked debt trading (*Bay‘ al-Dayn*). **AAOIFI Standard No. 21 (Financial Paper) & No. 17 (Investment Sukuk).** | `"tokens"` |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | **Bayyinah (Dual Proof / Attestation)** | *Bayyinah* (بينة عادلة) | Two-witness quorum verification of physical evidence digests (receipt hashes, condition photos) prior to escrow release. **Qur'an 2:282; AAOIFI Standard No. 5.** | `"staged-tx"` |
 | `external_vault` | Non-Custodial Multi-Chain Splits | **Amanah Ghayr Hiyaziyyah** | *Amānah Ghayr Ḥiyāziyyah* (أمانة غير حيازية) | Fiduciary custody without possession; zero-key client-side multisig (Taproot Miniscript, EVM Safe) and direct payment splits eliminating custodial commingling. **Majallah, Arts. 762–832.** | `"ext-vault"` |
-| `guild_pod` | Cooperative Pod & Review Circle | **Halaqat al-Tijarah / al-Shura** | *Ḥalaqāt al-Tijārah wa al-Shūrā* (حلقات الشورى) | Autonomous 5–7 peer governance pods operating consensus without centralized managerial capture. **Qur'an 42:38.** | `"guilds"` / `"subgroups"` |
+| `pod` | Cooperative Pod & Review Circle | **Halaqat al-Tijarah / al-Shura** | *Ḥalaqāt al-Tijārah wa al-Shūrā* (حلقات الشورى) | Autonomous 5–7 peer governance pods operating consensus without centralized managerial capture. **Qur'an 42:38.** | `"guilds"` / `"subgroups"` |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | **Zakat Tamlik Vault (Tamlik al-Asnaf 100%)** | *Tamlīk al-Zakāh li al-Aṣnāf* (تمليك الزكاة للأصناف) | Mandatory 100% transfer of Zakat corpus ownership (*Tamlīk*) directly to eligible individual recipients (*Aṣnāf*) with zero platform, gas, or FX fee deduction from principal. **Qur'an 9:60; AAOIFI Standard No. 35 (Zakat).** | `"ext-vault"` |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | **Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)** | *Bayyinat Istiḥqāq al-Zakāh* (بينة استحقاق الزكاة) | Salted 32-byte SHA-256 beneficiary commitment attested by $\ge 2$ witnesses holding soulbound `"humanitarian-verifier"` (*Ikhtiṣāṣ*) and `trust_score >= 8000` (*‘Adālah*) without exposing PII on-chain. **Qur'an 2:282 & 9:60; AAOIFI Standard No. 5 & No. 35.** | `"staged-tx"` |
-| `bridge_liquidity_desk` | Licensed Non-Custodial Bridge Liquidity Desk | **Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)** | *Maktab al-Ṣarf wa al-Ḥawālah* (مكتب الصرف والحوالة) | Non-custodial directory of licensed bridge-country exchange desks publishing Safe/Taproot multisig vaults and transparent FX spreads without platform custody. **AAOIFI Standard No. 1 (Trading in Currencies / Sarf) & No. 7 (Hawalah).** | `"netting"` |
+| `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | **Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)** | *Maktab al-Ṣarf wa al-Ḥawālah* (مكتب الصرف والحوالة) | Non-custodial directory of licensed bridge-country exchange desks publishing Safe/Taproot multisig vaults and transparent FX spreads without platform custody. **AAOIFI Standard No. 1 (Trading in Currencies / Sarf) & No. 7 (Hawalah).** | `"netting"` |
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | **Tabarru‘ / Sadaqah Nafilah Infrastructure Split** | *Ṣadaqah Nāfilah / Tabarru‘* (صدقة نافلة / تبرع) | Separate voluntary donor gratuity (*Tabarru‘*) funding node operations, gas, and corridor FX spreads so Zakat principal remains 100% intact. **AAOIFI Standard No. 35.** | `"ext-vault"` |
-| `personal_remittance` | Non-Commercial P2P Personal Remittance Attestation | **Hawalah Shakhsiyyah & Iqrar Ghayr Tijari** | *Ḥawālah Shakhṣiyyah wa Iqrār* (حوالة شخصية وإقرار) | Standardized Ricardian declaration confirming non-commercial peer-to-peer family/humanitarian remittance to verified non-SDN individuals. **Majallah, Art. 1587 (Iqrar); OFAC GL 6.** | `"staged-tx"` |
+| `remittance` | Non-Commercial P2P Personal Remittance Attestation | **Hawalah Shakhsiyyah & Iqrar Ghayr Tijari** | *Ḥawālah Shakhṣiyyah wa Iqrār* (حوالة شخصية وإقرار) | Standardized Ricardian declaration confirming non-commercial peer-to-peer family/humanitarian remittance to verified non-SDN individuals. **Majallah, Art. 1587 (Iqrar); OFAC GL 6.** | `"staged-tx"` |
 
 ---
 
@@ -175,7 +175,7 @@ Muabase completely deprecates all subjective ranking algorithms (`Fractals`, `Fr
 
 ---
 
-### 4.4 Invariant 4: Tangible Asset Parity Floor & Prohibition of Debt Trading (`tangible_ratio`)
+### 4.4 Invariant 4: Tangible Asset Parity Floor & Prohibition of Debt Trading (`tangible_floor`)
 
 #### The Classical Fiqh Problem
 The trading of debt contracts (*Bay‘ al-Dayn*) at a discount or premium is strictly prohibited because trading monetary obligations against money of a different amount constitutes *Riba al-Fadl*. Under AAOIFI standards, a bundle of assets containing both debt receivables and tangible physical assets can only be traded at non-par if tangible assets constitute a predominant share.
@@ -214,14 +214,14 @@ When a co-owner lists their digital shares (`Tokens`) for sale:
 
 ---
 
-### 4.6 Invariant 6: Trust Corpus Preservation Lock (*Hifz Asl al-Waqf* / `endowment_policy`)
+### 4.6 Invariant 6: Trust Corpus Preservation Lock (*Hifz Asl al-Waqf* / `principal_lock`)
 
 #### The Classical Fiqh Problem
 Endowments (*Awqaf*) are established to create perpetual public benefit. A central tenet of Waqf jurisprudence is that the principal corpus (*Asl*) can never be sold, pledged, gifted, or consumed; only the generated productive fruit or rental yield (*Manfa‘ah* / *Thamarah*) may be distributed to beneficiaries.
 
 #### The Mathematical Solution in Muabase
 In `packages/system/AuthDelegate` and `packages/user/TokenStream`:
-- Accounts designated as Waqf principal are governed by `endowment_policy`.
+- Accounts designated as Waqf principal are governed by `principal_lock`.
 - Outward asset transfer actions attempting to debit the principal balance for consumption are rejected at state transition.
 - Capital can only be allocated into approved productive asset series (`asset_pool`).
 - Generated rental income and lease distributions bypass the principal lock and flow directly to the designated beneficiary account (*Manfa‘ah*).
@@ -232,7 +232,7 @@ In `packages/system/AuthDelegate` and `packages/user/TokenStream`:
 
 ---
 
-### 4.7 Invariant 7: Multilateral Debt Clearance & Liquidity Routing (`credit_clear` & `liquidity_bridge`)
+### 4.7 Invariant 7: Multilateral Debt Clearance & Liquidity Routing (`netting` & `liquidity_bridge`)
 
 #### The Classical Fiqh Problem
 Commercial supply chains suffer from liquidity crunches when businesses wait 60–90 days for invoice payment. Predatory factoring companies exploit this by buying invoices at steep discounts (charging 2%–5% per invoice), which constitutes prohibited debt discounting (*Bay‘ al-Dayn*).
@@ -357,7 +357,7 @@ When conducting an institutional Shariah audit of a Muabase deployment, verify t
 | **Witness Verification Gate** | `witness_quorum >= 2` | Verify `packages/system/StagedTx` requires two independent signed attestations before claim triage. |
 | **Pre-emption Window** | `priority_window_sec >= 86400` | Ensure co-owners receive minimum 24-hour exclusive purchase window. |
 | **Non-Custodial Escrow** | `operator_keys == 0` | Inspect `packages/user/ExternalVault` to confirm zero platform custody of user funds. |
-| **Waqf Corpus Lock** | `endowment_policy == active` | Confirm outward principal debits from trust accounts fail with state transition error. |
+| **Waqf Corpus Lock** | `principal_lock == active` | Confirm outward principal debits from trust accounts fail with state transition error. |
 | **Zakat Tamlik 100% Principal** | `mode == ZAKAT_TAMLIK_100 && protocol_fee_deducted == 0` | Verify `ExternalVault::createZakatRemittanceSplit` panics on any non-zero fee deduction from `zakat_principal_amount`. |
 | **Zero-PII Asnaf Quorum** | `witness_quorum >= 2 && badge == "humanitarian-verifier" && trust_score >= 8000` | Verify `StagedTx::verifyRemittanceQuorum` blocks settlement below 2 qualified witnesses and stores only 32-byte SHA-256 digests. |
 

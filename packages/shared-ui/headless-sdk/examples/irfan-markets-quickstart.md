@@ -3,7 +3,7 @@
 This quickstart guides you through building a principal-protected, positive-sum forecasting and prediction market protocol (outcompeting speculative zero-sum casinos like Polymarket) using `@muabase/headless-sdk`. Inspired by [Irfan.Markets](https://tseyt.gitlab.io/irfan-markets), this architecture rewards deep analytical research while guaranteeing zero gambling loss (*Maysir*).
 
 Key architectural advantages:
-- **100% Principal Protection (Zero-*Maysir* Invariant):** Forecasters never risk their capital. Deposited funds sit in a **Unified Yield Vault** (`endowment_policy`) earning native staking or RWA yield (e.g., Marinade mSOL, tokenized T-Bills, or low-risk cooperative yield). When a market resolves, 100% of principal is returned to all participants.
+- **100% Principal Protection (Zero-*Maysir* Invariant):** Forecasters never risk their capital. Deposited funds sit in a **Unified Yield Vault** (`principal_lock`) earning native staking or RWA yield (e.g., Marinade mSOL, tokenized T-Bills, or low-risk cooperative yield). When a market resolves, 100% of principal is returned to all participants.
 - **Ju‘alah Reward Structure (*Ju‘alah al-Irfan*):** Rewards are framed legally and jurisprudentially as performance bounties (*Ju‘alah*) derived exclusively from redirected *yield*, never from other contestants' forfeited losses.
 - **Time-Weighted Conviction (Prize Shares):** Early and steadfast predictions accrue higher reward weight via $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ ($\text{stake\_seconds}$), neutralizing last-minute speculative front-running.
 - **Zero-House Extraction & Charity Surplus Sink:** Unclaimed or unwon yield is never retained by the protocol operator; 100% of surplus is routed to a community charity sink (`charity_sink_account` / *Masraf al-Sadaqah*).
@@ -262,7 +262,7 @@ export function LocaleToggle() {
 
 | Invariant | Canonical Key | Contract / Wasm Mechanism | Regulatory / Jurisprudential Reference |
 | :--- | :--- | :--- | :--- |
-| **Zero-*Maysir* (No Gambling)** | `endowment_policy` | 100% principal preservation lock; principal can never be forfeit | Qur'an 5:90–91; Prohibition of zero-sum wagering (*Qimar*) |
+| **Zero-*Maysir* (No Gambling)** | `principal_lock` | 100% principal preservation lock; principal can never be forfeit | Qur'an 5:90–91; Prohibition of zero-sum wagering (*Qimar*) |
 | **Ju‘alah Reward Legality** | `evals` / `Ju'alah` | Prizes funded strictly from productive yield, never participant stakes | AAOIFI Shariah Std 15 (Ju‘alah); Performance wage validity |
 | **Time-Weighted Conviction** | `evals` | $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ ($\text{stake\_seconds}$) | Neutralizing speculative front-running & rewarding early research |
 | **Zero House Extraction** | `charity_sink` | 100% of unwon yield routed to `charity_sink_account` | Qur'an 2:278–279; Absolute bar on predatory bookmaking profit |

@@ -96,7 +96,7 @@ export async function registerRestaurant(params: {
     legalWrapperHash,
     maxHolders: 10000,
     minTrustScore: 6500,     // Minimum 65.00% reliability score to submit official ratings
-    tangibleRatioBps: 10000, // 100% physical tangible dining experience (tangible_ratio >= 5100)
+    tangibleRatioBps: 10000, // 100% physical tangible dining experience (tangible_floor >= 5100)
     priorityWindowSec: 86400,// 24h Right of First Refusal window
     custodianAccount: "restaurant-registry",
     custodianFeeBps: 0,
@@ -385,7 +385,7 @@ export function LocaleToggle() {
 | `trust_score` | Diner Reliability Score | *‘Adalah (Probity / Reliability)* |
 | `domain_badge` | Verified Tastemaker / Sommelier Badge | *Ikhtisas (Domain Specialization)* |
 | `charity_sink` | Community Food Kitchen Sink | *Masraf al-Sadaqah* |
-| `tangible_ratio` | Physical Meal & Hospitality Floor (100%) | *Nisbat al-‘Ayn al-Haqiqiyyah* |
+| `tangible_floor` | Physical Meal & Hospitality Floor (100%) | *Nisbat al-‘Ayn al-Haqiqiyyah* |
 
 ---
 
