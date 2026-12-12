@@ -4,7 +4,7 @@
 
 ## What is Muabase
 
-**Muabase** is a verifiable, executable backend—fusing application server, memory-mapped DB (`Triedent`), and Byzantine fault-tolerant consensus into one runtime with zero plumbing. Built for non-extractive apps users can trust and own, it pairs sub-millisecond execution with hardcoded invariants of equitable commercial law (*Fiqh al-Mu‘amalat*), non-custodial multi-chain splits, selective-disclosure privacy, and offline-verifiable `dwal_merkle` proofs.
+**Muabase** is a verifiable, executable backend—fusing application server, memory-mapped DB (`Triedent`), and Byzantine fault-tolerant consensus into one runtime with zero plumbing. Built for non-extractive apps users can trust and own, it pairs in-memory speed and consensus truth with hardcoded invariants of equitable commercial law (*Fiqh al-Mu‘amalat*), non-custodial multi-chain splits, selective-disclosure privacy, and offline-verifiable `dwal_merkle` proofs.
 
 Founders, communities, and institutions can ship and self-host non-extractive applications—from P2P marketplaces and verifiable rankings to programmable *Waqf* & Masjid treasuries, zero-fee humanitarian corridors, and commercial milestone escrow with native *Tahkim* arbitration—without extractive middlemen or custodial keys.
 

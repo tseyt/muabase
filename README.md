@@ -2,7 +2,7 @@
   <h1>Muabase</h1>
   <p><strong>Verifiable, Executable Backend &mdash; Server, DB &amp; Consensus in One</strong></p>
   <p>
-    <em>Zero Plumbing &bull; Sub-Millisecond Execution &bull; Built for Non-Extractive Apps Users Can Trust and Own</em>
+    <em>Zero Plumbing &bull; In-Memory Speed, Consensus Truth &bull; Built for Non-Extractive Apps Users Can Trust and Own</em>
   </p>
   <p>
     &bull;
@@ -40,13 +40,13 @@ Muabase gives founders and AI agents a single, verifiable backend where **non-ex
 Clients (Next.js, Vite, React Native, or autonomous agents) connect directly to `psinode` with zero backend plumbing—querying state in microseconds and subscribing to live tables via reactive Server-Sent Events (`useMuabaseTable`).
 
 Instead of rigid, single-vertical templates, Muabase ships **universal canonical primitives** for non-extractive apps users can trust and own:
-- **93%+ Take-Home Yields (`lease`):** Slashes platform take-rates down to a transparent 3% SaaS fee, routing 93% directly to creators, lenders, and asset owners, and 4% to member-owned mutual protection reserves (`mutual_shield`).
-- **Cryptographic Evidentiary Verification (`evidence_gate`):** Stops bot astroturfing and review fraud by gating disputes and attestations behind 2-witness quorums verifying Ricardian photo or receipt hashes co-signed by soulbound domain credentials (`domain_badge`) and reliability scores (`trust_score`).
-- **Objective Condorcet Ranking (`evals`):** Eliminates popularity contests and pay-to-play algorithms. Entities (restaurants, damage claims, bounties) are ranked via un-gameable Schulze Condorcet tournaments directly in WebAssembly.
-- **100% Non-Custodial Multi-Chain Execution (`external_vault`):** Zero operator keys or fund custody. Payments settle via client-side multisig (Bitcoin Taproot Miniscript, EVM Safe, Solana Squads) or automated Stripe Connect destination splits, operating under the NYDFS BitLicense pure software exemption (`23 NYCRR § 200.2(q)`).
-- **Zero-Penalty Profiteering Restitution (`charity_sink`):** Punitive late fees and cancellation deterrents never enrich the platform or creditor; proven direct costs reimburse the injured party, while punitive surcharges route 100% to a public endowment charity sink.
-- **Tangible Parity Floors (`tangible_floor` >= 51%):** Secondary market trading of real-world asset shares at non-par halts mathematically if physical backing drops below 51%, preventing naked debt speculation and discounted debt dumping.
-- **Capital Preservation Guards (`principal_lock`):** Trust principal accounts reject outward capital consumption transfers, keeping principal locked in productive assets while generated yield flows to beneficiaries.
+- **93% Creator & Owner Take-Home (`lease`, `mutual_shield`):** Undercut 20%–35% Web2 middlemen on day one. Keep a clean 3% operator fee, route 93% straight to creators, lenders, and asset owners, and fund a member-owned mutual protection pool with 4%.
+- **Bot-Proof Reviews & Disputes (`evidence_gate`):** Kill astroturfing and fake claims. Require 2-witness quorums—co-signed by soulbound domain credentials (`domain_badge`) and reliability scores (`trust_score`)—to verify cryptographic photo or receipt hashes before attestations or payouts clear.
+- **Un-Gameable Rankings (`evals`):** Ditch pay-to-play feeds and popularity contests. Rank restaurants, bounties, and claims with deterministic Schulze Condorcet tournaments executed directly in WebAssembly.
+- **Zero-Custody Payouts (`external_vault`):** Hold **0 operator keys** and skip custodial liability. Settle directly via client-side multisig (Bitcoin Taproot Miniscript, EVM Safe, Solana Squads) or Stripe Connect destination splits under the NYDFS BitLicense pure software safe harbor (`23 NYCRR § 200.2(q)`).
+- **Zero Late-Fee Profiteering (`charity_sink`):** Deter bad behavior without profiting from distress. Proven direct costs reimburse the injured party, while 100% of punitive late or cancellation fees route straight to a public endowment charity sink.
+- **Real-Asset Backing Floor (`tangible_floor` >= 51%):** Prevent naked debt speculation and predatory discounting. Secondary trading of real-world asset shares at non-par automatically halts if tangible physical backing drops below 51%.
+- **Unbreakable Endowment Locks (`principal_lock`):** Guarantee capital preservation in code, not bylaws. Principal accounts reject outward consumption transfers at consensus—keeping the corpus invested while yield flows cleanly to beneficiaries.
 
 Whether you're building a peer-to-peer luxury rental marketplace, an un-gameable social restaurant ranking app, a real estate cooperative, a programmable endowment, or a multilateral B2B clearinghouse, you compose the same universal primitives directly from the client.
 
