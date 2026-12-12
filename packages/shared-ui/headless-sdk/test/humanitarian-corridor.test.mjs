@@ -216,7 +216,7 @@ test("GIVEN subdomain transport and selective-disclosure privacy WHEN querying p
   });
   assert.equal(client.resolveGraphqlUrl("ext-vault"), "https://ext-vault.node.muabase.org/graphql");
   assert.equal(client.resolveGraphqlUrl("waqf"), "https://waqf.node.muabase.org/graphql");
-  assert.equal(client.resolveGraphqlUrl("escrow"), "https://muamalat.node.muabase.org/graphql");
+  assert.equal(client.resolveGraphqlUrl("escrow"), "https://escrow.node.muabase.org/graphql");
 
   const auditorSecret = crypto.getRandomValues(new Uint8Array(32));
   const wrongSecret = crypto.getRandomValues(new Uint8Array(32));
@@ -240,7 +240,7 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
   assert.equal(sdk.MUABASE_SERVICES.CLAIMS, "claims");
   assert.equal(sdk.MUABASE_SERVICES.NETTING, "netting");
   assert.equal(sdk.MUABASE_SERVICES.YIELDS, "yields");
-  assert.equal(sdk.MUABASE_SERVICES.EVALS, "eval");
+  assert.equal(sdk.MUABASE_SERVICES.EVALS, "evals");
 
   // Integer commercial split conserves every cent (remainder goes to owner, matching Rust)
   const oddSplit = sdk.computeCommercialSplitCents(101);
@@ -300,7 +300,7 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
         "https://node.muabase.org/api/claims/action/voteDamageClaim",
         "https://node.muabase.org/api/netting/action/executeBilateralNetting",
         "https://node.muabase.org/api/yields/action/recordGrossRevenue",
-        "https://node.muabase.org/api/evaluation/action/resolveJu'alahBounty",
+        "https://node.muabase.org/api/evals/action/resolveJu'alahBounty",
         "https://node.muabase.org/api/lease/action/createLease",
       ],
     );
