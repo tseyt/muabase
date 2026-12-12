@@ -443,7 +443,7 @@ export const StudioLayout: React.FC = () => {
                                     <li className="flex items-center justify-between">
                                         <span>Charity Sink:</span>
                                         <span className="text-amber-300">
-                                            waqf-sadaqah
+                                            charity
                                         </span>
                                     </li>
                                 </ul>

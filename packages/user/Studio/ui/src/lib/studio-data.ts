@@ -79,7 +79,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         muamalat: "Masraf al-Sadaqah",
         service: "lease",
         description:
-            "100% of punitive late penalties and cancellation surcharges route to 'waqf-sadaqah'.",
+            "100% of punitive late penalties and cancellation surcharges route to 'charity'.",
     },
     {
         key: "netting",
@@ -275,7 +275,7 @@ export const STUDIO_ACCOUNTS: StudioAccountProfile[] = [
         domainBadges: ["claim_arbitrator", "humanitarian-verifier"],
     },
     {
-        account: "waqf-sadaqah",
+        account: "charity",
         role: "Public Endowment Charity Sink Vault",
         trustScoreBps: 10000,
         precisionScoreBps: 10000,
@@ -309,7 +309,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         canonicalKey: "asset_pool",
         primaryKey: "tokenId",
         indexes: ["tokenId (PK)", "custodianAccount", "tangibleRatioBps"],
-        invariantNote: "tangibleRatioBps >= 5100 (Bay' al-Dayn floor); charitySinkAccount defaults to 'waqf-sadaqah'.",
+        invariantNote: "tangibleRatioBps >= 5100 (Bay' al-Dayn floor); charitySinkAccount defaults to 'charity'.",
         description:
             "Registered RWA asset series with >= 5100 bps tangible floor, co-owner ROFR windows, and charity sink routing.",
         graphqlQuery: `{
@@ -689,7 +689,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             priorityWindowSec: 86400,
             maxHolders: 99,
             custodianAccount: "custodian",
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             legalWrapperHash:
                 "0x8a4f2c91e03b77d215a9e41028c3f6b7d8e9a0123456789abcdef0123456789a",
         },
@@ -701,7 +701,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             priorityWindowSec: 86400,
             maxHolders: 250,
             custodianAccount: "asset-owner",
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             legalWrapperHash:
                 "0x3f91b7c4d2e8016a54f209c8e1174a6b90d3c2e1f4a5b6c7d8e9f0a1b2c3d4e5",
         },
@@ -713,7 +713,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             priorityWindowSec: 172800,
             maxHolders: 24,
             custodianAccount: "asset-owner",
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             legalWrapperHash:
                 "0x7c1d5e9a2b4f803165e2d9c4b7a0f1234567890abcdef1234567890abcdef123",
         },
@@ -728,7 +728,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             grossPayment: 1800000,
             status: "Active",
             isProgressiveBuyout: false,
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             preConditionEvidenceHash:
                 "0x4b9e2d1c8a7f6054321fedcba9876543210fedcba9876543210fedcba9876543",
         },
@@ -741,7 +741,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             grossPayment: 2400000,
             status: "ReturnedClean",
             isProgressiveBuyout: false,
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             preConditionEvidenceHash:
                 "0x9d1a3c5e7f0b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468",
         },
@@ -754,7 +754,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             grossPayment: 14500000,
             status: "Active",
             isProgressiveBuyout: true,
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             preConditionEvidenceHash:
                 "0x1f2e3d4c5b6a79801f2e3d4c5b6a79801f2e3d4c5b6a79801f2e3d4c5b6a7980",
         },
@@ -906,7 +906,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
         {
             endowmentId: 1,
             name: "Al-Noor Community Masjid & Scholarship Waqf",
-            stewardAccount: "waqf-sadaqah",
+            stewardAccount: "charity",
             principalCents: 50000000,
             availableYieldCents: 3850000,
             boardQuorum: 2,
@@ -931,7 +931,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             trustScoreBps: 9450,
             precisionScoreBps: 9300,
             primaryBadge: "humanitarian-verifier",
-            issuer: "waqf-sadaqah",
+            issuer: "charity",
             active: true,
         },
         {
@@ -939,7 +939,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             trustScoreBps: 9910,
             precisionScoreBps: 9850,
             primaryBadge: "claim_arbitrator",
-            issuer: "waqf-sadaqah",
+            issuer: "charity",
             active: true,
         },
         {
@@ -947,7 +947,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             trustScoreBps: 9800,
             precisionScoreBps: 9650,
             primaryBadge: "solar_operator",
-            issuer: "waqf-sadaqah",
+            issuer: "charity",
             active: true,
         },
     ],

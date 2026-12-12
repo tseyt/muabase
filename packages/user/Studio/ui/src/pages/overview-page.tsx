@@ -60,7 +60,7 @@ export const OverviewPage: React.FC = () => {
                 grossPayment: { value: 1800000 },
                 paymentTokenId: 1,
                 preConditionEvidenceHash: hash,
-                charitySinkAccount: "waqf-sadaqah",
+                charitySinkAccount: "charity",
             });
             await executeStudioAction("ext-vault", "generateSplitIntent", {
                 leaseId: 104,
@@ -110,7 +110,7 @@ export const OverviewPage: React.FC = () => {
                         priorityWindowSec: 86400,
                         custodianAccount: "asset-owner",
                         custodianFeeBps: 0,
-                        charitySinkAccount: "waqf-sadaqah",
+                        charitySinkAccount: "charity",
                     },
                 },
             );

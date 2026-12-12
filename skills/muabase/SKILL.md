@@ -56,7 +56,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 3. **Commercial Split (`COMMERCIAL_93_4_3`)**: `9300 bps` Owner / `400 bps` `takaful` / `300 bps` SaaS Operator using exact integer math.
 4. **Zero-Fee Zakat Split (`ZAKAT_TAMLIK_100`)**: `100%` of `zakatPrincipalAmount` to `recipientBridgeVault` (`protocolFeeDeduction === 0` or panics with `Tamlik Violation`). Optional separate `sadaqahTipAmount` funds gas/FX.
 5. **Dual-Witness & Zero-PII**: `witnessQuorum >= 2`; all `*Hash` fields are 64 hex chars (32-byte SHA-256). Never store beneficiary PII on-chain.
-6. **Charity Sink Default**: `charitySinkAccount` defaults to `"waqf-sadaqah"`. Creditors never profit from punitive late fees.
+6. **Charity Sink Default**: `charitySinkAccount` defaults to `"charity"`. Creditors never profit from punitive late fees.
 7. **Zero People-Ranking**: `"eval"` Condorcet tournaments rank objective deliverables/venues/claims only — never human beings.
 
 ## 4. Standard `@muabase/headless-sdk` Pattern

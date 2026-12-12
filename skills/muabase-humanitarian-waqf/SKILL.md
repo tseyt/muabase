@@ -12,7 +12,7 @@ Use this skill for high-assurance institutional & charitable workflows governed 
 - **Canonical Services**: `"netting"` (bridge corridor discovery), `"staged-tx"` (zero-PII dual-witness `asnaf_gate`), `"ext-vault"` (`ZAKAT_TAMLIK_100` split).
 - **Mandatory Invariants**:
   - `protocolFeeDeduction` **MUST be `0`** (`Tamlik Violation` otherwise).
-  - Optional `sadaqahTipAmount` routes separately to `infraOpsVault` / `"waqf-sadaqah"` to cover gas and FX spreads.
+  - Optional `sadaqahTipAmount` routes separately to `infraOpsVault` / `"charity"` to cover gas and FX spreads.
   - `recipientCommitmentHash` and `nonCommercialPersonalDeclarationHash` must be 64-hex-char SHA-256 digests. **Zero beneficiary PII** (no names, addresses, or plaintext IBANs on-chain).
   - `corridorJurisdiction` must be uppercase ISO-3166-1 alpha-2 (e.g. `"TR"`, `"AE"`, `"UA"`, `"UZ"`).
   - `asnafCategory` must be one of `"FUQARA"`, `"MASAKIN"`, `"GHARIMIN"`, `"IBN_AL_SABIL"`, `"GENERAL_SADAQAH"`.

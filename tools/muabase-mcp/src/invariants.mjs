@@ -132,7 +132,7 @@ export function validateActionPayload(service, action, payload = {}) {
       errors.push("preConditionEvidenceHash must be a 32-byte SHA-256 hex digest.");
     }
     if (!data.charitySinkAccount) {
-      warnings.push("charitySinkAccount omitted; defaults to 'waqf-sadaqah'.");
+      warnings.push("charitySinkAccount omitted; defaults to 'charity'.");
     }
   }
 

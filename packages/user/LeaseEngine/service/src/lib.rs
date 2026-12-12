@@ -139,7 +139,7 @@ pub mod service {
         if split.saas_amount > 0 {
             tokens.credit(
                 lease.payment_token_id,
-                account!("psi-saas"),
+                account!("platform"),
                 split.saas_amount.into(),
                 "Protocol SaaS fee".into(),
             );

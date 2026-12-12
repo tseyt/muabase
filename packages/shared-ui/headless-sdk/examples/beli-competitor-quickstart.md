@@ -100,7 +100,7 @@ export async function registerRestaurant(params: {
     priorityWindowSec: 86400,// 24h Right of First Refusal window
     custodianAccount: "restaurant-registry",
     custodianFeeBps: 0,
-    charitySinkAccount: "waqf-sadaqah",
+    charitySinkAccount: "charity",
   });
 }
 ```
@@ -288,7 +288,7 @@ export async function reserveSupperClubSeats(params: {
     durationSec: 14400, // 4-hour dining usufruct
     grossPayment: { value: totalAmountCents * 100 },
     paymentTokenId: 1,  // USD stablecoin
-    charitySinkAccount: 'waqf-sadaqah',
+    charitySinkAccount: 'charity',
   });
 
   // 2. Dispatch non-custodial Stripe Connect multi-party split intent
@@ -332,7 +332,7 @@ export async function cancelDiningReservation(params: {
     leaseId: parseInt(params.bookingId, 10),
     actualKitchenRestitution: { value: params.actualKitchenCostCents * 100 },
     punitivePenalty: { value: params.punitiveLateFeeCents * 100 },
-    charitySinkAccount: 'waqf-sadaqah', // Community food pantry / Masraf al-Sadaqah
+    charitySinkAccount: 'charity', // Community food pantry / Masraf al-Sadaqah
   });
 }
 ```

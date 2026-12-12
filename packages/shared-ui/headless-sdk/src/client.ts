@@ -235,7 +235,7 @@ export class MuabaseClient {
      * @param config.tangibleRatioBps Basis points integer >= 5100 (51.00% tangible backing floor). 10000 = 100%. Never pass floats.
      * @param config.minTrustScore Minimum reliability score in basis points (0-10000). Default 7000.
      * @param config.priorityWindowSec Right of First Refusal window in seconds (e.g. 86400 = 24h).
-     * @param config.charitySinkAccount Designated public charity sink vault (defaults to "waqf-sadaqah").
+     * @param config.charitySinkAccount Designated public charity sink vault (defaults to "charity").
      */
     configureAssetPool: async (config: AssetPoolConfig) => {
       return this.transact(MUABASE_SERVICES.TOKENS, "configureAssetPool", { config });
@@ -248,7 +248,7 @@ export class MuabaseClient {
      * Wasm Service: "lease", Action: "createLease"
      * @param args.grossPayment.value Integer token units in precision 4 ($1.00 = 10000). Never pass raw floats.
      * @param args.preConditionEvidenceHash 0x-prefixed 32-byte SHA-256 hex digest string.
-     * @param args.charitySinkAccount "waqf-sadaqah" for zero-riba late penalty routing.
+     * @param args.charitySinkAccount "charity" for zero-riba late penalty routing.
      */
     createLease: async (args: Record<string, any>) => {
       return this.transact(MUABASE_SERVICES.LEASE, "createLease", args);
@@ -773,7 +773,7 @@ export class MuabaseClient {
             priorityWindowSec: input.priorityWindowSec ?? input.rofrWindowSec ?? 86400,
             custodianAccount: input.custodianAccount || "custodian",
             custodianFeeBps: input.custodianFeeBps || 0,
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
           },
         });
       },
@@ -794,7 +794,7 @@ export class MuabaseClient {
           buyoutEquityUnits: { value: input.buyoutEquityUnits || 0 },
           custodianAccount: "custodian",
           custodianFeeBps: 0,
-          charitySinkAccount: "waqf-sadaqah",
+          charitySinkAccount: "charity",
         });
 
         // If paying via mainstream Stripe Connect fiat rail, trigger non-custodial destination split intent
@@ -877,7 +877,7 @@ export class MuabaseClient {
             priorityWindowSec: input.priorityWindowSec ?? 86400,
             custodianAccount: input.custodianAccount || "mizan-custodian",
             custodianFeeBps: 200, // 2% annual management fee
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
           },
         });
       },
@@ -972,7 +972,7 @@ export class MuabaseClient {
           oracleAccount: input.oracleAccount,
           minTrustScore: input.minTrustScore || 5000,
           descriptionHash: input.descriptionHash,
-          charitySinkAccount: "waqf-sadaqah",
+          charitySinkAccount: "charity",
         });
       },
 
@@ -1040,7 +1040,7 @@ export class MuabaseClient {
             priorityWindowSec: 86400,
             custodianAccount: "restaurant-registry",
             custodianFeeBps: 0,
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
           },
         });
       },
@@ -1089,7 +1089,7 @@ export class MuabaseClient {
           buyout_equity_units: { value: 0 },
           custodian_account: "supper-host",
           custodian_fee_bps: 0,
-          charity_sink_account: "waqf-sadaqah",
+          charity_sink_account: "charity",
         });
 
         if (input.rail === "stripe_connect") {

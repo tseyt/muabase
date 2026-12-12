@@ -11,7 +11,7 @@ Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, o
 1. **Zero Backend Middleware**: Memory-mapped `Triedent` Wasm services expose native GraphQL + SSE/WebSocket subscriptions directly to `@muabase/headless-sdk`.
 2. **Cryptographic State Proofs**: Every row can be proven via `POST /native/proof/state` (`muabase.dwal_merkle.v1`) and anchored to Bitcoin/EVM checkpoints (`tools/checkpoint-anchor.mjs`).
 3. **0-Key Non-Custodial Settlement**: Autonomous `COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` (0% protocol fee) splits under NYDFS `23 NYCRR § 200.2(q)` software safe harbor.
-4. **Un-bypassable Protocol Invariants**: `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, zero-PII SHA-256 commitments, Schulze Condorcet objective ranking (zero people-ranking), and charity sink deterrence (`"waqf-sadaqah"`).
+4. **Un-bypassable Protocol Invariants**: `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, zero-PII SHA-256 commitments, Schulze Condorcet objective ranking (zero people-ranking), and charity sink deterrence (`"charity"`).
 5. **1-Command Agent Tooling (Zero Runtime Deps)**:
    - Scaffold an app in 1 command: `node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json`
    - Run diagnostics: `node tools/muabase-cli/bin/muabase.mjs doctor --json`
@@ -62,14 +62,14 @@ When generating code, always adhere to these exact data scale and validation rul
      - `300 bps` $\rightarrow$ App SaaS Operator
    - `ZAKAT_TAMLIK_100` (Zero-fee Zakat *Tamlik* & Humanitarian Remittance split):
      - `10000 bps` ($100\%$) of `zakatPrincipalAmount` $\rightarrow$ `recipientBridgeVault` (`protocolFeeDeduction` **MUST be `0`**, or state transition panics with `Tamlik Violation`).
-     - Optional separate `sadaqahTipAmount` $\rightarrow$ `infraOpsVault` / `"waqf-sadaqah"` to fund gas, node ops, and bridge FX spreads (`fxSpreadBps`).
+     - Optional separate `sadaqahTipAmount` $\rightarrow$ `infraOpsVault` / `"charity"` to fund gas, node ops, and bridge FX spreads (`fxSpreadBps`).
 4. **Evidence & Zero-PII Commitment Hashes (`evidenceHash` / `recipientCommitmentHash` / `nonCommercialPersonalDeclarationHash`):**
    - Must be a non-zero 32-byte hexadecimal string (64 hex chars, optionally prefixed with `0x` in SDK helpers).
    - Generated via `crypto.subtle.digest('SHA-256', buffer)`. **Never store beneficiary names, addresses, or plaintext off-ramp IBANs on-chain.**
    - `corridorJurisdiction` must be an uppercase 2-letter ISO-3166-1 alpha-2 bridge code (e.g., `"TR"`, `"AE"`, `"UA"`, `"UZ"`).
    - `AsnafCategory` enum values: `"FUQARA"`, `"MASAKIN"`, `"GHARIMIN"`, `"IBN_AL_SABIL"`, `"GENERAL_SADAQAH"`.
 5. **Charity Sink Default:**
-   - `charitySinkAccount` defaults to `"waqf-sadaqah"`. Punitive late deterrences route 100% here. Creditors never retain late fees.
+   - `charitySinkAccount` defaults to `"charity"`. Punitive late deterrences route 100% here. Creditors never retain late fees.
 
 ---
 
@@ -135,7 +135,7 @@ await client.tokens.configureAssetPool({
   priorityWindowSec: 86400, // 24hr ROFR window
   custodianAccount: "custodian",
   custodianFeeBps: 0,
-  charitySinkAccount: "waqf-sadaqah",
+  charitySinkAccount: "charity",
 });
 ```
 
@@ -170,7 +170,7 @@ const lease = await client.lease.createLease({
   grossPayment: { value: 1800000 },
   paymentTokenId: 1,
   preConditionEvidenceHash: "0x" + "c".repeat(64),
-  charitySinkAccount: "waqf-sadaqah",
+  charitySinkAccount: "charity",
 });
 
 await client.extVault.generateSplitIntent({
@@ -221,7 +221,7 @@ await client.extVault.createZakatRemittanceSplit({
   railType: "evm_safe",
   corridorJurisdiction: "TR",
   recipientBridgeVault: desk.evmSafeAddress,
-  infraOpsVault: "0xQirimSadaqahOpsVault00000000000000000002",
+  infraOpsVault: "0x0000000000000000000000000000000000005ada",
   zakatPrincipalAmount: 100_000, // 100% delivered intact
   sadaqahTipAmount: 1_500,       // Optional separate Sadaqah tip for FX spread & ops
   recipientCommitmentHash: "0x" + "d".repeat(64),

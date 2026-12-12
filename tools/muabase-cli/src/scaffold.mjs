@@ -73,7 +73,7 @@ export function generateScaffoldFiles({
     priorityWindowSec: 86400,
     custodianAccount: "custodian",
     custodianFeeBps: 0,
-    charitySinkAccount: "waqf-sadaqah",
+    charitySinkAccount: "charity",
   });
 
   // 2. Create 4-day usufruct lease ($180.00 = 1800000 in 4-decimal integer units)
@@ -84,7 +84,7 @@ export function generateScaffoldFiles({
     grossPayment: { value: 1800000 },
     paymentTokenId: 1,
     preConditionEvidenceHash: "0x" + "c".repeat(64),
-    charitySinkAccount: "waqf-sadaqah",
+    charitySinkAccount: "charity",
   });
 
   // 3. Emit 0-key 93%/4%/3% non-custodial split intent
@@ -147,7 +147,7 @@ export function generateScaffoldFiles({
     railType: "evm_safe",
     corridorJurisdiction: "TR",
     recipientBridgeVault: desk?.evmSafeAddress || "0x71c9a2e4b8f013579bdf02468ace13579bdf0246",
-    infraOpsVault: "0xQirimSadaqahOpsVault00000000000000000002",
+    infraOpsVault: "0x0000000000000000000000000000000000005ada",
     zakatPrincipalAmount: 100_000,
     sadaqahTipAmount: 1_500,
     recipientCommitmentHash: "0x" + "d".repeat(64),
@@ -194,7 +194,7 @@ export function generateScaffoldFiles({
         invariants: {
           tangibleRatioFloorBps: 5100,
           witnessQuorumMin: 2,
-          charitySinkAccount: "waqf-sadaqah",
+          charitySinkAccount: "charity",
           zakatProtocolFeeDeduction: 0,
         },
       },
@@ -264,7 +264,7 @@ test("muabase.json preserves canonical protocol invariants", () => {
   assert.ok(cfg.invariants.tangibleRatioFloorBps >= 5100);
   assert.ok(cfg.invariants.witnessQuorumMin >= 2);
   assert.equal(cfg.invariants.zakatProtocolFeeDeduction, 0);
-  assert.equal(cfg.invariants.charitySinkAccount, "waqf-sadaqah");
+  assert.equal(cfg.invariants.charitySinkAccount, "charity");
 });
 `,
   };

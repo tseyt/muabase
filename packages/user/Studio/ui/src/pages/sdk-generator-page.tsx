@@ -46,7 +46,7 @@ await client.tokens.configureAssetPool({
   priorityWindowSec: 86400, // 24h ${term("priority_window")}
   custodianAccount: "custodian",
   custodianFeeBps: 0,
-  charitySinkAccount: "waqf-sadaqah",
+  charitySinkAccount: "charity",
 });
 
 // 2. Execute ${term("lease")} checkout ($180.00 = 1800000 units)
@@ -57,7 +57,7 @@ const lease = await client.lease.createLease({
   grossPayment: { value: 1800000 },
   paymentTokenId: 1,
   preConditionEvidenceHash: "0x" + "c".repeat(64),
-  charitySinkAccount: "waqf-sadaqah",
+  charitySinkAccount: "charity",
 });
 
 // 3. Trigger 0-key ${term("external_vault")} (93% Owner / 4% Reserve / 3% SaaS)
@@ -156,7 +156,7 @@ await client.extVault.createZakatRemittanceSplit({
   railType: "evm_safe",
   corridorJurisdiction: "TR",
   recipientBridgeVault: desk.evmSafeAddress,
-  infraOpsVault: "0xQirimSadaqahOpsVault00000000000000000002",
+  infraOpsVault: "0x0000000000000000000000000000000000005ada",
   zakatPrincipalAmount: 100_000, // 100% delivered intact
   sadaqahTipAmount: 1_500,       // Optional separate Sadaqah ops tip
   recipientCommitmentHash: "0x" + "d".repeat(64),

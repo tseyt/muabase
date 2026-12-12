@@ -248,7 +248,7 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
          "rail_type": "evm_safe",
          "corridor_jurisdiction": "TR",
          "recipient_bridge_vault": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
-         "infra_ops_vault": "0xQirimSadaqahOpsVault00000000000000000002",
+         "infra_ops_vault": "0x0000000000000000000000000000000000005ada",
          "zakat_principal_amount": 100000,
          "sadaqah_tip_amount": 1500,
          "protocol_fee_deduction": 0,

@@ -129,7 +129,7 @@ $$\text{Disbursement to Lessor / Injured Party} = \min(S_{\text{total}}, L_{\tex
 
 $$\text{Disbursement to Charity Sink} = \max(0, S_{\text{total}} - L_{\text{direct}})$$
 
-100% of $P_{\text{punitive}}$ is routed automatically by the state transition to the public endowment charity vault (`charity_sink_account`, default `"waqf-sadaqah"`). Under no circumstances can the lessor, lender, or node operator receive more than their exact compensatory restitution ($L_{\text{direct}}$).
+100% of $P_{\text{punitive}}$ is routed automatically by the state transition to the public endowment charity vault (`charity_sink_account`, default `"charity"`). Under no circumstances can the lessor, lender, or node operator receive more than their exact compensatory restitution ($L_{\text{direct}}$).
 
 #### Shariah Citation
 > *“If a debtor defaults willfully, a penalty may be imposed upon him, provided that the penalty is spent on charitable purposes under the supervision of the Shariah Supervisory Board, and no part of it is taken by the creditor as income.”*  
@@ -324,7 +324,7 @@ const lease = await client.leaseEngine.createLease({
   grossPayment: { value: 1500000 }, // $150.00
   paymentTokenId: 1,
   preConditionEvidenceHash: "0x4e2d...proof_hash", // Cryptographic Bayyinah
-  charitySinkAccount: "waqf-sadaqah", // Zero-Riba Charity Sink
+  charitySinkAccount: "charity", // Zero-Riba Charity Sink
 });
 
 // Distribution executed by Wasm state machine:

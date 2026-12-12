@@ -88,7 +88,7 @@ export const InvariantsStudioPage: React.FC = () => {
                 punitivePenalty: {
                     value: Math.round(latePenaltyUsd * 10000),
                 },
-                charitySinkAccount: "waqf-sadaqah",
+                charitySinkAccount: "charity",
             },
         );
         toast.success("Zero-Riba Deterrence Settled", {
@@ -275,7 +275,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
                                     <HeartHandshake className="h-4 w-4" />
                                     Zero-Penalty Profiteering Guard (
-                                    <code>waqf-sadaqah</code>)
+                                    <code>charity</code>)
                                 </span>
                                 <Badge variant="outline" className="text-[10px]">
                                     100% Charity Surcharge Routing
@@ -325,7 +325,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                     <strong className="text-amber-300">
                                         ${latePenaltyUsd}
                                     </strong>{" "}
-                                    routes to <code>waqf-sadaqah</code>.
+                                    routes to <code>charity</code>.
                                 </span>
                                 <Button
                                     size="sm"
@@ -449,7 +449,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                                 minTrustScore: 7000,
                                                 priorityWindowSec: 86400,
                                                 charitySinkAccount:
-                                                    "waqf-sadaqah",
+                                                    "charity",
                                             },
                                         },
                                     );

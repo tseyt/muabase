@@ -153,7 +153,7 @@ const INITIAL_EVENTS: StudioEventLog[] = [
         payload: {
             tokenId: 1042,
             tangibleRatioBps: 10000,
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
         },
     },
 ];
@@ -409,7 +409,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                         maxHolders: Number(cfg.maxHolders ?? 99),
                         custodianAccount: String(cfg.custodianAccount || "custodian"),
                         charitySinkAccount: String(
-                            cfg.charitySinkAccount || "waqf-sadaqah",
+                            cfg.charitySinkAccount || "charity",
                         ),
                         legalWrapperHash: String(
                             cfg.legalWrapperHash || "0x" + "a1b2c3d4".repeat(8),
@@ -439,7 +439,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                         status: "Active",
                         isProgressiveBuyout: Boolean(payload.isProgressiveBuyout),
                         charitySinkAccount: String(
-                            payload.charitySinkAccount || "waqf-sadaqah",
+                            payload.charitySinkAccount || "charity",
                         ),
                         preConditionEvidenceHash: String(
                             payload.preConditionEvidenceHash ||
@@ -478,7 +478,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                                 ? { ...r, status: "Completed" }
                                 : r,
                     );
-                    summary = `Settled Lease #${targetId}: 100% of punitive surcharge ($${(penaltyVal / 10000).toFixed(2)}) routed to ${payload.charitySinkAccount || "waqf-sadaqah"}`;
+                    summary = `Settled Lease #${targetId}: 100% of punitive surcharge ($${(penaltyVal / 10000).toFixed(2)}) routed to ${payload.charitySinkAccount || "charity"}`;
                 } else if (
                     service === "staged-tx" &&
                     (action === "recordAttestation" ||

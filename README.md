@@ -275,7 +275,7 @@ const zakatIntent = await client.extVault.createZakatRemittanceSplit({
   railType: "evm_safe",
   corridorJurisdiction: "TR",
   recipientBridgeVault: bridgeDesk.evmSafeAddress,
-  infraOpsVault: "0xQirimSadaqahOpsVault00000000000000000002",
+  infraOpsVault: "0x0000000000000000000000000000000000005ada",
   zakatPrincipalAmount: 100_000, // $1,000.00 USDC -> 100% delivered intact to beneficiary vault
   sadaqahTipAmount: 1_500,       // $15.00 optional separate Sadaqah tip covering FX spread & gas
   recipientCommitmentHash: commitmentHash,

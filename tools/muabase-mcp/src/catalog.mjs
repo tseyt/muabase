@@ -357,7 +357,7 @@ export const MUABASE_INVARIANTS = {
     ZAKAT_TAMLIK_100: {
       beneficiaryPrincipalBps: 10000,
       protocolFeeDeduction: 0,
-      optionalSadaqahTip: "Funded separately to infraOpsVault / 'waqf-sadaqah'.",
+      optionalSadaqahTip: "Funded separately to infraOpsVault / 'charity'.",
     },
   },
   hashesAndPrivacy: {
@@ -366,7 +366,7 @@ export const MUABASE_INVARIANTS = {
     corridorJurisdiction: "Uppercase 2-letter ISO-3166-1 alpha-2 code (e.g. 'TR', 'AE', 'UA', 'UZ').",
     asnafCategories: ["FUQARA", "MASAKIN", "GHARIMIN", "IBN_AL_SABIL", "GENERAL_SADAQAH"],
   },
-  charitySinkDefault: "waqf-sadaqah",
+  charitySinkDefault: "charity",
   regulatorySafeHarbor: "0 operator keys; NYDFS BitLicense 23 NYCRR § 200.2(q) pure software safe harbor.",
 };
 

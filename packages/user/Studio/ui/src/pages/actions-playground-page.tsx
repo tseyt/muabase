@@ -59,7 +59,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
                 priorityWindowSec: 86400,
                 custodianAccount: "custodian",
                 custodianFeeBps: 0,
-                charitySinkAccount: "waqf-sadaqah",
+                charitySinkAccount: "charity",
             },
         },
         sdkSnippet: (p) =>
@@ -73,7 +73,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
         description:
             "Create a fixed usufruct lease or supper club table reservation with autonomous 93% / 4% / 3% fee split.",
         invariantRule:
-            "Currency values use integer precision 4 ($1.00 = 10000). Late penalties route 100% to 'waqf-sadaqah'.",
+            "Currency values use integer precision 4 ($1.00 = 10000). Late penalties route 100% to 'charity'.",
         defaultPayload: {
             lessor: "asset-owner",
             tokenId: 1042,
@@ -83,7 +83,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             preConditionEvidenceHash:
                 "0x3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
             isProgressiveBuyout: false,
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
         },
         sdkSnippet: (p) =>
             `const lease = await client.lease.createLease(${JSON.stringify(p, null, 2)});`,
@@ -156,12 +156,12 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
         description:
             "Settle a late return or dining cancellation: actual proven prep cost to host, 100% of punitive surcharge to charity sink.",
         invariantRule:
-            "Creditors never profit from late fees. Punitive penalties route 100% to charitySinkAccount ('waqf-sadaqah').",
+            "Creditors never profit from late fees. Punitive penalties route 100% to charitySinkAccount ('charity').",
         defaultPayload: {
             leaseId: 101,
             actualKitchenRestitution: { value: 350000 },
             punitivePenalty: { value: 250000 },
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
         },
         sdkSnippet: (p) =>
             `await client.lease.settleCancellation(${JSON.stringify(p, null, 2)});`,
@@ -243,7 +243,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             railType: "evm_safe",
             corridorJurisdiction: "TR",
             recipientBridgeVault: "0x71c9a2e4b8f013579bdf02468ace13579bdf0246",
-            infraOpsVault: "0xQirimSadaqahOpsVault00000000000000000002",
+            infraOpsVault: "0x0000000000000000000000000000000000005ada",
             zakatPrincipalAmount: 100000,
             sadaqahTipAmount: 1500,
             protocolFeeDeduction: 0,
