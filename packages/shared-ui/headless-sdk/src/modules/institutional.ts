@@ -127,17 +127,17 @@ export function createStagedTxNamespace(rpc: MuabaseRpcTransport) {
   };
 }
 
-export function createExternalVaultNamespace(rpc: MuabaseRpcTransport) {
+export function createExtVaultNamespace(rpc: MuabaseRpcTransport) {
   return {
     /**
      * Generate non-custodial multi-party split intent (93% Owner / 4% Takaful / 3% SaaS).
      * Wasm Service: "ext-vault", Action: "generateSplitIntent"
      */
     generateSplitIntent: async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "generateSplitIntent", args);
+      return rpc.transact(MUABASE_SERVICES.EXT_VAULT, "generateSplitIntent", args);
     },
     generateInvestmentIntent: async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "generateInvestmentIntent", args);
+      return rpc.transact(MUABASE_SERVICES.EXT_VAULT, "generateInvestmentIntent", args);
     },
 
     /**
@@ -160,7 +160,7 @@ export function createExternalVaultNamespace(rpc: MuabaseRpcTransport) {
       const { mode, zakatPrincipalAmount, sadaqahTipAmount, protocolFeeDeduction } =
         assertZakatTamlikSplitInvariant(input);
 
-      return rpc.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "createZakatRemittanceSplit", {
+      return rpc.transact(MUABASE_SERVICES.EXT_VAULT, "createZakatRemittanceSplit", {
         attestation_id: input.attestationId,
         mode,
         rail_type: input.railType,
@@ -185,7 +185,7 @@ export function createExternalVaultNamespace(rpc: MuabaseRpcTransport) {
       if (!args.externalTxRef || args.externalTxRef.trim().length === 0) {
         throw new Error("externalTxRef settlement confirmation hash must be non-empty");
       }
-      return rpc.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "confirmRemittanceSettlement", {
+      return rpc.transact(MUABASE_SERVICES.EXT_VAULT, "confirmRemittanceSettlement", {
         intent_id: args.intentId,
         external_tx_ref: args.externalTxRef,
       });
@@ -198,7 +198,7 @@ export function createExternalVaultNamespace(rpc: MuabaseRpcTransport) {
     getCorridorConservation: async (corridorJurisdiction: string): Promise<CorridorConservation> => {
       assertValidCorridorJurisdiction(corridorJurisdiction);
       const data = await rpc.query<{ corridorConservation: CorridorConservation }>(
-        MUABASE_SERVICES.EXTERNAL_VAULT,
+        MUABASE_SERVICES.EXT_VAULT,
         `query CorridorConservation($corridorJurisdiction: String!) {
           corridorConservation(corridorJurisdiction: $corridorJurisdiction) {
             corridorJurisdiction
@@ -215,19 +215,19 @@ export function createExternalVaultNamespace(rpc: MuabaseRpcTransport) {
   };
 }
 
-export function createCreditClearNamespace(rpc: MuabaseRpcTransport) {
+export function createNettingNamespace(rpc: MuabaseRpcTransport) {
   return {
     /**
      * Execute bilateral B2B invoice set-off (Muqassah).
-     * Wasm Service: "cred-clear", Action: "executeBilateralNetting"
+     * Wasm Service: "netting", Action: "executeBilateralNetting"
      */
     executeBilateralNetting: async (args: { invoice1Id: number; invoice2Id: number }) => {
-      return rpc.transact(MUABASE_SERVICES.CREDIT_CLEAR, "executeBilateralNetting", args);
+      return rpc.transact(MUABASE_SERVICES.NETTING, "executeBilateralNetting", args);
     },
 
     /**
      * Register a licensed bridge-country liquidity desk publishing non-custodial vaults.
-     * Wasm Service: `"cred-clear"`, Action: `"registerBridgeLiquidityDesk"`
+     * Wasm Service: `"netting"`, Action: `"registerBridgeLiquidityDesk"`
      */
     registerBridgeLiquidityDesk: async (
       input: RegisterBridgeLiquidityDeskInput,
@@ -254,7 +254,7 @@ export function createCreditClearNamespace(rpc: MuabaseRpcTransport) {
         );
       }
 
-      return rpc.transact(MUABASE_SERVICES.CREDIT_CLEAR, "registerBridgeLiquidityDesk", {
+      return rpc.transact(MUABASE_SERVICES.NETTING, "registerBridgeLiquidityDesk", {
         corridor_jurisdiction: corridorJurisdiction,
         desk_label: input.deskLabel,
         license_registry_hash: licenseRegistryHash,
@@ -269,7 +269,7 @@ export function createCreditClearNamespace(rpc: MuabaseRpcTransport) {
 
     /**
      * Discover active licensed non-custodial bridge-country liquidity desks and live FX spreads.
-     * Wasm Service: `"cred-clear"`, GraphQL Query: `listBridgeCorridors`
+     * Wasm Service: `"netting"`, GraphQL Query: `listBridgeCorridors`
      */
     listBridgeCorridors: async (
       filter: ListBridgeCorridorsFilter = {},
@@ -278,7 +278,7 @@ export function createCreditClearNamespace(rpc: MuabaseRpcTransport) {
         assertValidCorridorJurisdiction(filter.corridorJurisdiction);
       }
       const data = await rpc.query<{ listBridgeCorridors: BridgeLiquidityDesk[] }>(
-        MUABASE_SERVICES.CREDIT_CLEAR,
+        MUABASE_SERVICES.NETTING,
         `query ListBridgeCorridors($corridorJurisdiction: String, $activeOnly: Boolean) {
           listBridgeCorridors(corridorJurisdiction: $corridorJurisdiction, activeOnly: $activeOnly) {
             deskId
@@ -306,10 +306,10 @@ export function createCreditClearNamespace(rpc: MuabaseRpcTransport) {
   };
 }
 
-export function createWaqfTreasuryNamespace(rpc: MuabaseRpcTransport) {
+export function createWaqfNamespace(rpc: MuabaseRpcTransport) {
   return {
     /**
-     * Create a rule-locked Waqf / Masjid endowment (`waqf-treas::createEndowment`).
+     * Create a rule-locked Waqf / Masjid endowment (`waqf::createEndowment`).
      */
     createEndowment: async (args: CreateEndowmentInput) => {
       if (!args.label || args.label.trim().length === 0) {
@@ -326,7 +326,7 @@ export function createWaqfTreasuryNamespace(rpc: MuabaseRpcTransport) {
       ) {
         throw new Error("quorumThreshold must be >= 2 and <= boardMembers.length");
       }
-      return rpc.transact(MUABASE_SERVICES.WAQF_TREASURY, "createEndowment", {
+      return rpc.transact(MUABASE_SERVICES.WAQF, "createEndowment", {
         label: args.label,
         corpus_principal: args.corpusPrincipal,
         shurut_hash: assertValidSha256Commitment(args.shurutHash, "shurutHash"),
@@ -342,7 +342,7 @@ export function createWaqfTreasuryNamespace(rpc: MuabaseRpcTransport) {
     },
     proposeDisbursement: async (args: ProposeDisbursementInput) => {
       assertPositiveInteger(args.amount, "amount");
-      return rpc.transact(MUABASE_SERVICES.WAQF_TREASURY, "proposeDisbursement", {
+      return rpc.transact(MUABASE_SERVICES.WAQF, "proposeDisbursement", {
         endowment_id: args.endowmentId,
         recipient: args.recipient,
         category: args.category,
@@ -354,13 +354,13 @@ export function createWaqfTreasuryNamespace(rpc: MuabaseRpcTransport) {
       });
     },
     approveDisbursement: async (proposalId: number) => {
-      return rpc.transact(MUABASE_SERVICES.WAQF_TREASURY, "approveDisbursement", {
+      return rpc.transact(MUABASE_SERVICES.WAQF, "approveDisbursement", {
         proposal_id: proposalId,
       });
     },
     getAggregateTreasury: async (): Promise<AggregateTreasury> => {
       const data = await rpc.query<{ aggregateTreasury: AggregateTreasury }>(
-        MUABASE_SERVICES.WAQF_TREASURY,
+        MUABASE_SERVICES.WAQF,
         `{ aggregateTreasury { endowmentCount totalCorpusLocked totalYieldAvailable totalDisbursed } }`,
       );
       return data.aggregateTreasury;
@@ -368,16 +368,16 @@ export function createWaqfTreasuryNamespace(rpc: MuabaseRpcTransport) {
   };
 }
 
-export function createMuamalatTahkimNamespace(rpc: MuabaseRpcTransport) {
+export function createEscrowNamespace(rpc: MuabaseRpcTransport) {
   return {
     /**
-     * Register a scholar-attested commercial contract template (`muamalat::registerTemplate`).
+     * Register a scholar-attested commercial contract template (`escrow::registerTemplate`).
      */
     registerTemplate: async (args: RegisterTemplateInput) => {
       if (!args.standardRef || args.standardRef.trim().length === 0) {
         throw new Error("standardRef must be non-empty");
       }
-      return rpc.transact(MUABASE_SERVICES.MUAMALAT_TAHKIM, "registerTemplate", {
+      return rpc.transact(MUABASE_SERVICES.ESCROW, "registerTemplate", {
         contract_kind: args.contractKind,
         template_hash: assertValidSha256Commitment(args.templateHash, "templateHash"),
         certificate_hash: assertValidSha256Commitment(args.certificateHash, "certificateHash"),
@@ -394,7 +394,7 @@ export function createMuamalatTahkimNamespace(rpc: MuabaseRpcTransport) {
       ) {
         throw new Error("milestoneAmounts must contain positive integer amounts");
       }
-      return rpc.transact(MUABASE_SERVICES.MUAMALAT_TAHKIM, "createContract", {
+      return rpc.transact(MUABASE_SERVICES.ESCROW, "createContract", {
         template_id: args.templateId,
         expected_template_hash: assertValidSha256Commitment(
           args.expectedTemplateHash,
@@ -410,7 +410,7 @@ export function createMuamalatTahkimNamespace(rpc: MuabaseRpcTransport) {
       });
     },
     castTahkimVote: async (args: CastTahkimVoteInput) => {
-      return rpc.transact(MUABASE_SERVICES.MUAMALAT_TAHKIM, "castTahkimVote", {
+      return rpc.transact(MUABASE_SERVICES.ESCROW, "castTahkimVote", {
         contract_id: args.contractId,
         ruling_kind: args.rulingKind,
         funder_amount: args.funderAmount ?? 0,

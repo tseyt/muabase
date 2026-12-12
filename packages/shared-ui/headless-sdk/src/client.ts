@@ -20,18 +20,20 @@ import {
   type MuabaseRpcTransport,
 } from "./transport.js";
 import {
-  createClaimCouncilNamespace,
-  createEvaluationsNamespace,
-  createLeaseEngineNamespace,
-  createTokenStreamNamespace,
+  createClaimsNamespace,
+  createCredsNamespace,
+  createEvalsNamespace,
+  createLeaseNamespace,
+  createTakafulNamespace,
   createTokensNamespace,
+  createYieldsNamespace,
 } from "./modules/commerce.js";
 import {
-  createCreditClearNamespace,
-  createExternalVaultNamespace,
-  createMuamalatTahkimNamespace,
+  createEscrowNamespace,
+  createExtVaultNamespace,
+  createNettingNamespace,
   createStagedTxNamespace,
-  createWaqfTreasuryNamespace,
+  createWaqfNamespace,
 } from "./modules/institutional.js";
 import {
   createCoopDomain,
@@ -59,15 +61,17 @@ export class MuabaseClient implements MuabaseRpcTransport {
 
   public branding = createBrandingNamespace(this);
   public tokens = createTokensNamespace(this);
-  public leaseEngine = createLeaseEngineNamespace(this);
+  public lease = createLeaseNamespace(this);
   public stagedTx = createStagedTxNamespace(this);
-  public evaluations = createEvaluationsNamespace(this);
-  public claimCouncil = createClaimCouncilNamespace(this);
-  public externalVault = createExternalVaultNamespace(this);
-  public creditClear = createCreditClearNamespace(this);
-  public waqfTreasury = createWaqfTreasuryNamespace(this);
-  public muamalatTahkim = createMuamalatTahkimNamespace(this);
-  public tokenStream = createTokenStreamNamespace(this);
+  public evals = createEvalsNamespace(this);
+  public claims = createClaimsNamespace(this);
+  public extVault = createExtVaultNamespace(this);
+  public netting = createNettingNamespace(this);
+  public waqf = createWaqfNamespace(this);
+  public escrow = createEscrowNamespace(this);
+  public yields = createYieldsNamespace(this);
+  public takaful = createTakafulNamespace(this);
+  public creds = createCredsNamespace(this);
 
   public guild = createGuildDomain(this);
   public coop = createCoopDomain(this);

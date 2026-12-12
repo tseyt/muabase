@@ -18,11 +18,11 @@ import { CANONICAL_TERMINOLOGY } from "../lib/studio-data";
 export const SdkGeneratorPage: React.FC = () => {
     const { endpoint, locale, toggleLocale, activeAccount, term } = useStudio();
     const [selectedBlueprint, setSelectedBlueprint] = useState<
-        "rental" | "dining" | "coop" | "reactive"
+        "rental" | "dining" | "coop" | "humanitarian" | "reactive"
     >("rental");
 
     const codeSnippets: Record<
-        "rental" | "dining" | "coop" | "reactive",
+        "rental" | "dining" | "coop" | "humanitarian" | "reactive",
         { title: string; code: string }
     > = {
         rental: {
@@ -36,7 +36,7 @@ export const client = createMuabaseClient({
   account: "${activeAccount.account}",
 });
 
-// 1. Register ${term("asset_pool")} with >= 5100 bps ${term("tangible_ratio")}
+// 1. Register ${term("asset_pool")} with >= 5100 bps ${term("tangible_floor")}
 await client.tokens.configureAssetPool({
   tokenId: 1042,
   legalWrapperHash: "0x" + "a".repeat(64),
@@ -46,22 +46,22 @@ await client.tokens.configureAssetPool({
   priorityWindowSec: 86400, // 24h ${term("priority_window")}
   custodianAccount: "custodian",
   custodianFeeBps: 0,
-  charitySinkAccount: "waqf-sadaqah",
+  charitySinkAccount: "charity",
 });
 
 // 2. Execute ${term("lease")} checkout ($180.00 = 1800000 units)
-const lease = await client.leaseEngine.createLease({
+const lease = await client.lease.createLease({
   lessor: "asset-owner",
   tokenId: 1042,
   durationSec: 4 * 86400,
   grossPayment: { value: 1800000 },
   paymentTokenId: 1,
   preConditionEvidenceHash: "0x" + "c".repeat(64),
-  charitySinkAccount: "waqf-sadaqah",
+  charitySinkAccount: "charity",
 });
 
 // 3. Trigger 0-key ${term("external_vault")} (93% Owner / 4% Reserve / 3% SaaS)
-await client.externalVault.generateSplitIntent({
+await client.extVault.generateSplitIntent({
   leaseId: lease.leaseId,
   railType: "stripe_connect",
   grossAmountCents: 18000,
@@ -80,7 +80,7 @@ export const client = createMuabaseClient({
 
 // 1. Record ${term("evidence_gate")} attestation (SHA-256 of POS receipt)
 await client.stagedTx.recordAttestation({
-  service: "evaluation",
+  service: "evals",
   entityId: 3001,
   evidenceHash: "0x" + "b".repeat(64),
   attester: "${activeAccount.account}",
@@ -92,7 +92,7 @@ await client.stagedTx.recordAttestation({
 });
 
 // 2. Submit pairwise ballot into Wasm Schulze Condorcet tournament (${term("evals")})
-await client.evaluations.recordPairwiseVote({
+await client.evals.recordPairwiseVote({
   winnerId: 3001,
   loserId: 2042,
   category: "food",
@@ -100,7 +100,7 @@ await client.evaluations.recordPairwiseVote({
 });`,
         },
         coop: {
-            title: `Real Estate & Solar Co-Op Yield Smoothing (${term("endowment_policy")})`,
+            title: `Real Estate & Solar Co-Op Yield Smoothing (${term("principal_lock")})`,
             code: `import { createMuabaseClient } from "@muabase/headless-sdk";
 
 export const client = createMuabaseClient({
@@ -118,10 +118,48 @@ await client.coop.revenue.reportAndDistribute({
   evidenceHash: "0x" + "e".repeat(64),
 });
 
-// 2. Execute zero-fee B2B invoice netting (${term("credit_clear")})
-await client.creditClear.executeBilateralNetting({
+// 2. Execute zero-fee B2B invoice netting (${term("netting")})
+await client.netting.executeBilateralNetting({
   invoice1Id: 501,
   invoice2Id: 502,
+});`,
+        },
+        humanitarian: {
+            title: `Zero-Fee Zakat Tamlik 100% Corridor (${term("zakat_tamlik")} + ${term("asnaf_gate")})`,
+            code: `import { createMuabaseClient } from "@muabase/headless-sdk";
+
+export const client = createMuabaseClient({
+  endpoint: "${endpoint}",
+  locale: "${locale}",
+  account: "${activeAccount.account}",
+});
+
+// 1. Discover licensed non-custodial bridge corridor
+const [desk] = await client.netting.listBridgeCorridors({
+  corridorJurisdiction: "TR",
+  activeOnly: true,
+});
+
+// 2. Propose zero-PII salted SHA-256 beneficiary commitment
+const { attestationId } = await client.stagedTx.proposeRemittanceAttestation({
+  recipientCommitmentHash: "0x" + "d".repeat(64),
+  corridorJurisdiction: "TR",
+  nonCommercialPersonalDeclarationHash: "0x" + "e".repeat(64),
+  asnafCategory: "FUQARA",
+  witnessQuorum: 2,
+});
+
+// 3. Create 100% principal delivery split (protocolFeeDeduction MUST be 0)
+await client.extVault.createZakatRemittanceSplit({
+  attestationId,
+  mode: "ZAKAT_TAMLIK_100",
+  railType: "evm_safe",
+  corridorJurisdiction: "TR",
+  recipientBridgeVault: desk.evmSafeAddress,
+  infraOpsVault: "0x0000000000000000000000000000000000005ada",
+  zakatPrincipalAmount: 100_000, // 100% delivered intact
+  sadaqahTipAmount: 1_500,       // Optional separate Sadaqah ops tip
+  recipientCommitmentHash: "0x" + "d".repeat(64),
 });`,
         },
         reactive: {
@@ -138,9 +176,10 @@ const client = createMuabaseClient({
 export function LiveLeasesFeed() {
   const { data: leases, loading } = useMuabaseTable({
     client,
-    service: "lease-eng",
-    table: "UsufructLeaseTable",
-    query: "{ usufructLeaseTable { leaseId lessor lessee grossPayment status } }",
+    service: "lease",
+    table: "LeaseTable",
+    transport: "sse",
+    query: "{ leaseTable { leaseId lessor lessee grossPayment status } }",
     pollIntervalMs: 2000,
   });
 
@@ -174,7 +213,8 @@ export function LiveLeasesFeed() {
                         <code className="text-foreground">
                             @muabase/headless-sdk
                         </code>{" "}
-                        TypeScript snippets and inspect the 17 canonical{" "}
+                        TypeScript snippets and inspect all {CANONICAL_TERMINOLOGY.length}{" "}
+                        canonical{" "}
                         <code className="text-foreground">Branding</code>{" "}
                         terminology mappings.
                     </p>
@@ -213,6 +253,7 @@ export function LiveLeasesFeed() {
                                     ["rental", "P2P Rental"],
                                     ["dining", "Dining & Condorcet"],
                                     ["coop", "Solar Co-Op & Netting"],
+                                    ["humanitarian", "Zakat 100% Corridor"],
                                     ["reactive", "useMuabaseTable Hook"],
                                 ] as const
                             ).map(([key, label]) => (
@@ -257,7 +298,7 @@ export function LiveLeasesFeed() {
                 </CardContent>
             </Card>
 
-            {/* 17-Key Canonical Terminology Disambiguation Table */}
+            {/* 25-Key Canonical Terminology Disambiguation Table */}
             <Card>
                 <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
@@ -274,7 +315,7 @@ export function LiveLeasesFeed() {
                             </CardDescription>
                         </div>
                         <Badge variant="outline" className="font-mono text-xs">
-                            17 Canonical Keys
+                            {CANONICAL_TERMINOLOGY.length} Canonical Keys
                         </Badge>
                     </div>
                 </CardHeader>

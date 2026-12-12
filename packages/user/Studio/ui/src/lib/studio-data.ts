@@ -21,7 +21,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "lease",
         institutional: "Fixed Usufruct Lease / P2P Rental",
         muamalat: "Ijarah al-A‘yan wa al-Manafi‘",
-        service: "lease-eng",
+        service: "lease",
         description:
             "Separation of permanent asset ownership from temporary right-of-use with 93%/4%/3% splits.",
     },
@@ -29,7 +29,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "equity_lease",
         institutional: "Progressive Lease-to-Own / Equity Lease",
         muamalat: "Musharakah Mutanaqisah",
-        service: "lease-eng",
+        service: "lease",
         description:
             "Gradual transfer of fractional asset equity alongside decreasing rental installments.",
     },
@@ -37,7 +37,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "mutual_shield",
         institutional: "Mutual Protection Reserve Pool",
         muamalat: "Takaful (Tabarru‘ & Ta‘awun)",
-        service: "mut-shield",
+        service: "takaful",
         description:
             "Member-owned protection reserve (4% split) based on mutual risk sharing with surplus rebates.",
     },
@@ -45,7 +45,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "claim_council",
         institutional: "Peer Triage Committee",
         muamalat: "Majlis al-Tahkim & Shura",
-        service: "claim-coun",
+        service: "claims",
         description:
             "3-peer rapid damage arbitration committee verifying cryptographic evidence digests.",
     },
@@ -53,15 +53,15 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "evals",
         institutional: "Objective Bounty & Claim Ranking",
         muamalat: "Ju‘alah Halaqa",
-        service: "evaluation",
+        service: "evals",
         description:
             "Wasm Schulze Condorcet pairwise tournaments for verified work, restaurants, and claims (never people).",
     },
     {
-        key: "endowment_policy",
+        key: "principal_lock",
         institutional: "Trust Principal Preservation Lock",
         muamalat: "Hifz Asl al-Waqf",
-        service: "tok-stream",
+        service: "auth-delg",
         description:
             "Strict mathematical lock preventing outward capital consumption transfers from principal accounts.",
     },
@@ -77,15 +77,15 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "charity_sink",
         institutional: "Public Endowment Charity Sink",
         muamalat: "Masraf al-Sadaqah",
-        service: "lease-eng",
+        service: "lease",
         description:
-            "100% of punitive late penalties and cancellation surcharges route to 'waqf-sadaqah'.",
+            "100% of punitive late penalties and cancellation surcharges route to 'charity'.",
     },
     {
-        key: "credit_clear",
+        key: "netting",
         institutional: "Multilateral Invoice Netting",
-        muamalat: "Muqassah & Wajahah-Hawalah",
-        service: "cred-clear",
+        muamalat: "Muqassah",
+        service: "netting",
         description:
             "Zero-fee algorithmic B2B debt set-off between reciprocal trading partners.",
     },
@@ -93,7 +93,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "liquidity_bridge",
         institutional: "Earned-Respect Liquidity Bridge",
         muamalat: "Wajahah & Hawalah",
-        service: "cred-clear",
+        service: "netting",
         description:
             "Debt novation and liquidity routing backed by verified commercial reputation.",
     },
@@ -101,7 +101,7 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "trust_score",
         institutional: "Reliability & Audit Score",
         muamalat: "‘Adalah (Probity / Reliability)",
-        service: "credential",
+        service: "creds",
         description:
             "Soulbound, non-transferable track record in basis points (0–10,000 bps).",
     },
@@ -109,21 +109,21 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "domain_badge",
         institutional: "Domain Competence Credential",
         muamalat: "Ikhtisas (Domain Specialization)",
-        service: "credential",
+        service: "creds",
         description:
-            "Soulbound specialization credential (e.g., master_appraiser, sommelier_l3, solar_auditor).",
+            "Soulbound specialization credential (e.g., humanitarian-verifier, rwa_appraiser, sommelier_l3).",
     },
     {
         key: "precision_score",
-        institutional: "Domain Precision & Accuracy Score",
-        muamalat: "Dabt (Exactness & Retention Accuracy)",
-        service: "credential",
+        institutional: "Domain Precision & Verification Score",
+        muamalat: "Dabt (Verification Precision)",
+        service: "creds",
         description:
             "Domain-scoped technical exactness and defect-free execution score in basis points (0–10,000 bps).",
     },
     {
-        key: "tangible_ratio",
-        institutional: "Tangible Asset Backing Ratio (>= 51%)",
+        key: "tangible_floor",
+        institutional: "Tangible Asset Backing Floor (>= 51%)",
         muamalat: "Nisbat al-‘Ayn al-Haqiqiyyah",
         service: "tokens",
         description:
@@ -139,21 +139,94 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
     },
     {
         key: "external_vault",
-        institutional: "Non-Custodial Multi-Chain Vault & Splits",
+        institutional: "Non-Custodial Multi-Chain Splits",
         muamalat: "Amanah Ghayr Hiyaziyyah (Trustee Escrow)",
         service: "ext-vault",
         description:
             "0-key client-side execution via Stripe Connect, Bitcoin Taproot Miniscript, and EVM Safe.",
     },
     {
-        key: "guild_pod",
+        key: "pod",
         institutional: "Cooperative Pod & Review Circle",
         muamalat: "Halaqat al-Tijarah / al-Shura",
         service: "guilds",
         description:
             "Autonomous 5–7 peer governance pods operating consensus without managerial capture.",
     },
+    {
+        key: "zakat_tamlik",
+        institutional: "Zero-Fee Direct Principal Vault (100% Beneficiary Delivery)",
+        muamalat: "Zakat Tamlik Vault (Tamlik al-Asnaf 100%)",
+        service: "ext-vault",
+        description:
+            "100% principal delivery to verified beneficiaries (protocolFeeDeduction MUST be 0).",
+    },
+    {
+        key: "asnaf_gate",
+        institutional: "Zero-PII Dual-Witness Beneficiary Eligibility Gate",
+        muamalat: "Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)",
+        service: "staged-tx",
+        description:
+            "Salted SHA-256 beneficiary commitment verified by >= 2 humanitarian-verifier witnesses.",
+    },
+    {
+        key: "fx_bridge",
+        institutional: "Licensed Non-Custodial Bridge Liquidity Desk",
+        muamalat: "Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)",
+        service: "netting",
+        description:
+            "Transparent ISO-3166-1 alpha-2 bridge corridor discovery with capped FX spreads.",
+    },
+    {
+        key: "sadaqah_tip",
+        institutional: "Optional Donor Infrastructure & FX Subsidy Split",
+        muamalat: "Tabarru‘ / Sadaqah Nafilah Infrastructure Split",
+        service: "ext-vault",
+        description:
+            "Separate voluntary donor tip funding gas, node ops, and corridor FX spreads without touching Zakat principal.",
+    },
+    {
+        key: "remittance",
+        institutional: "Non-Commercial P2P Personal Remittance Attestation",
+        muamalat: "Hawalah Shakhsiyyah & Iqrar Ghayr Tijari",
+        service: "staged-tx",
+        description:
+            "Zero-PII non-commercial personal remittance declaration digest.",
+    },
+    {
+        key: "waqf_treasury",
+        institutional: "Programmable Endowment & Masjid Treasury OS",
+        muamalat: "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)",
+        service: "waqf",
+        description:
+            "Immutable endowment treasury with shurut disbursement caps and 2-of-3 board quorum.",
+    },
+    {
+        key: "escrow",
+        institutional: "Commercial Milestone Escrow & 2-of-3 Arbitration",
+        muamalat: "Commercial Muamalat & Native Tahkim Arbitration",
+        service: "escrow",
+        description:
+            "Scholar-attested Istisna' / Mudarabah milestone escrow with 2-of-3 Tahkim dispute resolution.",
+    },
 ];
+
+export const STUDIO_CANONICAL_SERVICES = [
+    { slug: "tokens", category: "Assets", tables: 1, actions: 3 },
+    { slug: "lease", category: "Commerce", tables: 1, actions: 5 },
+    { slug: "staged-tx", category: "Verification", tables: 1, actions: 9 },
+    { slug: "evals", category: "Governance", tables: 1, actions: 8 },
+    { slug: "claims", category: "Protection", tables: 1, actions: 2 },
+    { slug: "takaful", category: "Protection", tables: 1, actions: 3 },
+    { slug: "ext-vault", category: "Settlement", tables: 1, actions: 4 },
+    { slug: "netting", category: "Clearing", tables: 2, actions: 3 },
+    { slug: "yields", category: "Yield", tables: 1, actions: 7 },
+    { slug: "auth-delg", category: "Endowment", tables: 1, actions: 1 },
+    { slug: "creds", category: "Identity", tables: 1, actions: 4 },
+    { slug: "waqf", category: "Endowment", tables: 1, actions: 6 },
+    { slug: "escrow", category: "Escrow", tables: 1, actions: 6 },
+    { slug: "branding", category: "Locale", tables: 1, actions: 2 },
+] as const;
 
 export function formatTerm(
     canonicalKey: string,
@@ -168,6 +241,7 @@ export interface StudioAccountProfile {
     account: string;
     role: string;
     trustScoreBps: number;
+    precisionScoreBps: number;
     domainBadges: string[];
 }
 
@@ -176,30 +250,35 @@ export const STUDIO_ACCOUNTS: StudioAccountProfile[] = [
         account: "alice",
         role: "Lead Builder & Verified Member",
         trustScoreBps: 9450,
-        domainBadges: ["rwa_appraiser", "culinary_inspector"],
+        precisionScoreBps: 9300,
+        domainBadges: ["rwa_appraiser", "humanitarian-verifier"],
     },
     {
         account: "asset-owner",
         role: "RWA Lessor & Cooperative Host",
         trustScoreBps: 9800,
+        precisionScoreBps: 9650,
         domainBadges: ["luxury_custodian", "solar_operator"],
     },
     {
         account: "chef-omar",
         role: "Supper Club Host & Tastemaker",
         trustScoreBps: 9620,
+        precisionScoreBps: 9400,
         domainBadges: ["michelin_alumni", "sommelier_l3"],
     },
     {
         account: "inspector-1",
-        role: "Claim Council Peer Arbitrator",
+        role: "Claim Council & Humanitarian Witness",
         trustScoreBps: 9910,
-        domainBadges: ["claim_arbitrator", "structural_engineer"],
+        precisionScoreBps: 9850,
+        domainBadges: ["claim_arbitrator", "humanitarian-verifier"],
     },
     {
-        account: "waqf-sadaqah",
+        account: "charity",
         role: "Public Endowment Charity Sink Vault",
         trustScoreBps: 10000,
+        precisionScoreBps: 10000,
         domainBadges: ["endowment_vault"],
     },
 ];
@@ -210,12 +289,15 @@ export interface StudioTableDefinition {
     service: string;
     canonicalKey: string;
     primaryKey: string;
+    indexes?: string[];
+    invariantNote?: string;
     description: string;
     graphqlQuery: string;
     columns: Array<{
         key: string;
         label: string;
         type: "string" | "number" | "bps" | "usd4" | "cents" | "hash" | "badge" | "boolean";
+        nullable?: boolean;
     }>;
 }
 
@@ -226,6 +308,8 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         service: "tokens",
         canonicalKey: "asset_pool",
         primaryKey: "tokenId",
+        indexes: ["tokenId (PK)", "custodianAccount", "tangibleRatioBps"],
+        invariantNote: "tangibleRatioBps >= 5100 (Bay' al-Dayn floor); charitySinkAccount defaults to 'charity'.",
         description:
             "Registered RWA asset series with >= 5100 bps tangible floor, co-owner ROFR windows, and charity sink routing.",
         graphqlQuery: `{
@@ -251,15 +335,17 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         ],
     },
     {
-        id: "UsufructLeaseTable",
-        tableName: "UsufructLeaseTable",
-        service: "lease-eng",
+        id: "LeaseTable",
+        tableName: "LeaseTable",
+        service: "lease",
         canonicalKey: "lease",
         primaryKey: "leaseId",
+        indexes: ["leaseId (PK)", "lessor", "lessee", "status"],
+        invariantNote: "Currency values use 4-decimal integer units ($1.00 = 10000). Late deterrences route 100% to charity sink.",
         description:
             "Active and completed P2P rentals, supper club bookings, and progressive equity leases (93% Owner / 4% Mutual Shield / 3% SaaS).",
         graphqlQuery: `{
-  usufructLeaseTable {
+  leaseTable {
     leaseId
     lessor
     lessee
@@ -288,8 +374,10 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         service: "staged-tx",
         canonicalKey: "evidence_gate",
         primaryKey: "attestationId",
+        indexes: ["attestationId (PK)", "service + entityId", "attester"],
+        invariantNote: "witnessQuorum >= 2; evidenceHash must be 32-byte SHA-256 hex with zero PII on-chain.",
         description:
-            "Dual-witness Ricardian evidence digests (SHA-256) gating escrow releases, damage claims, and verified dining reviews.",
+            "Dual-witness Ricardian evidence digests (SHA-256) gating escrow releases, humanitarian remittances, and verified dining reviews.",
         graphqlQuery: `{
   evidenceAttestationTable {
     attestationId
@@ -315,9 +403,11 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
     {
         id: "CondorcetRankingTable",
         tableName: "CondorcetRankingTable",
-        service: "evaluation",
+        service: "evals",
         canonicalKey: "evals",
         primaryKey: "entityId",
+        indexes: ["entityId (PK)", "category + schulzeRank"],
+        invariantNote: "Objective deliverables, venues, and bounties only — human beings are never ranked.",
         description:
             "Wasm Schulze Condorcet pairwise tournament standings for verified deliverables, restaurants, and bounties (people are never ranked).",
         graphqlQuery: `{
@@ -344,9 +434,11 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
     {
         id: "DamageClaimTable",
         tableName: "DamageClaimTable",
-        service: "claim-coun",
+        service: "claims",
         canonicalKey: "claim_council",
         primaryKey: "claimId",
+        indexes: ["claimId (PK)", "leaseId", "status"],
+        invariantNote: "3-peer rapid triage committee requiring pre-condition, post-condition, and repair quote SHA-256 digests.",
         description:
             "3-peer rapid triage committee records for MutualShield protection disbursements.",
         graphqlQuery: `{
@@ -377,12 +469,15 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         service: "ext-vault",
         canonicalKey: "external_vault",
         primaryKey: "intentId",
+        indexes: ["intentId (PK)", "leaseId", "railType"],
+        invariantNote: "0 operator keys. COMMERCIAL_93_4_3 uses exact integer cents; ZAKAT_TAMLIK_100 enforces protocolFeeDeduction === 0.",
         description:
             "0-Key Non-Custodial multi-party payment splits across Stripe Connect, Bitcoin Taproot Miniscript, and EVM Safe.",
         graphqlQuery: `{
   splitIntentTable {
     intentId
     leaseId
+    mode
     railType
     grossAmountCents
     owner93Cents
@@ -393,20 +488,22 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
 }`,
         columns: [
             { key: "intentId", label: "Intent ID", type: "number" },
-            { key: "leaseId", label: "Lease ID", type: "number" },
+            { key: "mode", label: "Split Mode", type: "badge" },
             { key: "railType", label: "Settlement Rail", type: "badge" },
             { key: "grossAmountCents", label: "Gross Total", type: "cents" },
-            { key: "owner93Cents", label: "93% Owner Share", type: "cents" },
-            { key: "mutualShield4Cents", label: "4% Mutual Shield", type: "cents" },
-            { key: "saasOperator3Cents", label: "3% SaaS Fee", type: "cents" },
+            { key: "owner93Cents", label: "Primary Recipient", type: "cents" },
+            { key: "mutualShield4Cents", label: "Reserve / Tip", type: "cents" },
+            { key: "saasOperator3Cents", label: "Protocol Fee", type: "cents" },
         ],
     },
     {
         id: "InvoiceNettingTable",
         tableName: "InvoiceNettingTable",
-        service: "cred-clear",
-        canonicalKey: "credit_clear",
+        service: "netting",
+        canonicalKey: "netting",
         primaryKey: "nettingId",
+        indexes: ["nettingId (PK)", "partyA", "partyB"],
+        invariantNote: "Zero-fee par-value set-off (Muqassah) between reciprocal B2B trade invoices.",
         description:
             "Zero-fee bilateral and cyclic B2B trade credit clearing and Wajahah liquidity routing.",
         graphqlQuery: `{
@@ -431,15 +528,46 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         ],
     },
     {
-        id: "EndowmentYieldTable",
-        tableName: "EndowmentYieldTable",
-        service: "tok-stream",
-        canonicalKey: "endowment_policy",
+        id: "BridgeCorridorTable",
+        tableName: "BridgeCorridorTable",
+        service: "netting",
+        canonicalKey: "fx_bridge",
+        primaryKey: "deskId",
+        indexes: ["deskId (PK)", "corridorJurisdiction", "active"],
+        invariantNote: "ISO-3166-1 alpha-2 corridor codes; transparent FX spread bps; non-custodial EVM Safe / rail routing.",
+        description:
+            "Licensed non-custodial humanitarian and remittance bridge liquidity desks indexed by jurisdiction.",
+        graphqlQuery: `{
+  listBridgeCorridors(activeOnly: true) {
+    deskId
+    operatorAccount
+    corridorJurisdiction
+    fxSpreadBps
+    evmSafeAddress
+    active
+  }
+}`,
+        columns: [
+            { key: "deskId", label: "Desk ID", type: "number" },
+            { key: "operatorAccount", label: "Operator", type: "badge" },
+            { key: "corridorJurisdiction", label: "Corridor", type: "badge" },
+            { key: "fxSpreadBps", label: "FX Spread", type: "bps" },
+            { key: "evmSafeAddress", label: "Bridge Vault", type: "hash" },
+            { key: "active", label: "Active", type: "boolean" },
+        ],
+    },
+    {
+        id: "StreamTable",
+        tableName: "StreamTable",
+        service: "yields",
+        canonicalKey: "principal_lock",
         primaryKey: "poolId",
+        indexes: ["poolId (PK)", "principalGuardLocked"],
+        invariantNote: "Hifz Asl al-Waqf principal lock prevents outward consumption of corpus principal.",
         description:
             "Cooperative real estate & solar pools with mathematical principal preservation locks and 8–12% smoothed yield bands.",
         graphqlQuery: `{
-  endowmentYieldTable {
+  streamTable {
     poolId
     poolName
     principalLockedUsd4
@@ -459,6 +587,96 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
             { key: "principalGuardLocked", label: "Principal Guard", type: "boolean" },
         ],
     },
+    {
+        id: "EndowmentTable",
+        tableName: "EndowmentTable",
+        service: "waqf",
+        canonicalKey: "waqf_treasury",
+        primaryKey: "endowmentId",
+        indexes: ["endowmentId (PK)", "stewardAccount"],
+        invariantNote: "2-of-3 board quorum, donor shurut disbursement caps, and immutable principal preservation.",
+        description:
+            "Programmable Waqf & Masjid Treasury endowments with yield inflows, shurut caps, and multi-steward approvals.",
+        graphqlQuery: `{
+  endowmentTable {
+    endowmentId
+    name
+    stewardAccount
+    principalCents
+    availableYieldCents
+    boardQuorum
+    shurutCapBps
+  }
+}`,
+        columns: [
+            { key: "endowmentId", label: "Waqf ID", type: "number" },
+            { key: "name", label: "Endowment Name", type: "string" },
+            { key: "stewardAccount", label: "Lead Steward", type: "badge" },
+            { key: "principalCents", label: "Locked Corpus", type: "cents" },
+            { key: "availableYieldCents", label: "Distributable Yield", type: "cents" },
+            { key: "shurutCapBps", label: "Shurut Cap", type: "bps" },
+        ],
+    },
+    {
+        id: "ContractTable",
+        tableName: "ContractTable",
+        service: "escrow",
+        canonicalKey: "escrow",
+        primaryKey: "contractId",
+        indexes: ["contractId (PK)", "contractType", "status"],
+        invariantNote: "Scholar-attested templates; milestone release gated by evidence; 2-of-3 Tahkim arbitration on dispute.",
+        description:
+            "Commercial Istisna' & Mudarabah milestone escrow contracts with native 2-of-3 Tahkim arbitration.",
+        graphqlQuery: `{
+  contractTable {
+    contractId
+    contractType
+    counterpartyA
+    counterpartyB
+    escrowCents
+    status
+    templateHash
+  }
+}`,
+        columns: [
+            { key: "contractId", label: "Contract ID", type: "number" },
+            { key: "contractType", label: "Structure", type: "badge" },
+            { key: "counterpartyA", label: "Party A", type: "badge" },
+            { key: "counterpartyB", label: "Party B", type: "badge" },
+            { key: "escrowCents", label: "Escrow Value", type: "cents" },
+            { key: "status", label: "Status", type: "badge" },
+            { key: "templateHash", label: "Template H(M)", type: "hash" },
+        ],
+    },
+    {
+        id: "CredentialTable",
+        tableName: "CredentialTable",
+        service: "creds",
+        canonicalKey: "trust_score",
+        primaryKey: "account",
+        indexes: ["account (PK)", "trustScoreBps", "precisionScoreBps"],
+        invariantNote: "Soulbound non-transferable credentials. Humanitarian verifiers require trust >= 8000 & precision >= 8000.",
+        description:
+            "Soulbound reliability ('Adalah), verification precision (Dabt), and domain competence (Ikhtisas) credentials.",
+        graphqlQuery: `{
+  credentialTable {
+    account
+    trustScoreBps
+    precisionScoreBps
+    primaryBadge
+    issuer
+    active
+  }
+}`,
+        columns: [
+            { key: "account", label: "Account", type: "badge" },
+            { key: "trustScoreBps", label: "Trust ('Adalah)", type: "bps" },
+            { key: "precisionScoreBps", label: "Precision (Dabt)", type: "bps" },
+            { key: "primaryBadge", label: "Domain Badge", type: "badge" },
+            { key: "issuer", label: "Authorized Issuer", type: "badge" },
+            { key: "active", label: "Active", type: "boolean" },
+        ],
+    },
 ];
 
 export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
@@ -471,7 +689,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             priorityWindowSec: 86400,
             maxHolders: 99,
             custodianAccount: "custodian",
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             legalWrapperHash:
                 "0x8a4f2c91e03b77d215a9e41028c3f6b7d8e9a0123456789abcdef0123456789a",
         },
@@ -483,7 +701,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             priorityWindowSec: 86400,
             maxHolders: 250,
             custodianAccount: "asset-owner",
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             legalWrapperHash:
                 "0x3f91b7c4d2e8016a54f209c8e1174a6b90d3c2e1f4a5b6c7d8e9f0a1b2c3d4e5",
         },
@@ -495,22 +713,22 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             priorityWindowSec: 172800,
             maxHolders: 24,
             custodianAccount: "asset-owner",
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             legalWrapperHash:
                 "0x7c1d5e9a2b4f803165e2d9c4b7a0f1234567890abcdef1234567890abcdef123",
         },
     ],
-    UsufructLeaseTable: [
+    LeaseTable: [
         {
             leaseId: 101,
             lessor: "asset-owner",
             lessee: "alice",
             tokenId: 1042,
             durationSec: 345600,
-            grossPayment: 1800000, // $180.00 in precision 4
+            grossPayment: 1800000,
             status: "Active",
             isProgressiveBuyout: false,
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             preConditionEvidenceHash:
                 "0x4b9e2d1c8a7f6054321fedcba9876543210fedcba9876543210fedcba9876543",
         },
@@ -520,10 +738,10 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             lessee: "alice",
             tokenId: 3001,
             durationSec: 14400,
-            grossPayment: 2400000, // $240.00 supper club table
+            grossPayment: 2400000,
             status: "ReturnedClean",
             isProgressiveBuyout: false,
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             preConditionEvidenceHash:
                 "0x9d1a3c5e7f0b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468",
         },
@@ -533,10 +751,10 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             lessee: "inspector-1",
             tokenId: 2010,
             durationSec: 2592000,
-            grossPayment: 14500000, // $1,450.00 progressive lease
+            grossPayment: 14500000,
             status: "Active",
             isProgressiveBuyout: true,
-            charitySinkAccount: "waqf-sadaqah",
+            charitySinkAccount: "charity",
             preConditionEvidenceHash:
                 "0x1f2e3d4c5b6a79801f2e3d4c5b6a79801f2e3d4c5b6a79801f2e3d4c5b6a7980",
         },
@@ -544,7 +762,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
     EvidenceAttestationTable: [
         {
             attestationId: 501,
-            service: "evaluation",
+            service: "evals",
             entityId: 3001,
             attester: "alice",
             witnessQuorum: 2,
@@ -555,7 +773,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
         },
         {
             attestationId: 502,
-            service: "lease-eng",
+            service: "lease",
             entityId: 101,
             attester: "inspector-1",
             witnessQuorum: 2,
@@ -599,7 +817,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             claimId: 701,
             leaseId: 101,
             respondent: "alice",
-            claimedAmount: 650000, // $65.00
+            claimedAmount: 650000,
             votesApprove: 3,
             votesReject: 0,
             status: "Disbursed",
@@ -611,6 +829,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
         {
             intentId: 901,
             leaseId: 101,
+            mode: "COMMERCIAL_93_4_3",
             railType: "stripe_connect",
             grossAmountCents: 18000,
             owner93Cents: 16740,
@@ -621,12 +840,24 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
         {
             intentId: 902,
             leaseId: 102,
+            mode: "COMMERCIAL_93_4_3",
             railType: "bitcoin_taproot",
             grossAmountCents: 24000,
             owner93Cents: 22320,
             mutualShield4Cents: 960,
             saasOperator3Cents: 720,
             lenderAccount: "chef-omar",
+        },
+        {
+            intentId: 903,
+            leaseId: 0,
+            mode: "ZAKAT_TAMLIK_100",
+            railType: "evm_safe",
+            grossAmountCents: 100000,
+            owner93Cents: 100000,
+            mutualShield4Cents: 1500,
+            saasOperator3Cents: 0,
+            lenderAccount: "corridor-tr-safe",
         },
     ],
     InvoiceNettingTable: [
@@ -636,19 +867,88 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             invoice2Id: 411,
             partyA: "asset-owner",
             partyB: "chef-omar",
-            clearedAmountUsd4: 42000000, // $4,200.00 netted with $0 fee
+            clearedAmountUsd4: 42000000,
             status: "ClearedZeroFee",
         },
     ],
-    EndowmentYieldTable: [
+    BridgeCorridorTable: [
+        {
+            deskId: 1,
+            operatorAccount: "anatolia-bridge",
+            corridorJurisdiction: "TR",
+            fxSpreadBps: 45,
+            evmSafeAddress:
+                "0x71c9a2e4b8f013579bdf02468ace13579bdf02468ace13579bdf02468ace1357",
+            active: true,
+        },
+        {
+            deskId: 2,
+            operatorAccount: "gulf-corridor",
+            corridorJurisdiction: "AE",
+            fxSpreadBps: 30,
+            evmSafeAddress:
+                "0x2468ace13579bdf02468ace13579bdf02468ace13579bdf02468ace13579bdf0",
+            active: true,
+        },
+    ],
+    StreamTable: [
         {
             poolId: 1,
             poolName: "MizanVest Workforce Housing & Solar Trust I",
-            principalLockedUsd4: 2500000000, // $250,000.00
-            grossYieldBps: 1140, // 11.40%
-            effectivePayoutBps: 1025, // 10.25% smoothed payout
-            reserveBalanceUsd4: 112500000, // $11,250.00 stabilization buffer
+            principalLockedUsd4: 2500000000,
+            grossYieldBps: 1140,
+            effectivePayoutBps: 1025,
+            reserveBalanceUsd4: 112500000,
             principalGuardLocked: true,
+        },
+    ],
+    EndowmentTable: [
+        {
+            endowmentId: 1,
+            name: "Al-Noor Community Masjid & Scholarship Waqf",
+            stewardAccount: "charity",
+            principalCents: 50000000,
+            availableYieldCents: 3850000,
+            boardQuorum: 2,
+            shurutCapBps: 1500,
+        },
+    ],
+    ContractTable: [
+        {
+            contractId: 401,
+            contractType: "Istisna'",
+            counterpartyA: "asset-owner",
+            counterpartyB: "alice",
+            escrowCents: 1250000,
+            status: "Milestone1Funded",
+            templateHash:
+                "0x6e5d4c3b2a1908f76e5d4c3b2a1908f76e5d4c3b2a1908f76e5d4c3b2a1908f7",
+        },
+    ],
+    CredentialTable: [
+        {
+            account: "alice",
+            trustScoreBps: 9450,
+            precisionScoreBps: 9300,
+            primaryBadge: "humanitarian-verifier",
+            issuer: "charity",
+            active: true,
+        },
+        {
+            account: "inspector-1",
+            trustScoreBps: 9910,
+            precisionScoreBps: 9850,
+            primaryBadge: "claim_arbitrator",
+            issuer: "charity",
+            active: true,
+        },
+        {
+            account: "asset-owner",
+            trustScoreBps: 9800,
+            precisionScoreBps: 9650,
+            primaryBadge: "solar_operator",
+            issuer: "charity",
+            active: true,
         },
     ],
 };

@@ -31,22 +31,22 @@ To accommodate both traditional commercial syndicates (Manhattan family offices,
 | `mutual_shield` | Mutual Protection Reserve Pool | *Takaful (Tabarru‘ & Ta‘awun)* | Non-profit risk pooling based on gratuitous contribution (*Tabarru‘*) with pro-rata surplus return. |
 | `claim_council` | Peer Triage Committee | *Majlis al-Tahkim & Shura* | Impartial arbitration by qualified, reliable peers (*Hakam*) based on tangible evidence (*Bayyinah*). |
 | `evals` | Objective Bounty / Proposal Ranking | *Ju‘alah & Halaqa* | Performance-based compensation for verified work items, ranked via objective Condorcet criteria. |
-| `endowment_policy` | Trust Principal Preservation Lock | *Hifz Asl al-Waqf* | Strict preservation of principal corpus (*Asl*) while allowing only productive yield (*Manfa‘ah*) to flow. |
+| `principal_lock` | Trust Principal Preservation Lock | *Hifz Asl al-Waqf* | Strict preservation of principal corpus (*Asl*) while allowing only productive yield (*Manfa‘ah*) to flow. |
 | `priority_window` | Co-Owner Right of First Refusal | *Haqq al-Shuf‘ah* | Mandatory exclusive pre-emption window for existing fractional co-owners before external offering. |
 | `charity_sink` | Public Endowment Charity Sink | *Masraf al-Sadaqah* | Absolute zero-creditor-enrichment rule: punitive late fees are routed to charitable public utility. |
-| `credit_clear` | Multilateral Invoice Netting | *Muqassah* | Debt set-off between reciprocal trading partners to extinguish obligations without cash transfers. |
+| `netting` | Multilateral Invoice Netting | *Muqassah* | Debt set-off between reciprocal trading partners to extinguish obligations without cash transfers. |
 | `liquidity_bridge` | Earned-Respect Liquidity Bridge | *Wajahah & Hawalah* | Novation and debt assignment backed by commercial goodwill, reputation (*Wajahah*), and collateral. |
 | `trust_score` | Reliability & Audit Score | *‘Adalah* | Non-transferable track record of probity, contract fulfillment, and truthful witness testimony. |
 | `domain_badge` | Domain Competence Credential | *Ikhtisas* | Soulbound domain capability verification (e.g. textile inspection, real estate appraisal). |
-| `tangible_ratio` | Tangible Asset Backing Ratio | *Nisbat al-‘Ayn al-Haqiqiyyah* | Mathematical floor enforcing >= 51% tangible asset/usufruct backing to prevent naked debt trading (Wasm: `tangible_ratio_bps`). |
+| `tangible_floor` | Tangible Asset Backing Ratio | *Nisbat al-‘Ayn al-Haqiqiyyah* | Mathematical floor enforcing >= 51% tangible asset/usufruct backing to prevent naked debt trading (Wasm: `tangible_ratio_bps`). |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | *Bayyinah (Dual Proof / Attestation)* | 2-witness quorum verification of physical evidence digests (receipt hashes, condition photos) prior to escrow or claim release. |
 | `external_vault` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)* | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript, eliminating platform custody liability. |
-| `guild_pod` | Cooperative Pod & Review Circle | *Halaqat al-Tijarah / al-Shura* | Autonomous 5-7 peer governance pods operating consensus without centralized managerial capture. |
+| `pod` | Cooperative Pod & Review Circle | *Halaqat al-Tijarah / al-Shura* | Autonomous 5-7 peer governance pods operating consensus without centralized managerial capture. |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | *Zakat Tamlik Vault (Tamlik al-Asnaf 100%)* | 100% direct ownership transfer (*Tamlik*) of Zakat principal to verified *Asnaf* with 0% fee deduction (`CorridorSplitMode::ZAKAT_TAMLIK_100`). |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | *Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)* | Salted 32-byte SHA-256 beneficiary commitment attested by `witness_quorum >= 2` of `"humanitarian-verifier"` badge holders (`trust_score >= 8000`). |
-| `bridge_liquidity_desk` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | Licensed bridge-country exchange houses publishing non-custodial Safe/Taproot vaults and live FX spread metadata (`CreditClear`). |
+| `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | Licensed bridge-country exchange houses publishing non-custodial Safe/Taproot vaults and live FX spread metadata (`CreditClear`). |
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | *Tabarru‘ / Sadaqah Nafilah Infrastructure Split* | Voluntary donor gratuity split funding gas, node ops, and bridge FX spreads outside Zakat principal. |
-| `personal_remittance` | Non-Commercial P2P Personal Remittance Attestation | *Hawalah Shakhsiyyah & Iqrar Ghayr Tijari* | Ricardian digest attesting non-commercial P2P personal remittance to non-SDN individuals (OFAC GL 6). |
+| `remittance` | Non-Commercial P2P Personal Remittance Attestation | *Hawalah Shakhsiyyah & Iqrar Ghayr Tijari* | Ricardian digest attesting non-commercial P2P personal remittance to non-SDN individuals (OFAC GL 6). |
 
 
 ---
@@ -144,7 +144,7 @@ $$\text{Status}(E) = \begin{cases} \text{Approved}, & \text{if } |\text{WitnessS
 **Mathematical Definition:**
 Let an RWA token series $S$ have total asset valuation $V(S)$, partitioned into:
 $$V(S) = V_{\text{tangible}} + V_{\text{receivables}} + V_{\text{cash}}$$
-The canonical `tangible_ratio` in basis points (`tangible_ratio_bps`) is defined as:
+The canonical `tangible_floor` in basis points (`tangible_ratio_bps`) is defined as:
 $$\text{tangible\_ratio} = \left\lfloor \frac{V_{\text{tangible}} + V_{\text{usufruct}}}{V(S)} \times 10,000 \right\rfloor$$
 
 **Order Book Enforcement in `TokenSwap`:**
@@ -263,24 +263,28 @@ sequenceDiagram
 
 ## 8. Summary of Service Directory Structure
 
-- `packages/system/StagedTx`: Ricardian contracts, 2-witness quorums (`witness_quorum >= 2`), multi-sig transaction pipeline.
-- `packages/system/AuthDelegate`: Soulbound permissions and immutable `endowment_policy` (`EndowmentGuard`) principal locks.
-- `packages/system/Credentials`: Non-transferable `trust_score` (reliability / `AdalahScore`) and `domain_badge` (competence / `IkhtisasTag`).
-- `packages/system/Producers`: Consensus parameters and hourly Bitcoin/EVM L2 state-root checkpoints.
-- `packages/user/Branding`: Dual-locale institutional/muamalat terminology translations and network branding.
-- `packages/user/Tokens`: `asset_pool` (`RwaSeriesConfig`) metadata, investor count limits, 51% `tangible_ratio` floor enforcement.
-- `packages/user/Nft`: Physical item tokenization, custody tracking, condition hashes.
-- `packages/user/TokenSwap`: Zero-debt-speculation trading rules, Shuf'ah (`priority_window` / `rofr_window_sec`) exclusive windows.
-- `packages/user/LeaseEngine`: General-purpose short-term `lease` rental & progressive `equity_lease` with non-profiteering `charity_sink` penalty routing.
-- `packages/user/MutualShield`: `mutual_shield` protection reserve pool with annual surplus rebates.
-- `packages/user/ClaimCouncil`: Rapid 3-peer damage triage (`claim_council`) and `evals` Condorcet bounty ranking.
-- `packages/user/CreditClear`: Multilateral B2B invoice clearing (`credit_clear`) and `liquidity_bridge` trust limits.
-- `packages/user/ExternalVault`: Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`ext-vault`).
-- `packages/user/WaqfTreasury`: Programmable *Waqf* & Masjid Treasury OS with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery (`waqf-treas`).
-- `packages/user/MuamalatTahkim`: Scholar-attested *Istisna'* / *Mudarabah* milestone escrow state machine with dispute freeze and 2-of-3 *Tahkim* arbitration (`muamalat`).
+- `packages/system/StagedTx` (`staged-tx`): Ricardian contracts, 2-witness quorums (`witness_quorum >= 2`), multi-sig transaction pipeline.
+- `packages/system/AuthDelegate` (`auth-delg`): Soulbound permissions and immutable `principal_lock` (`EndowmentGuard`) principal locks.
+- `packages/system/Credentials` (`creds`): Non-transferable `trust_score` (reliability / `AdalahScore`), `precision_score` (`Dabt`), and `domain_badge` (competence / `IkhtisasTag`).
+- `packages/system/Producers` (`producers`): Consensus parameters and hourly Bitcoin/EVM L2 state-root checkpoints.
+- `packages/user/Branding` (`branding`): Dual-locale institutional/muamalat terminology translations (25 canonical keys) and network branding.
+- `packages/user/Tokens` (`tokens`): `asset_pool` (`RwaSeriesConfig`) metadata, investor count limits, 51% `tangible_floor` (`tangible_ratio_bps >= 5100`) enforcement.
+- `packages/user/Nft` (`nft`): Physical item tokenization, custody tracking, condition hashes.
+- `packages/user/TokenSwap` (`token-swap`): Zero-debt-speculation trading rules, Shuf'ah (`priority_window` / `rofr_window_sec`) exclusive windows.
+- `packages/user/LeaseEngine` (`lease`): General-purpose short-term `lease` rental & progressive `equity_lease` with non-profiteering `charity_sink` penalty routing.
+- `packages/user/MutualShield` (`takaful`): `mutual_shield` protection reserve pool with annual surplus rebates.
+- `packages/user/ClaimCouncil` (`claims`): Rapid 3-peer damage triage (`claim_council`).
+- `packages/user/Evaluations` (`evals`): Objective Schulze Condorcet pairwise ranking and `evals` bounties (zero people-ranking).
+- `packages/user/CreditClear` (`netting`): Multilateral B2B invoice clearing (`netting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
+- `packages/user/TokenStream` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults.
+- `packages/user/ExternalVault` (`ext-vault`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`external_vault`).
+- `packages/user/WaqfTreasury` (`waqf`): Programmable *Waqf* & Masjid Treasury OS (`waqf_treasury`) with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery.
+- `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
+- `packages/user/Studio/ui`: Muabase Studio console — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspection, live Wasm Action & GraphQL playground, commercial invariant simulators (`93/4/3`, `ZAKAT_TAMLIK_100`, `>= 5100 bps`, Bayyinah, Condorcet), Headless SDK generator, and Agents & MCP Hub (`/agents`).
 - `rust/muabase_institutional`: Shared double-entry ledger, `dwal_merkle` receipt leaf hasher, scholar attestation / compliance policy hooks, 2-of-3 *Tahkim* panel, and selective-privacy envelopes.
+- `tools/muabase-mcp` (`@muabase/mcp`) & `tools/muabase-cli` (`@muabase/cli`): Zero-dependency MCP server (12 tools, 10 resources, 2 prompts), JSON-first CLI (`init`, `doctor`, `services`, `query`, `call`, `split`, `hash`, `mcp`, `setup`), Agent Skills (`skills/`), `.mcp.json`, `.claude-plugin/`, `AGENTS.md`, and [`doc/AGENT_SETUP.md`](AGENT_SETUP.md).
 - `tools/verify-merkle-proof.mjs` & `tools/checkpoint-anchor.mjs`: Zero-dependency offline `muabase.dwal_merkle.v1` proof verifier and federated checkpoint-anchoring CLI (`POST /native/proof/state` -> Bitcoin `OP_RETURN` / EVM / `producers::recordExternalAnchor`).
-- `packages/shared-ui/headless-sdk`: Reactive TypeScript SDK (`MuabaseClient`, subdomain GraphQL transport, `/native/proof/state`, WebCrypto selective-disclosure envelopes).
+- `packages/shared-ui/headless-sdk`: Reactive TypeScript SDK (`MuabaseClient`, `useMuabaseTable`, subdomain/gateway GraphQL transport, `/native/proof/state`, WebCrypto selective-disclosure envelopes).
 
 ---
 
@@ -288,6 +292,6 @@ sequenceDiagram
 
 | Application | Core Services | Quickstart Guide |
 |---|---|---|
-| **App 1: Verifiable Humanitarian & Zakat Corridor** | `credential`, `staged-tx`, `cred-clear`, `ext-vault` | [`doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md`](HUMANITARIAN_CORRIDOR_QUICKSTART.md) |
-| **App 2: Programmable *Waqf* & Masjid Treasury OS** | `waqf-treas`, `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx` | [`doc/WAQF_MASJID_TREASURY_QUICKSTART.md`](WAQF_MASJID_TREASURY_QUICKSTART.md) |
-| **App 3: Commercial *Muamalat* + Native *Tahkim* Arbitration** | `muamalat`, `staged-tx`, `credential` | [`doc/MUAMALAT_TAHKIM_QUICKSTART.md`](MUAMALAT_TAHKIM_QUICKSTART.md) |
+| **App 1: Verifiable Humanitarian & Zakat Corridor** | `creds`, `staged-tx`, `netting`, `ext-vault` | [`doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md`](HUMANITARIAN_CORRIDOR_QUICKSTART.md) |
+| **App 2: Programmable *Waqf* & Masjid Treasury OS** | `waqf`, `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx` | [`doc/WAQF_MASJID_TREASURY_QUICKSTART.md`](WAQF_MASJID_TREASURY_QUICKSTART.md) |
+| **App 3: Commercial *Muamalat* + Native *Tahkim* Arbitration** | `escrow`, `staged-tx`, `creds` | [`doc/ESCROW_TAHKIM_QUICKSTART.md`](ESCROW_TAHKIM_QUICKSTART.md) |

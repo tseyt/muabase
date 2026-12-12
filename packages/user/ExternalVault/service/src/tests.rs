@@ -32,7 +32,7 @@ mod unit_tests {
         let (hl, hsh, hs) = compute_split_amounts(u64::MAX);
         assert_eq!((hl as u128) + (hsh as u128) + (hs as u128), u64::MAX as u128);
 
-        // EVM Safe payload uses canonical mut-shield and psi-saas slugs
+        // EVM Safe payload uses canonical takaful and platform slugs
         let payload = build_commercial_split_payload(
             1,
             "evm_safe",
@@ -43,8 +43,8 @@ mod unit_tests {
             shield,
             saas,
         );
-        assert!(payload.contains("\"to\":\"mut-shield\""));
-        assert!(payload.contains("\"to\":\"psi-saas\""));
+        assert!(payload.contains("\"to\":\"takaful\""));
+        assert!(payload.contains("\"to\":\"platform\""));
     }
 
     #[test]

@@ -1,7 +1,7 @@
 # Escrowed Commercial *Muamalat* + Native *Tahkim* Arbitration Quickstart (App 3)
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
-**Canonical Wasm Services:** `muamalat` (`packages/user/MuamalatTahkim`), `staged-tx`, `credential`, `auth-dyn`  
+**Canonical Wasm Services:** `escrow` (`packages/user/Escrow`), `staged-tx`, `creds`, `auth-dyn`  
 **Regulatory & Fiqh Alignment:** Deterministic *Istisna'* (AAOIFI No. 11) / *Mudarabah* (AAOIFI No. 13) state machine, scholar-attested template pinning, zero-plaintext B2B terms, and 2-of-3 *Tahkim* panel arbitration.
 
 ---
@@ -28,9 +28,9 @@ stateDiagram-v2
 # 1. Start local node
 psinode ./muamalat-db -p tradeprod -l 127.0.0.1:8080 --host muabase.localhost
 
-# 2. Boot system + MuamalatTahkim packages
+# 2. Boot system + Escrow packages
 psibase -a http://127.0.0.1:8080 boot -p tradeprod \
-  Accounts AuthSig AuthDyn Credentials StagedTx Events Tokens MuamalatTahkim Producers
+  Accounts AuthSig AuthDyn Credentials StagedTx Events Tokens Escrow Producers
 ```
 
 Create the scholar, commercial counterparties, and 3-member *tahkim* arbitration panel (pass `-k <pubkey.pem>` or `-i` for local keyless testing):
@@ -54,7 +54,7 @@ psibase -a http://127.0.0.1:8080 create arb3    -k <ARB3_PUBKEY_PEM>
 [
   {
     "sender": "scholar",
-    "service": "muamalat",
+    "service": "escrow",
     "method": "registerTemplate",
     "data": {
       "contract_kind": "ISTISNA",
@@ -80,7 +80,7 @@ Seal the private B2B statement of work off-chain via `sealSelectiveDisclosureEnv
 [
   {
     "sender": "buyer",
-    "service": "muamalat",
+    "service": "escrow",
     "method": "createContract",
     "data": {
       "template_id": 1,
@@ -93,7 +93,7 @@ Seal the private B2B statement of work off-chain via `sealSelectiveDisclosureEnv
   },
   {
     "sender": "buyer",
-    "service": "muamalat",
+    "service": "escrow",
     "method": "fundEscrow",
     "data": { "contract_id": 1 }
   }
@@ -114,7 +114,7 @@ When Milestone 1 (`40000` minor units) is delivered and inspected, `buyer` relea
 [
   {
     "sender": "buyer",
-    "service": "muamalat",
+    "service": "escrow",
     "method": "releaseMilestone",
     "data": {
       "contract_id": 1,
@@ -139,7 +139,7 @@ Suppose Milestone 2 (`60000` remaining in escrow) is contested due to partial de
    [
      {
        "sender": "builder",
-       "service": "muamalat",
+       "service": "escrow",
        "method": "raiseDispute",
        "data": {
          "contract_id": 1,
@@ -155,7 +155,7 @@ Suppose Milestone 2 (`60000` remaining in escrow) is contested due to partial de
    [
      {
        "sender": "arb1",
-       "service": "muamalat",
+       "service": "escrow",
        "method": "castTahkimVote",
        "data": {
          "contract_id": 1,
@@ -166,7 +166,7 @@ Suppose Milestone 2 (`60000` remaining in escrow) is contested due to partial de
      },
      {
        "sender": "arb2",
-       "service": "muamalat",
+       "service": "escrow",
        "method": "castTahkimVote",
        "data": {
          "contract_id": 1,
@@ -180,7 +180,7 @@ Suppose Milestone 2 (`60000` remaining in escrow) is contested due to partial de
 
 3. **Inspect final settled state and verify the award receipt offline:**
    ```bash
-   curl -s -X POST http://muamalat.muabase.localhost:8080/graphql \
+   curl -s -X POST http://escrow.muabase.localhost:8080/graphql \
      -H "Content-Type: application/json" \
      -d '{"query":"{ contract(contractId: 1) { contractId status totalEscrow releasedAmount refundedAmount lastReceiptLeafHash } dispute(contractId: 1) { contractId resolved finalRuling awardReceiptLeafHash } }"}'
    ```
@@ -200,8 +200,8 @@ Suppose Milestone 2 (`60000` remaining in escrow) is contested due to partial de
 ## 7. Run Local BDD Verification Tests
 
 ```bash
-cargo test --manifest-path packages/user/Cargo.toml -p muamalat-tahkim --lib
-cargo check --manifest-path packages/user/Cargo.toml -p muamalat-tahkim --target wasm32-wasip1
+cargo test --manifest-path packages/user/Cargo.toml -p escrow --lib
+cargo check --manifest-path packages/user/Cargo.toml -p escrow --target wasm32-wasip1
 ```
 
 ## 8. Troubleshooting

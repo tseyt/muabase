@@ -5,19 +5,25 @@ import { readFileSync, existsSync } from 'node:fs';
 const QUICKSTARTS = [
   'doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md',
   'doc/WAQF_MASJID_TREASURY_QUICKSTART.md',
-  'doc/MUAMALAT_TAHKIM_QUICKSTART.md',
+  'doc/ESCROW_TAHKIM_QUICKSTART.md',
 ];
 
 const VALID_SERVICES = new Set([
-  'credential',
+  'creds',
   'staged-tx',
-  'cred-clear',
+  'netting',
   'ext-vault',
-  'waqf-treas',
-  'muamalat',
+  'waqf',
+  'escrow',
   'auth-delg',
   'producers',
   'tokens',
+  'lease',
+  'evals',
+  'claims',
+  'takaful',
+  'yields',
+  'branding',
 ]);
 
 const EXAMPLE_QUICKSTARTS = [
@@ -68,6 +74,12 @@ test('GIVEN llms.txt, SDK examples, and Studio UI WHEN scanned for drifted servi
     'mutualshield',
     'psinode-saas',
     'auth-delegate',
+    'lease-eng',
+    'claim-coun',
+    'mut-shield',
+    'cred-clear',
+    'tok-stream',
+    'waqf-treas',
   ];
   const FILES = [
     'llms.txt',
@@ -80,6 +92,8 @@ test('GIVEN llms.txt, SDK examples, and Studio UI WHEN scanned for drifted servi
     'packages/user/Studio/ui/src/pages/overview-page.tsx',
     'packages/user/Studio/ui/src/pages/actions-playground-page.tsx',
     'packages/user/Studio/ui/src/pages/invariants-studio-page.tsx',
+    'tools/muabase-mcp/src/catalog.mjs',
+    'tools/muabase-cli/src/scaffold.mjs',
   ];
 
   for (const file of FILES) {
@@ -99,12 +113,12 @@ test('GIVEN headless-sdk example quickstarts WHEN audited THEN no deprecated ser
     assert.ok(existsSync(path), `Missing example quickstart: ${path}`);
     const md = readFileSync(path, 'utf8');
     assert.ok(!md.includes("table: 'Ju'alahBountyTable'"), `${path} contains unescaped quote syntax error`);
-    assert.ok(!/service:\s*['"](?:evals|tokenstream|claimcouncil|creditclear)['"]/.test(md), `${path} uses non-canonical service slug`);
+    assert.ok(!/service:\s*['"](?:eval|tokenstream|claimcouncil|creditclear|lease-eng|claim-coun|mut-shield|cred-clear|tok-stream|waqf-treas|evaluation|credential)['"]/.test(md), `${path} uses non-canonical service slug`);
   }
 });
 
 test('GIVEN llms.txt and compliance.md WHEN audited THEN all documented Wasm service slugs are canonical', () => {
-  const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"'];
+  const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"', '"lease-eng"', '"claim-coun"', '"mut-shield"', '"cred-clear"', '"tok-stream"', '"waqf-treas"', '"evaluation"', '"credential"'];
   for (const path of ['llms.txt', 'compliance.md']) {
     const md = readFileSync(path, 'utf8');
     for (const bad of forbidden) {

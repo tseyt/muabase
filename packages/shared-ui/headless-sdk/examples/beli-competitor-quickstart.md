@@ -61,9 +61,9 @@ export const client = createMuabaseClient({
 > Notice that Muabase does not enforce a rigid, vertical-specific backend schema. Instead of bundling bespoke server logic, your client application maps its dining concepts directly onto Muabase's universal canonical primitives:
 > - **Restaurant Profiles:** Mapped to canonical `asset_pool` via `client.tokens.configureAssetPool`.
 > - **Proof-of-Visit Verification:** Mapped to canonical `evidence_gate` via `client.stagedTx.recordAttestation`.
-> - **Pairwise Tastemaker Rankings:** Mapped to canonical `evals` via `client.evaluations.recordPairwiseVote`.
-> - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.leaseEngine.createLease` and `client.externalVault.generateSplitIntent`.
-> - **Zero-Riba Cancellation Guard:** Mapped to canonical `charity_sink` via `client.leaseEngine.settleCancellation`.
+> - **Pairwise Tastemaker Rankings:** Mapped to canonical `evals` via `client.evals.recordPairwiseVote`.
+> - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.lease.createLease` and `client.extVault.generateSplitIntent`.
+> - **Zero-Riba Cancellation Guard:** Mapped to canonical `charity_sink` via `client.lease.settleCancellation`.
 
 ---
 
@@ -96,11 +96,11 @@ export async function registerRestaurant(params: {
     legalWrapperHash,
     maxHolders: 10000,
     minTrustScore: 6500,     // Minimum 65.00% reliability score to submit official ratings
-    tangibleRatioBps: 10000, // 100% physical tangible dining experience (tangible_ratio >= 5100)
+    tangibleRatioBps: 10000, // 100% physical tangible dining experience (tangible_floor >= 5100)
     priorityWindowSec: 86400,// 24h Right of First Refusal window
     custodianAccount: "restaurant-registry",
     custodianFeeBps: 0,
-    charitySinkAccount: "waqf-sadaqah",
+    charitySinkAccount: "charity",
   });
 }
 ```
@@ -131,7 +131,7 @@ export async function logVerifiedDiningExperience(params: {
 
   // Submit to canonical stagedTx service (Bayyinah Dual-Witness Gate)
   return await client.stagedTx.recordAttestation({
-    service: "evaluation",
+    service: "evals",
     entityId: params.restaurantId,
     evidenceHash: receiptDigestHash,
     attester: client.account,
@@ -163,7 +163,7 @@ export async function submitHeadToHeadChoice(params: {
   receiptDigestHash?: string;
 }) {
   // Submits pairwise ballot to canonical Wasm evaluations service (evals / Ju'alah Halaqa)
-  return await client.evaluations.recordPairwiseVote({
+  return await client.evals.recordPairwiseVote({
     winnerId: params.winnerRestaurantId,
     loserId: params.loserRestaurantId,
     category: params.category || 'overall',
@@ -190,7 +190,7 @@ import { client } from '@/lib/muabase';
 export function TastemakerFeed() {
   const { data: logs, loading, error } = useMuabaseTable({
     client,
-    service: 'evaluation',
+    service: 'evals',
     table: 'AttestationRecordTable',
     query: '{ attestationRecordTable { entityId attester metadata timestamp } }',
     pollIntervalMs: 3000,
@@ -281,18 +281,18 @@ export async function reserveSupperClubSeats(params: {
 }) {
   const totalAmountCents = params.seats * params.pricePerSeatCents;
 
-  // 1. Create dining usufruct lease directly on lease-eng Wasm service
-  const lease = await client.leaseEngine.createLease({
+  // 1. Create dining usufruct lease directly on lease Wasm service
+  const lease = await client.lease.createLease({
     lessor: 'host-chef',
     tokenId: params.clubId,
     durationSec: 14400, // 4-hour dining usufruct
     grossPayment: { value: totalAmountCents * 100 },
     paymentTokenId: 1,  // USD stablecoin
-    charitySinkAccount: 'waqf-sadaqah',
+    charitySinkAccount: 'charity',
   });
 
   // 2. Dispatch non-custodial Stripe Connect multi-party split intent
-  const split = await client.externalVault.generateSplitIntent({
+  const split = await client.extVault.generateSplitIntent({
     leaseId: lease.leaseId || 401,
     railType: 'stripe_connect',
     grossAmountCents: totalAmountCents,
@@ -327,12 +327,12 @@ export async function cancelDiningReservation(params: {
   actualKitchenCostCents: number; // Reimbursed to chef for food purchased
   punitiveLateFeeCents: number;   // Punitive penalty routed to charity sink
 }) {
-  // Settle via canonical leaseEngine service with zero-creditor enrichment
-  return await client.leaseEngine.settleCancellation({
+  // Settle via canonical lease service with zero-creditor enrichment
+  return await client.lease.settleCancellation({
     leaseId: parseInt(params.bookingId, 10),
     actualKitchenRestitution: { value: params.actualKitchenCostCents * 100 },
     punitivePenalty: { value: params.punitiveLateFeeCents * 100 },
-    charitySinkAccount: 'waqf-sadaqah', // Community food pantry / Masraf al-Sadaqah
+    charitySinkAccount: 'charity', // Community food pantry / Masraf al-Sadaqah
   });
 }
 ```
@@ -385,7 +385,7 @@ export function LocaleToggle() {
 | `trust_score` | Diner Reliability Score | *‘Adalah (Probity / Reliability)* |
 | `domain_badge` | Verified Tastemaker / Sommelier Badge | *Ikhtisas (Domain Specialization)* |
 | `charity_sink` | Community Food Kitchen Sink | *Masraf al-Sadaqah* |
-| `tangible_ratio` | Physical Meal & Hospitality Floor (100%) | *Nisbat al-‘Ayn al-Haqiqiyyah* |
+| `tangible_floor` | Physical Meal & Hospitality Floor (100%) | *Nisbat al-‘Ayn al-Haqiqiyyah* |
 
 ---
 

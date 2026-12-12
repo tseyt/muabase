@@ -8,7 +8,7 @@ mod tests;
 pub use tables::tables as credit_tables;
 
 #[allow(clippy::too_many_arguments)]
-#[psibase::service(name = "cred-clear", tables = "tables::tables")]
+#[psibase::service(name = "netting", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
         apply_bilateral_netting, calculate_wajahah_limit, validate_bridge_desk_registration,
@@ -48,7 +48,7 @@ pub mod service {
         InitTable::read()
             .get_index_pk()
             .get(&())
-            .expect("cred-clear service not initialized");
+            .expect("netting service not initialized");
     }
 
     /// Registers a B2B commercial invoice for netting
@@ -79,7 +79,7 @@ pub mod service {
             settled: false,
         };
 
-        B2BInvoiceTable::new().put(&invoice).unwrap();
+        InvoiceNettingTable::new().put(&invoice).unwrap();
         Wrapper::emit()
             .history()
             .invoiceRegistered(invoice_id, creditor, debtor, gross_amount);
@@ -125,19 +125,19 @@ pub mod service {
     /// Executes bilateral/multilateral set-off (Muqassah), cancelling reciprocal debt obligations
     #[action]
     pub fn executeBilateralNetting(invoice_1_id: u64, invoice_2_id: u64) {
-        let mut inv1 = B2BInvoiceTable::read()
+        let mut inv1 = InvoiceNettingTable::read()
             .get_index_pk()
             .get(&invoice_1_id)
             .expect("Invoice 1 DNE");
-        let mut inv2 = B2BInvoiceTable::read()
+        let mut inv2 = InvoiceNettingTable::read()
             .get_index_pk()
             .get(&invoice_2_id)
             .expect("Invoice 2 DNE");
 
         let net_cancel = apply_bilateral_netting(&mut inv1, &mut inv2);
 
-        B2BInvoiceTable::new().put(&inv1).unwrap();
-        B2BInvoiceTable::new().put(&inv2).unwrap();
+        InvoiceNettingTable::new().put(&inv1).unwrap();
+        InvoiceNettingTable::new().put(&inv2).unwrap();
 
         Wrapper::emit()
             .history()
@@ -187,7 +187,7 @@ pub mod service {
             last_updated: Transact::call().currentBlock().time.seconds(),
         };
 
-        BridgeLiquidityDeskTable::new().put(&desk).unwrap();
+        BridgeCorridorTable::new().put(&desk).unwrap();
         Wrapper::emit().history().bridgeDeskReg(
             desk_id,
             operator,
@@ -207,7 +207,7 @@ pub mod service {
         active: bool,
     ) {
         let caller = get_sender();
-        let mut desk = BridgeLiquidityDeskTable::read()
+        let mut desk = BridgeCorridorTable::read()
             .get_index_pk()
             .get(&desk_id)
             .expect("BridgeLiquidityDesk DNE");
@@ -223,7 +223,7 @@ pub mod service {
         desk.active = active;
         desk.last_updated = Transact::call().currentBlock().time.seconds();
 
-        BridgeLiquidityDeskTable::new().put(&desk).unwrap();
+        BridgeCorridorTable::new().put(&desk).unwrap();
         Wrapper::emit()
             .history()
             .bridgeDeskUpd(desk_id, caller, fx_spread_bps, active);
@@ -261,7 +261,7 @@ pub mod service {
     #[Object]
     impl Query {
         async fn get_invoice(&self, invoice_id: u64) -> Option<B2BInvoice> {
-            B2BInvoiceTable::read().get_index_pk().get(&invoice_id)
+            InvoiceNettingTable::read().get_index_pk().get(&invoice_id)
         }
 
         async fn get_credit_limit(
@@ -275,9 +275,7 @@ pub mod service {
         }
 
         async fn get_bridge_desk(&self, desk_id: u64) -> Option<BridgeLiquidityDesk> {
-            BridgeLiquidityDeskTable::read()
-                .get_index_pk()
-                .get(&desk_id)
+            BridgeCorridorTable::read().get_index_pk().get(&desk_id)
         }
 
         async fn list_bridge_corridors(
@@ -286,7 +284,7 @@ pub mod service {
             active_only: Option<bool>,
         ) -> Vec<BridgeLiquidityDesk> {
             let require_active = active_only.unwrap_or(true);
-            BridgeLiquidityDeskTable::read()
+            BridgeCorridorTable::read()
                 .get_index_pk()
                 .iter()
                 .filter(|desk| {
@@ -299,10 +297,7 @@ pub mod service {
         }
 
         async fn bridge_liquidity_desk_table(&self) -> Vec<BridgeLiquidityDesk> {
-            BridgeLiquidityDeskTable::read()
-                .get_index_pk()
-                .iter()
-                .collect()
+            BridgeCorridorTable::read().get_index_pk().iter().collect()
         }
     }
 

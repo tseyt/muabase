@@ -56,7 +56,7 @@ export async function listDesignerGarment(params: {
     dayRateUsd: params.dayRateUsd,
     replacementValueUsd: params.replacementValueUsd,
     minTrustScore: 7000,       // Minimum trust_score (70.00%) to rent or hold
-    tangibleRatioBps: 10000,   // 100% tangible asset backing (tangible_ratio >= 5100)
+    tangibleRatioBps: 10000,   // 100% tangible asset backing (tangible_floor >= 5100)
     priorityWindowSec: 86400,  // 24h co-owner priority window (Haqq al-Shuf'ah)
   });
 }
@@ -79,9 +79,9 @@ import { client } from '@/lib/muabase';
 export function ItemCatalog() {
   const { data: leases, loading, error } = useMuabaseTable({
     client,
-    service: 'lease-eng',
-    table: 'UsufructLeaseTable',
-    query: '{ usufructLeaseTable { leaseId lessor lessee grossPayment status } }',
+    service: 'lease',
+    table: 'LeaseTable',
+    query: '{ leaseTable { leaseId lessor lessee grossPayment status } }',
     filter: (lease: any) => lease.status === 'Active',
     pollIntervalMs: 5000, // Fallback interval (ms) if SSE reconnects
   });
@@ -188,7 +188,7 @@ export async function fileDamageClaim(params: {
   postConditionHash: string;
   repairQuoteHash: string;
 }) {
-  // Enters Disputed status and dispatches to ClaimCouncil 3-peer evaluation (Bayyinah)
+  // Enters Disputed status and dispatches to ClaimCouncil 3-peer eval (Bayyinah)
   return await client.guild.claims.submitEvidence({
     leaseId: params.leaseId,
     claimedAmountUsd: params.claimedAmountUsd,
@@ -248,6 +248,6 @@ export function LocaleToggle() {
 | **93% Payout** | `lease` | `9300 bps` / `400 bps` / `300 bps` fixed split | Disintermediation of Web2 rent-extraction |
 | **Non-Custodial** | `ExternalVault` | 0-key client-side multisig (Taproot / Safe / Stripe) | NYC BitLicense `23 NYCRR § 200.2(q)` Safe Harbor |
 | **Binary *Bayyinah*** | `claim_council` / `evals` | 2-witness quorum (`trust_score` + `domain_badge`) | Qur'an 2:282; AAOIFI Shariah Std 5 (Guarantees) |
-| **Tangible Asset Floor** | `tangible_ratio` | Non-par trading blocked if `tangible_ratio_bps < 5100` | AAOIFI Shariah Std 21 (Sukuk); Bay‘ al-Dayn |
+| **Tangible Asset Floor** | `tangible_floor` | Non-par trading blocked if `tangible_ratio_bps < 5100` | AAOIFI Shariah Std 21 (Sukuk); Bay‘ al-Dayn |
 | **Co-Owner ROFR** | `priority_window` | Automated pre-emption window (`priority_window_sec`) | Classical *Haqq al-Shuf‘ah* Pre-emption |
 | **Soulbound Identity** | `trust_score` / `domain_badge` | Non-transferable `TrustScoreRecord` & `DomainBadgeRecord` | Pure software exemption; non-monetizable |

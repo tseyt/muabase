@@ -15,7 +15,7 @@ pub mod tables {
     }
 
     /// Mutual Protection Reserve Pool (Takaful Tabarru' Pool)
-    #[table(name = "ShieldPoolTable", index = 1)]
+    #[table(name = "TakafulTable", index = 1)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
     pub struct ShieldPool {
         pub pool_id: u32,

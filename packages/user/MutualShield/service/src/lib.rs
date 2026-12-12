@@ -7,7 +7,7 @@ mod tests;
 
 pub use tables::tables as shield_tables;
 
-#[psibase::service(name = "mut-shield", tables = "tables::tables")]
+#[psibase::service(name = "takaful", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
         compute_distributable_surplus, validate_contribution, validate_payout,
@@ -20,7 +20,7 @@ pub mod service {
     use psibase::services::transact::Wrapper as Transact;
     use psibase::*;
 
-    pub const CLAIM_COUNCIL: AccountNumber = account!("claim-coun");
+    pub const CLAIM_COUNCIL: AccountNumber = account!("claims");
 
     #[action]
     fn init() {
@@ -29,7 +29,7 @@ pub mod service {
             table.put(&InitRow {}).unwrap();
 
             // Default pool 1
-            ShieldPoolTable::new()
+            TakafulTable::new()
                 .put(&ShieldPool {
                     pool_id: 1,
                     token_id: 1,
@@ -60,21 +60,21 @@ pub mod service {
         InitTable::read()
             .get_index_pk()
             .get(&())
-            .expect("mut-shield service not initialized");
+            .expect("takaful service not initialized");
     }
 
     /// Receives Tabarru' protection contribution from LeaseEngine or guild members
     #[action]
     pub fn contribute(pool_id: u32, amount: Quantity, from: AccountNumber) {
         validate_contribution(amount);
-        let mut pool = ShieldPoolTable::read()
+        let mut pool = TakafulTable::read()
             .get_index_pk()
             .get(&pool_id)
             .expect("Pool DNE");
 
         pool.total_contributions = pool.total_contributions + amount;
         pool.reserve_balance = pool.reserve_balance + amount;
-        ShieldPoolTable::new().put(&pool).unwrap();
+        TakafulTable::new().put(&pool).unwrap();
 
         let contrib_table = ContributionRecordTable::new();
         let mut record = contrib_table
@@ -117,7 +117,7 @@ pub mod service {
             "Payout already disbursed for claim_id"
         );
 
-        let mut pool = ShieldPoolTable::read()
+        let mut pool = TakafulTable::read()
             .get_index_pk()
             .get(&pool_id)
             .expect("Pool DNE");
@@ -125,7 +125,7 @@ pub mod service {
 
         pool.reserve_balance = pool.reserve_balance - amount;
         pool.total_claims_paid = pool.total_claims_paid + amount;
-        ShieldPoolTable::new().put(&pool).unwrap();
+        TakafulTable::new().put(&pool).unwrap();
 
         let payout = PayoutRecord {
             claim_id,
@@ -157,9 +157,9 @@ pub mod service {
         assert_eq!(
             get_sender(),
             SERVICE,
-            "Only mut-shield governance may settle epoch surplus"
+            "Only takaful governance may settle epoch surplus"
         );
-        let mut pool = ShieldPoolTable::read()
+        let mut pool = TakafulTable::read()
             .get_index_pk()
             .get(&pool_id)
             .expect("Pool DNE");
@@ -182,7 +182,7 @@ pub mod service {
         pool.current_epoch += 1;
         pool.total_contributions = 0.into();
         pool.total_claims_paid = 0.into();
-        ShieldPoolTable::new().put(&pool).unwrap();
+        TakafulTable::new().put(&pool).unwrap();
     }
 
     #[event(history)]
@@ -199,7 +199,7 @@ pub mod service {
     #[Object]
     impl Query {
         async fn get_pool(&self, pool_id: u32) -> Option<ShieldPool> {
-            ShieldPoolTable::read().get_index_pk().get(&pool_id)
+            TakafulTable::read().get_index_pk().get(&pool_id)
         }
 
         async fn get_payout(&self, claim_id: u64) -> Option<PayoutRecord> {

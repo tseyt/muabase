@@ -19,7 +19,7 @@ pub const RULING_AWARD_CONTRACTOR: &str = "AWARD_CONTRACTOR";
 pub const RULING_REFUND_FUNDER: &str = "REFUND_FUNDER";
 pub const RULING_SPLIT: &str = "SPLIT";
 
-pub const RECEIPT_PREFIX_MILESTONE: &str = "receipt/muamalat";
+pub const RECEIPT_PREFIX_MILESTONE: &str = "receipt/escrow";
 pub const RECEIPT_PREFIX_TAHKIM: &str = "receipt/tahkim";
 
 /// Bounds milestones per contract so `contract_id * ENTRY_ID_STRIDE + (idx + 1)`

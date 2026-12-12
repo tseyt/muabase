@@ -51,7 +51,7 @@ pub fn validate_settlement_and_compute_split(
 ) -> CommercialSplit {
     assert!(
         caller == service_acct || caller == lease.lessee,
-        "Only lease-eng or lessee may settle lease payment"
+        "Only lease or lessee may settle lease payment"
     );
     assert_eq!(
         lease.status, STATUS_CREATED,
@@ -80,7 +80,7 @@ pub fn validate_return_finalization(
 ) {
     assert!(
         caller == lease.lessor || caller == service_acct,
-        "Only lessor or lease-eng may finalize lease return"
+        "Only lessor or lease may finalize lease return"
     );
     assert_eq!(lease.status, STATUS_ACTIVE, "Lease not active");
     validate_non_zero_digest(

@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createMuabaseMcpServer } from "./muabase-mcp/src/server.mjs";
+
+const CLI = "tools/muabase-cli/bin/muabase.mjs";
+
+function runCli(args) {
+  return execFileSync(process.execPath, [CLI, ...args], { encoding: "utf8" });
+}
+
+test("GIVEN muabase CLI WHEN running doctor, services, split, hash, and call --dry-run with --json THEN returns valid structured JSON", () => {
+  const doctor = JSON.parse(runCli(["doctor", "--json"]));
+  assert.equal(doctor.ok, true);
+  assert.equal(doctor.canonicalServices, 14);
+  assert.equal(doctor.canonicalTerminologyKeys, 25);
+  assert.equal(doctor.mcp.toolCount, 12);
+
+  const services = JSON.parse(runCli(["services", "--json"]));
+  assert.equal(services.count, 14);
+
+  const split = JSON.parse(
+    runCli(["split", "--mode", "COMMERCIAL_93_4_3", "--amount", "18000", "--json"]),
+  );
+  assert.equal(split.ownerAmountCents, 16740);
+  assert.equal(split.mutualShieldReserveCents, 720);
+  assert.equal(split.platformFeeCents, 540);
+
+  const hashed = JSON.parse(runCli(["hash", "receipt-42", "--salt", "s1", "--json"]));
+  assert.match(hashed.digest, /^0x[0-9a-f]{64}$/);
+  assert.equal(hashed.salted, true);
+
+  const dryRun = JSON.parse(
+    runCli([
+      "call",
+      "tokens",
+      "configureAssetPool",
+      JSON.stringify({ config: { tokenId: 1042, tangibleRatioBps: 10000 } }),
+      "--dry-run",
+      "--json",
+    ]),
+  );
+  assert.equal(dryRun.dryRun, true);
+  assert.equal(dryRun.validation.valid, true);
+});
+
+test("GIVEN muabase init WHEN scaffolding a humanitarian app to a temp dir THEN generates files and its invariant test passes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "muabase-scaffold-"));
+  try {
+    const out = JSON.parse(
+      runCli([
+        "init",
+        dir,
+        "--template",
+        "humanitarian",
+        "--locale",
+        "muamalat",
+        "--json",
+      ]),
+    );
+    assert.equal(out.ok, true);
+    assert.equal(out.template, "humanitarian");
+    assert.ok(existsSync(join(dir, ".mcp.json")));
+    assert.ok(existsSync(join(dir, "AGENTS.md")));
+    assert.ok(existsSync(join(dir, "muabase.json")));
+    assert.ok(existsSync(join(dir, "test", "invariants.test.mjs")));
+
+    // Execute the generated project's own invariant test
+    execFileSync(process.execPath, ["--test", join(dir, "test", "invariants.test.mjs")], {
+      encoding: "utf8",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("GIVEN Muabase MCP server WHEN calling muabase_scaffold_app THEN returns complete project files", async () => {
+  const server = createMuabaseMcpServer({ endpoint: "http://localhost:8080" });
+  const res = await server.callTool("muabase_scaffold_app", {
+    appName: "demo-waqf",
+    template: "waqf",
+    locale: "institutional",
+  });
+  assert.equal(res.isError, undefined);
+  const parsed = JSON.parse(res.content[0].text);
+  assert.equal(parsed.appName, "demo-waqf");
+  assert.equal(parsed.template.id, "waqf");
+  assert.ok(parsed.files[".mcp.json"]);
+  assert.ok(parsed.files["AGENTS.md"]);
+  assert.ok(parsed.files["src/workflow.ts"].includes("client.waqf.createEndowment"));
+});

@@ -1,7 +1,7 @@
 # Humanitarian & Zakat Corridor Quickstart (App 1)
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
-**Canonical Wasm Services:** `credential`, `staged-tx`, `cred-clear`, `ext-vault`, `producers`  
+**Canonical Wasm Services:** `creds`, `staged-tx`, `netting`, `ext-vault`, `producers`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*), NYDFS `23 NYCRR § 200.2(q)` (Non-Custodial), OFAC GL 6 Personal Remittance.
 
 ---
@@ -17,7 +17,7 @@ sequenceDiagram
     participant Privacy as Selective Privacy (Client)
     participant Cred as credential
     participant Staged as staged-tx
-    participant Clear as cred-clear
+    participant Clear as netting
     participant Vault as ext-vault
     participant Proof as /native/proof/state
 
@@ -79,13 +79,13 @@ Push the accreditation and credential actions as a JSON action array (`corridor-
 [
   {
     "sender": "producers+3",
-    "service": "credential",
+    "service": "creds",
     "method": "authorizeIssuer",
     "data": { "issuer": "majlis", "domain": "humanitarian-verifier" }
   },
   {
     "sender": "majlis",
-    "service": "credential",
+    "service": "creds",
     "method": "issueDomainBadge",
     "data": {
       "account": "verif1",
@@ -95,19 +95,19 @@ Push the accreditation and credential actions as a JSON action array (`corridor-
   },
   {
     "sender": "majlis",
-    "service": "credential",
+    "service": "creds",
     "method": "updateTrustScore",
     "data": { "account": "verif1", "score": 9200, "is_success": true }
   },
   {
     "sender": "majlis",
-    "service": "credential",
+    "service": "creds",
     "method": "updatePrecisionScore",
     "data": { "account": "verif1", "domain": "humanitarian-verifier", "score": 9000, "is_accurate": true }
   },
   {
     "sender": "majlis",
-    "service": "credential",
+    "service": "creds",
     "method": "issueDomainBadge",
     "data": {
       "account": "verif2",
@@ -117,13 +117,13 @@ Push the accreditation and credential actions as a JSON action array (`corridor-
   },
   {
     "sender": "majlis",
-    "service": "credential",
+    "service": "creds",
     "method": "updateTrustScore",
     "data": { "account": "verif2", "score": 8800, "is_success": true }
   },
   {
     "sender": "majlis",
-    "service": "credential",
+    "service": "creds",
     "method": "updatePrecisionScore",
     "data": { "account": "verif2", "domain": "humanitarian-verifier", "score": 8600, "is_accurate": true }
   }
@@ -171,12 +171,12 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
 
 ## 5. Step 4 — Execute End-to-End 100% *Tamlik* Zakat Disbursement
 
-1. **Register a non-custodial bridge desk (`cred-clear`):**
+1. **Register a non-custodial bridge desk (`netting`):**
    ```json
    [
      {
        "sender": "desktr",
-       "service": "cred-clear",
+       "service": "netting",
        "method": "registerBridgeLiquidityDesk",
        "data": {
          "corridor_jurisdiction": "TR",
@@ -248,7 +248,7 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
          "rail_type": "evm_safe",
          "corridor_jurisdiction": "TR",
          "recipient_bridge_vault": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
-         "infra_ops_vault": "0xQirimSadaqahOpsVault00000000000000000002",
+         "infra_ops_vault": "0x0000000000000000000000000000000000005ada",
          "zakat_principal_amount": 100000,
          "sadaqah_tip_amount": 1500,
          "protocol_fee_deduction": 0,
@@ -331,10 +331,10 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 
 ## 8. Troubleshooting
 
-- **`Unauthorized credential issuer`:** Accredit the issuing account first via `credential::authorizeIssuer` from `producers+3` (or `credential`).
+- **`Unauthorized credential issuer`:** Accredit the issuing account first via `credential::authorizeIssuer` from `producers+3` (or `creds`).
 - **`Tamlik Violation`:** Ensure `protocol_fee_deduction` is `0` under `ZAKAT_TAMLIK_100`; route voluntary FX/ops support via `sadaqah_tip_amount`.
 - **`Unauthorized settlement confirmation`:** Only the original `donor` or `ext-vault` governance may call `confirmRemittanceSettlement`, and each intent settles at most once.
-- **Account name errors:** Psibase `AccountNumber` names must be lowercase ASCII `a-z`, `0-9`, `-` fitting within 64-bit base-32 compression (e.g., `majlis`, `verif1`, `cred-clear`, `ext-vault`).
+- **Account name errors:** Psibase `AccountNumber` names must be lowercase ASCII `a-z`, `0-9`, `-` fitting within 64-bit base-32 compression (e.g., `majlis`, `verif1`, `netting`, `ext-vault`).
 
 ---
 

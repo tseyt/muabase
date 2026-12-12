@@ -173,7 +173,7 @@ pub mod tables {
     }
 }
 
-#[psibase::service(name = "tok-stream", tables = "tables")]
+#[psibase::service(name = "yields", tables = "tables")]
 pub mod service {
     use psibase::services::tokens::{Decimal, Quantity};
 

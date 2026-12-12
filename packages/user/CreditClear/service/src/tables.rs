@@ -33,7 +33,7 @@ pub mod tables {
     }
 
     /// B2B Trade Invoices for multilateral netting (Muqassah)
-    #[table(name = "B2BInvoiceTable", index = 2)]
+    #[table(name = "InvoiceNettingTable", index = 2)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
     pub struct B2BInvoice {
         pub invoice_id: u64,
@@ -85,7 +85,7 @@ pub mod tables {
 
     /// Non-custodial licensed bridge-country liquidity desk directory entry
     /// (e.g., Turkey, UAE, mainland Ukraine, Central Asia exchange houses publishing Safe/Taproot vaults & FX spreads)
-    #[table(name = "BridgeLiquidityDeskTable", index = 4)]
+    #[table(name = "BridgeCorridorTable", index = 4)]
     #[derive(
         Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
     )]

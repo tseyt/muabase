@@ -35,7 +35,7 @@ test("ZAKAT_TAMLIK_100 enforces 100% principal conservation and throws on any pr
     railType: "evm_safe",
     corridorJurisdiction: "TR",
     recipientBridgeVault: "0xSafeIstanbulBridgeVault000000000000000001",
-    infraOpsVault: "0xQirimSadaqahOps000000000000000000000002",
+    infraOpsVault: "0x0000000000000000000000000000000000005ada",
     zakatPrincipalAmount: 100_000,
     sadaqahTipAmount: 2_000,
     protocolFeeDeduction: 0,
@@ -71,7 +71,7 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
     const body = JSON.parse(String(init?.body ?? "{}"));
     calls.push({ url: String(url), body });
 
-    if (String(url).endsWith("/api/cred-clear/graphql")) {
+    if (String(url).endsWith("/api/netting/graphql")) {
       return new Response(
         JSON.stringify({
           data: {
@@ -107,7 +107,7 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
   try {
     const client = createMuabaseClient({
       endpoint: "https://qirim.node.muabase.org/",
-      locale: "muamalat",
+      locale: "escrow",
       account: "donor-ali",
     });
 
@@ -124,20 +124,20 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
       recipientCommitmentHash: COMMITMENT_HASH,
     });
 
-    const desks = await client.creditClear.listBridgeCorridors({
+    const desks = await client.netting.listBridgeCorridors({
       corridorJurisdiction: "TR",
       activeOnly: true,
     });
     assert.equal(desks.length, 1);
     assert.equal(desks[0].fxSpreadBps, 75);
 
-    await client.externalVault.createZakatRemittanceSplit({
+    await client.extVault.createZakatRemittanceSplit({
       attestationId: 11,
       mode: "ZAKAT_TAMLIK_100",
       railType: "evm_safe",
       corridorJurisdiction: "TR",
       recipientBridgeVault: desks[0].evmSafeAddress,
-      infraOpsVault: "0xQirimSadaqahOps000000000000000000000002",
+      infraOpsVault: "0x0000000000000000000000000000000000005ada",
       zakatPrincipalAmount: 50_000,
       sadaqahTipAmount: 375,
       recipientCommitmentHash: COMMITMENT_HASH,
@@ -215,8 +215,8 @@ test("GIVEN subdomain transport and selective-disclosure privacy WHEN querying p
     transport: "subdomain",
   });
   assert.equal(client.resolveGraphqlUrl("ext-vault"), "https://ext-vault.node.muabase.org/graphql");
-  assert.equal(client.resolveGraphqlUrl("waqf-treas"), "https://waqf-treas.node.muabase.org/graphql");
-  assert.equal(client.resolveGraphqlUrl("muamalat"), "https://muamalat.node.muabase.org/graphql");
+  assert.equal(client.resolveGraphqlUrl("waqf"), "https://waqf.node.muabase.org/graphql");
+  assert.equal(client.resolveGraphqlUrl("escrow"), "https://muamalat.node.muabase.org/graphql");
 
   const auditorSecret = crypto.getRandomValues(new Uint8Array(32));
   const wrongSecret = crypto.getRandomValues(new Uint8Array(32));
@@ -237,10 +237,10 @@ test("GIVEN subdomain transport and selective-disclosure privacy WHEN querying p
 
 test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience namespaces THEN canonical slugs and exact integer splits are used", async () => {
   const sdk = await import("../dist/core.js");
-  assert.equal(sdk.MUABASE_SERVICES.CLAIM_COUNCIL, "claim-coun");
-  assert.equal(sdk.MUABASE_SERVICES.CREDIT_CLEAR, "cred-clear");
-  assert.equal(sdk.MUABASE_SERVICES.TOKEN_STREAM, "tok-stream");
-  assert.equal(sdk.MUABASE_SERVICES.EVALUATIONS, "evaluation");
+  assert.equal(sdk.MUABASE_SERVICES.CLAIMS, "claims");
+  assert.equal(sdk.MUABASE_SERVICES.NETTING, "netting");
+  assert.equal(sdk.MUABASE_SERVICES.YIELDS, "yields");
+  assert.equal(sdk.MUABASE_SERVICES.EVALS, "eval");
 
   // Integer commercial split conserves every cent (remainder goes to owner, matching Rust)
   const oddSplit = sdk.computeCommercialSplitCents(101);
@@ -297,11 +297,11 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
     assert.deepEqual(
       calls.map((c) => c.url),
       [
-        "https://node.muabase.org/api/claim-coun/action/voteDamageClaim",
-        "https://node.muabase.org/api/cred-clear/action/executeBilateralNetting",
-        "https://node.muabase.org/api/tok-stream/action/recordGrossRevenue",
+        "https://node.muabase.org/api/claims/action/voteDamageClaim",
+        "https://node.muabase.org/api/netting/action/executeBilateralNetting",
+        "https://node.muabase.org/api/yields/action/recordGrossRevenue",
         "https://node.muabase.org/api/evaluation/action/resolveJu'alahBounty",
-        "https://node.muabase.org/api/lease-eng/action/createLease",
+        "https://node.muabase.org/api/lease/action/createLease",
       ],
     );
   } finally {
@@ -318,7 +318,7 @@ test("GIVEN invalid client, waqf, tahkim, or privacy inputs WHEN validated THEN 
   await assert.rejects(() => client.fetchStateProof({}), /keyHex or keyUtf8/);
   await assert.rejects(
     () =>
-      client.waqfTreasury.createEndowment({
+      client.waqf.createEndowment({
         label: "Masjid Endowment",
         corpusPrincipal: 10_000,
         shurutHash: COMMITMENT_HASH,
@@ -332,7 +332,7 @@ test("GIVEN invalid client, waqf, tahkim, or privacy inputs WHEN validated THEN 
   );
   await assert.rejects(
     () =>
-      client.muamalatTahkim.createContract({
+      client.escrow.createContract({
         templateId: 1,
         expectedTemplateHash: COMMITMENT_HASH,
         contractor: "builder",

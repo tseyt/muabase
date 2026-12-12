@@ -8,7 +8,7 @@ mod tests;
 pub use tables::tables as waqf_tables;
 
 #[allow(clippy::too_many_arguments)]
-#[psibase::service(name = "waqf-treas", tables = "tables::tables")]
+#[psibase::service(name = "waqf", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
         apply_disbursement_approval, apply_key_recovery_approval, settle_disbursement,
@@ -44,7 +44,7 @@ pub mod service {
         InitTable::read()
             .get_index_pk()
             .get(&())
-            .expect("waqf-treas service not initialized");
+            .expect("waqf service not initialized");
     }
 
     /// Creates a rule-locked Waqf / Masjid endowment whose `corpus_principal` is immutably preserved.

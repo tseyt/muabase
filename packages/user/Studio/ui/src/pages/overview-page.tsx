@@ -37,6 +37,8 @@ export const OverviewPage: React.FC = () => {
         tables,
         executeStudioAction,
         activeAccount,
+        connectionStatus,
+        latencyMs,
     } = useStudio();
 
     const totalRows = Object.values(tables).reduce(
@@ -51,14 +53,14 @@ export const OverviewPage: React.FC = () => {
             const hash = await computeSha256Hex(
                 `pickle-precondition-${Date.now()}`,
             );
-            const res = await executeStudioAction("lease-eng", "createLease", {
+            const res = await executeStudioAction("lease", "createLease", {
                 lessor: "asset-owner",
                 tokenId: 1042,
                 durationSec: 4 * 86400,
                 grossPayment: { value: 1800000 },
                 paymentTokenId: 1,
                 preConditionEvidenceHash: hash,
-                charitySinkAccount: "waqf-sadaqah",
+                charitySinkAccount: "charity",
             });
             await executeStudioAction("ext-vault", "generateSplitIntent", {
                 leaseId: 104,
@@ -72,7 +74,7 @@ export const OverviewPage: React.FC = () => {
         } else if (vertical === "beli") {
             const hash = await computeSha256Hex(`pos-receipt-${Date.now()}`);
             await executeStudioAction("staged-tx", "recordAttestation", {
-                service: "evaluation",
+                service: "evals",
                 entityId: 3001,
                 evidenceHash: hash,
                 attester: activeAccount.account,
@@ -80,7 +82,7 @@ export const OverviewPage: React.FC = () => {
                 metadata: { ratingBps: 9550 },
             });
             const res = await executeStudioAction(
-                "evaluation",
+                "evals",
                 "recordPairwiseVote",
                 {
                     winnerId: 3001,
@@ -108,7 +110,7 @@ export const OverviewPage: React.FC = () => {
                         priorityWindowSec: 86400,
                         custodianAccount: "asset-owner",
                         custodianFeeBps: 0,
-                        charitySinkAccount: "waqf-sadaqah",
+                        charitySinkAccount: "charity",
                     },
                 },
             );
@@ -117,7 +119,7 @@ export const OverviewPage: React.FC = () => {
             });
         } else {
             const res = await executeStudioAction(
-                "cred-clear",
+                "netting",
                 "executeBilateralNetting",
                 {
                     invoice1Id: 601,
@@ -135,7 +137,7 @@ export const OverviewPage: React.FC = () => {
         {
             id: "pickle" as const,
             title: "P2P Luxury Rental (Pickle Competitor)",
-            badge: "lease-eng + ext-vault",
+            badge: "lease + ext-vault",
             description:
                 "Execute a 4-day rental checkout with autonomous 93% owner / 4% mutual shield / 3% SaaS split and zero-penalty charity sink routing.",
             cta: "Simulate Rental Checkout",
@@ -143,7 +145,7 @@ export const OverviewPage: React.FC = () => {
         {
             id: "beli" as const,
             title: "Verified Restaurant Curation (Beli Competitor)",
-            badge: "staged-tx + evaluation",
+            badge: "staged-tx + evals",
             description:
                 "Hash a POS dining receipt with SHA-256 (2-witness Bayyinah gate) and submit a pairwise ballot to the Wasm Schulze Condorcet tournament.",
             cta: "Simulate Receipt & Ballot",
@@ -151,7 +153,7 @@ export const OverviewPage: React.FC = () => {
         {
             id: "mizan" as const,
             title: "Real Estate & Solar Co-Op (MizanVest)",
-            badge: "tokens + tok-stream",
+            badge: "tokens + yields",
             description:
                 "Configure a 100% tangible asset pool (>= 5100 bps invariant) with 24h co-owner ROFR and endowment principal preservation lock.",
             cta: "Register Co-Op Asset Series",
@@ -159,7 +161,7 @@ export const OverviewPage: React.FC = () => {
         {
             id: "irfan" as const,
             title: "B2B Trade Clearinghouse (CreditClear)",
-            badge: "cred-clear",
+            badge: "netting",
             description:
                 "Extinguish reciprocal B2B trade invoices algorithmically with $0 bank wire fees or interest-bearing factoring.",
             cta: "Execute Bilateral Netting",
@@ -207,6 +209,14 @@ export const OverviewPage: React.FC = () => {
                             <Play className="mr-1.5 h-4 w-4" />
                             Run Reducers &amp; GraphQL
                         </Button>
+                        <Button
+                            variant="outline"
+                            onClick={() => navigate("/agents")}
+                            className="border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                        >
+                            <Sparkles className="mr-1.5 h-4 w-4" />
+                            Connect Agents (MCP)
+                        </Button>
                     </div>
                 </div>
             </div>
@@ -220,13 +230,17 @@ export const OverviewPage: React.FC = () => {
                             <Cpu className="h-4 w-4 text-emerald-400" />
                         </CardDescription>
                         <CardTitle className="font-mono text-2xl">
-                            0.18 ms
+                            {connectionStatus === "live"
+                                ? `${latencyMs ?? 0.2} ms`
+                                : "Sandbox"}
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="text-muted-foreground text-xs">
-                        Wasm-in-Database execution across{" "}
+                        {connectionStatus === "live"
+                            ? "Live psinode connected across "
+                            : "Local Triedent sandbox with "}
                         <strong className="text-foreground">{totalRows}</strong>{" "}
-                        live indexed rows.
+                        indexed rows in {STUDIO_TABLES.length} tables.
                     </CardContent>
                 </Card>
 
@@ -242,14 +256,14 @@ export const OverviewPage: React.FC = () => {
                     </CardHeader>
                     <CardContent className="text-muted-foreground text-xs">
                         93% Creator/Owner, 4% {term("mutual_shield")}, 3% SaaS
-                        Operator.
+                        (0% fee on Zakat Tamlik).
                     </CardContent>
                 </Card>
 
                 <Card className="studio-containment-panel">
                     <CardHeader className="pb-2">
                         <CardDescription className="flex items-center justify-between text-xs">
-                            <span>{term("tangible_ratio")}</span>
+                            <span>{term("tangible_floor")}</span>
                             <ShieldCheck className="h-4 w-4 text-blue-400" />
                         </CardDescription>
                         <CardTitle className="font-mono text-2xl">
@@ -276,7 +290,7 @@ export const OverviewPage: React.FC = () => {
                     </CardHeader>
                     <CardContent className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground">
-                            17 canonical keys mapped
+                            25 canonical keys mapped
                         </span>
                         <button
                             type="button"

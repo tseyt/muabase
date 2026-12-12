@@ -8,8 +8,8 @@ publish.workspace = true
 [package.metadata.psibase]
 server = "mutual-shield"
 postinstall = [
-    { sender = "mut-shield", service = "mut-shield", method = "init", data = {} },
-    { sender = "mut-shield", service = "tokens", method = "setUserConf", data = { index = 0, enabled = false } },
+    { sender = "takaful", service = "takaful", method = "init", data = {} },
+    { sender = "takaful", service = "tokens", method = "setUserConf", data = { index = 0, enabled = false } },
 ]
 
 [dependencies]

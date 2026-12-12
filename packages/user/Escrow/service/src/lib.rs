@@ -7,7 +7,7 @@ mod tests;
 
 pub use tables::tables as muamalat_tables;
 
-#[psibase::service(name = "muamalat", tables = "tables::tables")]
+#[psibase::service(name = "escrow", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
         apply_milestone_release, apply_raise_dispute, apply_tahkim_vote, build_validated_contract,
