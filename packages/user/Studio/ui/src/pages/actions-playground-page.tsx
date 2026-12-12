@@ -86,7 +86,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             charitySinkAccount: "waqf-sadaqah",
         },
         sdkSnippet: (p) =>
-            `const lease = await client.leaseEngine.createLease(${JSON.stringify(p, null, 2)});`,
+            `const lease = await client.lease.createLease(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "staged-tx.recordAttestation",
@@ -128,7 +128,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             voter: "alice",
         },
         sdkSnippet: (p) =>
-            `await client.evaluations.recordPairwiseVote(${JSON.stringify(p, null, 2)});`,
+            `await client.eval.recordPairwiseVote(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "ext-vault.generateSplitIntent",
@@ -146,7 +146,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             lenderAccount: "asset-owner",
         },
         sdkSnippet: (p) =>
-            `await client.externalVault.generateSplitIntent(${JSON.stringify(p, null, 2)});`,
+            `await client.extVault.generateSplitIntent(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "lease.settleCancellation",
@@ -164,7 +164,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             charitySinkAccount: "waqf-sadaqah",
         },
         sdkSnippet: (p) =>
-            `await client.leaseEngine.settleCancellation(${JSON.stringify(p, null, 2)});`,
+            `await client.lease.settleCancellation(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "claims.submitDamageClaim",
@@ -188,7 +188,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
                 "0x5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b",
         },
         sdkSnippet: (p) =>
-            `await client.claimCouncil.submitDamageClaim(${JSON.stringify(p, null, 2)});`,
+            `await client.claims.submitDamageClaim(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "netting.executeBilateralNetting",
@@ -205,7 +205,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             clearedAmountUsd4: 48000000,
         },
         sdkSnippet: (p) =>
-            `await client.creditClear.executeBilateralNetting(${JSON.stringify(p, null, 2)});`,
+            `await client.netting.executeBilateralNetting(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "staged-tx.proposeRemittanceAttestation",
@@ -251,7 +251,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
                 "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
         },
         sdkSnippet: (p) =>
-            `await client.externalVault.createZakatRemittanceSplit(${JSON.stringify(p, null, 2)});`,
+            `await client.extVault.createZakatRemittanceSplit(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "waqf.createEndowment",
@@ -269,7 +269,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             shurutCapBps: 1500,
         },
         sdkSnippet: (p) =>
-            `await client.waqfTreasury.createEndowment(${JSON.stringify(p, null, 2)});`,
+            `await client.waqf.createEndowment(${JSON.stringify(p, null, 2)});`,
     },
 ];
 

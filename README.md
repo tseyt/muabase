@@ -194,7 +194,7 @@ const asset = await client.tokens.configureAssetPool({
 });
 
 // 2. Execute instant checkout with autonomous 93%/4%/3% split
-const lease = await client.leaseEngine.createLease({
+const lease = await client.lease.createLease({
   lessor: "asset-owner",
   tokenId: 1042,
   durationSec: 4 * 86400,
@@ -206,7 +206,7 @@ const lease = await client.leaseEngine.createLease({
 // 93% -> Asset Owner, 4% -> Mutual Protection Reserve Pool, 3% -> SaaS Operator
 
 // 3. Complete return with condition sign-off
-await client.leaseEngine.confirmCleanReturn({
+await client.lease.confirmCleanReturn({
   leaseId: lease.leaseId,
   postConditionEvidenceHash: "0x9f1c...photos",
 });
@@ -230,7 +230,7 @@ await client.stagedTx.recordAttestation({
 });
 
 // 2. Submit pairwise comparison into Wasm Condorcet tournament (evals)
-await client.evaluations.recordPairwiseVote({
+await client.eval.recordPairwiseVote({
   winnerId: 3001,
   loserId: 2042,
   category: "food",
@@ -247,7 +247,7 @@ const ofacGl6DeclarationHash =
   "0xe3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
 // 1. Discover licensed non-custodial bridge-country liquidity desks (e.g., Turkey "TR")
-const [bridgeDesk] = await client.creditClear.listBridgeCorridors({
+const [bridgeDesk] = await client.netting.listBridgeCorridors({
   corridorJurisdiction: "TR",
   activeOnly: true,
 });
@@ -269,7 +269,7 @@ await client.stagedTx.attestBeneficiaryCommitment({
 });
 
 // 4. Generate 100% Tamlik Zakat split (0% fee deducted from principal; optional Sadaqah ops tip)
-const zakatIntent = await client.externalVault.createZakatRemittanceSplit({
+const zakatIntent = await client.extVault.createZakatRemittanceSplit({
   attestationId,
   mode: "ZAKAT_TAMLIK_100",
   railType: "evm_safe",

@@ -77,7 +77,7 @@ export function generateScaffoldFiles({
   });
 
   // 2. Create 4-day usufruct lease ($180.00 = 1800000 in 4-decimal integer units)
-  const lease = await client.leaseEngine.createLease({
+  const lease = await client.lease.createLease({
     lessor: "asset-owner",
     tokenId: 1042,
     durationSec: 4 * 86400,
@@ -88,7 +88,7 @@ export function generateScaffoldFiles({
   });
 
   // 3. Emit 0-key 93%/4%/3% non-custodial split intent
-  return client.externalVault.generateSplitIntent({
+  return client.extVault.generateSplitIntent({
     leaseId: lease.leaseId,
     railType: "stripe_connect",
     grossAmountCents: 18000,
@@ -105,7 +105,7 @@ export function generateScaffoldFiles({
   });
 
   // 2. Submit objective pairwise Condorcet ballot (people are never ranked)
-  return client.evaluations.recordPairwiseVote({
+  return client.eval.recordPairwiseVote({
     winnerId: 3001,
     loserId: 2042,
     category: "food",
@@ -121,12 +121,12 @@ export function generateScaffoldFiles({
   });
 
   // 2. Execute zero-fee bilateral invoice netting (Muqassah)
-  return client.creditClear.executeBilateralNetting({
+  return client.netting.executeBilateralNetting({
     invoice1Id: 501,
     invoice2Id: 502,
   });`,
     humanitarian: `  // 1. Discover active non-custodial bridge corridor
-  const [desk] = await client.creditClear.listBridgeCorridors({
+  const [desk] = await client.netting.listBridgeCorridors({
     corridorJurisdiction: "TR",
     activeOnly: true,
   });
@@ -141,7 +141,7 @@ export function generateScaffoldFiles({
   });
 
   // 3. Route 100% Zakat principal intact (protocolFeeDeduction MUST be 0)
-  return client.externalVault.createZakatRemittanceSplit({
+  return client.extVault.createZakatRemittanceSplit({
     attestationId,
     mode: "ZAKAT_TAMLIK_100",
     railType: "evm_safe",
@@ -153,7 +153,7 @@ export function generateScaffoldFiles({
     recipientCommitmentHash: "0x" + "d".repeat(64),
   });`,
     waqf: `  // 1. Create programmable Waqf endowment with shurut cap & 2-of-3 board quorum
-  return client.waqfTreasury.createEndowment({
+  return client.waqf.createEndowment({
     name: "Community Masjid & Education Waqf",
     principalCents: 25_000_000,
     boardQuorum: 2,

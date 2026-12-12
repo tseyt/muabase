@@ -713,9 +713,72 @@ export class MuabaseClient {
       return this.transact(MUABASE_SERVICES.TOKEN_STREAM, "claimJu'alahReward", args);
     },
     claimJualahReward: async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.TOKEN_STREAM, "claimJu'alahReward", args);
+      return this.transact(MUABASE_SERVICES.YIELDS, "claimJu'alahReward", args);
     },
   };
+
+  /**
+   * Member-owned Takaful mutual protection reserve pool ("takaful").
+   */
+  public takaful = {
+    contribute: async (args: { poolId: number; amount: { value: number } }) => {
+      return this.transact(MUABASE_SERVICES.TAKAFUL, "contribute", args);
+    },
+    disburseClaim: async (args: { claimId: number; poolId: number; recipient: string; amount: { value: number } }) => {
+      return this.transact(MUABASE_SERVICES.TAKAFUL, "disburseClaim", args);
+    },
+    rebateSurplus: async (args: { poolId: number; epoch: number }) => {
+      return this.transact(MUABASE_SERVICES.TAKAFUL, "rebateSurplus", args);
+    },
+  };
+
+  /**
+   * Soulbound reliability ('Adalah), precision (Dabt), and domain competence (Ikhtisas) credentials ("cred").
+   */
+  public cred = {
+    authorizeIssuer: async (args: { issuer: string; badge: string }) => {
+      return this.transact(MUABASE_SERVICES.CRED, "authorizeIssuer", args);
+    },
+    issueDomainBadge: async (args: { account: string; badge: string }) => {
+      return this.transact(MUABASE_SERVICES.CRED, "issueDomainBadge", args);
+    },
+    updateTrustScore: async (args: { account: string; scoreBps: number }) => {
+      return this.transact(MUABASE_SERVICES.CRED, "updateTrustScore", args);
+    },
+    updatePrecisionScore: async (args: { account: string; scoreBps: number }) => {
+      return this.transact(MUABASE_SERVICES.CRED, "updatePrecisionScore", args);
+    },
+  };
+
+  /**
+   * =========================================================================
+   * Crisp 1:1 Canonical Service Namespaces (matching Linux-style Wasm slugs)
+   * =========================================================================
+   */
+  public get lease() {
+    return this.leaseEngine;
+  }
+  public get eval() {
+    return this.evaluations;
+  }
+  public get claims() {
+    return this.claimCouncil;
+  }
+  public get extVault() {
+    return this.externalVault;
+  }
+  public get netting() {
+    return this.creditClear;
+  }
+  public get yields() {
+    return this.tokenStream;
+  }
+  public get waqf() {
+    return this.waqfTreasury;
+  }
+  public get muamalat() {
+    return this.muamalatTahkim;
+  }
 
   /**
    * =========================================================================

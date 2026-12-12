@@ -3,9 +3,26 @@
  * Single source of truth used across SDK transport, namespaces, and tests to prevent slug drift.
  */
 export const MUABASE_SERVICES = {
+  // Primary Linux-style canonical slugs
   TOKENS: "tokens",
-  LEASE_ENGINE: "lease",
+  LEASE: "lease",
   STAGED_TX: "staged-tx",
+  EVAL: "eval",
+  CLAIMS: "claims",
+  TAKAFUL: "takaful",
+  EXT_VAULT: "ext-vault",
+  NETTING: "netting",
+  YIELDS: "yields",
+  AUTH_DELG: "auth-delg",
+  CRED: "cred",
+  WAQF: "waqf",
+  MUAMALAT: "muamalat",
+  BRANDING: "branding",
+  GUILDS: "guilds",
+  PRODUCERS: "producers",
+
+  // Backwards-compatible aliases
+  LEASE_ENGINE: "lease",
   EVALUATIONS: "eval",
   CLAIM_COUNCIL: "claims",
   EXTERNAL_VAULT: "ext-vault",
@@ -13,9 +30,7 @@ export const MUABASE_SERVICES = {
   WAQF_TREASURY: "waqf",
   MUAMALAT_TAHKIM: "muamalat",
   TOKEN_STREAM: "yields",
-  GUILDS: "guilds",
   CREDENTIALS: "cred",
-  PRODUCERS: "producers",
   AUTH_DELEGATE: "auth-delg",
 } as const;
 

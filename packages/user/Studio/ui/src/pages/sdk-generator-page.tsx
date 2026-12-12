@@ -50,7 +50,7 @@ await client.tokens.configureAssetPool({
 });
 
 // 2. Execute ${term("lease")} checkout ($180.00 = 1800000 units)
-const lease = await client.leaseEngine.createLease({
+const lease = await client.lease.createLease({
   lessor: "asset-owner",
   tokenId: 1042,
   durationSec: 4 * 86400,
@@ -61,7 +61,7 @@ const lease = await client.leaseEngine.createLease({
 });
 
 // 3. Trigger 0-key ${term("external_vault")} (93% Owner / 4% Reserve / 3% SaaS)
-await client.externalVault.generateSplitIntent({
+await client.extVault.generateSplitIntent({
   leaseId: lease.leaseId,
   railType: "stripe_connect",
   grossAmountCents: 18000,
@@ -92,7 +92,7 @@ await client.stagedTx.recordAttestation({
 });
 
 // 2. Submit pairwise ballot into Wasm Schulze Condorcet tournament (${term("evals")})
-await client.evaluations.recordPairwiseVote({
+await client.eval.recordPairwiseVote({
   winnerId: 3001,
   loserId: 2042,
   category: "food",
@@ -119,7 +119,7 @@ await client.coop.revenue.reportAndDistribute({
 });
 
 // 2. Execute zero-fee B2B invoice netting (${term("netting")})
-await client.creditClear.executeBilateralNetting({
+await client.netting.executeBilateralNetting({
   invoice1Id: 501,
   invoice2Id: 502,
 });`,
@@ -135,7 +135,7 @@ export const client = createMuabaseClient({
 });
 
 // 1. Discover licensed non-custodial bridge corridor
-const [desk] = await client.creditClear.listBridgeCorridors({
+const [desk] = await client.netting.listBridgeCorridors({
   corridorJurisdiction: "TR",
   activeOnly: true,
 });
@@ -150,7 +150,7 @@ const { attestationId } = await client.stagedTx.proposeRemittanceAttestation({
 });
 
 // 3. Create 100% principal delivery split (protocolFeeDeduction MUST be 0)
-await client.externalVault.createZakatRemittanceSplit({
+await client.extVault.createZakatRemittanceSplit({
   attestationId,
   mode: "ZAKAT_TAMLIK_100",
   railType: "evm_safe",

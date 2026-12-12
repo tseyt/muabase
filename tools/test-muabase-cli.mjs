@@ -90,5 +90,5 @@ test("GIVEN Muabase MCP server WHEN calling muabase_scaffold_app THEN returns co
   assert.equal(parsed.template.id, "waqf");
   assert.ok(parsed.files[".mcp.json"]);
   assert.ok(parsed.files["AGENTS.md"]);
-  assert.ok(parsed.files["src/workflow.ts"].includes("waqfTreasury"));
+  assert.ok(parsed.files["src/workflow.ts"].includes("client.waqf.createEndowment"));
 });
