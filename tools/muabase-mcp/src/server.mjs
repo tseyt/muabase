@@ -33,7 +33,7 @@ const SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"];
 const QUICKSTART_FILES = {
   "humanitarian-corridor": "doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md",
   "waqfury": "doc/WAQF_MASJID_TREASURY_QUICKSTART.md",
-  "muamalat-tahkim": "doc/MUAMALAT_TAHKIM_QUICKSTART.md",
+  "escrow-tahkim": "doc/ESCROW_TAHKIM_QUICKSTART.md",
   "fashion-guild": "packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md",
   "beli-competitor": "packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md",
   "mizanvest": "packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md",

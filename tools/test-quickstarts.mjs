@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 const QUICKSTARTS = [
   'doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md',
   'doc/WAQF_MASJID_TREASURY_QUICKSTART.md',
-  'doc/MUAMALAT_TAHKIM_QUICKSTART.md',
+  'doc/ESCROW_TAHKIM_QUICKSTART.md',
 ];
 
 const VALID_SERVICES = new Set([

@@ -279,7 +279,7 @@ sequenceDiagram
 - `packages/user/TokenStream` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults.
 - `packages/user/ExternalVault` (`ext-vault`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`external_vault`).
 - `packages/user/WaqfTreasury` (`waqf`): Programmable *Waqf* & Masjid Treasury OS (`waqf_treasury`) with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery.
-- `packages/user/MuamalatTahkim` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
+- `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
 - `packages/user/Studio/ui`: Muabase Studio console — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspection, live Wasm Action & GraphQL playground, commercial invariant simulators (`93/4/3`, `ZAKAT_TAMLIK_100`, `>= 5100 bps`, Bayyinah, Condorcet), Headless SDK generator, and Agents & MCP Hub (`/agents`).
 - `rust/muabase_institutional`: Shared double-entry ledger, `dwal_merkle` receipt leaf hasher, scholar attestation / compliance policy hooks, 2-of-3 *Tahkim* panel, and selective-privacy envelopes.
 - `tools/muabase-mcp` (`@muabase/mcp`) & `tools/muabase-cli` (`@muabase/cli`): Zero-dependency MCP server (12 tools, 10 resources, 2 prompts), JSON-first CLI (`init`, `doctor`, `services`, `query`, `call`, `split`, `hash`, `mcp`, `setup`), Agent Skills (`skills/`), `.mcp.json`, `.claude-plugin/`, `AGENTS.md`, and [`doc/AGENT_SETUP.md`](AGENT_SETUP.md).
@@ -294,4 +294,4 @@ sequenceDiagram
 |---|---|---|
 | **App 1: Verifiable Humanitarian & Zakat Corridor** | `creds`, `staged-tx`, `netting`, `ext-vault` | [`doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md`](HUMANITARIAN_CORRIDOR_QUICKSTART.md) |
 | **App 2: Programmable *Waqf* & Masjid Treasury OS** | `waqf`, `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx` | [`doc/WAQF_MASJID_TREASURY_QUICKSTART.md`](WAQF_MASJID_TREASURY_QUICKSTART.md) |
-| **App 3: Commercial *Muamalat* + Native *Tahkim* Arbitration** | `escrow`, `staged-tx`, `creds` | [`doc/MUAMALAT_TAHKIM_QUICKSTART.md`](MUAMALAT_TAHKIM_QUICKSTART.md) |
+| **App 3: Commercial *Muamalat* + Native *Tahkim* Arbitration** | `escrow`, `staged-tx`, `creds` | [`doc/ESCROW_TAHKIM_QUICKSTART.md`](ESCROW_TAHKIM_QUICKSTART.md) |

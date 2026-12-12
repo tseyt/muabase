@@ -289,7 +289,7 @@ const zakatIntent = await client.extVault.createZakatRemittanceSplit({
 | :--- | :--- | :--- | :--- | :--- |
 | **App 1: Verifiable Humanitarian & Zakat Corridor** | Donors, Diaspora Relief, Bridge Desks, Field Verifiers | `cred`, `staged-tx`, `netting`, `ext-vault` | 100% *Tamlik* zero-fee principal (`ZAKAT_TAMLIK_100`), zero-PII selective disclosure, `>= 2` accredited witness quorum, offline `dwal_merkle` receipt proof | **[Humanitarian Corridor Quickstart](doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md)** |
 | **App 2: Programmable *Waqf* & Masjid Treasury OS** | Endowment Founders, Masjid Boards, Treasurers, Auditors | `waqf`, `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx` | Immutable *Hifz Asl al-Waqf* corpus lock, *shurut* category + cap enforcement, 2-of-3 board disbursements, public aggregate conservation, board-quorum key recovery | **[Waqf & Masjid Treasury Quickstart](doc/WAQF_MASJID_TREASURY_QUICKSTART.md)** |
-| **App 3: Commercial *Muamalat* + Native *Tahkim* Arbitration** | SMEs, Suppliers, Investors, Shariah Scholars, Arbitrators | `muamalat`, `staged-tx`, `cred` | Scholar-attested *Istisna'* / *Mudarabah* template pinning, milestone escrow, zero-plaintext B2B terms, dispute freeze, 2-of-3 *Tahkim* binding award | **[Muamalat & Tahkim Quickstart](doc/MUAMALAT_TAHKIM_QUICKSTART.md)** |
+| **App 3: Commercial *Muamalat* + Native *Tahkim* Arbitration** | SMEs, Suppliers, Investors, Shariah Scholars, Arbitrators | `muamalat`, `staged-tx`, `cred` | Scholar-attested *Istisna'* / *Mudarabah* template pinning, milestone escrow, zero-plaintext B2B terms, dispute freeze, 2-of-3 *Tahkim* binding award | **[Muamalat & Tahkim Quickstart](doc/ESCROW_TAHKIM_QUICKSTART.md)** |
 
 <a name="reference-guides"></a>
 ### Reference Implementation Guides
@@ -299,7 +299,7 @@ const zakatIntent = await client.extVault.createZakatRemittanceSplit({
 - **[Positive-Sum Ethical Forecasting Protocol (Irfan.Markets)](packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md):** 100% principal protection, knowledge bounties from redirected yield (`evals`), dual-witness resolution gate (`evidence_gate`), and zero-house extraction charity sink (`charity_sink`).
 - **[Humanitarian & Zakat Remittance Corridors (QırımBridge / Ummah Rails)](doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md):** 100% *tamlik* principal delivery (`ZAKAT_TAMLIK_100`), zero-PII selective disclosure, accredited dual-witness gate, and offline `dwal_merkle` proof verification.
 - **[Programmable *Waqf* & Masjid Treasury OS](doc/WAQF_MASJID_TREASURY_QUICKSTART.md):** Immutable corpus lock (`auth-delg` + `waqf`), 2-of-3 board quorum disbursements, public aggregate conservation, and treasurer key recovery.
-- **[Commercial *Muamalat* + Native *Tahkim* Arbitration](doc/MUAMALAT_TAHKIM_QUICKSTART.md):** Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitration.
+- **[Commercial *Muamalat* + Native *Tahkim* Arbitration](doc/ESCROW_TAHKIM_QUICKSTART.md):** Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitration.
 
 ---
 

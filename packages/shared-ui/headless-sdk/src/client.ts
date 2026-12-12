@@ -242,7 +242,7 @@ export class MuabaseClient {
     },
   };
 
-  public leaseEngine = {
+  public lease = {
     /**
      * Create a usufruct lease for P2P rental or table booking (Ijarah al-Manafi').
      * Wasm Service: "lease", Action: "createLease"
@@ -251,14 +251,14 @@ export class MuabaseClient {
      * @param args.charitySinkAccount "waqf-sadaqah" for zero-riba late penalty routing.
      */
     createLease: async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.LEASE_ENGINE, "createLease", args);
+      return this.transact(MUABASE_SERVICES.LEASE, "createLease", args);
     },
     /**
      * Confirm clean item return or dining conclusion, releasing deposits.
      * Wasm Service: "lease", Action: "confirmCleanReturn"
      */
     confirmCleanReturn: async (args: { leaseId: number; postConditionEvidenceHash: string }) => {
-      return this.transact(MUABASE_SERVICES.LEASE_ENGINE, "confirmCleanReturn", args);
+      return this.transact(MUABASE_SERVICES.LEASE, "confirmCleanReturn", args);
     },
     /**
      * Settle late return or cancellation: direct damage to host, punitive deterrence to charity sink.
@@ -270,7 +270,7 @@ export class MuabaseClient {
       punitivePenalty: { value: number };
       charitySinkAccount: string;
     }) => {
-      return this.transact(MUABASE_SERVICES.LEASE_ENGINE, "settleCancellation", args);
+      return this.transact(MUABASE_SERVICES.LEASE, "settleCancellation", args);
     },
   };
 
@@ -381,7 +381,7 @@ export class MuabaseClient {
     },
   };
 
-  public evaluations = {
+  public evals = {
     /**
      * Record a pairwise Condorcet tournament ballot (Ju'alah Halaqa).
      * Wasm Service: "eval"
@@ -393,46 +393,46 @@ export class MuabaseClient {
       voter?: string;
       receiptHash?: string | null;
     }) => {
-      return this.transact(MUABASE_SERVICES.EVALUATIONS, "recordPairwiseVote", args);
+      return this.transact(MUABASE_SERVICES.EVALS, "recordPairwiseVote", args);
     },
     "createJu'alahBounty": async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.EVALUATIONS, "createJu'alahBounty", args);
+      return this.transact(MUABASE_SERVICES.EVALS, "createJu'alahBounty", args);
     },
     createJualahBounty: async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.EVALUATIONS, "createJu'alahBounty", args);
+      return this.transact(MUABASE_SERVICES.EVALS, "createJu'alahBounty", args);
     },
     "resolveJu'alahBounty": async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.EVALUATIONS, "resolveJu'alahBounty", args);
+      return this.transact(MUABASE_SERVICES.EVALS, "resolveJu'alahBounty", args);
     },
     resolveJualahBounty: async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.EVALUATIONS, "resolveJu'alahBounty", args);
+      return this.transact(MUABASE_SERVICES.EVALS, "resolveJu'alahBounty", args);
     },
   };
 
-  public claimCouncil = {
+  public claims = {
     /**
      * Submit a physical damage claim to 3-peer rapid triage committee.
      * Wasm Service: "claims", Action: "submitDamageClaim"
      */
     submitDamageClaim: async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.CLAIM_COUNCIL, "submitDamageClaim", args);
+      return this.transact(MUABASE_SERVICES.CLAIMS, "submitDamageClaim", args);
     },
     voteDamageClaim: async (args: { claimId: number; approve: boolean; approvedPayout: { value: number } }) => {
-      return this.transact(MUABASE_SERVICES.CLAIM_COUNCIL, "voteDamageClaim", args);
+      return this.transact(MUABASE_SERVICES.CLAIMS, "voteDamageClaim", args);
     },
   };
 
-  public externalVault = {
+  public extVault = {
     /**
      * Generate non-custodial multi-party split intent (93% Owner / 4% Takaful / 3% SaaS).
      * Wasm Service: "ext-vault", Action: "generateSplitIntent"
      * @param args.grossAmountCents Integer currency cents ($1.00 = 100).
      */
     generateSplitIntent: async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "generateSplitIntent", args);
+      return this.transact(MUABASE_SERVICES.EXT_VAULT, "generateSplitIntent", args);
     },
     generateInvestmentIntent: async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "generateInvestmentIntent", args);
+      return this.transact(MUABASE_SERVICES.EXT_VAULT, "generateInvestmentIntent", args);
     },
 
     /**
@@ -455,7 +455,7 @@ export class MuabaseClient {
       const { mode, zakatPrincipalAmount, sadaqahTipAmount, protocolFeeDeduction } =
         assertZakatTamlikSplitInvariant(input);
 
-      return this.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "createZakatRemittanceSplit", {
+      return this.transact(MUABASE_SERVICES.EXT_VAULT, "createZakatRemittanceSplit", {
         attestation_id: input.attestationId,
         mode,
         rail_type: input.railType,
@@ -480,7 +480,7 @@ export class MuabaseClient {
       if (!args.externalTxRef || args.externalTxRef.trim().length === 0) {
         throw new Error("externalTxRef settlement confirmation hash must be non-empty");
       }
-      return this.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "confirmRemittanceSettlement", {
+      return this.transact(MUABASE_SERVICES.EXT_VAULT, "confirmRemittanceSettlement", {
         intent_id: args.intentId,
         external_tx_ref: args.externalTxRef,
       });
@@ -493,7 +493,7 @@ export class MuabaseClient {
     getCorridorConservation: async (corridorJurisdiction: string): Promise<CorridorConservation> => {
       assertValidCorridorJurisdiction(corridorJurisdiction);
       const data = await this.query<{ corridorConservation: CorridorConservation }>(
-        MUABASE_SERVICES.EXTERNAL_VAULT,
+        MUABASE_SERVICES.EXT_VAULT,
         `query CorridorConservation($corridorJurisdiction: String!) {
           corridorConservation(corridorJurisdiction: $corridorJurisdiction) {
             corridorJurisdiction
@@ -509,13 +509,13 @@ export class MuabaseClient {
     },
   };
 
-  public creditClear = {
+  public netting = {
     /**
      * Execute bilateral B2B invoice set-off (Muqassah).
      * Wasm Service: "netting", Action: "executeBilateralNetting"
      */
     executeBilateralNetting: async (args: { invoice1Id: number; invoice2Id: number }) => {
-      return this.transact(MUABASE_SERVICES.CREDIT_CLEAR, "executeBilateralNetting", args);
+      return this.transact(MUABASE_SERVICES.NETTING, "executeBilateralNetting", args);
     },
 
     /**
@@ -547,7 +547,7 @@ export class MuabaseClient {
         );
       }
 
-      return this.transact(MUABASE_SERVICES.CREDIT_CLEAR, "registerBridgeLiquidityDesk", {
+      return this.transact(MUABASE_SERVICES.NETTING, "registerBridgeLiquidityDesk", {
         corridor_jurisdiction: corridorJurisdiction,
         desk_label: input.deskLabel,
         license_registry_hash: licenseRegistryHash,
@@ -571,7 +571,7 @@ export class MuabaseClient {
         assertValidCorridorJurisdiction(filter.corridorJurisdiction);
       }
       const data = await this.query<{ listBridgeCorridors: BridgeLiquidityDesk[] }>(
-        MUABASE_SERVICES.CREDIT_CLEAR,
+        MUABASE_SERVICES.NETTING,
         `query ListBridgeCorridors($corridorJurisdiction: String, $activeOnly: Boolean) {
           listBridgeCorridors(corridorJurisdiction: $corridorJurisdiction, activeOnly: $activeOnly) {
             deskId
@@ -598,7 +598,7 @@ export class MuabaseClient {
     },
   };
 
-  public waqfTreasury = {
+  public waqf = {
     /**
      * Create a rule-locked Waqf / Masjid endowment (`waqf::createEndowment`).
      */
@@ -613,7 +613,7 @@ export class MuabaseClient {
       if (!Number.isInteger(args.quorumThreshold) || args.quorumThreshold < 2 || args.quorumThreshold > args.boardMembers.length) {
         throw new Error("quorumThreshold must be >= 2 and <= boardMembers.length");
       }
-      return this.transact(MUABASE_SERVICES.WAQF_TREASURY, "createEndowment", {
+      return this.transact(MUABASE_SERVICES.WAQF, "createEndowment", {
         label: args.label,
         corpus_principal: args.corpusPrincipal,
         shurut_hash: assertValidSha256Commitment(args.shurutHash, "shurutHash"),
@@ -629,7 +629,7 @@ export class MuabaseClient {
     },
     proposeDisbursement: async (args: ProposeDisbursementInput) => {
       assertPositiveInteger(args.amount, "amount");
-      return this.transact(MUABASE_SERVICES.WAQF_TREASURY, "proposeDisbursement", {
+      return this.transact(MUABASE_SERVICES.WAQF, "proposeDisbursement", {
         endowment_id: args.endowmentId,
         recipient: args.recipient,
         category: args.category,
@@ -641,18 +641,18 @@ export class MuabaseClient {
       });
     },
     approveDisbursement: async (proposalId: number) => {
-      return this.transact(MUABASE_SERVICES.WAQF_TREASURY, "approveDisbursement", { proposal_id: proposalId });
+      return this.transact(MUABASE_SERVICES.WAQF, "approveDisbursement", { proposal_id: proposalId });
     },
     getAggregateTreasury: async (): Promise<AggregateTreasury> => {
       const data = await this.query<{ aggregateTreasury: AggregateTreasury }>(
-        MUABASE_SERVICES.WAQF_TREASURY,
+        MUABASE_SERVICES.WAQF,
         `{ aggregateTreasury { endowmentCount totalCorpusLocked totalYieldAvailable totalDisbursed } }`,
       );
       return data.aggregateTreasury;
     },
   };
 
-  public muamalatTahkim = {
+  public escrow = {
     /**
      * Register a scholar-attested commercial contract template (`muamalat::registerTemplate`).
      */
@@ -660,7 +660,7 @@ export class MuabaseClient {
       if (!args.standardRef || args.standardRef.trim().length === 0) {
         throw new Error("standardRef must be non-empty");
       }
-      return this.transact(MUABASE_SERVICES.MUAMALAT_TAHKIM, "registerTemplate", {
+      return this.transact(MUABASE_SERVICES.ESCROW, "registerTemplate", {
         contract_kind: args.contractKind,
         template_hash: assertValidSha256Commitment(args.templateHash, "templateHash"),
         certificate_hash: assertValidSha256Commitment(args.certificateHash, "certificateHash"),
@@ -674,7 +674,7 @@ export class MuabaseClient {
       if (args.milestoneAmounts.length === 0 || args.milestoneAmounts.some((m) => !Number.isInteger(m) || m <= 0)) {
         throw new Error("milestoneAmounts must contain positive integer amounts");
       }
-      return this.transact(MUABASE_SERVICES.MUAMALAT_TAHKIM, "createContract", {
+      return this.transact(MUABASE_SERVICES.ESCROW, "createContract", {
         template_id: args.templateId,
         expected_template_hash: assertValidSha256Commitment(
           args.expectedTemplateHash,
@@ -690,7 +690,7 @@ export class MuabaseClient {
       });
     },
     castTahkimVote: async (args: CastTahkimVoteInput) => {
-      return this.transact(MUABASE_SERVICES.MUAMALAT_TAHKIM, "castTahkimVote", {
+      return this.transact(MUABASE_SERVICES.ESCROW, "castTahkimVote", {
         contract_id: args.contractId,
         ruling_kind: args.rulingKind,
         funder_amount: args.funderAmount ?? 0,
@@ -699,18 +699,18 @@ export class MuabaseClient {
     },
   };
 
-  public tokenStream = {
+  public yields = {
     recordGrossRevenue: async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.TOKEN_STREAM, "recordGrossRevenue", args);
+      return this.transact(MUABASE_SERVICES.YIELDS, "recordGrossRevenue", args);
     },
     distributeCoopYield: async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.TOKEN_STREAM, "distributeCoopYield", args);
+      return this.transact(MUABASE_SERVICES.YIELDS, "distributeCoopYield", args);
     },
     allocateYieldStake: async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.TOKEN_STREAM, "allocateYieldStake", args);
+      return this.transact(MUABASE_SERVICES.YIELDS, "allocateYieldStake", args);
     },
     "claimJu'alahReward": async (args: Record<string, any>) => {
-      return this.transact(MUABASE_SERVICES.TOKEN_STREAM, "claimJu'alahReward", args);
+      return this.transact(MUABASE_SERVICES.YIELDS, "claimJu'alahReward", args);
     },
     claimJualahReward: async (args: Record<string, any>) => {
       return this.transact(MUABASE_SERVICES.YIELDS, "claimJu'alahReward", args);
@@ -750,35 +750,6 @@ export class MuabaseClient {
     },
   };
 
-  /**
-   * =========================================================================
-   * Crisp 1:1 Canonical Service Namespaces (matching Linux-style Wasm slugs)
-   * =========================================================================
-   */
-  public get lease() {
-    return this.leaseEngine;
-  }
-  public get evals() {
-    return this.evaluations;
-  }
-  public get claims() {
-    return this.claimCouncil;
-  }
-  public get extVault() {
-    return this.externalVault;
-  }
-  public get netting() {
-    return this.creditClear;
-  }
-  public get yields() {
-    return this.tokenStream;
-  }
-  public get waqf() {
-    return this.waqfTreasury;
-  }
-  public get escrow() {
-    return this.muamalatTahkim;
-  }
 
   /**
    * =========================================================================
@@ -811,7 +782,7 @@ export class MuabaseClient {
     leases: {
       checkout: async (input: CheckoutLeaseInput): Promise<UsufructLease> => {
         const grossPayment = (input.durationDays * 45) * 10000; // $45/day in precision 4
-        const result = await this.transact(MUABASE_SERVICES.LEASE_ENGINE, "createLease", {
+        const result = await this.transact(MUABASE_SERVICES.LEASE, "createLease", {
           lessor: "asset-owner",
           tokenId: input.assetId,
           nftId: null,
@@ -828,7 +799,7 @@ export class MuabaseClient {
 
         // If paying via mainstream Stripe Connect fiat rail, trigger non-custodial destination split intent
         if (input.rail === "stripe_connect") {
-          await this.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "generateSplitIntent", {
+          await this.transact(MUABASE_SERVICES.EXT_VAULT, "generateSplitIntent", {
             leaseId: result.leaseId || 101,
             railType: "stripe_connect",
             grossAmountCents: (input.durationDays * 45) * 100, // cents
@@ -851,7 +822,7 @@ export class MuabaseClient {
       },
 
       confirmReturn: async (input: { leaseId: string; postConditionEvidenceHash: string }) => {
-        return this.transact(MUABASE_SERVICES.LEASE_ENGINE, "confirmCleanReturn", {
+        return this.transact(MUABASE_SERVICES.LEASE, "confirmCleanReturn", {
           leaseId: parseInt(input.leaseId, 10),
           postConditionEvidenceHash: input.postConditionEvidenceHash,
         });
@@ -860,7 +831,7 @@ export class MuabaseClient {
 
     claims: {
       submitEvidence: async (input: DamageClaimInput) => {
-        return this.transact(MUABASE_SERVICES.CLAIM_COUNCIL, "submitDamageClaim", {
+        return this.transact(MUABASE_SERVICES.CLAIMS, "submitDamageClaim", {
           lease_id: parseInt(input.leaseId, 10),
           respondent: "renter-account",
           pool_id: 1,
@@ -872,7 +843,7 @@ export class MuabaseClient {
       },
 
       voteTriage: async (input: { claimId: string; approve: boolean; payoutUsd: number }) => {
-        return this.transact(MUABASE_SERVICES.CLAIM_COUNCIL, "voteDamageClaim", {
+        return this.transact(MUABASE_SERVICES.CLAIMS, "voteDamageClaim", {
           claim_id: parseInt(input.claimId, 10),
           approve: input.approve,
           approved_payout: { value: Math.round(input.payoutUsd * 10000) },
@@ -882,7 +853,7 @@ export class MuabaseClient {
 
     credit: {
       netInvoices: async (invoice1: string, invoice2: string) => {
-        return this.transact(MUABASE_SERVICES.CREDIT_CLEAR, "executeBilateralNetting", {
+        return this.transact(MUABASE_SERVICES.NETTING, "executeBilateralNetting", {
           invoice_1_id: parseInt(invoice1, 10),
           invoice_2_id: parseInt(invoice2, 10),
         });
@@ -912,7 +883,7 @@ export class MuabaseClient {
       },
 
       reportRevenue: async (input: RevenueReportInput) => {
-        return this.transact(MUABASE_SERVICES.TOKEN_STREAM, "recordGrossRevenue", {
+        return this.transact(MUABASE_SERVICES.YIELDS, "recordGrossRevenue", {
           poolId: input.poolId,
           source: input.source,
           grossAmountCents: input.grossAmountCents,
@@ -946,7 +917,7 @@ export class MuabaseClient {
           effectivePayoutBps = 800;
         }
 
-        const res = await this.transact(MUABASE_SERVICES.TOKEN_STREAM, "distributeCoopYield", {
+        const res = await this.transact(MUABASE_SERVICES.YIELDS, "distributeCoopYield", {
           poolId: params.poolId,
           netYieldBps,
           effectivePayoutBps,
@@ -970,7 +941,7 @@ export class MuabaseClient {
     shares: {
       invest: async (input: { poolId: number; amountCents: number; rail?: string }) => {
         if (input.rail === "stripe_connect") {
-          return await this.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "generateInvestmentIntent", {
+          return await this.transact(MUABASE_SERVICES.EXT_VAULT, "generateInvestmentIntent", {
             poolId: input.poolId,
             amountCents: input.amountCents,
             railType: "stripe_connect",
@@ -993,7 +964,7 @@ export class MuabaseClient {
   public forecasting = {
     markets: {
       create: async (input: CreateMarketInput) => {
-        return this.transact(MUABASE_SERVICES.EVALUATIONS, "createJu'alahBounty", {
+        return this.transact(MUABASE_SERVICES.EVALS, "createJu'alahBounty", {
           question: input.question,
           category: input.category,
           outcomes: input.outcomes,
@@ -1006,7 +977,7 @@ export class MuabaseClient {
       },
 
       resolve: async (input: MarketResolutionInput) => {
-        return this.transact(MUABASE_SERVICES.EVALUATIONS, "resolveJu'alahBounty", {
+        return this.transact(MUABASE_SERVICES.EVALS, "resolveJu'alahBounty", {
           marketId: input.marketId,
           winningOutcomeIndex: input.winningOutcomeIndex,
           evidenceHash: input.evidenceHash,
@@ -1017,7 +988,7 @@ export class MuabaseClient {
 
     vault: {
       allocateStake: async (input: StakeAllocationInput): Promise<MarketPosition> => {
-        const result = await this.transact(MUABASE_SERVICES.TOKEN_STREAM, "allocateYieldStake", {
+        const result = await this.transact(MUABASE_SERVICES.YIELDS, "allocateYieldStake", {
           marketId: input.marketId,
           outcomeIndex: input.outcomeIndex,
           principalAmountUsd: input.principalAmountUsd,
@@ -1038,7 +1009,7 @@ export class MuabaseClient {
       },
 
       claim: async (positionId: string): Promise<ClaimRewardResult> => {
-        const res = await this.transact(MUABASE_SERVICES.TOKEN_STREAM, "claimJu'alahReward", {
+        const res = await this.transact(MUABASE_SERVICES.YIELDS, "claimJu'alahReward", {
           positionId: parseInt(positionId, 10),
           claimer: this.account,
         });
@@ -1076,7 +1047,7 @@ export class MuabaseClient {
 
       submitProofOfVisit: async (input: ProofOfVisitInput) => {
         return this.transact(MUABASE_SERVICES.STAGED_TX, "recordAttestation", {
-          service: MUABASE_SERVICES.EVALUATIONS,
+          service: MUABASE_SERVICES.EVALS,
           entityId: input.restaurantId,
           evidenceHash: input.receiptDigestHash,
           attester: input.dinerAccount || this.account,
@@ -1092,7 +1063,7 @@ export class MuabaseClient {
 
     rankings: {
       recordComparison: async (input: PairwiseComparisonInput) => {
-        return this.transact(MUABASE_SERVICES.EVALUATIONS, "recordPairwiseVote", {
+        return this.transact(MUABASE_SERVICES.EVALS, "recordPairwiseVote", {
           winnerId: input.winnerRestaurantId,
           loserId: input.loserRestaurantId,
           category: input.category || "overall",
@@ -1106,7 +1077,7 @@ export class MuabaseClient {
       book: async (input: SupperClubBookingInput): Promise<SupperClubBookingResult> => {
         const totalAmountCents = Math.round(input.seats * input.pricePerSeatCents);
         const split = computeCommercialSplitCents(totalAmountCents);
-        const result = await this.transact(MUABASE_SERVICES.LEASE_ENGINE, "createLease", {
+        const result = await this.transact(MUABASE_SERVICES.LEASE, "createLease", {
           lessor: "host-chef",
           token_id: input.clubId,
           nft_id: null,
@@ -1122,7 +1093,7 @@ export class MuabaseClient {
         });
 
         if (input.rail === "stripe_connect") {
-          await this.transact(MUABASE_SERVICES.EXTERNAL_VAULT, "generateSplitIntent", {
+          await this.transact(MUABASE_SERVICES.EXT_VAULT, "generateSplitIntent", {
             lease_id: result.leaseId || 401,
             rail_type: "stripe_connect",
             gross_amount_cents: totalAmountCents,
@@ -1146,7 +1117,7 @@ export class MuabaseClient {
       },
 
       cancelWithEthicalDeterrence: async (input: BookingCancellationInput) => {
-        return this.transact(MUABASE_SERVICES.LEASE_ENGINE, "processLateReturn", {
+        return this.transact(MUABASE_SERVICES.LEASE, "processLateReturn", {
           lease_id: parseInt(input.bookingId, 10),
           actual_cost: { value: Math.round(input.actualKitchenCostCents * 100) },
           late_deterrent_penalty: { value: Math.round(input.punitiveLateFeeCents * 100) },

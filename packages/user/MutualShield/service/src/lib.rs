@@ -16,7 +16,7 @@ pub mod tables {
     }
 
     /// Mutual Protection Reserve Pool (Takaful Tabarru' Pool)
-    #[table(name = "ShieldPoolTable", index = 1)]
+    #[table(name = "TakafulTable", index = 1)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
     pub struct ShieldPool {
         pub pool_id: u32,
@@ -88,7 +88,7 @@ pub mod service {
             table.put(&InitRow {}).unwrap();
 
             // Default pool 1
-            ShieldPoolTable::new().put(&ShieldPool {
+            TakafulTable::new().put(&ShieldPool {
                 pool_id: 1,
                 token_id: 1,
                 total_contributions: 0.into(),
@@ -124,14 +124,14 @@ pub mod service {
     #[action]
     pub fn contribute(pool_id: u32, amount: Quantity, from: AccountNumber) {
         assert!(amount.value > 0, "Contribution must be positive");
-        let mut pool = ShieldPoolTable::read()
+        let mut pool = TakafulTable::read()
             .get_index_pk()
             .get(&pool_id)
             .expect("Pool DNE");
 
         pool.total_contributions = pool.total_contributions + amount;
         pool.reserve_balance = pool.reserve_balance + amount;
-        ShieldPoolTable::new().put(&pool).unwrap();
+        TakafulTable::new().put(&pool).unwrap();
 
         let contrib_table = ContributionRecordTable::new();
         let mut record = contrib_table
@@ -170,7 +170,7 @@ pub mod service {
             "Payout already disbursed for claim_id"
         );
 
-        let mut pool = ShieldPoolTable::read()
+        let mut pool = TakafulTable::read()
             .get_index_pk()
             .get(&pool_id)
             .expect("Pool DNE");
@@ -178,7 +178,7 @@ pub mod service {
 
         pool.reserve_balance = pool.reserve_balance - amount;
         pool.total_claims_paid = pool.total_claims_paid + amount;
-        ShieldPoolTable::new().put(&pool).unwrap();
+        TakafulTable::new().put(&pool).unwrap();
 
         let payout = PayoutRecord {
             claim_id,
@@ -205,7 +205,7 @@ pub mod service {
             SERVICE,
             "Only takaful governance may settle epoch surplus"
         );
-        let mut pool = ShieldPoolTable::read()
+        let mut pool = TakafulTable::read()
             .get_index_pk()
             .get(&pool_id)
             .expect("Pool DNE");
@@ -225,7 +225,7 @@ pub mod service {
         pool.current_epoch += 1;
         pool.total_contributions = 0.into();
         pool.total_claims_paid = 0.into();
-        ShieldPoolTable::new().put(&pool).unwrap();
+        TakafulTable::new().put(&pool).unwrap();
     }
 
     pub fn compute_distributable_surplus(
@@ -259,7 +259,7 @@ pub mod service {
     #[Object]
     impl Query {
         async fn get_pool(&self, pool_id: u32) -> Option<ShieldPool> {
-            ShieldPoolTable::read().get_index_pk().get(&pool_id)
+            TakafulTable::read().get_index_pk().get(&pool_id)
         }
 
         async fn get_payout(&self, claim_id: u64) -> Option<PayoutRecord> {

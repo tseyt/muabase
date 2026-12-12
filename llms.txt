@@ -53,7 +53,7 @@ When generating code, always adhere to these exact data scale and validation rul
    - `trust_score` / `AdalahScore`: $0$ to $10000$. A score of $7000$ represents $70.00\%$; humanitarian/Zakat witnesses require `trust_score >= 8000` ($80.00\%$), `precision_score >= 8000`, and active soulbound `domain_badge` = `"humanitarian-verifier"`.
 2. **Token Amounts & Value Objects:**
    - `Tokens` / `LeaseEngine` currency values are wrapped in `{ value: number }` with 4 decimal places ($1.00\text{ USD} = 10000$).
-   - `ExternalVault` (`ZAKAT_TAMLIK_100`), `WaqfTreasury`, and `MuamalatTahkim` amounts use integer minor units (e.g. cents: `$100.00 = 10000`).
+   - `ExternalVault` (`ZAKAT_TAMLIK_100`), `WaqfTreasury`, and `Escrow` amounts use integer minor units (e.g. cents: `$100.00 = 10000`).
    - Never pass raw JavaScript floats (e.g., `45.5`) directly into `{ value: ... }`; convert with `Math.round(amountUsd * 10000)`.
 3. **Fee Split Proportions (`CorridorSplitMode`):**
    - `COMMERCIAL_93_4_3` (Standard rental / curation split is **93% / 4% / 3%**):
@@ -186,9 +186,9 @@ await client.extVault.generateSplitIntent({
 const { data, loading, error } = useMuabaseTable({
   client,
   service: 'lease',
-  table: 'UsufructLeaseTable',
+  table: 'LeaseTable',
   transport: 'sse',
-  query: '{ usufructLeaseTable { leaseId lessor lessee grossPayment status } }',
+  query: '{ leaseTable { leaseId lessor lessee grossPayment status } }',
   pollIntervalMs: 3000,
 });
 ```

@@ -335,8 +335,8 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         ],
     },
     {
-        id: "UsufructLeaseTable",
-        tableName: "UsufructLeaseTable",
+        id: "LeaseTable",
+        tableName: "LeaseTable",
         service: "lease",
         canonicalKey: "lease",
         primaryKey: "leaseId",
@@ -345,7 +345,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Active and completed P2P rentals, supper club bookings, and progressive equity leases (93% Owner / 4% Mutual Shield / 3% SaaS).",
         graphqlQuery: `{
-  usufructLeaseTable {
+  leaseTable {
     leaseId
     lessor
     lessee
@@ -557,8 +557,8 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         ],
     },
     {
-        id: "EndowmentYieldTable",
-        tableName: "EndowmentYieldTable",
+        id: "StreamTable",
+        tableName: "StreamTable",
         service: "yields",
         canonicalKey: "principal_lock",
         primaryKey: "poolId",
@@ -567,7 +567,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Cooperative real estate & solar pools with mathematical principal preservation locks and 8–12% smoothed yield bands.",
         graphqlQuery: `{
-  endowmentYieldTable {
+  streamTable {
     poolId
     poolName
     principalLockedUsd4
@@ -588,8 +588,8 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         ],
     },
     {
-        id: "WaqfTreasuryTable",
-        tableName: "WaqfTreasuryTable",
+        id: "EndowmentTable",
+        tableName: "EndowmentTable",
         service: "waqf",
         canonicalKey: "waqf_treasury",
         primaryKey: "endowmentId",
@@ -598,7 +598,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Programmable Waqf & Masjid Treasury endowments with yield inflows, shurut caps, and multi-steward approvals.",
         graphqlQuery: `{
-  waqfTreasuryTable {
+  endowmentTable {
     endowmentId
     name
     stewardAccount
@@ -618,8 +618,8 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         ],
     },
     {
-        id: "MuamalatContractTable",
-        tableName: "MuamalatContractTable",
+        id: "ContractTable",
+        tableName: "ContractTable",
         service: "escrow",
         canonicalKey: "escrow",
         primaryKey: "contractId",
@@ -628,7 +628,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Commercial Istisna' & Mudarabah milestone escrow contracts with native 2-of-3 Tahkim arbitration.",
         graphqlQuery: `{
-  muamalatContractTable {
+  contractTable {
     contractId
     contractType
     counterpartyA
@@ -718,7 +718,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
                 "0x7c1d5e9a2b4f803165e2d9c4b7a0f1234567890abcdef1234567890abcdef123",
         },
     ],
-    UsufructLeaseTable: [
+    LeaseTable: [
         {
             leaseId: 101,
             lessor: "asset-owner",
@@ -891,7 +891,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             active: true,
         },
     ],
-    EndowmentYieldTable: [
+    StreamTable: [
         {
             poolId: 1,
             poolName: "MizanVest Workforce Housing & Solar Trust I",
@@ -902,7 +902,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             principalGuardLocked: true,
         },
     ],
-    WaqfTreasuryTable: [
+    EndowmentTable: [
         {
             endowmentId: 1,
             name: "Al-Noor Community Masjid & Scholarship Waqf",
@@ -913,7 +913,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             shurutCapBps: 1500,
         },
     ],
-    MuamalatContractTable: [
+    ContractTable: [
         {
             contractId: 401,
             contractType: "Istisna'",

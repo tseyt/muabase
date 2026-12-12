@@ -7,7 +7,6 @@
  * - Singular for uncountable protocols/subsystems: lease, escrow, takaful, waqf, netting, branding, ext-vault, staged-tx, auth-delg
  */
 export const MUABASE_SERVICES = {
-  // Primary Linux-style canonical slugs
   TOKENS: "tokens",
   LEASE: "lease",
   STAGED_TX: "staged-tx",
@@ -24,18 +23,6 @@ export const MUABASE_SERVICES = {
   BRANDING: "branding",
   GUILDS: "guilds",
   PRODUCERS: "producers",
-
-  // Backwards-compatible aliases
-  LEASE_ENGINE: "lease",
-  EVALUATIONS: "evals",
-  CLAIM_COUNCIL: "claims",
-  EXTERNAL_VAULT: "ext-vault",
-  CREDIT_CLEAR: "netting",
-  WAQF_TREASURY: "waqf",
-  MUAMALAT_TAHKIM: "escrow",
-  TOKEN_STREAM: "yields",
-  CREDENTIALS: "creds",
-  AUTH_DELEGATE: "auth-delg",
 } as const;
 
 export type MuabaseServiceSlug = (typeof MUABASE_SERVICES)[keyof typeof MUABASE_SERVICES];

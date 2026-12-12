@@ -1,6 +1,6 @@
 #[cfg(all(test, target_family = "wasm"))]
 mod wasm_tests {
-    #[psibase::test_case(packages("MuamalatTahkim"))]
+    #[psibase::test_case(packages("Escrow"))]
     fn package_installs(_chain: psibase::Chain) -> Result<(), psibase::Error> {
         Ok(())
     }

@@ -349,7 +349,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
             }
 
             if (
-                service === MUABASE_SERVICES.EXTERNAL_VAULT &&
+                service === MUABASE_SERVICES.EXT_VAULT &&
                 action === "createZakatRemittanceSplit"
             ) {
                 if (Number(payload.protocolFeeDeduction ?? 0) !== 0) {
@@ -425,7 +425,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     const newLeaseId =
                         Math.max(
                             100,
-                            ...(prev.UsufructLeaseTable || []).map((r) =>
+                            ...(prev.LeaseTable || []).map((r) =>
                                 Number(r.leaseId || 100),
                             ),
                         ) + 1;
@@ -446,9 +446,9 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                                 "0x" + "c4f1e2d3".repeat(8),
                         ),
                     };
-                    next.UsufructLeaseTable = [
+                    next.LeaseTable = [
                         newRow,
-                        ...(prev.UsufructLeaseTable || []),
+                        ...(prev.LeaseTable || []),
                     ];
                     summary = `Created Lease #${newLeaseId} ($${(grossVal / 10000).toFixed(2)}) with 93%/4%/3% split`;
                 } else if (
@@ -456,7 +456,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     action === "confirmCleanReturn"
                 ) {
                     const targetId = Number(payload.leaseId);
-                    next.UsufructLeaseTable = (prev.UsufructLeaseTable || []).map(
+                    next.LeaseTable = (prev.LeaseTable || []).map(
                         (r) =>
                             Number(r.leaseId) === targetId
                                 ? { ...r, status: "ReturnedClean" }
@@ -472,7 +472,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                         typeof payload.punitivePenalty === "object"
                             ? Number(payload.punitivePenalty.value ?? 0)
                             : Number(payload.punitivePenalty ?? 0);
-                    next.UsufructLeaseTable = (prev.UsufructLeaseTable || []).map(
+                    next.LeaseTable = (prev.LeaseTable || []).map(
                         (r) =>
                             Number(r.leaseId) === targetId
                                 ? { ...r, status: "Completed" }
@@ -512,7 +512,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                             ? `Zero-PII Asnaf attestation #${nextId} (${payload.corridorJurisdiction || "TR"} / ${payload.asnafCategory || "FUQARA"})`
                             : `Attestation #${nextId} recorded with ${newRow.witnessQuorum}-witness Bayyinah gate`;
                 } else if (
-                    service === MUABASE_SERVICES.EVALUATIONS &&
+                    service === MUABASE_SERVICES.EVALS &&
                     action === "recordPairwiseVote"
                 ) {
                     const winnerId = Number(payload.winnerId);
@@ -541,7 +541,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     }));
                     summary = `Condorcet pairwise ballot recorded: Entity #${winnerId} > Entity #${loserId}`;
                 } else if (
-                    service === MUABASE_SERVICES.EXTERNAL_VAULT &&
+                    service === MUABASE_SERVICES.EXT_VAULT &&
                     action === "generateSplitIntent"
                 ) {
                     const grossCents = Math.max(
@@ -575,7 +575,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     ];
                     summary = `Non-custodial split #${nextId} (${newRow.railType}): 93% ($${(split.ownerAmountCents / 100).toFixed(2)}) / 4% ($${(split.mutualShieldReserveCents / 100).toFixed(2)}) / 3% ($${(split.platformFeeCents / 100).toFixed(2)})`;
                 } else if (
-                    service === MUABASE_SERVICES.EXTERNAL_VAULT &&
+                    service === MUABASE_SERVICES.EXT_VAULT &&
                     action === "createZakatRemittanceSplit"
                 ) {
                     const principal = Math.max(
@@ -610,7 +610,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     ];
                     summary = `ZAKAT_TAMLIK_100 #${nextId}: 100% ($${(principal / 100).toFixed(2)}) beneficiary principal, $0 fee, +$${(tip / 100).toFixed(2)} Sadaqah ops tip`;
                 } else if (
-                    service === MUABASE_SERVICES.CLAIM_COUNCIL &&
+                    service === MUABASE_SERVICES.CLAIMS &&
                     action === "submitDamageClaim"
                 ) {
                     const nextId =
@@ -643,7 +643,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     ];
                     summary = `Submitted Damage Claim #${nextId} ($${(claimedVal / 10000).toFixed(2)}) to 3-peer ClaimCouncil`;
                 } else if (
-                    service === MUABASE_SERVICES.CREDIT_CLEAR &&
+                    service === MUABASE_SERVICES.NETTING &&
                     action === "executeBilateralNetting"
                 ) {
                     const nextId =
@@ -670,13 +670,13 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     ];
                     summary = `Executed zero-fee bilateral netting #${nextId} between Invoice #${newRow.invoice1Id} & #${newRow.invoice2Id}`;
                 } else if (
-                    service === MUABASE_SERVICES.WAQF_TREASURY &&
+                    service === MUABASE_SERVICES.WAQF &&
                     action === "createEndowment"
                 ) {
                     const nextId =
                         Math.max(
                             1,
-                            ...(prev.WaqfTreasuryTable || []).map((r) =>
+                            ...(prev.EndowmentTable || []).map((r) =>
                                 Number(r.endowmentId || 1),
                             ),
                         ) + 1;
@@ -689,9 +689,9 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                         boardQuorum: Number(payload.boardQuorum || 2),
                         shurutCapBps: Number(payload.shurutCapBps || 1500),
                     };
-                    next.WaqfTreasuryTable = [
+                    next.EndowmentTable = [
                         newRow,
-                        ...(prev.WaqfTreasuryTable || []),
+                        ...(prev.EndowmentTable || []),
                     ];
                     summary = `Created Waqf Endowment #${nextId} ($${(newRow.principalCents / 100).toLocaleString()} locked corpus)`;
                 }

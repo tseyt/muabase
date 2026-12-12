@@ -33,18 +33,18 @@ Always use these exact 14 string literals (never use presentation labels like `"
 | Wasm Service Slug | Primary Tables | Key Actions |
 | :--- | :--- | :--- |
 | `"tokens"` | `AssetPoolTable` | `configureAssetPool`, `credit`, `debit` |
-| `"lease"` | `UsufructLeaseTable` | `createLease`, `settleLeasePayment`, `confirmCleanReturn`, `processLateReturn`, `settleCancellation` |
+| `"lease"` | `LeaseTable` | `createLease`, `settleLeasePayment`, `confirmCleanReturn`, `processLateReturn`, `settleCancellation` |
 | `"staged-tx"` | `EvidenceAttestationTable` | `propose`, `accept`, `reject`, `execute`, `recordAttestation`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment` |
 | `"evals"` | `CondorcetRankingTable` | `create`, `start`, `propose`, `attest`, `close`, `recordPairwiseVote`, `createJu'alahBounty`, `resolveJu'alahBounty` |
 | `"claims"` | `DamageClaimTable` | `submitDamageClaim`, `voteDamageClaim` |
-| `"takaful"` | `MutualShieldPoolTable` | `contribute`, `disburseClaim`, `rebateSurplus` |
+| `"takaful"` | `TakafulTable` | `contribute`, `disburseClaim`, `rebateSurplus` |
 | `"ext-vault"` | `SplitIntentTable` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement` |
 | `"netting"` | `InvoiceNettingTable`, `BridgeCorridorTable` | `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread` |
-| `"yields"` | `EndowmentYieldTable` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake` |
+| `"yields"` | `StreamTable` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake` |
 | `"auth-delg"` | `EndowmentPolicyTable` | `setEndowmentPolicy` |
 | `"creds"` | `CredentialTable` | `authorizeIssuer`, `issueDomainBadge`, `updateTrustScore`, `updatePrecisionScore` |
-| `"waqf"` | `WaqfTreasuryTable` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery` |
-| `"escrow"` | `MuamalatContractTable` | `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote` |
+| `"waqf"` | `EndowmentTable` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery` |
+| `"escrow"` | `ContractTable` | `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote` |
 | `"branding"` | `TerminologyDictionaryTable` | `setNetworkName`, `setTerminologyLocale` |
 
 ## 3. Hardcoded Mathematical Invariants

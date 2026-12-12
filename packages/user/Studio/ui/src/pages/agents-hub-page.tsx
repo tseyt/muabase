@@ -145,7 +145,7 @@ export const AgentsHubPage: React.FC = () => {
         muabase_translate_term: { query: "Ijarah", locale },
         muabase_query_graphql: {
             service: "lease",
-            query: "{ usufructLeaseTable { leaseId lessor lessee grossPayment status } }",
+            query: "{ leaseTable { leaseId lessor lessee grossPayment status } }",
         },
     };
 

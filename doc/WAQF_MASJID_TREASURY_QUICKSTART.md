@@ -196,7 +196,7 @@ If `treas` loses their device key, the remaining 2 board members (`chair` and `t
 ]
 ```
 
-> For single-account key recovery on `treas` itself, pair with `auth-rcovr::recover(account, recovery_key)` (time-limited temporary key strictly scoped to `auth-rcovr::setKey`).
+> For single-account key recovery on `waqf` itself, pair with `auth-rcovr::recover(account, recovery_key)` (time-limited temporary key strictly scoped to `auth-rcovr::setKey`).
 
 ---
 

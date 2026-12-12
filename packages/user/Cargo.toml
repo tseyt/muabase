@@ -74,8 +74,8 @@ members = [
     "ExternalVault/service",
     "WaqfTreasury",
     "WaqfTreasury/service",
-    "MuamalatTahkim",
-    "MuamalatTahkim/service",
+    "Escrow",
+    "Escrow/service",
 ]
 
 exclude = [

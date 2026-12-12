@@ -15,7 +15,7 @@ export const MUABASE_SERVICES = [
   {
     slug: "lease",
     canonicalKeys: ["lease", "equity_lease", "charity_sink"],
-    tables: ["UsufructLeaseTable"],
+    tables: ["LeaseTable"],
     actions: [
       "createLease",
       "settleLeasePayment",
@@ -72,7 +72,7 @@ export const MUABASE_SERVICES = [
   {
     slug: "takaful",
     canonicalKeys: ["mutual_shield"],
-    tables: ["MutualShieldPoolTable"],
+    tables: ["TakafulTable"],
     actions: ["contribute", "disburseClaim", "rebateSurplus"],
     description:
       "Member-owned Takaful mutual protection reserve pool funded by the 4% commercial split.",
@@ -106,7 +106,7 @@ export const MUABASE_SERVICES = [
   {
     slug: "yields",
     canonicalKeys: ["principal_lock"],
-    tables: ["EndowmentYieldTable"],
+    tables: ["StreamTable"],
     actions: [
       "create",
       "deposit",
@@ -144,7 +144,7 @@ export const MUABASE_SERVICES = [
   {
     slug: "waqf",
     canonicalKeys: ["waqf_treasury"],
-    tables: ["WaqfTreasuryTable"],
+    tables: ["EndowmentTable"],
     actions: [
       "createEndowment",
       "recordYieldInflow",
@@ -159,7 +159,7 @@ export const MUABASE_SERVICES = [
   {
     slug: "escrow",
     canonicalKeys: ["escrow"],
-    tables: ["MuamalatContractTable"],
+    tables: ["ContractTable"],
     actions: [
       "registerTemplate",
       "createContract",

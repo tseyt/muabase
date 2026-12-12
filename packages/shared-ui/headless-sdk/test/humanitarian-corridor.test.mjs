@@ -124,14 +124,14 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
       recipientCommitmentHash: COMMITMENT_HASH,
     });
 
-    const desks = await client.creditClear.listBridgeCorridors({
+    const desks = await client.netting.listBridgeCorridors({
       corridorJurisdiction: "TR",
       activeOnly: true,
     });
     assert.equal(desks.length, 1);
     assert.equal(desks[0].fxSpreadBps, 75);
 
-    await client.externalVault.createZakatRemittanceSplit({
+    await client.extVault.createZakatRemittanceSplit({
       attestationId: 11,
       mode: "ZAKAT_TAMLIK_100",
       railType: "evm_safe",
@@ -237,10 +237,10 @@ test("GIVEN subdomain transport and selective-disclosure privacy WHEN querying p
 
 test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience namespaces THEN canonical slugs and exact integer splits are used", async () => {
   const sdk = await import("../dist/core.js");
-  assert.equal(sdk.MUABASE_SERVICES.CLAIM_COUNCIL, "claims");
-  assert.equal(sdk.MUABASE_SERVICES.CREDIT_CLEAR, "netting");
-  assert.equal(sdk.MUABASE_SERVICES.TOKEN_STREAM, "yields");
-  assert.equal(sdk.MUABASE_SERVICES.EVALUATIONS, "eval");
+  assert.equal(sdk.MUABASE_SERVICES.CLAIMS, "claims");
+  assert.equal(sdk.MUABASE_SERVICES.NETTING, "netting");
+  assert.equal(sdk.MUABASE_SERVICES.YIELDS, "yields");
+  assert.equal(sdk.MUABASE_SERVICES.EVALS, "eval");
 
   // Integer commercial split conserves every cent (remainder goes to owner, matching Rust)
   const oddSplit = sdk.computeCommercialSplitCents(101);
@@ -318,7 +318,7 @@ test("GIVEN invalid client, waqf, tahkim, or privacy inputs WHEN validated THEN 
   await assert.rejects(() => client.fetchStateProof({}), /keyHex or keyUtf8/);
   await assert.rejects(
     () =>
-      client.waqfTreasury.createEndowment({
+      client.waqf.createEndowment({
         label: "Masjid Endowment",
         corpusPrincipal: 10_000,
         shurutHash: COMMITMENT_HASH,
@@ -332,7 +332,7 @@ test("GIVEN invalid client, waqf, tahkim, or privacy inputs WHEN validated THEN 
   );
   await assert.rejects(
     () =>
-      client.muamalatTahkim.createContract({
+      client.escrow.createContract({
         templateId: 1,
         expectedTemplateHash: COMMITMENT_HASH,
         contractor: "builder",

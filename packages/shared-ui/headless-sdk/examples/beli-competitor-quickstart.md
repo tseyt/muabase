@@ -61,9 +61,9 @@ export const client = createMuabaseClient({
 > Notice that Muabase does not enforce a rigid, vertical-specific backend schema. Instead of bundling bespoke server logic, your client application maps its dining concepts directly onto Muabase's universal canonical primitives:
 > - **Restaurant Profiles:** Mapped to canonical `asset_pool` via `client.tokens.configureAssetPool`.
 > - **Proof-of-Visit Verification:** Mapped to canonical `evidence_gate` via `client.stagedTx.recordAttestation`.
-> - **Pairwise Tastemaker Rankings:** Mapped to canonical `evals` via `client.evaluations.recordPairwiseVote`.
-> - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.leaseEngine.createLease` and `client.externalVault.generateSplitIntent`.
-> - **Zero-Riba Cancellation Guard:** Mapped to canonical `charity_sink` via `client.leaseEngine.settleCancellation`.
+> - **Pairwise Tastemaker Rankings:** Mapped to canonical `evals` via `client.evals.recordPairwiseVote`.
+> - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.lease.createLease` and `client.extVault.generateSplitIntent`.
+> - **Zero-Riba Cancellation Guard:** Mapped to canonical `charity_sink` via `client.lease.settleCancellation`.
 
 ---
 
@@ -163,7 +163,7 @@ export async function submitHeadToHeadChoice(params: {
   receiptDigestHash?: string;
 }) {
   // Submits pairwise ballot to canonical Wasm evaluations service (evals / Ju'alah Halaqa)
-  return await client.evaluations.recordPairwiseVote({
+  return await client.evals.recordPairwiseVote({
     winnerId: params.winnerRestaurantId,
     loserId: params.loserRestaurantId,
     category: params.category || 'overall',
@@ -282,7 +282,7 @@ export async function reserveSupperClubSeats(params: {
   const totalAmountCents = params.seats * params.pricePerSeatCents;
 
   // 1. Create dining usufruct lease directly on lease Wasm service
-  const lease = await client.leaseEngine.createLease({
+  const lease = await client.lease.createLease({
     lessor: 'host-chef',
     tokenId: params.clubId,
     durationSec: 14400, // 4-hour dining usufruct
@@ -292,7 +292,7 @@ export async function reserveSupperClubSeats(params: {
   });
 
   // 2. Dispatch non-custodial Stripe Connect multi-party split intent
-  const split = await client.externalVault.generateSplitIntent({
+  const split = await client.extVault.generateSplitIntent({
     leaseId: lease.leaseId || 401,
     railType: 'stripe_connect',
     grossAmountCents: totalAmountCents,
@@ -328,7 +328,7 @@ export async function cancelDiningReservation(params: {
   punitiveLateFeeCents: number;   // Punitive penalty routed to charity sink
 }) {
   // Settle via canonical leaseEngine service with zero-creditor enrichment
-  return await client.leaseEngine.settleCancellation({
+  return await client.lease.settleCancellation({
     leaseId: parseInt(params.bookingId, 10),
     actualKitchenRestitution: { value: params.actualKitchenCostCents * 100 },
     punitivePenalty: { value: params.punitiveLateFeeCents * 100 },

@@ -17,7 +17,7 @@ System apps are responsible for core consensus, authorization, and state verific
 - [staged-tx](staged-tx.md)
 - [transact](transact.md)
 - `verify-sig` *(docs pending)*
-- `auth-delg` (`AuthDelegate`), `auth-dyn` (`AuthDyn`), `auth-rcovr` (`AuthRecover`), `cred` (`Credentials`) — see [Institutional apps & spec](../institutional/README.md)
+- `auth-delg` (`AuthDelegate`), `auth-dyn` (`AuthDyn`), `auth-rcovr` (`AuthRecover`), `creds` (`Credentials`) — see [Institutional apps & spec](../institutional/README.md)
 
 ## Additional & institutional apps
 

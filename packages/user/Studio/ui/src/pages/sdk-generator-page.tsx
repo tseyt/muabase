@@ -177,9 +177,9 @@ export function LiveLeasesFeed() {
   const { data: leases, loading } = useMuabaseTable({
     client,
     service: "lease",
-    table: "UsufructLeaseTable",
+    table: "LeaseTable",
     transport: "sse",
-    query: "{ usufructLeaseTable { leaseId lessor lessee grossPayment status } }",
+    query: "{ leaseTable { leaseId lessor lessee grossPayment status } }",
     pollIntervalMs: 2000,
   });
 
