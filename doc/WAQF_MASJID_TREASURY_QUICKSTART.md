@@ -1,18 +1,18 @@
 # Programmable *Waqf* & Masjid Treasury OS Quickstart (App 2)
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
-**Canonical Wasm Services:** `waqf-treas` (`packages/user/WaqfTreasury`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `invite`  
+**Canonical Wasm Services:** `waqf` (`packages/user/WaqfTreasury`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `invite`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 6 (*Hifz Asl al-Waqf* — Immutable Corpus Lock, AAOIFI Standard No. 33) & Board-Quorum Stewardship.
 
 ---
 
 ## 1. Architecture & Governance Flow
 
-A *Waqf* or Masjid endowment separates **immutable principal (*asl*)** from **distributable yield**, enforces donor stipulations (*shurut* categories + per-disbursement caps) deterministically at execution time, requires a **2-of-3 board quorum** (either natively in `waqf-treas` or via `auth-dyn` + `staged-tx`), emits `dwal_merkle`-compatible audit receipts, and supports **board-quorum treasurer key recovery** without risking single-person fund loss or lockout.
+A *Waqf* or Masjid endowment separates **immutable principal (*asl*)** from **distributable yield**, enforces donor stipulations (*shurut* categories + per-disbursement caps) deterministically at execution time, requires a **2-of-3 board quorum** (either natively in `waqf` or via `auth-dyn` + `staged-tx`), emits `dwal_merkle`-compatible audit receipts, and supports **board-quorum treasurer key recovery** without risking single-person fund loss or lockout.
 
 ```mermaid
 flowchart LR
-    Founder["Founder / Masjid Board"] -->|"createEndowment (shurut + corpus lock)"| Waqf["waqf-treas"]
+    Founder["Founder / Masjid Board"] -->|"createEndowment (shurut + corpus lock)"| Waqf["waqf"]
     Founder -->|"setEndowmentPolicy (immutable lock)"| AuthDelg["auth-delg"]
     Yield["Yield / Rental / Donation Inflow"] -->|"recordYieldInflow"| Waqf
     Board1["Board Member 1 (chair)"] -->|"proposeDisbursement"| Waqf
@@ -52,7 +52,7 @@ psibase -a http://127.0.0.1:8080 create school   -k <SCHOOL_PUBKEY_PEM>
 
 ## 3. Step 2 — Create a Rule-Locked Endowment & Activate Immutable Corpus Lock
 
-Create `waqf-create.json` to (a) lock the `masjid` account's principal policy in `auth-delg::setEndowmentPolicy` (immutable once activated), (b) register the endowment in `waqf-treas::createEndowment` with immutable *shurut* categories and spending cap, and (c) record initial distributable yield:
+Create `waqf-create.json` to (a) lock the `masjid` account's principal policy in `auth-delg::setEndowmentPolicy` (immutable once activated), (b) register the endowment in `waqf::createEndowment` with immutable *shurut* categories and spending cap, and (c) record initial distributable yield:
 
 ```json
 [
@@ -62,13 +62,13 @@ Create `waqf-create.json` to (a) lock the `masjid` account's principal policy in
     "method": "setEndowmentPolicy",
     "data": {
       "account": "masjid",
-      "yield_account": "waqf-treas",
-      "approved_investments": ["tokens", "waqf-treas"]
+      "yield_account": "waqf",
+      "approved_investments": ["tokens", "waqf"]
     }
   },
   {
     "sender": "masjid",
-    "service": "waqf-treas",
+    "service": "waqf",
     "method": "createEndowment",
     "data": {
       "label": "Al-Noor Masjid Scholarship Waqf",
@@ -83,7 +83,7 @@ Create `waqf-create.json` to (a) lock the `masjid` account's principal policy in
   },
   {
     "sender": "masjid",
-    "service": "waqf-treas",
+    "service": "waqf",
     "method": "recordYieldInflow",
     "data": {
       "endowment_id": 1,
@@ -110,13 +110,13 @@ curl -s -X POST http://auth-delg.muabase.localhost:8080/graphql \
 
 ## 4. Step 3 — Execute a 2-of-3 Board Disbursement
 
-### Option A: Native 2-of-3 Board Quorum (`waqf-treas`)
+### Option A: Native 2-of-3 Board Quorum (`waqf`)
 1. `chair` proposes a `$200.00` (`20000` cents) `"scholarship"` disbursement backed by a salted invoice commitment hash (keeping student PII off-chain):
    ```json
    [
      {
        "sender": "chair",
-       "service": "waqf-treas",
+       "service": "waqf",
        "method": "proposeDisbursement",
        "data": {
          "endowment_id": 1,
@@ -133,7 +133,7 @@ curl -s -X POST http://auth-delg.muabase.localhost:8080/graphql \
    [
      {
        "sender": "treas",
-       "service": "waqf-treas",
+       "service": "waqf",
        "method": "approveDisbursement",
        "data": { "proposal_id": 1 }
      }
@@ -141,8 +141,8 @@ curl -s -X POST http://auth-delg.muabase.localhost:8080/graphql \
    ```
 
 ### Option B: `staged-tx` + `auth-dyn` Board Multisig Path
-When `masjid` uses `auth-dyn` (weighted board multisig via `guilds` + `staged-tx`), board members propose and accept a staged transaction targeting `waqf-treas::executeStagedDisbursement`:
-- `staged-tx::propose` wraps `{ sender: "masjid", service: "waqf-treas", method: "executeStagedDisbursement", data: { ... } }`
+When `masjid` uses `auth-dyn` (weighted board multisig via `guilds` + `staged-tx`), board members propose and accept a staged transaction targeting `waqf::executeStagedDisbursement`:
+- `staged-tx::propose` wraps `{ sender: "masjid", service: "waqf", method: "executeStagedDisbursement", data: { ... } }`
 - `staged-tx::accept` collects 2-of-3 board signatures; once accepted, `staged-tx` executes `executeStagedDisbursement` atomically.
 
 ---
@@ -152,7 +152,7 @@ When `masjid` uses `auth-dyn` (weighted board multisig via `guilds` + `staged-tx
 Anyone (donors, congregants, external auditors) can verify that `corpus_principal` is untouched and total yield minus disbursements balances exactly—without seeing private beneficiary invoices:
 
 ```bash
-curl -s -X POST http://waqf-treas.muabase.localhost:8080/graphql \
+curl -s -X POST http://waqf.muabase.localhost:8080/graphql \
   -H "Content-Type: application/json" \
   -d '{"query":"{ aggregateTreasury { endowmentCount totalCorpusLocked totalYieldAvailable totalDisbursed } disbursement(proposalId: 1) { proposalId category amount executed receiptLeafHash approvals } }"}'
 ```
@@ -178,7 +178,7 @@ If `treas` loses their device key, the remaining 2 board members (`chair` and `t
 [
   {
     "sender": "chair",
-    "service": "waqf-treas",
+    "service": "waqf",
     "method": "proposeKeyRecovery",
     "data": {
       "endowment_id": 1,
@@ -189,7 +189,7 @@ If `treas` loses their device key, the remaining 2 board members (`chair` and `t
   },
   {
     "sender": "trustee",
-    "service": "waqf-treas",
+    "service": "waqf",
     "method": "approveKeyRecovery",
     "data": { "recovery_id": 1 }
   }
@@ -203,8 +203,8 @@ If `treas` loses their device key, the remaining 2 board members (`chair` and `t
 ## 7. Run Local BDD Verification Tests
 
 ```bash
-cargo test --manifest-path packages/user/Cargo.toml -p waqf-treasury --lib
-cargo check --manifest-path packages/user/Cargo.toml -p waqf-treasury --target wasm32-wasip1
+cargo test --manifest-path packages/user/Cargo.toml -p waqfury --lib
+cargo check --manifest-path packages/user/Cargo.toml -p waqfury --target wasm32-wasip1
 ```
 
 ## 8. Troubleshooting

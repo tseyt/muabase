@@ -8,7 +8,7 @@ use psibase::{AccountNumber, Checksum256};
 
 pub const COMMERCIAL_SAAS_FEE_BPS: u16 = 300;
 pub const COMMERCIAL_SHIELD_FEE_BPS: u16 = 400;
-pub const CANONICAL_MUTUAL_SHIELD_ACCOUNT: &str = "mut-shield";
+pub const CANONICAL_MUTUAL_SHIELD_ACCOUNT: &str = "takaful";
 pub const CANONICAL_SAAS_ACCOUNT: &str = "psi-saas";
 pub const DEFAULT_CHARITY_SINK_VAULT: &str = "charity-sink";
 pub const RECEIPT_KEY_PREFIX: &str = "receipt/corridor";

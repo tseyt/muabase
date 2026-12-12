@@ -90,7 +90,7 @@ pub mod tables {
 }
 
 #[allow(clippy::too_many_arguments)]
-#[psibase::service(name = "claim-coun", tables = "tables")]
+#[psibase::service(name = "claims", tables = "tables")]
 pub mod service {
     use crate::tables::*;
     use async_graphql::Object;
@@ -126,7 +126,7 @@ pub mod service {
         InitTable::read()
             .get_index_pk()
             .get(&())
-            .expect("claim-coun service not initialized");
+            .expect("claims service not initialized");
     }
 
     /// Mode A: Submits a damage claim with photographic & invoice proof hashes (Bayyinah)
@@ -180,7 +180,7 @@ pub mod service {
         let mut claim = apply_damage_claim_vote(claim, voter, approve, approved_payout);
 
         if claim.status == CLAIM_STATUS_APPROVED {
-            // Trigger instant payout via MutualShield (mut-shield verifies sender == claim-coun)
+            // Trigger instant payout via MutualShield (takaful verifies sender == claims)
             psibase::services::mutual_shield::Wrapper::call().disbursePayout(
                 claim.claim_id,
                 claim.pool_id,

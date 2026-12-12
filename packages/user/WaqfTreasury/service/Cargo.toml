@@ -8,7 +8,7 @@ publish.workspace = true
 [package.metadata.psibase]
 server = "waqf-treasury"
 postinstall = [
-    { sender = "waqf-treas", service = "waqf-treas", method = "init", data = {} },
+    { sender = "waqf", service = "waqf", method = "init", data = {} },
 ]
 
 [dependencies]

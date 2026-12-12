@@ -8,8 +8,8 @@ publish.workspace = true
 [package.metadata.psibase]
 server = "credit-clear"
 postinstall = [
-    { sender = "cred-clear", service = "cred-clear", method = "init", data = {} },
-    { sender = "cred-clear", service = "tokens", method = "setUserConf", data = { index = 0, enabled = false } },
+    { sender = "netting", service = "netting", method = "init", data = {} },
+    { sender = "netting", service = "tokens", method = "setUserConf", data = { index = 0, enabled = false } },
 ]
 
 [dependencies]

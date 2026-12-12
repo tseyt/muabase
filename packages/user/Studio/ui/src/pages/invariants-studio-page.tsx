@@ -52,6 +52,12 @@ export const InvariantsStudioPage: React.FC = () => {
         "0x4b9e2d1c8a7f6054321fedcba9876543210fedcba9876543210fedcba9876543",
     );
 
+    // 5. ZAKAT_TAMLIK_100 Humanitarian Corridor state
+    const [zakatPrincipalUsd, setZakatPrincipalUsd] = useState<number>(1000);
+    const [sadaqahTipUsd, setSadaqahTipUsd] = useState<number>(15);
+    const [zakatFeeAttemptCents, setZakatFeeAttemptCents] = useState<number>(0);
+    const [corridorIso, setCorridorIso] = useState<string>("TR");
+
     const rankings = tables.CondorcetRankingTable || [];
 
     const handleCommitSplit = async () => {
@@ -72,7 +78,7 @@ export const InvariantsStudioPage: React.FC = () => {
 
     const handleCommitLateSettlement = async () => {
         const res = await executeStudioAction(
-            "lease-eng",
+            "lease",
             "settleCancellation",
             {
                 leaseId: 101,
@@ -102,7 +108,7 @@ export const InvariantsStudioPage: React.FC = () => {
             "staged-tx",
             "recordAttestation",
             {
-                service: "lease-eng",
+                service: "lease",
                 entityId: 101,
                 evidenceHash: computedDigest,
                 witnessQuorum: quorum,
@@ -148,7 +154,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 className="font-mono text-[10px] text-emerald-400"
                             >
-                                lease-eng + ext-vault
+                                lease + ext-vault
                             </Badge>
                         </div>
                         <CardDescription className="text-xs">
@@ -340,7 +346,7 @@ export const InvariantsStudioPage: React.FC = () => {
                         <div className="flex items-center justify-between">
                             <CardTitle className="flex items-center gap-2 text-base">
                                 <Scale className="h-4 w-4 text-blue-400" />
-                                2. {term("tangible_ratio")} &amp;{" "}
+                                2. {term("tangible_floor")} &amp;{" "}
                                 {term("priority_window")}
                             </CardTitle>
                             <Badge
@@ -475,7 +481,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 className="font-mono text-[10px] text-purple-400"
                             >
-                                staged-tx + credential
+                                staged-tx + cred
                             </Badge>
                         </div>
                         <CardDescription className="text-xs">
@@ -587,7 +593,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 className="font-mono text-[10px] text-amber-400"
                             >
-                                evaluation (Zero People-Ranking)
+                                eval (Zero People-Ranking)
                             </Badge>
                         </div>
                         <CardDescription className="text-xs">
@@ -641,7 +647,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 onClick={async () => {
                                     const res = await executeStudioAction(
-                                        "evaluation",
+                                        "eval",
                                         "recordPairwiseVote",
                                         {
                                             winnerId: 3001,
@@ -662,7 +668,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 onClick={async () => {
                                     const res = await executeStudioAction(
-                                        "evaluation",
+                                        "eval",
                                         "recordPairwiseVote",
                                         {
                                             winnerId: 2042,
@@ -676,6 +682,164 @@ export const InvariantsStudioPage: React.FC = () => {
                             >
                                 <Users className="mr-1.5 h-3.5 w-3.5 text-amber-400" />
                                 Vote #2042 &gt; #3001
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* 5. Zero-Fee Zakat Tamlik 100% & Humanitarian Corridor */}
+                <Card className="studio-containment-panel lg:col-span-2">
+                    <CardHeader>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <CardTitle className="flex items-center gap-2 text-base">
+                                <HeartHandshake className="h-4 w-4 text-emerald-400" />
+                                5. {term("zakat_tamlik")} (100% Principal / 0% Protocol Fee)
+                            </CardTitle>
+                            <Badge
+                                variant="outline"
+                                className="font-mono text-[10px] text-emerald-400"
+                            >
+                                ext-vault + staged-tx + netting
+                            </Badge>
+                        </div>
+                        <CardDescription className="text-xs">
+                            Enforces <code>protocolFeeDeduction === 0</code>{" "}
+                            (non-zero fees revert with{" "}
+                            <code>Tamlik Violation</code>). Optional{" "}
+                            <code>sadaqahTipAmount</code> funds gas &amp;
+                            corridor FX separately without touching principal.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid gap-4 md:grid-cols-4">
+                            <div>
+                                <label className="text-muted-foreground block text-[11px]">
+                                    Zakat Principal ($):
+                                </label>
+                                <input
+                                    type="number"
+                                    min={10}
+                                    value={zakatPrincipalUsd}
+                                    onChange={(e) =>
+                                        setZakatPrincipalUsd(
+                                            Math.max(0, Number(e.target.value)),
+                                        )
+                                    }
+                                    className="border-border bg-background mt-1 w-full rounded border px-2.5 py-1.5 font-mono text-xs"
+                                />
+                            </div>
+                            <div>
+                                <label className="text-muted-foreground block text-[11px]">
+                                    Separate Sadaqah Ops Tip ($):
+                                </label>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    value={sadaqahTipUsd}
+                                    onChange={(e) =>
+                                        setSadaqahTipUsd(
+                                            Math.max(0, Number(e.target.value)),
+                                        )
+                                    }
+                                    className="border-border bg-background mt-1 w-full rounded border px-2.5 py-1.5 font-mono text-xs"
+                                />
+                            </div>
+                            <div>
+                                <label className="text-muted-foreground block text-[11px]">
+                                    Attempted Fee Deduction (cents):
+                                </label>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    value={zakatFeeAttemptCents}
+                                    onChange={(e) =>
+                                        setZakatFeeAttemptCents(
+                                            Math.max(0, Number(e.target.value)),
+                                        )
+                                    }
+                                    className="border-border bg-background mt-1 w-full rounded border px-2.5 py-1.5 font-mono text-xs"
+                                />
+                            </div>
+                            <div>
+                                <label className="text-muted-foreground block text-[11px]">
+                                    ISO-3166-1 Corridor:
+                                </label>
+                                <select
+                                    value={corridorIso}
+                                    onChange={(e) =>
+                                        setCorridorIso(e.target.value)
+                                    }
+                                    className="border-border bg-background mt-1 w-full rounded border px-2.5 py-1.5 font-mono text-xs"
+                                >
+                                    <option value="TR">TR (Turkiye)</option>
+                                    <option value="AE">AE (UAE)</option>
+                                    <option value="UA">UA (Ukraine)</option>
+                                    <option value="UZ">UZ (Uzbekistan)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 p-3 text-xs">
+                            <div className="font-mono">
+                                Beneficiary receives{" "}
+                                <strong className="text-emerald-400">
+                                    100% (${zakatPrincipalUsd.toFixed(2)})
+                                </strong>{" "}
+                                &bull; Ops Tip:{" "}
+                                <strong className="text-amber-300">
+                                    ${sadaqahTipUsd.toFixed(2)}
+                                </strong>{" "}
+                                &bull; Fee:{" "}
+                                <strong
+                                    className={
+                                        zakatFeeAttemptCents === 0
+                                            ? "text-emerald-400"
+                                            : "text-rose-400"
+                                    }
+                                >
+                                    {zakatFeeAttemptCents} cents
+                                    {zakatFeeAttemptCents > 0
+                                        ? " (Will Revert!)"
+                                        : " (Compliant)"}
+                                </strong>
+                            </div>
+                            <Button
+                                size="sm"
+                                variant={
+                                    zakatFeeAttemptCents === 0
+                                        ? "default"
+                                        : "destructive"
+                                }
+                                onClick={async () => {
+                                    const res = await executeStudioAction(
+                                        "ext-vault",
+                                        "createZakatRemittanceSplit",
+                                        {
+                                            attestationId: 501,
+                                            mode: "ZAKAT_TAMLIK_100",
+                                            railType: "evm_safe",
+                                            corridorJurisdiction: corridorIso,
+                                            zakatPrincipalAmount: Math.round(
+                                                zakatPrincipalUsd * 100,
+                                            ),
+                                            sadaqahTipAmount: Math.round(
+                                                sadaqahTipUsd * 100,
+                                            ),
+                                            protocolFeeDeduction:
+                                                zakatFeeAttemptCents,
+                                        },
+                                    );
+                                    if (res.ok) {
+                                        toast.success(res.message);
+                                    } else {
+                                        toast.error(res.message);
+                                    }
+                                }}
+                                className="text-xs"
+                            >
+                                {zakatFeeAttemptCents === 0
+                                    ? "Execute ZAKAT_TAMLIK_100 Split"
+                                    : "Test Tamlik Violation Revert"}
                             </Button>
                         </div>
                     </CardContent>

@@ -131,7 +131,7 @@ export async function logVerifiedDiningExperience(params: {
 
   // Submit to canonical stagedTx service (Bayyinah Dual-Witness Gate)
   return await client.stagedTx.recordAttestation({
-    service: "evaluation",
+    service: "eval",
     entityId: params.restaurantId,
     evidenceHash: receiptDigestHash,
     attester: client.account,
@@ -190,7 +190,7 @@ import { client } from '@/lib/muabase';
 export function TastemakerFeed() {
   const { data: logs, loading, error } = useMuabaseTable({
     client,
-    service: 'evaluation',
+    service: 'eval',
     table: 'AttestationRecordTable',
     query: '{ attestationRecordTable { entityId attester metadata timestamp } }',
     pollIntervalMs: 3000,
@@ -281,7 +281,7 @@ export async function reserveSupperClubSeats(params: {
 }) {
   const totalAmountCents = params.seats * params.pricePerSeatCents;
 
-  // 1. Create dining usufruct lease directly on lease-eng Wasm service
+  // 1. Create dining usufruct lease directly on lease Wasm service
   const lease = await client.leaseEngine.createLease({
     lessor: 'host-chef',
     tokenId: params.clubId,

@@ -1,4 +1,4 @@
-#[crate::service(name = "mut-shield", dispatch = false, psibase_mod = "crate")]
+#[crate::service(name = "takaful", dispatch = false, psibase_mod = "crate")]
 #[allow(non_snake_case, unused_variables)]
 pub mod service {
     use crate::{services::tokens::Quantity, AccountNumber, Checksum256};

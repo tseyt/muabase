@@ -79,7 +79,7 @@ import { client } from '@/lib/muabase';
 export function ItemCatalog() {
   const { data: leases, loading, error } = useMuabaseTable({
     client,
-    service: 'lease-eng',
+    service: 'lease',
     table: 'UsufructLeaseTable',
     query: '{ usufructLeaseTable { leaseId lessor lessee grossPayment status } }',
     filter: (lease: any) => lease.status === 'Active',
@@ -188,7 +188,7 @@ export async function fileDamageClaim(params: {
   postConditionHash: string;
   repairQuoteHash: string;
 }) {
-  // Enters Disputed status and dispatches to ClaimCouncil 3-peer evaluation (Bayyinah)
+  // Enters Disputed status and dispatches to ClaimCouncil 3-peer eval (Bayyinah)
   return await client.guild.claims.submitEvidence({
     leaseId: params.leaseId,
     claimedAmountUsd: params.claimedAmountUsd,

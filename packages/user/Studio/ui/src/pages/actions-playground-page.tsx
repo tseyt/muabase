@@ -66,8 +66,8 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.tokens.configureAssetPool(${JSON.stringify(p.config ?? p, null, 2)});`,
     },
     {
-        id: "lease-eng.createLease",
-        service: "lease-eng",
+        id: "lease.createLease",
+        service: "lease",
         action: "createLease",
         canonicalKey: "lease",
         description:
@@ -98,7 +98,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
         invariantRule:
             "evidenceHash MUST be 0x + 64 hex chars (SHA-256) and witnessQuorum MUST be >= 2.",
         defaultPayload: {
-            service: "evaluation",
+            service: "eval",
             entityId: 3001,
             evidenceHash:
                 "0x8f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b0375",
@@ -113,8 +113,8 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.stagedTx.recordAttestation(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "evaluation.recordPairwiseVote",
-        service: "evaluation",
+        id: "eval.recordPairwiseVote",
+        service: "eval",
         action: "recordPairwiseVote",
         canonicalKey: "evals",
         description:
@@ -149,8 +149,8 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.externalVault.generateSplitIntent(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "lease-eng.settleCancellation",
-        service: "lease-eng",
+        id: "lease.settleCancellation",
+        service: "lease",
         action: "settleCancellation",
         canonicalKey: "charity_sink",
         description:
@@ -167,8 +167,8 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.leaseEngine.settleCancellation(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "claim-coun.submitDamageClaim",
-        service: "claim-coun",
+        id: "claims.submitDamageClaim",
+        service: "claims",
         action: "submitDamageClaim",
         canonicalKey: "claim_council",
         description:
@@ -191,10 +191,10 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.claimCouncil.submitDamageClaim(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "cred-clear.executeBilateralNetting",
-        service: "cred-clear",
+        id: "netting.executeBilateralNetting",
+        service: "netting",
         action: "executeBilateralNetting",
-        canonicalKey: "credit_clear",
+        canonicalKey: "netting",
         description:
             "Algorithmically net reciprocal B2B invoices with $0 cash wire or interest-bearing factoring.",
         invariantRule:
@@ -207,11 +207,81 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
         sdkSnippet: (p) =>
             `await client.creditClear.executeBilateralNetting(${JSON.stringify(p, null, 2)});`,
     },
+    {
+        id: "staged-tx.proposeRemittanceAttestation",
+        service: "staged-tx",
+        action: "proposeRemittanceAttestation",
+        canonicalKey: "asnaf_gate",
+        description:
+            "Propose a zero-PII salted SHA-256 beneficiary commitment for dual-witness humanitarian verification.",
+        invariantRule:
+            "witnessQuorum >= 2 with 'humanitarian-verifier' badge (trust >= 8000, precision >= 8000). Zero PII on-chain.",
+        defaultPayload: {
+            recipientCommitmentHash:
+                "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            corridorJurisdiction: "TR",
+            nonCommercialPersonalDeclarationHash:
+                "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            asnafCategory: "FUQARA",
+            witnessQuorum: 2,
+        },
+        sdkSnippet: (p) =>
+            `await client.stagedTx.proposeRemittanceAttestation(${JSON.stringify(p, null, 2)});`,
+    },
+    {
+        id: "ext-vault.createZakatRemittanceSplit",
+        service: "ext-vault",
+        action: "createZakatRemittanceSplit",
+        canonicalKey: "zakat_tamlik",
+        description:
+            "Create a 100% principal delivery Zakat Tamlik remittance split with optional separate Sadaqah ops tip.",
+        invariantRule:
+            "protocolFeeDeduction MUST be 0 (Tamlik Violation otherwise). 100% of zakatPrincipalAmount routes intact.",
+        defaultPayload: {
+            attestationId: 501,
+            mode: "ZAKAT_TAMLIK_100",
+            railType: "evm_safe",
+            corridorJurisdiction: "TR",
+            recipientBridgeVault: "0x71c9a2e4b8f013579bdf02468ace13579bdf0246",
+            infraOpsVault: "0xQirimSadaqahOpsVault00000000000000000002",
+            zakatPrincipalAmount: 100000,
+            sadaqahTipAmount: 1500,
+            protocolFeeDeduction: 0,
+            recipientCommitmentHash:
+                "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        },
+        sdkSnippet: (p) =>
+            `await client.externalVault.createZakatRemittanceSplit(${JSON.stringify(p, null, 2)});`,
+    },
+    {
+        id: "waqf.createEndowment",
+        service: "waqf",
+        action: "createEndowment",
+        canonicalKey: "waqf_treasury",
+        description:
+            "Create a programmable Waqf & Masjid endowment treasury with shurut disbursement caps and 2-of-3 board quorum.",
+        invariantRule:
+            "Corpus principal is locked (Hifz Asl al-Waqf). Disbursements require >= 2-of-3 board quorum.",
+        defaultPayload: {
+            name: "Al-Noor Masjid Education Endowment",
+            principalCents: 25000000,
+            boardQuorum: 2,
+            shurutCapBps: 1500,
+        },
+        sdkSnippet: (p) =>
+            `await client.waqfTreasury.createEndowment(${JSON.stringify(p, null, 2)});`,
+    },
 ];
 
 export const ActionsPlaygroundPage: React.FC = () => {
     const [searchParams] = useSearchParams();
-    const { executeStudioAction, term, tables } = useStudio();
+    const {
+        executeStudioAction,
+        executeGraphqlQuery,
+        endpoint,
+        activeAccount,
+        term,
+    } = useStudio();
 
     const initialService = searchParams.get("service");
     const initialTab =
@@ -254,12 +324,16 @@ export const ActionsPlaygroundPage: React.FC = () => {
 
     // GraphQL state
     const [gqlService, setGqlService] = useState<string>(
-        initialService || "lease-eng",
+        initialService || "lease",
     );
     const [gqlQuery, setGqlQuery] = useState<string>(
         STUDIO_TABLES[1].graphqlQuery,
     );
     const [gqlOutput, setGqlOutput] = useState<string>("");
+    const [gqlMeta, setGqlMeta] = useState<{
+        mode: "live" | "sandbox";
+        elapsedMs: number;
+    } | null>(null);
 
     // Modern Web Guidance: validate-input-after-interaction WeakMap fallback
     const formRef = useRef<HTMLFormElement | null>(null);
@@ -314,6 +388,8 @@ export const ActionsPlaygroundPage: React.FC = () => {
         try {
             const parsed = JSON.parse(jsonText);
             if ("evidenceHash" in parsed) parsed.evidenceHash = digest;
+            if ("recipientCommitmentHash" in parsed)
+                parsed.recipientCommitmentHash = digest;
             if ("preConditionEvidenceHash" in parsed)
                 parsed.preConditionEvidenceHash = digest;
             if (parsed.config && "legalWrapperHash" in parsed.config) {
@@ -359,25 +435,21 @@ export const ActionsPlaygroundPage: React.FC = () => {
         }
     };
 
-    const handleRunGraphql = () => {
-        const matchingTable = STUDIO_TABLES.find(
-            (t) => t.service === gqlService,
-        );
-        const rows = matchingTable ? tables[matchingTable.id] || [] : [];
+    const handleRunGraphql = async () => {
+        const res = await executeGraphqlQuery(gqlService, gqlQuery);
+        setGqlMeta({ mode: res.mode, elapsedMs: res.elapsedMs });
         const responseObj = {
-            data: {
-                [matchingTable
-                    ? matchingTable.tableName.charAt(0).toLowerCase() +
-                      matchingTable.tableName.slice(1)
-                    : "rows"]: rows,
-            },
+            data: res.data,
             extensions: {
                 engine: "Triedent Memory-Mapped Wasm",
-                executionTimeMs: 0.14,
+                mode: res.mode,
+                executionTimeMs: res.elapsedMs,
             },
         };
         setGqlOutput(JSON.stringify(responseObj, null, 2));
-        toast.success(`Queried /api/${gqlService}/graphql in 0.14 ms`);
+        toast.success(
+            `Queried /api/${gqlService}/graphql in ${res.elapsedMs} ms (${res.mode})`,
+        );
     };
 
     return (
@@ -721,33 +793,100 @@ export const ActionsPlaygroundPage: React.FC = () => {
                                             {selectedTemplate.action}
                                         </Button>
 
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => {
-                                                try {
-                                                    const parsed =
-                                                        JSON.parse(jsonText);
-                                                    navigator.clipboard.writeText(
-                                                        selectedTemplate.sdkSnippet(
-                                                            parsed,
-                                                        ),
-                                                    );
-                                                    toast.success(
-                                                        "Copied TypeScript SDK call",
-                                                    );
-                                                } catch {
-                                                    toast.error(
-                                                        "Fix JSON before copying SDK snippet",
-                                                    );
-                                                }
-                                            }}
-                                            className="text-xs"
-                                        >
-                                            <Code2 className="mr-1.5 h-3.5 w-3.5" />
-                                            Copy Headless SDK Call
-                                        </Button>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    try {
+                                                        const parsed =
+                                                            JSON.parse(jsonText);
+                                                        navigator.clipboard.writeText(
+                                                            selectedTemplate.sdkSnippet(
+                                                                parsed,
+                                                            ),
+                                                        );
+                                                        toast.success(
+                                                            "Copied TypeScript SDK call",
+                                                        );
+                                                    } catch {
+                                                        toast.error(
+                                                            "Fix JSON before copying SDK snippet",
+                                                        );
+                                                    }
+                                                }}
+                                                className="text-xs"
+                                            >
+                                                <Code2 className="mr-1.5 h-3.5 w-3.5" />
+                                                SDK
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    try {
+                                                        const parsed =
+                                                            JSON.parse(jsonText);
+                                                        const curlCmd = `curl -sS -X POST "${endpoint.replace(/\/$/, "")}/api/${selectedTemplate.service}/action/${selectedTemplate.action}" -H "Content-Type: application/json" -H "X-Psibase-Account: ${activeAccount.account}" -d '${JSON.stringify(parsed)}'`;
+                                                        navigator.clipboard.writeText(
+                                                            curlCmd,
+                                                        );
+                                                        toast.success(
+                                                            "Copied curl command",
+                                                        );
+                                                    } catch {
+                                                        toast.error(
+                                                            "Fix JSON before copying curl",
+                                                        );
+                                                    }
+                                                }}
+                                                className="text-xs"
+                                            >
+                                                <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                                                cURL
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    try {
+                                                        const parsed =
+                                                            JSON.parse(jsonText);
+                                                        const mcpCall = JSON.stringify(
+                                                            {
+                                                                tool: "muabase_call_action",
+                                                                arguments: {
+                                                                    service:
+                                                                        selectedTemplate.service,
+                                                                    action: selectedTemplate.action,
+                                                                    payload: parsed,
+                                                                    dryRun: false,
+                                                                },
+                                                            },
+                                                            null,
+                                                            2,
+                                                        );
+                                                        navigator.clipboard.writeText(
+                                                            mcpCall,
+                                                        );
+                                                        toast.success(
+                                                            "Copied MCP muabase_call_action JSON",
+                                                        );
+                                                    } catch {
+                                                        toast.error(
+                                                            "Fix JSON before copying MCP call",
+                                                        );
+                                                    }
+                                                }}
+                                                className="text-xs"
+                                            >
+                                                <Sparkles className="mr-1.5 h-3.5 w-3.5 text-amber-400" />
+                                                MCP
+                                            </Button>
+                                        </div>
                                     </div>
                                 </form>
 
@@ -862,7 +1001,9 @@ export const ActionsPlaygroundPage: React.FC = () => {
                                     variant="outline"
                                     className="border-emerald-500/40 font-mono text-[10px] text-emerald-400"
                                 >
-                                    0.14 ms Memory-Mapped Read
+                                    {gqlMeta
+                                        ? `${gqlMeta.elapsedMs} ms · ${gqlMeta.mode}`
+                                        : "Ready"}
                                 </Badge>
                             </div>
                             <CardDescription className="text-xs">

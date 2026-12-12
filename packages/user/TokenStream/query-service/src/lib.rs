@@ -1,4 +1,4 @@
-#[psibase::service(name = "tok-stream+1")]
+#[psibase::service(name = "yields+1")]
 #[allow(non_snake_case)]
 mod service {
     use ::token_stream::tables::{Stream, StreamTable};
@@ -63,7 +63,7 @@ mod service {
             before: Option<String>,
             after: Option<String>,
         ) -> async_graphql::Result<EventConnection<CreatedEvent>> {
-            EventQuery::new("history.tok-stream.created")
+            EventQuery::new("history.yields.created")
                 .first(first)
                 .last(last)
                 .before(before)
@@ -79,7 +79,7 @@ mod service {
             before: Option<String>,
             after: Option<String>,
         ) -> async_graphql::Result<EventConnection<UpdatedEvent>> {
-            EventQuery::new("history.tok-stream.updated")
+            EventQuery::new("history.yields.updated")
                 .condition(format!("nft_id = {}", nft_id))
                 .first(first)
                 .last(last)

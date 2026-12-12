@@ -71,7 +71,7 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
     const body = JSON.parse(String(init?.body ?? "{}"));
     calls.push({ url: String(url), body });
 
-    if (String(url).endsWith("/api/cred-clear/graphql")) {
+    if (String(url).endsWith("/api/netting/graphql")) {
       return new Response(
         JSON.stringify({
           data: {
@@ -215,7 +215,7 @@ test("GIVEN subdomain transport and selective-disclosure privacy WHEN querying p
     transport: "subdomain",
   });
   assert.equal(client.resolveGraphqlUrl("ext-vault"), "https://ext-vault.node.muabase.org/graphql");
-  assert.equal(client.resolveGraphqlUrl("waqf-treas"), "https://waqf-treas.node.muabase.org/graphql");
+  assert.equal(client.resolveGraphqlUrl("waqf"), "https://waqf.node.muabase.org/graphql");
   assert.equal(client.resolveGraphqlUrl("muamalat"), "https://muamalat.node.muabase.org/graphql");
 
   const auditorSecret = crypto.getRandomValues(new Uint8Array(32));
@@ -237,10 +237,10 @@ test("GIVEN subdomain transport and selective-disclosure privacy WHEN querying p
 
 test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience namespaces THEN canonical slugs and exact integer splits are used", async () => {
   const sdk = await import("../dist/core.js");
-  assert.equal(sdk.MUABASE_SERVICES.CLAIM_COUNCIL, "claim-coun");
-  assert.equal(sdk.MUABASE_SERVICES.CREDIT_CLEAR, "cred-clear");
-  assert.equal(sdk.MUABASE_SERVICES.TOKEN_STREAM, "tok-stream");
-  assert.equal(sdk.MUABASE_SERVICES.EVALUATIONS, "evaluation");
+  assert.equal(sdk.MUABASE_SERVICES.CLAIM_COUNCIL, "claims");
+  assert.equal(sdk.MUABASE_SERVICES.CREDIT_CLEAR, "netting");
+  assert.equal(sdk.MUABASE_SERVICES.TOKEN_STREAM, "yields");
+  assert.equal(sdk.MUABASE_SERVICES.EVALUATIONS, "eval");
 
   // Integer commercial split conserves every cent (remainder goes to owner, matching Rust)
   const oddSplit = sdk.computeCommercialSplitCents(101);
@@ -297,11 +297,11 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
     assert.deepEqual(
       calls.map((c) => c.url),
       [
-        "https://node.muabase.org/api/claim-coun/action/voteDamageClaim",
-        "https://node.muabase.org/api/cred-clear/action/executeBilateralNetting",
-        "https://node.muabase.org/api/tok-stream/action/recordGrossRevenue",
+        "https://node.muabase.org/api/claims/action/voteDamageClaim",
+        "https://node.muabase.org/api/netting/action/executeBilateralNetting",
+        "https://node.muabase.org/api/yields/action/recordGrossRevenue",
         "https://node.muabase.org/api/evaluation/action/resolveJu'alahBounty",
-        "https://node.muabase.org/api/lease-eng/action/createLease",
+        "https://node.muabase.org/api/lease/action/createLease",
       ],
     );
   } finally {

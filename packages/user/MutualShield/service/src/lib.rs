@@ -70,7 +70,7 @@ pub mod tables {
     }
 }
 
-#[psibase::service(name = "mut-shield", tables = "tables")]
+#[psibase::service(name = "takaful", tables = "tables")]
 pub mod service {
     use crate::tables::*;
     use async_graphql::Object;
@@ -79,7 +79,7 @@ pub mod service {
     use psibase::services::transact::Wrapper as Transact;
     use psibase::*;
 
-    pub const CLAIM_COUNCIL: AccountNumber = account!("claim-coun");
+    pub const CLAIM_COUNCIL: AccountNumber = account!("claims");
 
     #[action]
     fn init() {
@@ -117,7 +117,7 @@ pub mod service {
         InitTable::read()
             .get_index_pk()
             .get(&())
-            .expect("mut-shield service not initialized");
+            .expect("takaful service not initialized");
     }
 
     /// Receives Tabarru' protection contribution from LeaseEngine or guild members
@@ -203,7 +203,7 @@ pub mod service {
         assert_eq!(
             get_sender(),
             SERVICE,
-            "Only mut-shield governance may settle epoch surplus"
+            "Only takaful governance may settle epoch surplus"
         );
         let mut pool = ShieldPoolTable::read()
             .get_index_pk()

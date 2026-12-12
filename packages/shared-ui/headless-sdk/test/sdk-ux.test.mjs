@@ -43,11 +43,11 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
       postConditionEvidenceHash: "0x" + "b".repeat(64),
       repairQuoteHash: "0x" + "c".repeat(64),
     });
-    assert.equal(calls[0].url, "https://node.muabase.org/api/claim-coun/action/submitDamageClaim");
+    assert.equal(calls[0].url, "https://node.muabase.org/api/claims/action/submitDamageClaim");
     assert.equal(calls[0].body.claimed_amount.value, 11400);
 
     await client.guild.credit.netInvoices("10", "20");
-    assert.equal(calls[1].url, "https://node.muabase.org/api/cred-clear/action/executeBilateralNetting");
+    assert.equal(calls[1].url, "https://node.muabase.org/api/netting/action/executeBilateralNetting");
     assert.equal(calls[1].body.invoice_1_id, 10);
 
     const booking = await client.dining.supperClubs.book({

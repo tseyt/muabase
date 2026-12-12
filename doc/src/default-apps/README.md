@@ -17,7 +17,7 @@ System apps are responsible for core consensus, authorization, and state verific
 - [staged-tx](staged-tx.md)
 - [transact](transact.md)
 - `verify-sig` *(docs pending)*
-- `auth-delg` (`AuthDelegate`), `auth-dyn` (`AuthDyn`), `auth-rcovr` (`AuthRecover`), `credential` (`Credentials`) — see [Institutional apps & spec](../institutional/README.md)
+- `auth-delg` (`AuthDelegate`), `auth-dyn` (`AuthDyn`), `auth-rcovr` (`AuthRecover`), `cred` (`Credentials`) — see [Institutional apps & spec](../institutional/README.md)
 
 ## Additional & institutional apps
 
@@ -32,4 +32,4 @@ System apps are responsible for core consensus, authorization, and state verific
 - [sites](sites.md)
 - `symbol` *(docs pending)*
 - `tokens` *(docs pending)*
-- Muabase institutional & commerce services (`branding`, `waqf-treas`, `muamalat`, `ext-vault`, `cred-clear`, `lease-eng`, `mut-shield`, `claim-coun`, `evaluation`, `tok-stream`) — see [Institutional apps & quickstarts](../institutional/README.md)
+- Muabase institutional & commerce services (`branding`, `waqf`, `muamalat`, `ext-vault`, `netting`, `lease`, `takaful`, `claims`, `eval`, `yields`) — see [Institutional apps & quickstarts](../institutional/README.md)

@@ -127,7 +127,7 @@ pub mod tables {
 }
 
 #[allow(clippy::too_many_arguments)]
-#[psibase::service(name = "cred-clear", tables = "tables")]
+#[psibase::service(name = "netting", tables = "tables")]
 pub mod service {
     use crate::tables::*;
     use async_graphql::Object;
@@ -166,7 +166,7 @@ pub mod service {
         InitTable::read()
             .get_index_pk()
             .get(&())
-            .expect("cred-clear service not initialized");
+            .expect("netting service not initialized");
     }
 
     /// Registers a B2B commercial invoice for netting

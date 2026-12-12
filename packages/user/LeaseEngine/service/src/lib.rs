@@ -8,7 +8,7 @@ mod tests;
 pub use tables::tables as lease_tables;
 
 #[allow(clippy::too_many_arguments)]
-#[psibase::service(name = "lease-eng", tables = "tables::tables")]
+#[psibase::service(name = "lease", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
         validate_late_return, validate_lease_creation, validate_return_finalization,
@@ -47,7 +47,7 @@ pub mod service {
         InitTable::read()
             .get_index_pk()
             .get(&())
-            .expect("lease-eng service not initialized");
+            .expect("lease service not initialized");
     }
 
     /// Creates a new UsufructLease (P2P rental or progressive buyout)
@@ -148,7 +148,7 @@ pub mod service {
         if split.shield_amount > 0 {
             tokens.credit(
                 lease.payment_token_id,
-                account!("mut-shield"),
+                account!("takaful"),
                 split.shield_amount.into(),
                 "MutualShield contribution".into(),
             );

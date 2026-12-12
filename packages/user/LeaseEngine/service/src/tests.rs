@@ -66,7 +66,7 @@ mod unit_tests {
 
         let lease = sample_lease(STATUS_CREATED);
         let settled =
-            validate_settlement_and_compute_split(&lease, account!("lease-eng"), account!("lease-eng"));
+            validate_settlement_and_compute_split(&lease, account!("lease"), account!("lease"));
         assert_eq!(settled, split);
     }
 
@@ -94,7 +94,7 @@ mod unit_tests {
         let _ = validate_settlement_and_compute_split(
             &lease,
             account!("lessee-1"),
-            account!("lease-eng"),
+            account!("lease"),
         );
     }
 
@@ -107,7 +107,7 @@ mod unit_tests {
         validate_late_return(
             &lease,
             lease.lessor,
-            account!("lease-eng"),
+            account!("lease"),
             &Checksum256::from([0xbb; 32]),
         );
     }
@@ -120,7 +120,7 @@ mod unit_tests {
         validate_return_finalization(
             &lease,
             lease.lessor,
-            account!("lease-eng"),
+            account!("lease"),
             &Checksum256::from([0xbb; 32]),
         );
     }

@@ -1,0 +1,25 @@
+{
+  "name": "@muabase/cli",
+  "version": "1.0.0",
+  "description": "Zero-dependency, JSON-first CLI for humans and AI agents to scaffold, inspect, query, validate, and connect Muabase Wasm-in-Database apps.",
+  "type": "module",
+  "bin": {
+    "muabase": "./bin/muabase.mjs"
+  },
+  "exports": {
+    ".": "./src/scaffold.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "muabase",
+    "psibase",
+    "cli",
+    "mcp",
+    "ai-agents",
+    "wasm",
+    "triedent"
+  ],
+  "license": "Apache-2.0"
+}

@@ -82,7 +82,7 @@ pub mod tables {
                 muamalat: "Ju‘alah Halaqa".to_string(),
             },
             TerminologyMapping {
-                key: "endowment_policy".to_string(),
+                key: "principal_lock".to_string(),
                 institutional: "Trust Principal Preservation Lock".to_string(),
                 muamalat: "Hifz Asl al-Waqf".to_string(),
             },
@@ -97,7 +97,7 @@ pub mod tables {
                 muamalat: "Masraf al-Sadaqah".to_string(),
             },
             TerminologyMapping {
-                key: "credit_clear".to_string(),
+                key: "netting".to_string(),
                 institutional: "Multilateral Invoice Netting".to_string(),
                 muamalat: "Muqassah & Wajahah-Hawalah".to_string(),
             },
@@ -117,7 +117,7 @@ pub mod tables {
                 muamalat: "Dabt (Exactness & Retention Accuracy)".to_string(),
             },
             TerminologyMapping {
-                key: "tangible_ratio".to_string(),
+                key: "tangible_floor".to_string(),
                 institutional: "Tangible Asset Backing Ratio (>= 51%)".to_string(),
                 muamalat: "Nisbat al-‘Ayn al-Haqiqiyyah".to_string(),
             },
@@ -137,7 +137,7 @@ pub mod tables {
                 muamalat: "Wajahah & Hawalah".to_string(),
             },
             TerminologyMapping {
-                key: "guild_pod".to_string(),
+                key: "pod".to_string(),
                 institutional: "Cooperative Pod & Review Circle".to_string(),
                 muamalat: "Halaqat al-Tijarah / al-Shura".to_string(),
             },
@@ -153,7 +153,7 @@ pub mod tables {
                 muamalat: "Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)".to_string(),
             },
             TerminologyMapping {
-                key: "bridge_liquidity_desk".to_string(),
+                key: "fx_bridge".to_string(),
                 institutional: "Licensed Non-Custodial Bridge Liquidity Desk".to_string(),
                 muamalat: "Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)".to_string(),
             },
@@ -163,7 +163,7 @@ pub mod tables {
                 muamalat: "Tabarru‘ / Sadaqah Nafilah Infrastructure Split".to_string(),
             },
             TerminologyMapping {
-                key: "personal_remittance".to_string(),
+                key: "remittance".to_string(),
                 institutional: "Non-Commercial P2P Personal Remittance Attestation".to_string(),
                 muamalat: "Hawalah Shakhsiyyah & Iqrar Ghayr Tijari".to_string(),
             },
@@ -173,7 +173,7 @@ pub mod tables {
                 muamalat: "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)".to_string(),
             },
             TerminologyMapping {
-                key: "muamalat_tahkim".to_string(),
+                key: "escrow".to_string(),
                 institutional: "Commercial Milestone Escrow & 2-of-3 Arbitration".to_string(),
                 muamalat: "Commercial Muamalat & Native Tahkim Arbitration".to_string(),
             },
@@ -195,28 +195,28 @@ pub mod tables {
 
     pub fn resolve_term_for_locale(term: &str, current_locale: &str) -> String {
         let lookup_term = match term {
-            "rwa_series" | "rwa" => "asset_pool",
-            "usufruct_lease_fixed" | "usufruct" | "rental" | "fixed_lease" | "lease" => "lease",
-            "usufruct_lease_progressive" | "lease_to_own" | "rent_to_own" | "equity_usufruct" => {
-                "equity_lease"
-            }
-            "evaluations" => "evals",
-            "rofr_window" | "rofr" | "rofr_window_sec" => "priority_window",
-            "adalah_score" => "trust_score",
-            "ikhtisas_tag" => "domain_badge",
-            "dabt_score" | "dabt" | "domain_precision" => "precision_score",
-            "charity_sink_account" => "charity_sink",
-            "tangible_ratio_bps" => "tangible_ratio",
-            "endowment_guard" => "endowment_policy",
-            "binary_bayyinah" | "dual_witness_gate" | "bayyinah" => "evidence_gate",
-            "wajahah_hawalah" | "hawalah" | "wajahah" => "liquidity_bridge",
-            "zakat_tamlik_vault" | "zakat_tamlik_100" | "zakat_remittance" => "zakat_tamlik",
-            "asnaf_verification_gate" | "asnaf_category" | "humanitarian_verifier" => "asnaf_gate",
-            "bridge_corridor" | "bridge_desk" => "bridge_liquidity_desk",
-            "sadaqah_tip_amount" | "infra_ops_tip" => "sadaqah_tip",
-            "personal_remittance_attestation" | "remittance_attestation" => "personal_remittance",
-            "waqf_treas" | "masjid_treasury" => "waqf_treasury",
-            "tahkim" | "istisna_escrow" | "mudarabah_escrow" => "muamalat_tahkim",
+            "rwa" => "asset_pool",
+            "rental" => "lease",
+            "lease_to_own" => "equity_lease",
+            "takaful" => "mutual_shield",
+            "claims" => "claim_council",
+            "eval" => "evals",
+            "credit_clear" => "netting",
+            "ext_vault" => "external_vault",
+            "rofr" => "priority_window",
+            "adalah" => "trust_score",
+            "ikhtisas" => "domain_badge",
+            "dabt" => "precision_score",
+            "tangible_ratio" => "tangible_floor",
+            "endowment_policy" => "principal_lock",
+            "guild_pod" => "pod",
+            "bayyinah" => "evidence_gate",
+            "hawalah" => "liquidity_bridge",
+            "zakat_tamlik_vault" => "zakat_tamlik",
+            "bridge_liquidity_desk" => "fx_bridge",
+            "personal_remittance" => "remittance",
+            "waqf" => "waqf_treasury",
+            "muamalat_tahkim" | "tahkim" => "escrow",
             _ => term,
         };
         for mapping in get_canonical_terminology_mappings() {

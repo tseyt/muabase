@@ -388,7 +388,7 @@ export interface ZakatRemittanceIntent {
 }
 
 /**
- * Input to register a non-custodial licensed bridge-country exchange desk on `CreditClear` (`"cred-clear"`).
+ * Input to register a non-custodial licensed bridge-country exchange desk on `CreditClear` (`"netting"`).
  */
 export interface RegisterBridgeLiquidityDeskInput {
   corridorJurisdiction: string;

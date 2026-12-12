@@ -245,7 +245,7 @@ export class MuabaseClient {
   public leaseEngine = {
     /**
      * Create a usufruct lease for P2P rental or table booking (Ijarah al-Manafi').
-     * Wasm Service: "lease-eng", Action: "createLease"
+     * Wasm Service: "lease", Action: "createLease"
      * @param args.grossPayment.value Integer token units in precision 4 ($1.00 = 10000). Never pass raw floats.
      * @param args.preConditionEvidenceHash 0x-prefixed 32-byte SHA-256 hex digest string.
      * @param args.charitySinkAccount "waqf-sadaqah" for zero-riba late penalty routing.
@@ -255,14 +255,14 @@ export class MuabaseClient {
     },
     /**
      * Confirm clean item return or dining conclusion, releasing deposits.
-     * Wasm Service: "lease-eng", Action: "confirmCleanReturn"
+     * Wasm Service: "lease", Action: "confirmCleanReturn"
      */
     confirmCleanReturn: async (args: { leaseId: number; postConditionEvidenceHash: string }) => {
       return this.transact(MUABASE_SERVICES.LEASE_ENGINE, "confirmCleanReturn", args);
     },
     /**
      * Settle late return or cancellation: direct damage to host, punitive deterrence to charity sink.
-     * Wasm Service: "lease-eng", Action: "settleCancellation"
+     * Wasm Service: "lease", Action: "settleCancellation"
      */
     settleCancellation: async (args: {
       leaseId: number;
@@ -384,7 +384,7 @@ export class MuabaseClient {
   public evaluations = {
     /**
      * Record a pairwise Condorcet tournament ballot (Ju'alah Halaqa).
-     * Wasm Service: "evaluation"
+     * Wasm Service: "eval"
      */
     recordPairwiseVote: async (args: {
       winnerId: number;
@@ -412,7 +412,7 @@ export class MuabaseClient {
   public claimCouncil = {
     /**
      * Submit a physical damage claim to 3-peer rapid triage committee.
-     * Wasm Service: "claim-coun", Action: "submitDamageClaim"
+     * Wasm Service: "claims", Action: "submitDamageClaim"
      */
     submitDamageClaim: async (args: Record<string, any>) => {
       return this.transact(MUABASE_SERVICES.CLAIM_COUNCIL, "submitDamageClaim", args);
@@ -512,7 +512,7 @@ export class MuabaseClient {
   public creditClear = {
     /**
      * Execute bilateral B2B invoice set-off (Muqassah).
-     * Wasm Service: "cred-clear", Action: "executeBilateralNetting"
+     * Wasm Service: "netting", Action: "executeBilateralNetting"
      */
     executeBilateralNetting: async (args: { invoice1Id: number; invoice2Id: number }) => {
       return this.transact(MUABASE_SERVICES.CREDIT_CLEAR, "executeBilateralNetting", args);
@@ -520,7 +520,7 @@ export class MuabaseClient {
 
     /**
      * Register a licensed bridge-country liquidity desk publishing non-custodial vaults.
-     * Wasm Service: `"cred-clear"`, Action: `"registerBridgeLiquidityDesk"`
+     * Wasm Service: `"netting"`, Action: `"registerBridgeLiquidityDesk"`
      */
     registerBridgeLiquidityDesk: async (
       input: RegisterBridgeLiquidityDeskInput,
@@ -562,7 +562,7 @@ export class MuabaseClient {
 
     /**
      * Discover active licensed non-custodial bridge-country liquidity desks and live FX spreads.
-     * Wasm Service: `"cred-clear"`, GraphQL Query: `listBridgeCorridors`
+     * Wasm Service: `"netting"`, GraphQL Query: `listBridgeCorridors`
      */
     listBridgeCorridors: async (
       filter: ListBridgeCorridorsFilter = {},
@@ -600,7 +600,7 @@ export class MuabaseClient {
 
   public waqfTreasury = {
     /**
-     * Create a rule-locked Waqf / Masjid endowment (`waqf-treas::createEndowment`).
+     * Create a rule-locked Waqf / Masjid endowment (`waqf::createEndowment`).
      */
     createEndowment: async (args: CreateEndowmentInput) => {
       if (!args.label || args.label.trim().length === 0) {
