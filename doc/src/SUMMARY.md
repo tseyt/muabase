@@ -8,6 +8,12 @@
   - [App 2: Programmable Waqf & Masjid Treasury OS](institutional/waqf-masjid-treasury.md)
   - [App 3: Commercial Muamalat + Tahkim Arbitration](institutional/escrow-tahkim.md)
 
+- [Non-Institutional Apps & Quickstarts](non-institutional/README.md)
+  - [App 1: P2P Rental Marketplace (Fashion Guild)](non-institutional/fashion-guild-quickstart.md)
+  - [App 2: Social Restaurant Ranking (Beli Competitor)](non-institutional/beli-competitor-quickstart.md)
+  - [App 3: Real Estate & Solar Cooperative (MizanVest)](non-institutional/mizanvest-quickstart.md)
+  - [App 4: Ethical Positive-Sum Forecasting (Irfan.Markets)](non-institutional/irfan-markets-quickstart.md)
+
 - [Specifications](specifications/README.md)
 
   - [Blockchain](specifications/blockchain/README.md)

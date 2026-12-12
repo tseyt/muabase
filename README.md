@@ -13,7 +13,7 @@
     <a href="#regulatory-safe-harbor">Regulatory Compliance</a> &bull;
     <a href="compliance.md">Ethical & Shariah Compliance</a> &bull;
     <a href="#headless-commerce-quickstart">Headless Quickstart</a> &bull;
-    <a href="#reference-guides">Reference Guides</a> &bull;
+    <a href="#reference-guides">Apps &amp; Quickstarts</a> &bull;
     <a href="#build-from-source">Build & Run</a> &bull;
   </p>
 </div>
@@ -282,24 +282,31 @@ const zakatIntent = await client.extVault.createZakatRemittanceSplit({
 });
 ```
 
-<a name="choose-your-institutional-app"></a>
-### Choose Your Institutional App
+---
 
-| Institutional Application | Primary Users | Core Services | Cryptographic & Compliance Guarantees | Quickstart Guide |
+<a name="reference-guides"></a>
+## Choose Your App: Reference Implementations & Quickstarts
+
+Every Muabase reference implementation pairs a composable Wasm service architecture with a hands-on quickstart guide. Choose between **Institutional** deployments (humanitarian corridors, endowments, B2B arbitration) and **Non-Institutional** consumer, peer-to-peer, and cooperative applications:
+
+<a name="choose-your-institutional-app"></a>
+### Institutional Reference Implementations & Quickstarts
+
+| Reference Implementation | Primary Users | Core Services | Cryptographic & Compliance Guarantees | Quickstart Guide |
 | :--- | :--- | :--- | :--- | :--- |
-| **App 1: Verifiable Humanitarian & Zakat Corridor** | Donors, Diaspora Relief, Bridge Desks, Field Verifiers | `creds`, `staged-tx`, `netting`, `ext-vault` | 100% *Tamlik* zero-fee principal (`ZAKAT_TAMLIK_100`), zero-PII selective disclosure, `>= 2` accredited witness quorum, offline `dwal_merkle` receipt proof | **[Humanitarian Corridor Quickstart](doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md)** |
+| **App 1: Verifiable Humanitarian & Zakat Corridor** (*QırımBridge / Ummah Rails*) | Donors, Diaspora Relief, Bridge Desks, Field Verifiers | `creds`, `staged-tx`, `netting`, `ext-vault` | 100% *Tamlik* zero-fee principal (`ZAKAT_TAMLIK_100`), zero-PII selective disclosure, `>= 2` accredited witness quorum, offline `dwal_merkle` receipt proof | **[Humanitarian Corridor Quickstart](doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md)** |
 | **App 2: Programmable *Waqf* & Masjid Treasury OS** | Endowment Founders, Masjid Boards, Treasurers, Auditors | `waqf`, `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx` | Immutable *Hifz Asl al-Waqf* corpus lock, *shurut* category + cap enforcement, 2-of-3 board disbursements, public aggregate conservation, board-quorum key recovery | **[Waqf & Masjid Treasury Quickstart](doc/WAQF_MASJID_TREASURY_QUICKSTART.md)** |
 | **App 3: Commercial Milestone Escrow + *Tahkim* Arbitration** | SMEs, Suppliers, Investors, Shariah Scholars, Arbitrators | `escrow`, `staged-tx`, `creds` | Scholar-attested *Istisna'* / *Mudarabah* template pinning, milestone escrow, zero-plaintext B2B terms, dispute freeze, 2-of-3 *Tahkim* binding award | **[Escrow & Tahkim Quickstart](doc/ESCROW_TAHKIM_QUICKSTART.md)** |
 
-<a name="reference-guides"></a>
-### Reference Implementation Guides
-- **[High-Trust P2P Rental Marketplace (Pickle Competitor)](packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md):** 93% take-home yield (`lease`), 4% mutual shield (`mutual_shield`), 3% platform fee (`"platform"`), non-profiteering charity sink routing (`charity_sink` → `"charity"`).
-- **[Un-Gameable Social Restaurant Ranking & Tastemaker App (Beli Competitor)](packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md):** 93% tastemaker take-home, cryptographic proof-of-visit (`evidence_gate` receipt hashing), Wasm-native Condorcet pairwise tournaments (`evals`), non-custodial supper club escrow (`external_vault`), and zero-penalty food rescue sink (`charity_sink`).
-- **[Real Estate & Solar Infrastructure Cooperative (MizanVest)](packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md):** Workforce housing & commercial solar syndication (`asset_pool`), Yield Stabilization Reserve (8–12% target payout), 100% tangible asset backing (`tangible_floor`), and endowment principal lock (`principal_lock`).
-- **[Positive-Sum Ethical Forecasting Protocol (Irfan.Markets)](packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md):** 100% principal protection, knowledge bounties from redirected yield (`evals`), dual-witness resolution gate (`evidence_gate`), and zero-house extraction charity sink (`charity_sink`).
-- **[Humanitarian & Zakat Remittance Corridors (QırımBridge / Ummah Rails)](doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md):** 100% *tamlik* principal delivery (`ZAKAT_TAMLIK_100`), zero-PII selective disclosure, accredited dual-witness gate, and offline `dwal_merkle` proof verification.
-- **[Programmable *Waqf* & Masjid Treasury OS](doc/WAQF_MASJID_TREASURY_QUICKSTART.md):** Immutable corpus lock (`auth-delg` + `waqf`), 2-of-3 board quorum disbursements, public aggregate conservation, and treasurer key recovery.
-- **[Commercial Milestone Escrow + Native *Tahkim* Arbitration](doc/ESCROW_TAHKIM_QUICKSTART.md):** Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitration.
+<a name="choose-your-non-institutional-app"></a>
+### Non-Institutional Reference Implementations & Quickstarts (Consumer, P2P & Cooperative)
+
+| Reference Implementation | Primary Users | Core Services | Cryptographic & Commercial Guarantees | Quickstart Guide |
+| :--- | :--- | :--- | :--- | :--- |
+| **App 1: High-Trust P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | Asset Owners, Borrowers, Peer Arbitrators, Co-Owners | `lease`, `takaful`, `claims`, `staged-tx`, `ext-vault` | 93% owner take-home / 4% mutual shield / 3% SaaS split, 3-peer damage triage, `>= 2` witness `evidence_gate`, 24h co-owner `priority_window`, non-profiteering `charity_sink` (`"charity"`) | **[P2P Rental Quickstart](packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md)** |
+| **App 2: Un-Gameable Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | Diners, Food Critics, Tastemakers, Supper Club Hosts | `evals`, `staged-tx`, `creds`, `ext-vault`, `lease` | 93% tastemaker take-home, cryptographic receipt proof-of-visit (`evidence_gate`), Wasm Condorcet pairwise ranking (`evals`), non-custodial supper club splits, zero-penalty food rescue `charity_sink` | **[Restaurant Ranking Quickstart](packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md)** |
+| **App 3: Real Estate & Solar Infrastructure Cooperative** (*MizanVest*) | Cooperative Members, Property Managers, Real-Asset Investors | `tokens`, `yields`, `auth-delg`, `token-swap` | 100% tangible asset backing (`tangible_floor >= 5100`), Yield Stabilization Reserve (8–12% target smoothing), 24h co-owner ROFR, immutable `principal_lock`, zero-gas member UX | **[MizanVest Cooperative Quickstart](packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md)** |
+| **App 4: Positive-Sum Ethical Forecasting Protocol** (*Irfan.Markets*) | Forecasters, Domain Analysts, Independent Oracles | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | 100% principal protection (`principal_lock`), yield-funded *Ju‘alah* knowledge bounties (`evals`), time-weighted conviction shares, `>= 2` witness resolution gate, zero-house extraction `charity_sink` | **[Irfan.Markets Forecasting Quickstart](packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md)** |
 
 ---
 
@@ -358,6 +365,7 @@ node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 │   │   └── Subgroups/          # 5-7 peer review pods ("subgroups")
 │   └── shared-ui/
 │       └── headless-sdk/       # Reactive TypeScript SDK (@muabase/headless-sdk)
+│           └── examples/       # Non-institutional quickstarts (Fashion Guild, Beli, MizanVest, Irfan.Markets)
 ├── tools/
 │   ├── muabase-mcp/            # Zero-dependency MCP server (@muabase/mcp, 12 tools)
 │   ├── muabase-cli/            # Zero-dependency JSON-first CLI (@muabase/cli)

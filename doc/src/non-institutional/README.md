@@ -1,0 +1,12 @@
+# Non-Institutional Reference Implementations & Quickstarts
+
+Muabase equips builders with composable, non-custodial reference implementations and 15-minute `@muabase/headless-sdk` quickstarts for consumer marketplaces, social curation networks, real-asset cooperatives, and positive-sum forecasting protocols.
+
+> Looking for humanitarian corridors, programmable *Waqf* & Masjid treasuries, or B2B *Tahkim* arbitration? See **[Institutional Reference Implementations & Quickstarts](../institutional/README.md)**.
+
+| Reference Implementation | Primary Users | Core Services | Cryptographic & Commercial Guarantees | Quickstart Guide |
+|---|---|---|---|---|
+| **App 1: High-Trust P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | Asset Owners, Borrowers, Peer Arbitrators, Co-Owners | `lease`, `takaful`, `claims`, `staged-tx`, `ext-vault` | 93% owner take-home / 4% mutual shield / 3% SaaS split, 3-peer damage triage, `>= 2` witness `evidence_gate`, 24h co-owner `priority_window`, non-profiteering `charity_sink` (`"charity"`) | [P2P Rental Quickstart](fashion-guild-quickstart.md) |
+| **App 2: Un-Gameable Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | Diners, Food Critics, Tastemakers, Supper Club Hosts | `evals`, `staged-tx`, `creds`, `ext-vault`, `lease` | 93% tastemaker take-home, cryptographic receipt proof-of-visit (`evidence_gate`), Wasm Condorcet pairwise ranking (`evals`), non-custodial supper club splits, zero-penalty food rescue `charity_sink` | [Restaurant Ranking Quickstart](beli-competitor-quickstart.md) |
+| **App 3: Real Estate & Solar Infrastructure Cooperative** (*MizanVest*) | Cooperative Members, Property Managers, Real-Asset Investors | `tokens`, `yields`, `auth-delg`, `token-swap` | 100% tangible asset backing (`tangible_floor >= 5100`), Yield Stabilization Reserve (8–12% target smoothing), 24h co-owner ROFR, immutable `principal_lock`, zero-gas member UX | [MizanVest Cooperative Quickstart](mizanvest-quickstart.md) |
+| **App 4: Positive-Sum Ethical Forecasting Protocol** (*Irfan.Markets*) | Forecasters, Domain Analysts, Independent Oracles | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | 100% principal protection (`principal_lock`), yield-funded *Ju‘alah* knowledge bounties (`evals`), time-weighted conviction shares, `>= 2` witness resolution gate, zero-house extraction `charity_sink` | [Irfan.Markets Forecasting Quickstart](irfan-markets-quickstart.md) |

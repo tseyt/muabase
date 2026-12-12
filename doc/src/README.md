@@ -12,7 +12,8 @@ Communities and institutions can self-host high-trust applications—from progra
 
 The documentation is organized into the following sections:
 
-* [Institutional apps & quickstarts](./institutional/README.md) — ready-to-run guides for Zakat/humanitarian corridors, programmable *Waqf* & Masjid treasuries, and commercial *Muamalat* + *Tahkim* arbitration
+* [Institutional apps & quickstarts](./institutional/README.md) — reference implementations and quickstart guides for Zakat/humanitarian corridors, programmable *Waqf* & Masjid treasuries, and commercial *Muamalat* + *Tahkim* arbitration
+* [Non-institutional apps & quickstarts](./non-institutional/README.md) — reference implementations and quickstart guides for P2P rental marketplaces, social restaurant ranking, real-asset cooperatives, and positive-sum ethical forecasting
 * [Specifications](./specifications/README.md) — core `psibase` / `Triedent` runtime and protocol specifications
 * [Development guides](./development/README.md) — building Rust/C++ Wasm services and frontend apps
 * [Running infrastructure](./run-infrastructure/README.md) — operating `psinode` validators and community infrastructure
