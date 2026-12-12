@@ -2,16 +2,16 @@
 
 **Status:** Normative Specification & Technical Blueprint  
 **Version:** 1.0.0-rc1  
-**Target Runtime:** `psibase` / `Triedent` Wasm-in-Database Virtual Machine  
+**Target Runtime:** `psibase` / `Triedent` Memory-Mapped Wasm State Machine  
 **Regulatory Profile:** NYC BitLicense (`23 NYCRR § 200.2(q)`) Safe Harbor / US Uniform Commercial Code (UCC Article 12)
 
 ---
 
 ## 1. Executive Summary & Foundational Tenets
 
-Muabase is a decentralized, serverless operating system tailored for Real-World Asset (RWA) syndication, Family Office capital governance, high-trust Peer-to-Peer (P2P) lending/rental marketplaces, and B2B trade cooperatives. 
+Muabase is a verifiable, executable backend—unifying application server, memory-mapped database (`Triedent`), and Byzantine Fault Tolerant (BFT) consensus into a single runtime with zero plumbing. It is built for non-extractive apps users can trust and own, including Real-World Asset (RWA) syndication, Family Office capital governance, peer-to-peer (P2P) lending/rental marketplaces, programmable endowments, and B2B trade cooperatives.
 
-Built as a specialized runtime on top of the Psibase Wasm-in-Database architecture, Muabase executes all business logic, index queries, and access controls within deterministic WebAssembly micro-services running directly over memory-mapped Trie storage (`Triedent`). It delivers microsecond query latencies and reactive event streams comparable to SpacetimeDB, while executing on an asynchronous Byzantine Fault Tolerant (BFT) state machine.
+Built on the `psibase` Wasm-on-Trie architecture, Muabase executes all business logic, index queries, and access controls within deterministic WebAssembly services running directly over memory-mapped Trie storage (`Triedent`). It delivers microsecond query latencies and reactive event streams comparable to Spacetime while executing on an asynchronous BFT state machine.
 
 Crucially, Muabase enforces the mathematical invariants of classical Islamic commercial jurisprudence (*Fiqh al-Mu‘amalat*) at the state-transition level without requiring specialized religious terminology in the primary code primitives. All Wasm services, data tables, and actions use neutral, institutional identifiers while supporting dynamic dual-locale presentation.
 

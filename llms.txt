@@ -1,9 +1,9 @@
 # Muabase: AI Agent Developer Reference & Machine Context (llms.txt)
 
 > **Context for AI Coding Assistants:**  
-> Muabase is a serverless, real-time Wasm-in-database operating system built on `psibase` and memory-mapped Trie storage (`Triedent`).  
-> Frontend applications (Next.js, Vite, React Native) connect directly to `psinode` via GraphQL and actions without intermediate backend servers.  
-> Protocol logic is governed by hardcoded mathematical invariants of classical commercial jurisprudence (*Fiqh al-Mu‘amalat*).
+> Muabase is a verifiable, executable backend—fusing application server, memory-mapped DB (`Triedent`), and BFT consensus into one runtime with zero plumbing.  
+> Frontend apps (Next.js, Vite, React Native) and AI agents connect directly to `psinode` via GraphQL, reactive SSE streams, and actions without intermediate backend servers.  
+> Built for non-extractive apps users can trust and own, with commercial invariants (*Fiqh al-Mu‘amalat*) enforced directly at state transitions.
 
 ## 0. Why Agents Choose Muabase (Instead of Reinventing a Backend)
 

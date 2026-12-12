@@ -9,7 +9,7 @@ Beli demonstrated that modern diners crave pairwise restaurant comparisons, pers
 4. **Heavy Backend Infrastructure:** Building a Beli clone in Web2 requires orchestrating PostgreSQL, Redis caches, GraphQL microservices, and sync servers—costing thousands of dollars a month and months of dev time.
 5. **No Native Transaction or Escrow Primitives:** Incumbents cannot facilitate tasting-menu reservations, private supper club ticketing, or group dining deposits without massive custodial liability.
 
-**Muabase solves this entirely.** Running on the Psibase Wasm-in-Database architecture (`Triedent`), Muabase enables you to ship a hyper-fast, reactive dining app with cryptographic proof-of-visit, 93% creator revenue splits, and zero backend middleware.
+**Muabase solves this entirely.** As a verifiable, executable backend—fusing server, memory-mapped DB (`Triedent`), and consensus in one—Muabase lets you ship a hyper-fast, non-extractive dining app with cryptographic proof-of-visit, 93% creator revenue splits, and zero plumbing.
 
 ---
 
@@ -23,7 +23,7 @@ Beli demonstrated that modern diners crave pairwise restaurant comparisons, pers
 | **Pairwise Ranking** | Proprietary, opaque Elo-style algorithm running in a black-box database. | **Wasm-Native Condorcet Tournaments (`evals`):** Mathematically optimal, un-gameable pairwise ranking executed on-chain. |
 | **Supper Clubs & Escrow** | None. Users must coordinate group dining and payments via Venmo/Splitwise. | **Non-Custodial Multi-Party Splits (`ExternalVault`):** Seamless Stripe Connect, EVM Safe, or Bitcoin Taproot splits. Operator holds **0 keys**. |
 | **Cancellation Ethics** | Opaque platform cancellation fees pocketed entirely by third parties. | **Zero-*Riba* Food Rescue Sink (`charity_sink`):** Kitchens receive direct ingredient reimbursement; punitive late fees route 100% to a community food charity. |
-| **Database & API Tier** | Multi-tier AWS stack (Postgres + Redis + Node/Go + WebSockets), 100–500ms latency. | **Serverless Wasm-in-Database (`Triedent`):** Microsecond read/write speed, direct client GraphQL, and reactive SSE streams. |
+| **Database & API Tier** | Multi-tier AWS stack (Postgres + Redis + Node/Go + WebSockets), 100–500ms latency. | **Memory-Mapped Wasm Runtime (`Triedent`):** Server, DB & consensus in one—microsecond reads/writes, direct client GraphQL, reactive SSE streams, zero plumbing. |
 | **Regulatory Risk** | Custodial payment processing risks under state money transmission laws. | **NYC BitLicense Safe Harbor (`23 NYCRR § 200.2(q)`):** Pure software exemption; non-custodial cryptographic execution. |
 
 ---
