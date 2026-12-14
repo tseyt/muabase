@@ -64,3 +64,49 @@ jobs:
         run: |
           npm run typecheck
           npm test
+
+  muabase-db-cpp:
+    name: C++ muabase_db (BDD suites, C++->JS proof vectors & bench smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build muabase_db, BDD tests, proof tool, and benchmark
+        run: |
+          mkdir -p build-native/obj
+          for src in libraries/muabase_db/src/*.cpp; do
+            obj="build-native/obj/$(basename "${src%.cpp}.o")"
+            g++ -O2 -std=c++20 -DNDEBUG -Ilibraries/muabase_db/include -c "$src" -o "$obj"
+          done
+          ar rcs build-native/libmuabase_db.a build-native/obj/*.o
+          for t in sal_bdd_tests cow_art_bdd_tests dwal_merkle_bdd_tests tx_session_bdd_tests; do
+            g++ -O2 -std=c++20 -DNDEBUG -Ilibraries/muabase_db/include \
+              "libraries/muabase_db/test/${t}.cpp" build-native/libmuabase_db.a \
+              -lcrypto -lpthread -o "build-native/${t}"
+          done
+          g++ -O2 -std=c++20 -DNDEBUG -Ilibraries/muabase_db/include \
+            libraries/muabase_db/tools/muabase_proof_tool.cpp build-native/libmuabase_db.a \
+            -lcrypto -lpthread -o build-native/muabase-proof-tool
+          g++ -O2 -std=c++20 -DNDEBUG -Ilibraries/muabase_db/include \
+            bench/muabase_db_bench.cpp build-native/libmuabase_db.a \
+            -lcrypto -lpthread -o build-native/muabase_db_bench
+
+      - name: Run muabase_db C++ BDD suites
+        run: |
+          ./build-native/sal_bdd_tests
+          ./build-native/cow_art_bdd_tests
+          ./build-native/dwal_merkle_bdd_tests
+          ./build-native/tx_session_bdd_tests
+
+      - name: Verify live C++ -> JS dwal_merkle proof vectors
+        env:
+          REQUIRE_PROOF_TOOL: "1"
+        run: node --test tools/test-verify-merkle-proof.mjs
+
+      - name: Smoke-test storage benchmark (--fast --json)
+        run: ./build-native/muabase_db_bench --fast --json | node -e "JSON.parse(require('fs').readFileSync(0,'utf8'))"
+
