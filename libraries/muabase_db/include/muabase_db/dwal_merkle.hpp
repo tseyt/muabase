@@ -218,6 +218,8 @@ namespace muabase_db
                                      ValueTag                   tag,
                                      std::span<const std::byte> value);
 
+      CachedSummary summarize_node(PtrAddress addr, std::vector<std::byte>& path_buf);
+
       CowArt&                                          _art;
       std::unordered_map<std::uint64_t, CachedSummary> _memo;
       MerkleStats                                      _stats{};

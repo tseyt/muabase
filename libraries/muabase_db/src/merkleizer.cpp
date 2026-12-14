@@ -83,10 +83,17 @@ namespace muabase_db
       return hash_entry(k, t, v);
    }
 
-   Checksum256 Merkleizer::compute_root(const ArtRoot& root)
+   Merkleizer::CachedSummary Merkleizer::summarize_node(PtrAddress              addr,
+                                                        std::vector<std::byte>& path_buf)
    {
-      if (!root)
-         return Checksum256{};
+      const std::uint64_t memo_key =
+          (fnv1a_bytes(path_buf) << 1) ^
+          (static_cast<std::uint64_t>(addr.value) * 0x9E3779B97F4A7C15ull);
+      if (auto it = _memo.find(memo_key); it != _memo.end())
+      {
+         ++_stats.cache_hits;
+         return it->second;
+      }
 
       auto logical_entry_hash = [&](std::span<const std::byte> k, ValueTag t,
                                     std::span<const std::byte> v) -> Checksum256
@@ -158,108 +165,100 @@ namespace muabase_db
          };
       };
 
-      auto summarize_node = [&](auto&                   self_node,
-                                PtrAddress              addr,
-                                std::vector<std::byte>& path_buf) -> CachedSummary
+      ObjectKind             kind{};
+      std::vector<std::byte> raw;
+      _art.allocator().read(addr,
+                            [&](ObjectKind k, std::span<const std::byte> p)
+                            {
+                               kind = k;
+                               raw.assign(p.begin(), p.end());
+                            });
+
+      CachedSummary result;
+      if (kind == ObjectKind::BTreeLeaf)
       {
-         const std::uint64_t memo_key =
-             (fnv1a_bytes(path_buf) << 1) ^
-             (static_cast<std::uint64_t>(addr.value) * 0x9E3779B97F4A7C15ull);
-         if (auto it = _memo.find(memo_key); it != _memo.end())
+         auto entries = decode_leaf(raw).entries;
+         result       = summarize_slice(summarize_slice, entries, path_buf.size());
+      }
+      else
+      {
+         DecodedInner      in         = decode_inner(raw);
+         const std::size_t saved_size = path_buf.size();
+         path_buf.insert(path_buf.end(), in.prefix.begin(), in.prefix.end());
+
+         if (in.has_terminal && in.children.empty())
          {
-            ++_stats.cache_hits;
-            return it->second;
+            ++_stats.nodes_hashed;
+            result = CachedSummary{
+                .count       = 1,
+                .edge_prefix = std::move(in.prefix),
+                .core_hash   = logical_entry_hash(path_buf, in.terminal_tag, in.terminal_val),
+            };
          }
-
-         ObjectKind             kind{};
-         std::vector<std::byte> raw;
-         _art.allocator().read(addr,
-                               [&](ObjectKind k, std::span<const std::byte> p)
-                               {
-                                  kind = k;
-                                  raw.assign(p.begin(), p.end());
-                               });
-
-         CachedSummary result;
-         if (kind == ObjectKind::BTreeLeaf)
+         else if (!in.has_terminal && in.children.size() == 1)
          {
-            auto entries = decode_leaf(raw).entries;
-            result       = summarize_slice(summarize_slice, entries, path_buf.size());
+            const auto [b, caddr] = in.children[0];
+            path_buf.push_back(static_cast<std::byte>(b));
+            CachedSummary csum = summarize_node(caddr, path_buf);
+            path_buf.pop_back();
+
+            std::vector<std::byte> combined = std::move(in.prefix);
+            combined.push_back(static_cast<std::byte>(b));
+            combined.insert(combined.end(), csum.edge_prefix.begin(), csum.edge_prefix.end());
+            result = CachedSummary{
+                .count       = csum.count,
+                .edge_prefix = std::move(combined),
+                .core_hash   = csum.core_hash,
+            };
          }
          else
          {
-            DecodedInner      in         = decode_inner(raw);
-            const std::size_t saved_size = path_buf.size();
-            path_buf.insert(path_buf.end(), in.prefix.begin(), in.prefix.end());
-
-            if (in.has_terminal && in.children.empty())
+            Checksum256 term_hash{};
+            if (in.has_terminal)
             {
                ++_stats.nodes_hashed;
-               result = CachedSummary{
-                   .count       = 1,
-                   .edge_prefix = std::move(in.prefix),
-                   .core_hash   = logical_entry_hash(path_buf, in.terminal_tag, in.terminal_val),
-               };
+               term_hash = logical_entry_hash(path_buf, in.terminal_tag, in.terminal_val);
             }
-            else if (!in.has_terminal && in.children.size() == 1)
+
+            std::vector<MerkleSibling> sibs;
+            sibs.reserve(in.children.size());
+            std::uint64_t total_cnt = in.has_terminal ? 1 : 0;
+
+            for (const auto& [b, caddr] : in.children)
             {
-               const auto [b, caddr] = in.children[0];
                path_buf.push_back(static_cast<std::byte>(b));
-               CachedSummary csum = self_node(self_node, caddr, path_buf);
+               CachedSummary csum = summarize_node(caddr, path_buf);
                path_buf.pop_back();
-
-               std::vector<std::byte> combined = std::move(in.prefix);
-               combined.push_back(static_cast<std::byte>(b));
-               combined.insert(combined.end(), csum.edge_prefix.begin(), csum.edge_prefix.end());
-               result = CachedSummary{
-                   .count       = csum.count,
-                   .edge_prefix = std::move(combined),
+               total_cnt += csum.count;
+               sibs.push_back(MerkleSibling{
+                   .branch_byte = b,
+                   .is_leaf     = (csum.count == 1),
+                   .edge_prefix = std::move(csum.edge_prefix),
                    .core_hash   = csum.core_hash,
-               };
+               });
             }
-            else
-            {
-               Checksum256 term_hash{};
-               if (in.has_terminal)
-               {
-                  ++_stats.nodes_hashed;
-                  term_hash = logical_entry_hash(path_buf, in.terminal_tag, in.terminal_val);
-               }
 
-               std::vector<MerkleSibling> sibs;
-               sibs.reserve(in.children.size());
-               std::uint64_t total_cnt = in.has_terminal ? 1 : 0;
-
-               for (const auto& [b, caddr] : in.children)
-               {
-                  path_buf.push_back(static_cast<std::byte>(b));
-                  CachedSummary csum = self_node(self_node, caddr, path_buf);
-                  path_buf.pop_back();
-                  total_cnt += csum.count;
-                  sibs.push_back(MerkleSibling{
-                      .branch_byte = b,
-                      .is_leaf     = (csum.count == 1),
-                      .edge_prefix = std::move(csum.edge_prefix),
-                      .core_hash   = csum.core_hash,
-                  });
-               }
-
-               ++_stats.nodes_hashed;
-               result = CachedSummary{
-                   .count       = total_cnt,
-                   .edge_prefix = std::move(in.prefix),
-                   .core_hash   = hash_split_core(in.has_terminal, term_hash, sibs),
-               };
-            }
-            path_buf.resize(saved_size);
+            ++_stats.nodes_hashed;
+            result = CachedSummary{
+                .count       = total_cnt,
+                .edge_prefix = std::move(in.prefix),
+                .core_hash   = hash_split_core(in.has_terminal, term_hash, sibs),
+            };
          }
+         path_buf.resize(saved_size);
+      }
 
-         _memo.emplace(memo_key, result);
-         return result;
-      };
+      _memo.emplace(memo_key, result);
+      return result;
+   }
+
+   Checksum256 Merkleizer::compute_root(const ArtRoot& root)
+   {
+      if (!root)
+         return Checksum256{};
 
       std::vector<std::byte> path_buf;
-      CachedSummary          top = summarize_node(summarize_node, root.address(), path_buf);
+      CachedSummary          top = summarize_node(root.address(), path_buf);
       return hash_root_envelope(top.edge_prefix, top.core_hash);
    }
 
@@ -325,82 +324,22 @@ namespace muabase_db
          return out;
       }
 
-      CanonicalNode summarize_offpath_node(SegmentAllocator&       sal,
-                                           PtrAddress              addr,
-                                           std::vector<std::byte>& path_buf,
-                                           const LogicalHashFn&    hash_fn)
+      struct NodeSummary
       {
-         ObjectKind             kind{};
-         std::vector<std::byte> raw;
-         sal.read(addr,
-                  [&](ObjectKind k, std::span<const std::byte> p)
-                  {
-                     kind = k;
-                     raw.assign(p.begin(), p.end());
-                  });
+         std::uint64_t          count = 0;
+         std::vector<std::byte> edge_prefix;
+         Checksum256            core_hash{};
+      };
 
-         if (kind == ObjectKind::BTreeLeaf)
-         {
-            auto entries = decode_leaf(raw).entries;
-            return expand_canonical_slice(entries, path_buf.size(), hash_fn);
-         }
+      using NodeSummaryFn = std::function<NodeSummary(PtrAddress, std::vector<std::byte>&)>;
 
-         DecodedInner      in         = decode_inner(raw);
-         const std::size_t saved_size = path_buf.size();
-         path_buf.insert(path_buf.end(), in.prefix.begin(), in.prefix.end());
-
-         CanonicalNode out;
-         if (in.has_terminal && in.children.empty())
-         {
-            out.count           = 1;
-            out.edge_prefix     = std::move(in.prefix);
-            out.core_hash       = hash_fn(path_buf, in.terminal_tag, in.terminal_val);
-            out.single_full_key = path_buf;
-         }
-         else if (!in.has_terminal && in.children.size() == 1)
-         {
-            const auto [b, caddr] = in.children[0];
-            path_buf.push_back(static_cast<std::byte>(b));
-            CanonicalNode cnode = summarize_offpath_node(sal, caddr, path_buf, hash_fn);
-            path_buf.pop_back();
-
-            out.count       = cnode.count;
-            out.edge_prefix = std::move(in.prefix);
-            out.edge_prefix.push_back(static_cast<std::byte>(b));
-            out.edge_prefix.insert(out.edge_prefix.end(), cnode.edge_prefix.begin(),
-                                   cnode.edge_prefix.end());
-            out.core_hash       = cnode.core_hash;
-            out.single_full_key = std::move(cnode.single_full_key);
-            out.has_terminal    = cnode.has_terminal;
-            out.terminal_hash   = cnode.terminal_hash;
-            out.children        = std::move(cnode.children);
-         }
-         else
-         {
-            out.edge_prefix  = std::move(in.prefix);
-            out.has_terminal = in.has_terminal;
-            if (in.has_terminal)
-               out.terminal_hash = hash_fn(path_buf, in.terminal_tag, in.terminal_val);
-
-            out.count = in.has_terminal ? 1 : 0;
-            out.children.reserve(in.children.size());
-            for (const auto& [b, caddr] : in.children)
-            {
-               path_buf.push_back(static_cast<std::byte>(b));
-               CanonicalNode cnode = summarize_offpath_node(sal, caddr, path_buf, hash_fn);
-               path_buf.pop_back();
-               out.count += cnode.count;
-               out.children.push_back(MerkleSibling{
-                   .branch_byte = b,
-                   .is_leaf     = (cnode.count == 1),
-                   .edge_prefix = std::move(cnode.edge_prefix),
-                   .core_hash   = cnode.core_hash,
-               });
-            }
-            out.core_hash = hash_split_core(out.has_terminal, out.terminal_hash, out.children);
-         }
-
-         path_buf.resize(saved_size);
+      std::vector<std::byte> full_key_from_summary(const std::vector<std::byte>& path_buf,
+                                                   const NodeSummary&            ns)
+      {
+         std::vector<std::byte> out;
+         out.reserve(path_buf.size() + ns.edge_prefix.size());
+         out.insert(out.end(), path_buf.begin(), path_buf.end());
+         out.insert(out.end(), ns.edge_prefix.begin(), ns.edge_prefix.end());
          return out;
       }
 
@@ -569,7 +508,8 @@ namespace muabase_db
                                std::span<const std::byte>    key,
                                bool                          want_inclusion,
                                std::vector<MerkleProofStep>& steps,
-                               const LogicalHashFn&          hash_fn)
+                               const LogicalHashFn&          hash_fn,
+                               const NodeSummaryFn&          summarize_fn)
       {
          ObjectKind             kind{};
          std::vector<std::byte> raw;
@@ -606,7 +546,7 @@ namespace muabase_db
             path_buf.push_back(static_cast<std::byte>(b));
             carried_prefix.push_back(static_cast<std::byte>(b));
             bool ok = build_proof_in_node(sal, caddr, path_buf, carried_prefix, key, want_inclusion,
-                                          steps, hash_fn);
+                                          steps, hash_fn, summarize_fn);
             return restore(ok);
          }
 
@@ -635,7 +575,7 @@ namespace muabase_db
                for (const auto& [b, caddr] : in.children)
                {
                   path_buf.push_back(static_cast<std::byte>(b));
-                  CanonicalNode cn = summarize_offpath_node(sal, caddr, path_buf, hash_fn);
+                  NodeSummary cn = summarize_fn(caddr, path_buf);
                   path_buf.pop_back();
                   all_sibs.push_back(MerkleSibling{
                       .branch_byte = b,
@@ -665,7 +605,7 @@ namespace muabase_db
                else
                {
                   path_buf.push_back(static_cast<std::byte>(b));
-                  CanonicalNode cn = summarize_offpath_node(sal, caddr, path_buf, hash_fn);
+                  NodeSummary cn = summarize_fn(caddr, path_buf);
                   path_buf.pop_back();
                   sibs_without_b.push_back(MerkleSibling{
                       .branch_byte = b,
@@ -686,15 +626,16 @@ namespace muabase_db
             });
 
             path_buf.push_back(static_cast<std::byte>(target_b));
-            CanonicalNode target_cn = summarize_offpath_node(sal, target_addr, path_buf, hash_fn);
+            NodeSummary target_cn = summarize_fn(target_addr, path_buf);
             if (target_cn.count == 1)
             {
+               auto full_k = full_key_from_summary(path_buf, target_cn);
                path_buf.pop_back();
-               return restore(lex_compare(target_cn.single_full_key, key) == 0);
+               return restore(lex_compare(full_k, key) == 0);
             }
             std::vector<std::byte> fresh_carry;
             bool ok = build_proof_in_node(sal, target_addr, path_buf, fresh_carry, key, true,
-                                          steps, hash_fn);
+                                          steps, hash_fn, summarize_fn);
             path_buf.pop_back();
             return restore(ok);
          }
@@ -707,7 +648,7 @@ namespace muabase_db
             for (const auto& [b, caddr] : in.children)
             {
                path_buf.push_back(static_cast<std::byte>(b));
-               CanonicalNode cn = summarize_offpath_node(sal, caddr, path_buf, hash_fn);
+               NodeSummary cn = summarize_fn(caddr, path_buf);
                path_buf.pop_back();
                all_sibs.push_back(MerkleSibling{
                    .branch_byte = b,
@@ -747,12 +688,12 @@ namespace muabase_db
          }
 
          path_buf.push_back(static_cast<std::byte>(target_b));
-         CanonicalNode target_cn = summarize_offpath_node(sal, cit->second, path_buf, hash_fn);
-         path_buf.pop_back();
-
+         NodeSummary target_cn = summarize_fn(cit->second, path_buf);
          if (target_cn.count == 1)
          {
-            if (lex_compare(target_cn.single_full_key, key) == 0)
+            auto full_k = full_key_from_summary(path_buf, target_cn);
+            path_buf.pop_back();
+            if (lex_compare(full_k, key) == 0)
                return restore(false);
             steps.push_back(MerkleProofStep{
                 .edge_prefix   = carried_prefix,
@@ -762,6 +703,7 @@ namespace muabase_db
             });
             return restore(true);
          }
+         path_buf.pop_back();
 
          // Target child is itself a split node: emit siblings excluding target_b and recurse
          std::vector<MerkleSibling> sibs_without_b;
@@ -770,7 +712,7 @@ namespace muabase_db
             if (b == target_b)
                continue;
             path_buf.push_back(static_cast<std::byte>(b));
-            CanonicalNode cn = summarize_offpath_node(sal, caddr, path_buf, hash_fn);
+            NodeSummary cn = summarize_fn(caddr, path_buf);
             path_buf.pop_back();
             sibs_without_b.push_back(MerkleSibling{
                 .branch_byte = b,
@@ -789,7 +731,7 @@ namespace muabase_db
          path_buf.push_back(static_cast<std::byte>(target_b));
          std::vector<std::byte> fresh_carry;
          bool ok = build_proof_in_node(sal, cit->second, path_buf, fresh_carry, key, false, steps,
-                                       hash_fn);
+                                       hash_fn, summarize_fn);
          path_buf.pop_back();
          return restore(ok);
       }
@@ -807,12 +749,22 @@ namespace muabase_db
                                      std::span<const std::byte> v)
       { return hash_logical_entry(k, t, v); };
 
+      NodeSummaryFn summarize_fn = [this](PtrAddress a, std::vector<std::byte>& pb) -> NodeSummary
+      {
+         CachedSummary cs = summarize_node(a, pb);
+         return NodeSummary{
+             .count       = cs.count,
+             .edge_prefix = std::move(cs.edge_prefix),
+             .core_hash   = cs.core_hash,
+         };
+      };
+
       if (_art.count(root) == 1)
       {
          std::vector<std::byte> path_buf;
-         CanonicalNode cn =
-             summarize_offpath_node(_art.allocator(), root.address(), path_buf, hash_fn);
-         if (lex_compare(cn.single_full_key, key) != 0)
+         NodeSummary            cn     = summarize_fn(root.address(), path_buf);
+         auto                   full_k = full_key_from_summary(path_buf, cn);
+         if (lex_compare(full_k, key) != 0)
             return proof;
          proof.is_inclusion = true;
          proof.single_entry = true;
@@ -823,7 +775,7 @@ namespace muabase_db
       std::vector<std::byte> path_buf;
       std::vector<std::byte> carried_prefix;
       if (!build_proof_in_node(_art.allocator(), root.address(), path_buf, carried_prefix, key,
-                               true, proof.steps, hash_fn))
+                               true, proof.steps, hash_fn, summarize_fn))
       {
          proof.steps.clear();
          return proof;
@@ -847,15 +799,25 @@ namespace muabase_db
                                      std::span<const std::byte> v)
       { return hash_logical_entry(k, t, v); };
 
+      NodeSummaryFn summarize_fn = [this](PtrAddress a, std::vector<std::byte>& pb) -> NodeSummary
+      {
+         CachedSummary cs = summarize_node(a, pb);
+         return NodeSummary{
+             .count       = cs.count,
+             .edge_prefix = std::move(cs.edge_prefix),
+             .core_hash   = cs.core_hash,
+         };
+      };
+
       if (_art.count(root) == 1)
       {
          std::vector<std::byte> path_buf;
-         CanonicalNode cn =
-             summarize_offpath_node(_art.allocator(), root.address(), path_buf, hash_fn);
-         if (lex_compare(cn.single_full_key, key) == 0)
+         NodeSummary            cn     = summarize_fn(root.address(), path_buf);
+         auto                   full_k = full_key_from_summary(path_buf, cn);
+         if (lex_compare(full_k, key) == 0)
             return MerkleProof{};  // Key exists -> cannot prove non-inclusion
          proof.single_entry      = true;
-         proof.witness_key       = std::move(cn.single_full_key);
+         proof.witness_key       = std::move(full_k);
          proof.witness_core_hash = cn.core_hash;
          return proof;
       }
@@ -863,7 +825,7 @@ namespace muabase_db
       std::vector<std::byte> path_buf;
       std::vector<std::byte> carried_prefix;
       if (!build_proof_in_node(_art.allocator(), root.address(), path_buf, carried_prefix, key,
-                               false, proof.steps, hash_fn))
+                               false, proof.steps, hash_fn, summarize_fn))
       {
          proof.steps.clear();
       }

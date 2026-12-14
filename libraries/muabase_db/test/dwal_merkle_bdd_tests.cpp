@@ -439,6 +439,40 @@ SCENARIO("EphemeralProofBuilder emits verified inclusion/non-inclusion proofs an
    }
 }
 
+SCENARIO("Merkle proof generation reuses memoized sibling summaries without re-hashing off-path subtrees")
+{
+   GIVEN("a 200-entry CowArt tree whose canonical root has already been computed")
+   {
+      ScopedDir        dir{"merkle_proof_memo"};
+      SegmentAllocator sal{dir.path, SalConfig{.segment_bytes = 64 * 1024}};
+      CowArt           art{sal};
+      ArtRoot          root;
+      for (int i = 0; i < 200; ++i)
+      {
+         root = art.upsert(root, bspan(pad_key(i * 2)), bspan("v_" + std::to_string(i)));
+      }
+
+      Merkleizer  merkle{art};
+      Checksum256 state_root = merkle.compute_root(root);
+      const auto  before     = merkle.stats();
+
+      WHEN("generating inclusion and non-inclusion proofs against the warm Merkleizer")
+      {
+         auto inc = merkle.prove_inclusion(root, bspan(pad_key(84)));
+         auto abs = merkle.prove_non_inclusion(root, bspan(pad_key(85)));
+         const auto after = merkle.stats();
+
+         THEN("both proofs verify and off-path siblings are served from memo cache with zero new node hashes")
+         {
+            REQUIRE(Merkleizer::verify_inclusion(state_root, bspan(pad_key(84)), bspan("v_42"), inc));
+            REQUIRE(Merkleizer::verify_non_inclusion(state_root, bspan(pad_key(85)), abs));
+            REQUIRE(after.cache_hits > before.cache_hits);
+            REQUIRE(after.nodes_hashed == before.nodes_hashed);
+         }
+      }
+   }
+}
+
 int main()
 {
    return bdd_lite::run_all("MuabaseDB DWAL + Batch-Boundary Merkle Proofs BDD Suite");
