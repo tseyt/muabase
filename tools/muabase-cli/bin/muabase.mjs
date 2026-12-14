@@ -23,6 +23,7 @@ import {
 } from "../../lib/agent-targets.mjs";
 import { SCAFFOLD_TEMPLATES, writeScaffoldToDisk } from "../../lib/scaffold.mjs";
 import { buildDevPlan, findPsinodeBinary, runDevStack } from "../../lib/dev-runner.mjs";
+import { generateClientFromFile } from "../../lib/codegen.mjs";
 import { createMuabaseMcpServer, startStdioServer } from "../../muabase-mcp/src/server.mjs";
 import { runAgentSetup } from "../../muabase-agent-setup.mjs";
 
@@ -39,6 +40,8 @@ Commands:
   dev [dir]               Boot local psinode (standalone|anchor|bft) + Studio + hot-reload watcher
                           --mode <standalone|anchor|bft>  --port <8080>  --studio-port <54323>
                           --anchor-interval <64>  --data <dir>  --binary <path>  --no-studio  --dry-run
+  gen <abi.json>          Generate strict TypeScript client (public tables, #[view]s, branded unit types)
+                          --out <dir> (default: ./src/generated)
   doctor                  Check Node, psinode connectivity, MCP handshake, and installed agent configs
   services                List all 14 canonical Wasm services, Triedent tables, and actions
   invariants              Print hardcoded mathematical invariants and unit conventions
@@ -79,6 +82,7 @@ function parseFlags(argv) {
       template: { type: "string" },
       name: { type: "string" },
       mode: { type: "string" },
+      out: { type: "string" },
       port: { type: "string" },
       "studio-port": { type: "string" },
       "anchor-interval": { type: "string" },
@@ -241,6 +245,23 @@ async function main() {
         `  Studio:    ${out.studio.enabled ? out.studio.url : "disabled"}`,
         `  psinode:   ${out.psinode.found ? out.psinode.binary : `not found (Docker: ${out.dockerFallback})`}`,
         `  Watching:  ${out.watchTargets.length ? out.watchTargets.join(", ") : "(none)"}`,
+      ]);
+      return;
+    }
+
+    case "gen": {
+      const abiPath = rest[0];
+      if (!abiPath) {
+        throw new Error("Usage: muabase gen <abi.json> [--out <dir>] [--json]");
+      }
+      const outDir = flags.out || "./src/generated";
+      const res = generateClientFromFile(abiPath, outDir);
+      emit(res, flags.json, [
+        `Generated typed client for '${res.service}' -> ${res.outputFile}`,
+        `  Public tables:  ${res.publicTables.join(", ") || "(none)"}`,
+        `  Private tables: ${res.privateTables.join(", ") || "(none — accessible via #[view] only)"}`,
+        `  Views:          ${res.views.join(", ") || "(none)"}`,
+        `  Actions:        ${res.actions.join(", ") || "(none)"}`,
       ]);
       return;
     }

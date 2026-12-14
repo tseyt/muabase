@@ -12,6 +12,7 @@ pub mod ledger;
 pub mod privacy;
 pub mod tahkim;
 pub mod validation;
+pub mod views;
 
 pub use codec::{
     dwal_merkle_leaf_hash, from_hex, from_hex_fixed, sha256_bytes, to_hex, DWAL_LEAF_DOMAIN_TAG,
@@ -28,6 +29,10 @@ pub use validation::{
     validate_iso_country_code, validate_non_zero_digest, CommercialSplit, BPS_DENOMINATOR,
     CANONICAL_CHARITY_SINK, CANONICAL_PLATFORM_ACCOUNT, CANONICAL_TAKAFUL_ACCOUNT,
     DEFAULT_SAAS_FEE_BPS, DEFAULT_SHIELD_FEE_BPS, MIN_TANGIBLE_RATIO_BPS,
+};
+pub use views::{
+    AccessError, ActionAbi, FieldAbi, ScalarType, ServiceAbiSchema, TableAbi, TableAccessGate,
+    TableVisibility, ViewAbi, ViewContext, SERVICE_ABI_VERSION,
 };
 
 #[cfg(test)]

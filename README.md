@@ -202,6 +202,12 @@ const client = createMuabaseClient({
 });
 ```
 
+For custom Rust Wasm services, tables are **private by default** (`#[table(..., public)]` to opt in) with caller-scoped `#[view]` reads and strict TypeScript client generation (`Cents`, `Bps`, `Hex32`):
+
+```bash
+node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/generated
+```
+
 Pick a reference implementation below—every app pairs a composable Wasm service architecture with a step-by-step quickstart guide:
 
 <a name="choose-your-non-institutional-app"></a>

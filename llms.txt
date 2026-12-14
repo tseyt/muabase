@@ -227,3 +227,11 @@ await client.extVault.createZakatRemittanceSplit({
   recipientCommitmentHash: "0x" + "d".repeat(64),
 });
 ```
+
+### Pattern 7: Private-by-Default Tables, `#[view]` Accessors & Typed Codegen (`muabase gen`)
+Tables in `#[psibase::service_tables]` are **private by default** (`IS_PUBLIC = false`); opt in explicitly with `#[table(name = "...", index = 0, public)]` only for world-readable tables. Per-caller reads on private tables go through read-only `ViewContext` views enforced by `TableAccessGate` (`403` on direct client reads).
+
+Generate a `tsc --strict` TypeScript client with branded integer units (`Cents`, `Bps`, `TokenUnits4`, `Hex32`) directly from a `muabase.service_abi.v1` JSON schema:
+```bash
+node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/generated --json
+```

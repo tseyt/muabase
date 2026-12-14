@@ -14,6 +14,7 @@ struct TableOptions {
     record: Option<String>,
     index: u16,
     db: String,
+    public: bool,
 }
 
 impl Default for TableOptions {
@@ -23,6 +24,7 @@ impl Default for TableOptions {
             record: None,
             index: 0,
             db: "Service".into(),
+            public: false,
         }
     }
 }
@@ -271,7 +273,13 @@ pub fn process_service_tables(
     };
     items.push(parse_quote! {#table_record_type_impl});
 
+    let table_is_public = table_options.public;
     let table_impl = quote! {
+        impl #table_name_id {
+            #[allow(dead_code)]
+            pub const IS_PUBLIC: bool = #table_is_public;
+        }
+
         impl #psibase_mod::Table<#record_name_id> for #table_name_id {
             const TABLE_INDEX: u16 = #table_index;
             const SERVICE: #psibase_mod::AccountNumber = <TablesWrapper as #psibase_mod::ServiceTablesWrapper>::SERVICE;
