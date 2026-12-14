@@ -37,7 +37,7 @@
 #include <random>
 #include <string>
 #include <string_view>
-#include <unistd.h>
+#include <muabase_db/detail/temp_dir.hpp>
 #include <vector>
 
 using namespace muabase_db;
@@ -45,22 +45,11 @@ using Clock = std::chrono::steady_clock;
 
 namespace
 {
-   struct ScopedDir
+   struct ScopedDir : muabase_db::detail::ScopedTempDir
    {
-      std::filesystem::path path;
       explicit ScopedDir(const std::string& name)
+          : muabase_db::detail::ScopedTempDir("muabase_bench_" + name)
       {
-         static std::uint64_t seq = 0;
-         path = std::filesystem::temp_directory_path() /
-                ("muabase_bench_" + name + "_" + std::to_string(::getpid()) + "_" +
-                 std::to_string(++seq));
-         std::filesystem::remove_all(path);
-         std::filesystem::create_directories(path);
-      }
-      ~ScopedDir()
-      {
-         std::error_code ec;
-         std::filesystem::remove_all(path, ec);
       }
    };
 

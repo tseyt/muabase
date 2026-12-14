@@ -75,32 +75,15 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Build muabase_db, BDD tests, proof tool, and benchmark
+      - name: Build muabase_db, BDD tests, proof tool, and benchmark via CMake
         run: |
-          mkdir -p build-native/obj
-          for src in libraries/muabase_db/src/*.cpp; do
-            obj="build-native/obj/$(basename "${src%.cpp}.o")"
-            g++ -O2 -std=c++20 -DNDEBUG -Ilibraries/muabase_db/include -c "$src" -o "$obj"
-          done
-          ar rcs build-native/libmuabase_db.a build-native/obj/*.o
-          for t in sal_bdd_tests cow_art_bdd_tests dwal_merkle_bdd_tests tx_session_bdd_tests; do
-            g++ -O2 -std=c++20 -DNDEBUG -Ilibraries/muabase_db/include \
-              "libraries/muabase_db/test/${t}.cpp" build-native/libmuabase_db.a \
-              -lcrypto -lpthread -o "build-native/${t}"
-          done
-          g++ -O2 -std=c++20 -DNDEBUG -Ilibraries/muabase_db/include \
-            libraries/muabase_db/tools/muabase_proof_tool.cpp build-native/libmuabase_db.a \
-            -lcrypto -lpthread -o build-native/muabase-proof-tool
-          g++ -O2 -std=c++20 -DNDEBUG -Ilibraries/muabase_db/include \
-            bench/muabase_db_bench.cpp build-native/libmuabase_db.a \
-            -lcrypto -lpthread -o build-native/muabase_db_bench
+          cmake -S libraries/muabase_db -B build-native \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DMUABASE_DB_BUILD_BENCH=ON
+          cmake --build build-native -j
 
       - name: Run muabase_db C++ BDD suites
-        run: |
-          ./build-native/sal_bdd_tests
-          ./build-native/cow_art_bdd_tests
-          ./build-native/dwal_merkle_bdd_tests
-          ./build-native/tx_session_bdd_tests
+        run: ctest --test-dir build-native --output-on-failure
 
       - name: Verify live C++ -> JS dwal_merkle proof vectors
         env:

@@ -1,10 +1,9 @@
 #include "../../triedent/test/bdd_lite.hpp"
 
+#include <muabase_db/detail/temp_dir.hpp>
 #include <muabase_db/sal.hpp>
 
-#include <unistd.h>
 #include <cstring>
-#include <filesystem>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -14,33 +13,12 @@ using namespace muabase_db;
 
 namespace
 {
-   struct ScopedDir
-   {
-      std::filesystem::path path;
-      explicit ScopedDir(std::string_view tag)
-      {
-         static std::uint64_t seq = 0;
-         path = std::filesystem::temp_directory_path() /
-                (std::string(tag) + "_" + std::to_string(::getpid()) + "_" + std::to_string(++seq));
-         std::filesystem::remove_all(path);
-         std::filesystem::create_directories(path);
-      }
-      ~ScopedDir()
-      {
-         std::error_code ec;
-         std::filesystem::remove_all(path, ec);
-      }
-   };
+   using ScopedDir = muabase_db::detail::ScopedTempDir;
+   using muabase_db::detail::bspan;
+   using muabase_db::detail::sview;
 
-   std::span<const std::byte> bytes_of(std::string_view sv)
-   {
-      return {reinterpret_cast<const std::byte*>(sv.data()), sv.size()};
-   }
-
-   std::string str_of(std::span<const std::byte> sp)
-   {
-      return {reinterpret_cast<const char*>(sp.data()), sp.size()};
-   }
+   inline auto bytes_of(std::string_view sv) { return bspan(sv); }
+   inline auto str_of(std::span<const std::byte> sp) { return sview(sp); }
 }  // namespace
 
 SCENARIO(

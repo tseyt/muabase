@@ -1,30 +1,22 @@
+#include <muabase_db/detail/temp_dir.hpp>
 #include <muabase_db/dwal_merkle.hpp>
 
-#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <unistd.h>
 
 using namespace muabase_db;
+using muabase_db::detail::bspan;
 
 namespace
 {
-   std::span<const std::byte> bspan(std::string_view sv)
-   {
-      return {reinterpret_cast<const std::byte*>(sv.data()), sv.size()};
-   }
-
    int emit_vectors()
    {
-      auto dir = std::filesystem::temp_directory_path() /
-                 ("muabase_proof_tool_" + std::to_string(::getpid()));
-      std::filesystem::remove_all(dir);
-      std::filesystem::create_directories(dir);
+      detail::ScopedTempDir dir{"muabase_proof_tool"};
 
-      SegmentAllocator sal{dir, SalConfig{.segment_bytes = 64 * 1024}};
+      SegmentAllocator sal{dir.path, SalConfig{.segment_bytes = 64 * 1024}};
       CowArt           art{sal};
       Merkleizer       merkle{art};
 
@@ -97,8 +89,6 @@ namespace
                 << ",\"nonInclusion\":" << anchored_proof_to_json(absent)
                 << ",\"singleEntryInclusion\":" << anchored_proof_to_json(s_inc) << "}\n";
 
-      std::error_code ec;
-      std::filesystem::remove_all(dir, ec);
       return 0;
    }
 

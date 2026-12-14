@@ -1,21 +1,23 @@
+#include <muabase_db/detail/temp_dir.hpp>
 #include <muabase_db/dwal_merkle.hpp>
 
-#include <atomic>
 #include <cctype>
 #include <cstdint>
 #include <cstring>
-#include <filesystem>
 #include <string>
 #include <string_view>
-#include <unistd.h>
 #include <utility>
 
 namespace muabase_db
 {
+   namespace
+   {
+      constexpr char kHex[] = "0123456789abcdef";
+   }
+
    std::string bytes_to_hex(std::span<const std::byte> data)
    {
-      static constexpr char kHex[] = "0123456789abcdef";
-      std::string           out;
+      std::string out;
       out.reserve(data.size() * 2);
       for (std::byte b : data)
       {
@@ -97,7 +99,6 @@ namespace muabase_db
                default:
                   if (c < 0x20)
                   {
-                     static constexpr char kHex[] = "0123456789abcdef";
                      out += "\\u00";
                      out.push_back(kHex[c >> 4]);
                      out.push_back(kHex[c & 0x0Fu]);
@@ -635,34 +636,15 @@ namespace muabase_db
 
    struct EphemeralProofBuilder::Impl
    {
-      struct TempDirGuard
-      {
-         std::filesystem::path dir;
-
-         TempDirGuard()
-         {
-            static std::atomic<std::uint64_t> seq{0};
-            dir = std::filesystem::temp_directory_path() /
-                  ("muabase_proof_" + std::to_string(::getpid()) + "_" + std::to_string(++seq));
-            std::filesystem::create_directories(dir);
-         }
-
-         ~TempDirGuard()
-         {
-            std::error_code ec;
-            std::filesystem::remove_all(dir, ec);
-         }
-      };
-
-      TempDirGuard     tmp;
-      SegmentAllocator sal;
-      CowArt           art;
-      ArtRoot          root;
-      Merkleizer       merkle;
+      detail::ScopedTempDir tmp;
+      SegmentAllocator      sal;
+      CowArt                art;
+      ArtRoot               root;
+      Merkleizer            merkle;
 
       explicit Impl(std::size_t segment_bytes)
-          : tmp(),
-            sal(tmp.dir, SalConfig{.segment_bytes = segment_bytes}),
+          : tmp("muabase_proof"),
+            sal(tmp.path, SalConfig{.segment_bytes = segment_bytes}),
             art(sal),
             root(),
             merkle(art)
