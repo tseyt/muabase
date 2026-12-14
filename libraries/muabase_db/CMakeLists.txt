@@ -20,6 +20,7 @@ add_library(muabase_db
    src/dwal_engine.cpp
    src/merkleizer.cpp
    src/merkle_verify.cpp
+   src/node_mode.cpp
    src/proof_json.cpp
    src/realtime_bus.cpp
    src/tx_session.cpp)
@@ -55,6 +56,10 @@ muabase_db_register_test(muabase-db-tx-tests)
 add_executable(muabase-db-realtime-tests test/realtime_bus_bdd_tests.cpp)
 target_link_libraries(muabase-db-realtime-tests PUBLIC muabase_db)
 muabase_db_register_test(muabase-db-realtime-tests)
+
+add_executable(muabase-db-node-mode-tests test/node_mode_bdd_tests.cpp)
+target_link_libraries(muabase-db-node-mode-tests PUBLIC muabase_db)
+muabase_db_register_test(muabase-db-node-mode-tests)
 
 add_executable(muabase-proof-tool tools/muabase_proof_tool.cpp)
 target_link_libraries(muabase-proof-tool PUBLIC muabase_db)

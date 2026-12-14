@@ -1,5 +1,7 @@
 ## CFT
 
+> **Single-Node Modes (`--mode standalone` / `--mode anchor`):** Single-instance deployments do not require multi-node leader election—`psinode` defaults to `--mode standalone` (local DWAL recovery) or `--mode anchor` (periodic `muabase.dwal_merkle.v1` checkpoints) until upgraded to a multi-node CFT or `3f + 1` BFT cluster (`--mode bft`).
+
 This consensus algorithm is based on RAFT and has the following properties:
 - The network will make progress as long as more than 50% of the current producers are active.
 - If any producer node generates a message that is not permitted by the protocol, the behavior is undefined.

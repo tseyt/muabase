@@ -60,12 +60,16 @@ Muabase establishes consensus and governance through a three-layer decoupled arc
 
 ```mermaid
 graph TD
-    subgraph Layer_1 ["Layer 1: Native psinode State Machine"]
-        Producers["BFT Block Producers (3f + 1)"]
-        JointConsensus["Joint Consensus / Safe Reconfiguration"]
-        StateExec["Triedent Memory-Mapped Wasm DB"]
+    subgraph Layer_1 ["Layer 1: Native psinode State Machine (--mode standalone | anchor | bft)"]
+        Standalone["Standalone Mode (Single-Node DWAL)"]
+        Anchor["Anchor Mode (Periodic Merkle Checkpoints)"]
+        Producers["BFT Mode (3f + 1 Validators + Joint Consensus)"]
+        StateExec["Triedent / muabase_db Memory-Mapped Wasm DB"]
+        Standalone -->|"+ --mode anchor"| Anchor
+        Anchor -->|"+ --mode bft (N >= 4)"| Producers
+        Standalone --> StateExec
+        Anchor --> StateExec
         Producers --> StateExec
-        JointConsensus --> Producers
     end
 
     subgraph Layer_2 ["Layer 2: Proof-of-Amanah & State Anchors"]
@@ -87,10 +91,11 @@ graph TD
     end
 ```
 
-### 3.1 Layer 1: Native `psinode` BFT + Joint Consensus
-- Operates a high-throughput, pipelined $3f + 1$ Byzantine Fault Tolerant consensus engine with instant 1-block optimistic confirmation.
-- Uses **Joint Consensus** for deterministic validator set reconfiguration without downtime.
-- State transactions execute directly in Wasm against memory-mapped Trie storage (`Triedent` / `muabase_db`) with deterministic gas/CPU accounting (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency).
+### 3.1 Layer 1: Native `psinode` Execution Modes (`standalone` → `anchor` → `bft`)
+- **`standalone` (default):** Single-node DWAL execution with zero peer configuration (`127.0.0.1:8080`, producer `"local"`) and automatic crash recovery on restart.
+- **`anchor`:** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `muabase.dwal_merkle.v1` proofs suitable for external checkpoint anchoring.
+- **`bft`:** Full $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
+- Across all three modes, state transactions execute directly in Wasm against memory-mapped Trie storage (`Triedent` / `muabase_db`) with deterministic gas/CPU accounting (see [`bench/README.md`](../bench/README.md) for measured mode-by-mode storage and Merkle proof latency).
 
 ### 3.2 Layer 2: Proof-of-Amanah (*Tawatur*) & External State Anchors
 - **Sybil Resistance without Volatile Tokens:** Rather than relying on speculative Proof-of-Stake token holdings, network participation and validator weight are anchored in **Proof-of-Amanah**:

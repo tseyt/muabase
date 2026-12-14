@@ -510,6 +510,18 @@ int main(int argc, char** argv)
       rows.push_back(
           bench_sqlite(wname, "SQLite WAL (synchronous=NORMAL)", kAccounts, ops_fast, "NORMAL"));
 #endif
+      std::vector<TransferOp> ops_anchor(
+          ops_fast.begin(),
+          ops_fast.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(ops_fast.size(), 2000)));
+      std::vector<TransferOp> ops_bft(
+          ops_dur.begin(),
+          ops_dur.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(ops_dur.size(), 100)));
+      rows.push_back(bench_dwal(wname, "muabase_db Mode: Standalone (DWAL)", kAccounts, ops_fast, 0,
+                                0));
+      rows.push_back(bench_dwal(wname, "muabase_db Mode: Anchor (Merkle/64)", kAccounts, ops_anchor,
+                                64, 64));
+      rows.push_back(bench_dwal(wname, "muabase_db Mode: BFT-seal (sync+Merkle/tx)", kAccounts,
+                                ops_bft, 1, 1));
       rows.push_back(bench_dwal(wname, "muabase_db DWAL (per-tx fdatasync)", kAccounts, ops_dur, 1,
                                 0));
 #ifdef WITH_SQLITE

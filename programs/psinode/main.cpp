@@ -1,4 +1,5 @@
 #include <muabase_db/dwal_merkle.hpp>
+#include <muabase_db/node_mode.hpp>
 #include <muabase_db/realtime_bus.hpp>
 #include <psibase/ConfigFile.hpp>
 #include <psibase/LogSocket.hpp>
@@ -2083,8 +2084,10 @@ int main(int argc, char* argv[])
    }
 
    std::string              db_template;
-   std::string              producer = {};
-   auto                     keys     = std::make_shared<CompoundProver>();
+   std::string              producer        = {};
+   std::string              mode_str        = "standalone";
+   std::uint64_t            anchor_interval = 64;
+   auto                     keys            = std::make_shared<CompoundProver>();
    std::string              passphrase;
    std::vector<std::string> pkcs11_modules;
    std::vector<listen_spec> listen;
@@ -2103,6 +2106,11 @@ int main(int argc, char* argv[])
    po::options_description desc("psinode");
    po::options_description common_opts("Options");
    auto                    opt = common_opts.add_options();
+   opt("mode", po::value<std::string>(&mode_str)->default_value("standalone")->value_name("mode"),
+       "Execution mode: standalone | anchor | bft");
+   opt("anchor-interval",
+       po::value<std::uint64_t>(&anchor_interval)->default_value(64)->value_name("commits"),
+       "Commit interval between Merkle checkpoint emissions in anchor mode");
    opt("producer,p", po::value<std::string>(&producer)->default_value("")->value_name("name"),
        "Name of this producer");
    opt("key,k", po::value(&keys->provers)->default_value({}, ""),
@@ -2253,12 +2261,44 @@ int main(int argc, char* argv[])
       return 1;
    }
 
+   auto parsed_mode = muabase_db::parse_node_mode(mode_str);
+   if (!parsed_mode)
+   {
+      std::cerr << "Invalid --mode '" << mode_str
+                << "' (expected standalone, anchor, or bft)\n";
+      return 1;
+   }
+   if (*parsed_mode != muabase_db::NodeExecutionMode::Bft)
+   {
+      if (producer.empty())
+         producer = "local";
+      if (listen.empty())
+         listen.push_back(http::parse_listen("127.0.0.1:8080"));
+   }
+   try
+   {
+      muabase_db::validate_node_mode_config(muabase_db::NodeModeConfig{
+          .mode                    = *parsed_mode,
+          .anchor_interval_commits = anchor_interval,
+          .validator_count         = *parsed_mode == muabase_db::NodeExecutionMode::Bft ? 4u : 1u,
+          .producer_name           = producer.empty() ? std::string("bft-node") : producer,
+      });
+   }
+   catch (const std::exception& e)
+   {
+      std::cerr << e.what() << "\n";
+      return 1;
+   }
+
    std::string db_path{*database};
 
    try
    {
       psibase::loggers::set_path(db_path);
       psibase::loggers::configure(vm);
+      PSIBASE_LOG(psibase::loggers::generic::get(), info)
+          << "Starting psinode in " << muabase_db::node_mode_to_string(*parsed_mode)
+          << " mode (anchor_interval=" << anchor_interval << ")";
       RestartInfo restart;
       while (true)
       {

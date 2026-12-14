@@ -61,6 +61,16 @@ Muabase optimizes for **verifiable, multi-party state transitions with consensus
 | **Permissionless global DeFi liquidity & EVM composability** | **Ethereum / EVM L2s** | Muabase has no native speculative token and is designed for non-custodial commercial/institutional apps rather than permissionless AMM composability. |
 | **Embedded Wasm-in-DB + BFT consensus + offline Merkle proofs + consensus-enforced commercial/humanitarian invariants** | **Muabase** | Combines local Trie storage performance (`~187k–332k` buffered DWAL TPS, `21 µs` p50 Merkle proof generation, `57 µs` p50 offline verification on a 2-vCPU VM) with `3f + 1` BFT finality. |
 
+### Tiered Execution Modes (`psinode --mode`)
+
+Start single-node with zero cluster ceremony and upgrade durability/verifiability by flag as trust requirements grow:
+
+| Mode | Command Flag | Consensus / Durability | Verifiability | Best For |
+| :--- | :--- | :--- | :--- | :--- |
+| **Standalone** | `--mode standalone` *(default)* | Single-node DWAL (`127.0.0.1:8080`, auto-producer `"local"`), instant crash recovery | On-demand `/native/proof/state` | Local dev, single-merchant apps, prototyping |
+| **Anchor** | `--mode anchor --anchor-interval 64` | Single-node DWAL + group-commit sync | Periodic `muabase.dwal_merkle.v1` Merkle checkpoints (`tools/checkpoint-anchor.mjs`) | Tamper-evident SaaS & auditable ledgers without 4-node ops |
+| **BFT** | `--mode bft` | `3f + 1` Byzantine validator quorum (`validator_count >= 4`) | Per-block sealed Merkle root + external L1/L2 anchoring | Multi-party marketplaces, escrow, endowments, humanitarian corridors |
+
 ---
 
 ## Core Capabilities Matrix

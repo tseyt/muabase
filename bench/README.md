@@ -58,6 +58,28 @@ Measured on: **2-vCPU Intel Xeon @ 2.30 GHz (KVM VM), 7.8 GiB RAM, Ubuntu 24.04,
 | `muabase_db` DWAL (per-tx `fdatasync`) | 195 | 5.11 ms / 6.60 ms | 190 | 5.10 ms / 7.21 ms | 1× `fdatasync` per transfer via `apply_batch(..., sync=true)` |
 | SQLite 3.45 WAL (`synchronous=FULL`) | 174 | 5.63 ms / 8.56 ms | 190 | 5.21 ms / 6.73 ms | 1× `fsync` per transfer |
 
+### Execution Mode Comparison (`--mode standalone | anchor | bft`, `--fast` `N = 2,000` accounts)
+
+Measured on the same 2-vCPU VM (`--fast`, in-process storage & Merkle sealing without network consensus round trips):
+
+| Execution Mode Profile | `α = 0.0` TPS | `α = 0.0` p50 | `α = 1.5` TPS | `α = 1.5` p50 | Sealing Policy |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| **Standalone** (`--mode standalone`) | 237,646 | 3.18 µs | 337,053 | 2.49 µs | Buffered DWAL, zero BFT wait, WAL replay on restart |
+| **Anchor** (`--mode anchor --anchor-interval 64`) | 7,981 | 5.66 µs | 9,951 | 3.65 µs | Group-commit `fdatasync` + Merkle checkpoint every 64 commits |
+| **BFT-seal** (storage layer of `--mode bft`) | 162 | 5.90 ms | 161 | 5.49 ms | Per-commit `fdatasync` + Merkle root seal (network consensus adds RTT) |
+
+### Realtime `ChangeSet` → SSE Fanout (`realtime_fanout_bench`, 1,000 commits)
+
+```bash
+./build-native/realtime_fanout_bench
+./build-native/realtime_fanout_bench --fast --json
+```
+
+| Concurrent Subscribers | Commits/sec | Commit-to-SSE p50 | Commit-to-SSE p99 | Frames Delivered |
+| :--- | ---: | ---: | ---: | ---: |
+| 100 subscribers | 14,871 | 62.16 µs | 128.96 µs | 100,000 |
+| 1,000 subscribers | 1,525 | 645.13 µs | 832.18 µs | 1,000,000 |
+
 ### Cryptographic Verifiability Overhead (`N = 10,000` accounts)
 
 | Operation (`Merkleizer`) | Latency | Details |
