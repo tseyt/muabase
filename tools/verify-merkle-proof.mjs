@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Zero-dependency offline verifier for Muabase `muabase.dwal_merkle.v1` JSON proofs.
-// Cryptographically mirrors libraries/muabase_db/src/dwal_merkle.cpp (domain tags 0x01/0x02/0x03).
+// Cryptographically mirrors libraries/muabase_db/src/merkle_verify.cpp and detail/merkle_hash.hpp (domain tags 0x01/0x02/0x03).
 
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs as nodeParseArgs } from 'node:util';
 
 export const PROOF_VERSION = 'muabase.dwal_merkle.v1';
 
@@ -137,7 +138,7 @@ function decodeStep(step) {
 
 /**
  * Shared bottom-up fold over split nodes from leaf/terminal split back to the root envelope.
- * Mirrors `fold_proof_to_root` in `libraries/muabase_db/src/dwal_merkle.cpp`.
+ * Mirrors `fold_proof_to_root` in `libraries/muabase_db/src/merkle_verify.cpp`.
  */
 function foldSplitPath(steps, splitPositions, targetKey, bottomCore) {
   let curCore = bottomCore;
@@ -347,39 +348,41 @@ export function verifyAnchoredProof(bundle, options = {}) {
 }
 
 function parseCliArgs(args) {
-  let inputPath = null;
-  const options = {};
-  const requireValue = (flag, idx) => {
-    if (idx + 1 >= args.length) {
-      throw new Error(`Missing value for ${flag}`);
-    }
-    return args[idx + 1];
-  };
+  const { values, positionals } = nodeParseArgs({
+    args,
+    strict: true,
+    allowPositionals: true,
+    options: {
+      stdin: { type: 'boolean', default: false },
+      'expected-root': { type: 'string' },
+      'expected-key-utf8': { type: 'string' },
+      'expected-key-hex': { type: 'string' },
+      'expected-value-utf8': { type: 'string' },
+      'expected-value-hex': { type: 'string' },
+    },
+  });
 
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === '--stdin') {
-      inputPath = '--stdin';
-    } else if (a === '--expected-root') {
-      options.expectedRoot = requireValue(a, i++);
-    } else if (a === '--expected-key-utf8') {
-      options.expectedKeyBytes = Buffer.from(requireValue(a, i++), 'utf8');
-    } else if (a === '--expected-key-hex') {
-      options.expectedKeyBytes = hexToBytes(requireValue(a, i++));
-    } else if (a === '--expected-value-utf8') {
-      options.expectedValueBytes = Buffer.from(requireValue(a, i++), 'utf8');
-    } else if (a === '--expected-value-hex') {
-      options.expectedValueBytes = hexToBytes(requireValue(a, i++));
-    } else if (a.startsWith('-')) {
-      throw new Error(`Unknown option: ${a}`);
-    } else if (!inputPath) {
-      inputPath = a;
-    } else {
-      throw new Error(`Unexpected positional argument: ${a}`);
-    }
+  if (positionals.length > (values.stdin ? 0 : 1)) {
+    throw new Error(`Unexpected positional argument: ${positionals[values.stdin ? 0 : 1]}`);
   }
+  const inputPath = values.stdin ? '--stdin' : positionals[0] || null;
   if (!inputPath) {
     throw new Error('Missing proof input path or --stdin');
+  }
+
+  const options = {};
+  if (values['expected-root']) options.expectedRoot = values['expected-root'];
+  if (values['expected-key-utf8'] !== undefined) {
+    options.expectedKeyBytes = Buffer.from(values['expected-key-utf8'], 'utf8');
+  }
+  if (values['expected-key-hex'] !== undefined) {
+    options.expectedKeyBytes = hexToBytes(values['expected-key-hex']);
+  }
+  if (values['expected-value-utf8'] !== undefined) {
+    options.expectedValueBytes = Buffer.from(values['expected-value-utf8'], 'utf8');
+  }
+  if (values['expected-value-hex'] !== undefined) {
+    options.expectedValueBytes = hexToBytes(values['expected-value-hex']);
   }
   return { inputPath, options };
 }

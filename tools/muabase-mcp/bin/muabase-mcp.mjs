@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { parseArgs as nodeParseArgs } from "node:util";
 import { startStdioServer } from "../src/server.mjs";
 
 function printHelp() {
@@ -21,43 +22,54 @@ Examples:
 `);
 }
 
-function parseArgs(argv) {
-  const opts = {};
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === "-h" || arg === "--help") {
-      printHelp();
-      process.exit(0);
-    }
-    if (arg === "-v" || arg === "--version") {
-      process.stdout.write("1.0.0\n");
-      process.exit(0);
-    }
-    if (arg === "--endpoint" && argv[i + 1]) {
-      opts.endpoint = argv[++i];
-    } else if (arg === "--transport" && argv[i + 1]) {
-      const val = argv[++i];
-      if (val !== "gateway" && val !== "subdomain") {
-        process.stderr.write(`Invalid --transport '${val}'. Expected 'gateway' or 'subdomain'.\n`);
-        process.exit(1);
-      }
-      opts.transport = val;
-    } else if (arg === "--account" && argv[i + 1]) {
-      opts.account = argv[++i];
-    } else if (arg === "--locale" && argv[i + 1]) {
-      const val = argv[++i];
-      if (val !== "institutional" && val !== "muamalat") {
-        process.stderr.write(`Invalid --locale '${val}'. Expected 'institutional' or 'muamalat'.\n`);
-        process.exit(1);
-      }
-      opts.locale = val;
-    } else {
-      process.stderr.write(`Unknown argument: ${arg}\nRun with --help for usage.\n`);
-      process.exit(1);
-    }
+function parseCliArgs(argv) {
+  let values;
+  let positionals;
+  try {
+    ({ values, positionals } = nodeParseArgs({
+      args: argv,
+      strict: true,
+      allowPositionals: false,
+      options: {
+        help: { type: "boolean", short: "h" },
+        version: { type: "boolean", short: "v" },
+        endpoint: { type: "string" },
+        transport: { type: "string" },
+        account: { type: "string" },
+        locale: { type: "string" },
+      },
+    }));
+  } catch (err) {
+    process.stderr.write(`${err.message}\nRun with --help for usage.\n`);
+    process.exit(1);
   }
+  if (positionals.length > 0) {
+    process.stderr.write(`Unknown argument: ${positionals[0]}\nRun with --help for usage.\n`);
+    process.exit(1);
+  }
+  if (values.help) {
+    printHelp();
+    process.exit(0);
+  }
+  if (values.version) {
+    process.stdout.write("1.0.0\n");
+    process.exit(0);
+  }
+  if (values.transport && values.transport !== "gateway" && values.transport !== "subdomain") {
+    process.stderr.write(`Invalid --transport '${values.transport}'. Expected 'gateway' or 'subdomain'.\n`);
+    process.exit(1);
+  }
+  if (values.locale && values.locale !== "institutional" && values.locale !== "muamalat") {
+    process.stderr.write(`Invalid --locale '${values.locale}'. Expected 'institutional' or 'muamalat'.\n`);
+    process.exit(1);
+  }
+  const opts = {};
+  if (values.endpoint) opts.endpoint = values.endpoint;
+  if (values.transport) opts.transport = values.transport;
+  if (values.account) opts.account = values.account;
+  if (values.locale) opts.locale = values.locale;
   return opts;
 }
 
-const config = parseArgs(process.argv.slice(2));
+const config = parseCliArgs(process.argv.slice(2));
 startStdioServer(config);

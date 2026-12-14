@@ -3,13 +3,7 @@
     "muabase": {
       "command": "node",
       "args": [
-        "tools/muabase-mcp/bin/muabase-mcp.mjs",
-        "--endpoint",
-        "http://localhost:8080",
-        "--transport",
-        "gateway",
-        "--locale",
-        "institutional"
+        "tools/muabase-mcp/bin/muabase-mcp.mjs"
       ],
       "env": {
         "MUABASE_ENDPOINT": "http://localhost:8080",

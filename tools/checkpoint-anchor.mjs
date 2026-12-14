@@ -8,6 +8,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs as nodeParseArgs } from 'node:util';
+import { fetchStateProof } from './lib/http.mjs';
 
 export const CHECKPOINT_ANCHOR_VERSION = 'muabase.checkpoint_anchor.v1';
 
@@ -257,16 +259,7 @@ export function verifyCheckpointAnchorBundle(bundle) {
 }
 
 async function fetchFromNode(apiUrl, { keyUtf8 = 'status', targetChain = 'bitcoin_op_return' } = {}) {
-  const base = apiUrl.replace(/\/$/, '');
-  const proofRes = await fetch(`${base}/native/proof/state`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ db: 'service', keyUtf8 }),
-  });
-  if (!proofRes.ok) {
-    throw new Error(`Failed to fetch /native/proof/state [${proofRes.status}]: ${await proofRes.text()}`);
-  }
-  const proof = await proofRes.json();
+  const { data: proof } = await fetchStateProof(apiUrl, { db: 'service', keyUtf8 });
   if (!proof?.anchor?.blockId) {
     throw new Error('Node /native/proof/state response missing anchor object');
   }
@@ -287,37 +280,28 @@ const USAGE =
   '  node tools/checkpoint-anchor.mjs --verify <anchor.json>';
 
 function parseCliArgs(args) {
-  const opts = {
-    verifyPath: null,
-    proofPath: null,
-    apiUrl: null,
-    targetChain: 'bitcoin_op_return',
-    keyUtf8: 'status',
-  };
-  const requireValue = (flag, idx) => {
-    if (idx + 1 >= args.length || args[idx + 1].startsWith('--')) {
-      throw new Error(`Missing value for ${flag}`);
-    }
-    return args[idx + 1];
-  };
-
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === '--verify') {
-      opts.verifyPath = requireValue(a, i++);
-    } else if (a === '--from-proof') {
-      opts.proofPath = requireValue(a, i++);
-    } else if (a === '--api') {
-      opts.apiUrl = requireValue(a, i++);
-    } else if (a === '--target-chain') {
-      opts.targetChain = requireValue(a, i++);
-    } else if (a === '--key-utf8') {
-      opts.keyUtf8 = requireValue(a, i++);
-    } else {
-      throw new Error(`Unknown argument: ${a}\n${USAGE}`);
-    }
+  const { values, positionals } = nodeParseArgs({
+    args,
+    strict: true,
+    allowPositionals: false,
+    options: {
+      verify: { type: 'string' },
+      'from-proof': { type: 'string' },
+      api: { type: 'string' },
+      'target-chain': { type: 'string', default: 'bitcoin_op_return' },
+      'key-utf8': { type: 'string', default: 'status' },
+    },
+  });
+  if (positionals.length > 0) {
+    throw new Error(`Unknown argument: ${positionals[0]}\n${USAGE}`);
   }
-  return opts;
+  return {
+    verifyPath: values.verify || null,
+    proofPath: values['from-proof'] || null,
+    apiUrl: values.api || null,
+    targetChain: values['target-chain'],
+    keyUtf8: values['key-utf8'],
+  };
 }
 
 async function runCli() {

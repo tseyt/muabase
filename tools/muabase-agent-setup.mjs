@@ -3,14 +3,19 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, cpSync } from "node
 import { homedir } from "node:os";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { parseArgs as nodeParseArgs } from "node:util";
+import {
+  SKILLS_DIR,
+  SKILL_NAMES,
+  AGENT_TARGET_NAMES,
+  VALID_AGENT_TARGETS,
+  getAgentConfigPaths,
+  buildMcpEntry,
+  buildCodexTomlBlock,
+  verifyMcpServer,
+} from "./lib/agent-targets.mjs";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(__dirname, "..");
-const MCP_BIN = resolve(REPO_ROOT, "tools/muabase-mcp/bin/muabase-mcp.mjs");
-const SKILLS_DIR = resolve(REPO_ROOT, "skills");
-
-const VALID_TARGETS = ["all", "claude", "cursor", "codex", "antigravity", "vscode", "windsurf"];
+export { buildMcpEntry, buildCodexTomlBlock, verifyMcpServer };
 
 function printHelp() {
   process.stdout.write(`Muabase Multi-Agent Setup CLI (MCP + Skills + Verification)
@@ -19,7 +24,7 @@ Usage:
   node tools/muabase-agent-setup.mjs [options]
 
 Options:
-  --target <name>       Target agent: ${VALID_TARGETS.join(" | ")} (default: all)
+  --target <name>       Target agent: ${VALID_AGENT_TARGETS.join(" | ")} (default: all)
   --endpoint <url>      psinode endpoint (default: http://localhost:8080)
   --transport <mode>    gateway | subdomain (default: gateway)
   --account <name>      Default Muabase account (default: alice)
@@ -31,71 +36,40 @@ Options:
 }
 
 export function parseArgs(argv) {
-  const opts = {
-    target: "all",
-    endpoint: "http://localhost:8080",
-    transport: "gateway",
-    account: "alice",
-    locale: "institutional",
-    dryRun: false,
-    verify: false,
-  };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "-h" || a === "--help") {
-      printHelp();
-      process.exit(0);
-    } else if (a === "--dry-run") {
-      opts.dryRun = true;
-    } else if (a === "--verify") {
-      opts.verify = true;
-    } else if (a === "--target" && argv[i + 1]) {
-      opts.target = argv[++i];
-      if (!VALID_TARGETS.includes(opts.target)) {
-        throw new Error(`Invalid --target '${opts.target}'. Expected one of: ${VALID_TARGETS.join(", ")}`);
-      }
-    } else if (a === "--endpoint" && argv[i + 1]) {
-      opts.endpoint = argv[++i];
-    } else if (a === "--transport" && argv[i + 1]) {
-      opts.transport = argv[++i];
-    } else if (a === "--account" && argv[i + 1]) {
-      opts.account = argv[++i];
-    } else if (a === "--locale" && argv[i + 1]) {
-      opts.locale = argv[++i];
-    } else {
-      throw new Error(`Unknown argument: ${a}`);
-    }
-  }
-  return opts;
-}
-
-export function buildMcpEntry(opts) {
-  return {
-    command: "node",
-    args: [MCP_BIN],
-    env: {
-      MUABASE_ENDPOINT: opts.endpoint,
-      MUABASE_TRANSPORT: opts.transport,
-      MUABASE_ACCOUNT: opts.account,
-      MUABASE_LOCALE: opts.locale,
+  const { values } = nodeParseArgs({
+    args: argv,
+    strict: true,
+    allowPositionals: false,
+    options: {
+      help: { type: "boolean", short: "h" },
+      "dry-run": { type: "boolean", default: false },
+      verify: { type: "boolean", default: false },
+      target: { type: "string", default: "all" },
+      endpoint: { type: "string", default: "http://localhost:8080" },
+      transport: { type: "string", default: "gateway" },
+      account: { type: "string", default: "alice" },
+      locale: { type: "string", default: "institutional" },
     },
-  };
-}
+  });
 
-export function buildCodexTomlBlock(opts) {
-  return [
-    "# BEGIN MUABASE MCP",
-    "[mcp_servers.muabase]",
-    'command = "node"',
-    `args = ["${MCP_BIN.replace(/\\/g, "\\\\")}"]`,
-    "",
-    "[mcp_servers.muabase.env]",
-    `MUABASE_ENDPOINT = "${opts.endpoint}"`,
-    `MUABASE_TRANSPORT = "${opts.transport}"`,
-    `MUABASE_ACCOUNT = "${opts.account}"`,
-    `MUABASE_LOCALE = "${opts.locale}"`,
-    "# END MUABASE MCP",
-  ].join("\n");
+  if (values.help) {
+    printHelp();
+    process.exit(0);
+  }
+  if (!VALID_AGENT_TARGETS.includes(values.target)) {
+    throw new Error(
+      `Invalid --target '${values.target}'. Expected one of: ${VALID_AGENT_TARGETS.join(", ")}`,
+    );
+  }
+  return {
+    target: values.target,
+    endpoint: values.endpoint,
+    transport: values.transport,
+    account: values.account,
+    locale: values.locale,
+    dryRun: values["dry-run"],
+    verify: values.verify,
+  };
 }
 
 function mergeJsonMcpFile(filePath, rootKey, serverConfig, dryRun) {
@@ -123,8 +97,7 @@ function mergeJsonMcpFile(filePath, rootKey, serverConfig, dryRun) {
 }
 
 function installSkillsTo(destDir, dryRun) {
-  const skillNames = ["muabase", "muabase-studio", "muabase-humanitarian-waqf"];
-  for (const name of skillNames) {
+  for (const name of SKILL_NAMES) {
     const src = join(SKILLS_DIR, name);
     const dst = join(destDir, name);
     if (!existsSync(src)) continue;
@@ -138,52 +111,8 @@ function installSkillsTo(destDir, dryRun) {
   }
 }
 
-export async function verifyMcpServer(opts) {
-  return new Promise((resolvePromise, rejectPromise) => {
-    const child = spawn(process.execPath, [MCP_BIN, "--endpoint", opts.endpoint, "--transport", opts.transport], {
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    let buf = "";
-    const responses = [];
-    const timer = setTimeout(() => {
-      child.kill();
-      rejectPromise(new Error("MCP verification timed out after 5s"));
-    }, 5000);
-
-    child.stdout.on("data", (chunk) => {
-      buf += chunk.toString("utf8");
-      const lines = buf.split("\n");
-      buf = lines.pop() || "";
-      for (const line of lines) {
-        if (line.trim()) responses.push(JSON.parse(line));
-      }
-      if (responses.length >= 2) {
-        clearTimeout(timer);
-        child.kill();
-        resolvePromise({
-          ok: true,
-          serverInfo: responses[0]?.result?.serverInfo,
-          toolCount: responses[1]?.result?.tools?.length || 0,
-        });
-      }
-    });
-    child.on("error", (err) => {
-      clearTimeout(timer);
-      rejectPromise(err);
-    });
-    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } }) + "\n");
-    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) + "\n");
-  });
-}
-
-async function main() {
-  let opts;
-  try {
-    opts = parseArgs(process.argv.slice(2));
-  } catch (err) {
-    process.stderr.write(`${err.message}\n`);
-    process.exit(1);
-  }
+export async function runAgentSetup(argv) {
+  const opts = parseArgs(argv);
 
   if (opts.verify) {
     const res = await verifyMcpServer(opts);
@@ -194,25 +123,26 @@ async function main() {
   }
 
   const home = homedir();
+  const paths = getAgentConfigPaths(home);
   const entry = buildMcpEntry(opts);
-  const targets = opts.target === "all" ? ["claude", "cursor", "codex", "antigravity", "vscode", "windsurf"] : [opts.target];
+  const targets = opts.target === "all" ? AGENT_TARGET_NAMES : [opts.target];
 
   for (const t of targets) {
     if (t === "claude") {
-      mergeJsonMcpFile(join(home, ".claude.json"), "mcpServers", entry, opts.dryRun);
+      mergeJsonMcpFile(paths.claude, "mcpServers", entry, opts.dryRun);
       installSkillsTo(join(home, ".claude", "skills"), opts.dryRun);
     } else if (t === "cursor") {
-      mergeJsonMcpFile(join(home, ".cursor", "mcp.json"), "mcpServers", entry, opts.dryRun);
+      mergeJsonMcpFile(paths.cursor, "mcpServers", entry, opts.dryRun);
       installSkillsTo(join(home, ".cursor", "skills"), opts.dryRun);
     } else if (t === "antigravity") {
-      mergeJsonMcpFile(join(home, ".gemini", "antigravity", "mcp_config.json"), "mcpServers", entry, opts.dryRun);
+      mergeJsonMcpFile(paths.antigravity, "mcpServers", entry, opts.dryRun);
       installSkillsTo(join(home, ".gemini", "antigravity", "skills"), opts.dryRun);
     } else if (t === "windsurf") {
-      mergeJsonMcpFile(join(home, ".codeium", "windsurf", "mcp_config.json"), "mcpServers", entry, opts.dryRun);
+      mergeJsonMcpFile(paths.windsurf, "mcpServers", entry, opts.dryRun);
     } else if (t === "vscode") {
-      mergeJsonMcpFile(join(REPO_ROOT, ".vscode", "mcp.json"), "servers", { type: "stdio", ...entry }, opts.dryRun);
+      mergeJsonMcpFile(paths.vscode, "servers", { type: "stdio", ...entry }, opts.dryRun);
     } else if (t === "codex") {
-      const codexConfig = join(home, ".codex", "config.toml");
+      const codexConfig = paths.codex;
       const block = buildCodexTomlBlock(opts);
       if (opts.dryRun) {
         process.stdout.write(`[dry-run] Would append Codex MCP block -> ${codexConfig}\n`);
@@ -236,7 +166,7 @@ async function main() {
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  main().catch((err) => {
+  runAgentSetup(process.argv.slice(2)).catch((err) => {
     process.stderr.write(`Setup failed: ${err.message}\n`);
     process.exit(1);
   });

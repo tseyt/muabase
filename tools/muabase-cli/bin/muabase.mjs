@@ -1,26 +1,29 @@
 #!/usr/bin/env node
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { resolve, dirname, basename, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve, basename, join } from "node:path";
+import { parseArgs as nodeParseArgs } from "node:util";
 import {
   MUABASE_SERVICES,
   CANONICAL_TERMINOLOGY,
   MUABASE_INVARIANTS,
-} from "../../muabase-mcp/src/catalog.mjs";
+  translateTerminology,
+} from "../../lib/catalog.mjs";
 import {
   sha256Hex,
   computeCommercialSplitCents,
   computeZakatTamlikSplit,
-  validateActionPayload,
-} from "../../muabase-mcp/src/invariants.mjs";
+} from "../../lib/invariants.mjs";
+import { checkNodeHealth } from "../../lib/http.mjs";
+import {
+  REPO_ROOT,
+  MCP_BIN,
+  SKILL_NAMES,
+  getAgentConfigPaths,
+  verifyMcpServer,
+} from "../../lib/agent-targets.mjs";
+import { SCAFFOLD_TEMPLATES, writeScaffoldToDisk } from "../../lib/scaffold.mjs";
 import { createMuabaseMcpServer, startStdioServer } from "../../muabase-mcp/src/server.mjs";
-import { verifyMcpServer } from "../../muabase-agent-setup.mjs";
-import { SCAFFOLD_TEMPLATES, writeScaffoldToDisk } from "../src/scaffold.mjs";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(__dirname, "../../..");
-const MCP_BIN = resolve(REPO_ROOT, "tools/muabase-mcp/bin/muabase-mcp.mjs");
+import { runAgentSetup } from "../../muabase-agent-setup.mjs";
 
 function printHelp() {
   process.stdout.write(`Muabase CLI (v1.0.0) — Zero-Dependency Human & AI Agent Interface
@@ -55,88 +58,71 @@ Global Flags:
 }
 
 function parseFlags(argv) {
-  const positionals = [];
-  const flags = {
-    json: false,
-    dryRun: false,
-    endpoint: process.env.MUABASE_ENDPOINT || "http://localhost:8080",
-    transport: process.env.MUABASE_TRANSPORT || "gateway",
-    account: process.env.MUABASE_ACCOUNT || "alice",
-    locale: process.env.MUABASE_LOCALE || "institutional",
+  const { values, positionals } = nodeParseArgs({
+    args: argv,
+    strict: false,
+    allowPositionals: true,
+    options: {
+      json: { type: "boolean", default: false },
+      "dry-run": { type: "boolean", default: false },
+      help: { type: "boolean", short: "h", default: false },
+      version: { type: "boolean", short: "v", default: false },
+      endpoint: { type: "string", default: process.env.MUABASE_ENDPOINT || "http://localhost:8080" },
+      transport: { type: "string", default: process.env.MUABASE_TRANSPORT || "gateway" },
+      account: { type: "string", default: process.env.MUABASE_ACCOUNT || "alice" },
+      locale: { type: "string", default: process.env.MUABASE_LOCALE || "institutional" },
+      template: { type: "string" },
+      name: { type: "string" },
+      mode: { type: "string" },
+      amount: { type: "string" },
+      tip: { type: "string" },
+      fee: { type: "string" },
+      salt: { type: "string" },
+    },
+  });
+
+  return {
+    positionals,
+    flags: {
+      ...values,
+      dryRun: Boolean(values["dry-run"]),
+    },
   };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "--json") flags.json = true;
-    else if (a === "--dry-run") flags.dryRun = true;
-    else if (a === "-h" || a === "--help") flags.help = true;
-    else if (a === "-v" || a === "--version") flags.version = true;
-    else if (a.startsWith("--") && argv[i + 1] !== undefined) {
-      const key = a.slice(2);
-      flags[key] = argv[++i];
-    } else if (a.startsWith("--")) {
-      flags[a.slice(2)] = true;
-    } else {
-      positionals.push(a);
-    }
-  }
-  return { positionals, flags };
 }
 
 function emit(data, asJson, humanLines) {
-  if (asJson) {
+  if (asJson || !humanLines) {
     process.stdout.write(JSON.stringify(data, null, 2) + "\n");
-  } else if (humanLines) {
-    process.stdout.write(humanLines.join("\n") + "\n");
   } else {
-    process.stdout.write(JSON.stringify(data, null, 2) + "\n");
+    process.stdout.write(humanLines.join("\n") + "\n");
   }
 }
 
 async function runDoctor(flags) {
-  const home = homedir();
   const mcpCheck = await verifyMcpServer({
     endpoint: flags.endpoint,
     transport: flags.transport,
   }).catch((err) => ({ ok: false, error: err.message }));
 
-  let nodeHealth = { connected: false, endpoint: flags.endpoint };
-  const t0 = performance.now();
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1500);
-    const res = await fetch(`${flags.endpoint.replace(/\/$/, "")}/common/thisservice`, {
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    nodeHealth = {
-      connected: res.ok,
-      status: res.status,
-      endpoint: flags.endpoint,
-      latencyMs: Number((performance.now() - t0).toFixed(2)),
-    };
-  } catch {
-    nodeHealth = {
-      connected: false,
-      endpoint: flags.endpoint,
-      mode: "offline-sandbox-ready",
-    };
-  }
+  const health = await checkNodeHealth(flags.endpoint, { timeoutMs: 1500 });
+  const nodeHealth = health.connected
+    ? health
+    : { connected: false, endpoint: health.endpoint, mode: "offline-sandbox-ready" };
+
+  const configPaths = getAgentConfigPaths();
+  const detectedConfigs = Object.fromEntries(
+    Object.entries(configPaths).map(([k, p]) => [k, existsSync(p)]),
+  );
 
   const agents = {
     repoMcpJson: existsSync(join(REPO_ROOT, ".mcp.json")),
     claudePlugin: existsSync(join(REPO_ROOT, ".claude-plugin", "plugin.json")),
     agentsMd: existsSync(join(REPO_ROOT, "AGENTS.md")),
     llmsTxt: existsSync(join(REPO_ROOT, "llms.txt")),
-    skillsCount: ["muabase", "muabase-studio", "muabase-humanitarian-waqf"].filter((s) =>
+    skillsCount: SKILL_NAMES.filter((s) =>
       existsSync(join(REPO_ROOT, "skills", s, "SKILL.md")),
     ).length,
-    detectedConfigs: {
-      claude: existsSync(join(home, ".claude.json")),
-      cursor: existsSync(join(home, ".cursor", "mcp.json")),
-      codex: existsSync(join(home, ".codex", "config.toml")),
-      antigravity: existsSync(join(home, ".gemini", "antigravity", "mcp_config.json")),
-      vscode: existsSync(join(REPO_ROOT, ".vscode", "mcp.json")),
-    },
+    detectedConfigs,
   };
 
   const report = {
@@ -155,12 +141,18 @@ async function runDoctor(flags) {
     `  Canonical Catalog:${report.canonicalServices} Wasm services, ${report.canonicalTerminologyKeys} dual-locale keys`,
     `  MCP Server:       ${mcpCheck.ok ? `OK (${mcpCheck.serverInfo?.name}@${mcpCheck.serverInfo?.version}, ${mcpCheck.toolCount} tools)` : `ERROR (${mcpCheck.error})`}`,
     `  psinode RPC:      ${nodeHealth.connected ? `LIVE at ${nodeHealth.endpoint} (${nodeHealth.latencyMs} ms)` : `Offline (${nodeHealth.endpoint}) — offline catalog & sandbox ready`}`,
-    `  Repo Agent Files: .mcp.json=${agents.repoMcpJson}, plugin=${agents.claudePlugin}, AGENTS.md=${agents.agentsMd}, skills=${agents.skillsCount}/3`,
+    `  Repo Agent Files: .mcp.json=${agents.repoMcpJson}, plugin=${agents.claudePlugin}, AGENTS.md=${agents.agentsMd}, skills=${agents.skillsCount}/${SKILL_NAMES.length}`,
   ]);
 }
 
 async function main() {
-  const { positionals, flags } = parseFlags(process.argv.slice(2));
+  const rawArgs = process.argv.slice(2);
+  if (rawArgs[0] === "setup") {
+    await runAgentSetup(rawArgs.slice(1));
+    return;
+  }
+
+  const { positionals, flags } = parseFlags(rawArgs);
   const [cmd, ...rest] = positionals;
 
   if (flags.version) {
@@ -223,16 +215,7 @@ async function main() {
       return;
 
     case "translate": {
-      const q = (rest[0] || "").toLowerCase();
-      const matches = q
-        ? CANONICAL_TERMINOLOGY.filter(
-            (t) =>
-              t.key.toLowerCase().includes(q) ||
-              t.institutional.toLowerCase().includes(q) ||
-              t.muamalat.toLowerCase().includes(q) ||
-              t.service.toLowerCase().includes(q),
-          )
-        : CANONICAL_TERMINOLOGY;
+      const matches = translateTerminology(rest[0] || "");
       emit(
         { query: rest[0] || null, count: matches.length, matches },
         flags.json,
@@ -292,11 +275,6 @@ async function main() {
         throw new Error("Usage: muabase call <service> <action> '<json>' [--dry-run] [--json]");
       }
       const payload = JSON.parse(payloadStr);
-      const validation = validateActionPayload(service, action, payload);
-      if (!validation.valid) {
-        process.stderr.write(JSON.stringify({ ok: false, ...validation }, null, 2) + "\n");
-        process.exit(1);
-      }
       const srv = createMuabaseMcpServer({
         endpoint: flags.endpoint,
         transport: flags.transport,
@@ -326,15 +304,6 @@ async function main() {
         locale: flags.locale,
       });
       return;
-
-    case "setup": {
-      const { spawnSync } = await import("node:child_process");
-      const setupScript = resolve(REPO_ROOT, "tools/muabase-agent-setup.mjs");
-      const forward = process.argv.slice(3);
-      const r = spawnSync(process.execPath, [setupScript, ...forward], { stdio: "inherit" });
-      process.exit(r.status ?? 0);
-      return;
-    }
 
     default:
       throw new Error(`Unknown command '${cmd}'. Run 'muabase --help' for usage.`);

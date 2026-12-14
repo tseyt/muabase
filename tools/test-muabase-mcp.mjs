@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { createMuabaseMcpServer } from "./muabase-mcp/src/server.mjs";
-import { MUABASE_SERVICES, CANONICAL_TERMINOLOGY } from "./muabase-mcp/src/catalog.mjs";
+import { MUABASE_SERVICES, CANONICAL_TERMINOLOGY } from "./lib/catalog.mjs";
+import { resolveActionUrl, resolveGraphqlUrl } from "./lib/invariants.mjs";
+import { verifyMcpServer } from "./lib/agent-targets.mjs";
 
 test("GIVEN Muabase MCP server WHEN initialized and listing tools/resources/prompts THEN exposes full canonical surface", async () => {
   const server = createMuabaseMcpServer({ endpoint: "http://localhost:8080" });
@@ -83,6 +84,15 @@ test("GIVEN Muabase MCP tools WHEN computing splits, hashing evidence, translati
   assert.equal(badPool.isError, true);
   assert.match(badPool.content[0].text, /Bay' al-Dayn Violation/);
 
+  const zeroHash = await server.callTool("muabase_validate_action", {
+    service: "staged-tx",
+    action: "recordAttestation",
+    payload: { evidenceHash: "0x" + "0".repeat(64), witnessQuorum: 2 },
+  });
+  const zJson = JSON.parse(zeroHash.content[0].text);
+  assert.equal(zJson.valid, false);
+  assert.match(zJson.errors[0], /non-zero 32-byte SHA-256/);
+
   const goodPool = await server.callTool("muabase_call_action", {
     service: "tokens",
     action: "configureAssetPool",
@@ -97,48 +107,71 @@ test("GIVEN Muabase MCP tools WHEN computing splits, hashing evidence, translati
   const termRes = await server.callTool("muabase_translate_term", { query: "Ijarah" });
   const tJson = JSON.parse(termRes.content[0].text);
   assert.equal(tJson.matches[0].service, "lease");
+
+  // Subdomain raw-IP guard applies to both GraphQL and action URLs (IPv4 & IPv6)
+  assert.throws(() => resolveGraphqlUrl("http://127.0.0.1:8080", "tokens", "subdomain"), /raw IP/);
+  assert.throws(() => resolveActionUrl("http://127.0.0.1:8080", "tokens", "credit", "subdomain"), /raw IP/);
+  assert.throws(() => resolveActionUrl("http://[::1]:8080", "tokens", "credit", "subdomain"), /raw IP/);
+});
+
+test("GIVEN muabase_verify_merkle_proof WHEN bundle is valid, key-mismatched, or root-tampered THEN returns accurate verified/isError status", async () => {
+  const server = createMuabaseMcpServer();
+  const emptyNonInclusion = {
+    version: "muabase.dwal_merkle.v1",
+    db: "service",
+    anchor: {
+      blockNum: 1,
+      blockId: "1".repeat(64),
+      producer: "prod1",
+      stateRoot: "0".repeat(64),
+    },
+    valueTag: 0,
+    valueHex: "",
+    proof: {
+      isInclusion: false,
+      emptyTree: true,
+      singleEntry: false,
+      targetKeyHex: "616263",
+      steps: [],
+    },
+  };
+
+  const ok = await server.callTool("muabase_verify_merkle_proof", {
+    bundle: emptyNonInclusion,
+    expectedKeyHex: "616263",
+  });
+  assert.equal(ok.isError, undefined);
+  const okJson = JSON.parse(ok.content[0].text);
+  assert.equal(okJson.verified, true);
+  assert.equal(okJson.valid, true);
+
+  const wrongKey = await server.callTool("muabase_verify_merkle_proof", {
+    bundle: emptyNonInclusion,
+    expectedKeyHex: "deadbeef",
+  });
+  assert.equal(wrongKey.isError, true);
+  const wrongKeyJson = JSON.parse(wrongKey.content[0].text);
+  assert.equal(wrongKeyJson.verified, false);
+  assert.equal(wrongKeyJson.valid, false);
+  assert.match(wrongKeyJson.error, /targetKey/);
+
+  const wrongRoot = await server.callTool("muabase_verify_merkle_proof", {
+    bundle: emptyNonInclusion,
+    expectedRoot: "f".repeat(64),
+  });
+  assert.equal(wrongRoot.isError, true);
+  const wrongRootJson = JSON.parse(wrongRoot.content[0].text);
+  assert.equal(wrongRootJson.verified, false);
+  assert.equal(wrongRootJson.valid, false);
 });
 
 test("GIVEN Muabase MCP stdio binary WHEN spawned with newline JSON-RPC THEN responds cleanly to initialize and tools/list", async () => {
-  const child = spawn(process.execPath, ["tools/muabase-mcp/bin/muabase-mcp.mjs", "--endpoint", "http://localhost:8080"], {
-    stdio: ["pipe", "pipe", "pipe"],
+  const res = await verifyMcpServer({
+    endpoint: "http://localhost:8080",
+    transport: "gateway",
+    protocolVersion: "2024-11-05",
   });
-
-  const responses = [];
-  const done = new Promise((resolve, reject) => {
-    let buf = "";
-    child.stdout.on("data", (chunk) => {
-      buf += chunk.toString("utf8");
-      const lines = buf.split("\n");
-      buf = lines.pop() || "";
-      for (const line of lines) {
-        if (line.trim()) responses.push(JSON.parse(line));
-      }
-      if (responses.length >= 2) {
-        child.kill();
-        resolve();
-      }
-    });
-    child.on("error", reject);
-    setTimeout(() => {
-      child.kill();
-      reject(new Error("Timed out waiting for MCP stdio responses"));
-    }, 5000);
-  });
-
-  child.stdin.write(
-    JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "initialize",
-      params: { protocolVersion: "2024-11-05" },
-    }) + "\n",
-  );
-  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) + "\n");
-
-  await done;
-  assert.equal(responses[0].id, 1);
-  assert.equal(responses[0].result.serverInfo.name, "muabase-mcp");
-  assert.equal(responses[1].id, 2);
-  assert.ok(responses[1].result.tools.length >= 10);
+  assert.equal(res.ok, true);
+  assert.equal(res.serverInfo.name, "muabase-mcp");
+  assert.ok(res.toolCount >= 10);
 });

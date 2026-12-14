@@ -91,4 +91,13 @@ test("GIVEN Muabase MCP server WHEN calling muabase_scaffold_app THEN returns co
   assert.ok(parsed.files[".mcp.json"]);
   assert.ok(parsed.files["AGENTS.md"]);
   assert.ok(parsed.files["src/workflow.ts"].includes("client.waqf.createEndowment"));
+  const pkg = JSON.parse(parsed.files["package.json"]);
+  assert.match(pkg.scripts.start, /src\/workflow\.ts/);
+
+  const coopRes = await server.callTool("muabase_scaffold_app", {
+    appName: "demo-coop",
+    template: "coop",
+  });
+  const coopParsed = JSON.parse(coopRes.content[0].text);
+  assert.ok(coopParsed.files["src/workflow.ts"].includes("client.coop.pools.reportRevenue"));
 });
