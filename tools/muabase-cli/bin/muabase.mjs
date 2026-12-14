@@ -22,6 +22,7 @@ import {
   verifyMcpServer,
 } from "../../lib/agent-targets.mjs";
 import { SCAFFOLD_TEMPLATES, writeScaffoldToDisk } from "../../lib/scaffold.mjs";
+import { buildDevPlan, findPsinodeBinary, runDevStack } from "../../lib/dev-runner.mjs";
 import { createMuabaseMcpServer, startStdioServer } from "../../muabase-mcp/src/server.mjs";
 import { runAgentSetup } from "../../muabase-agent-setup.mjs";
 
@@ -35,6 +36,9 @@ Commands:
   init <dir>              Scaffold a zero-middleware Muabase app (with .mcp.json + AGENTS.md + tests)
                           --template <${Object.keys(SCAFFOLD_TEMPLATES).join("|")}> (default: rental)
                           --endpoint <url>  --transport <gateway|subdomain>  --locale <institutional|muamalat>
+  dev [dir]               Boot local psinode (standalone|anchor|bft) + Studio + hot-reload watcher
+                          --mode <standalone|anchor|bft>  --port <8080>  --studio-port <54323>
+                          --anchor-interval <64>  --data <dir>  --binary <path>  --no-studio  --dry-run
   doctor                  Check Node, psinode connectivity, MCP handshake, and installed agent configs
   services                List all 14 canonical Wasm services, Triedent tables, and actions
   invariants              Print hardcoded mathematical invariants and unit conventions
@@ -65,6 +69,7 @@ function parseFlags(argv) {
     options: {
       json: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
+      "no-studio": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
       version: { type: "boolean", short: "v", default: false },
       endpoint: { type: "string", default: process.env.MUABASE_ENDPOINT || "http://localhost:8080" },
@@ -74,6 +79,12 @@ function parseFlags(argv) {
       template: { type: "string" },
       name: { type: "string" },
       mode: { type: "string" },
+      port: { type: "string" },
+      "studio-port": { type: "string" },
+      "anchor-interval": { type: "string" },
+      data: { type: "string" },
+      binary: { type: "string" },
+      watch: { type: "string", multiple: true },
       amount: { type: "string" },
       tip: { type: "string" },
       fee: { type: "string" },
@@ -86,6 +97,9 @@ function parseFlags(argv) {
     flags: {
       ...values,
       dryRun: Boolean(values["dry-run"]),
+      noStudio: Boolean(values["no-studio"]),
+      studioPort: values["studio-port"],
+      anchorInterval: values["anchor-interval"],
     },
   };
 }
@@ -105,9 +119,10 @@ async function runDoctor(flags) {
   }).catch((err) => ({ ok: false, error: err.message }));
 
   const health = await checkNodeHealth(flags.endpoint, { timeoutMs: 1500 });
+  const binInfo = findPsinodeBinary({ explicitPath: flags.binary });
   const nodeHealth = health.connected
-    ? health
-    : { connected: false, endpoint: health.endpoint, mode: "offline-sandbox-ready" };
+    ? { ...health, binary: binInfo.path }
+    : { connected: false, endpoint: health.endpoint, mode: "offline-sandbox-ready", binary: binInfo.path };
 
   const configPaths = getAgentConfigPaths();
   const detectedConfigs = Object.fromEntries(
@@ -193,6 +208,40 @@ async function main() {
           `Next: cd ${targetDir} && node --test test/invariants.test.mjs`,
         ],
       );
+      return;
+    }
+
+    case "dev": {
+      const projectDir = rest[0] || ".";
+      const plan = buildDevPlan({
+        projectDir,
+        mode: flags.mode || "standalone",
+        anchorInterval: flags.anchorInterval ? Number(flags.anchorInterval) : 64,
+        port: flags.port ? Number(flags.port) : 8080,
+        studioPort: flags.studioPort ? Number(flags.studioPort) : 54323,
+        dataDir: flags.data,
+        binary: flags.binary,
+        watchDirs: flags.watch,
+        noStudio: flags.noStudio,
+      });
+      const out = await runDevStack(plan, {
+        dryRun: flags.dryRun,
+        onReload: ({ target, filename }) => {
+          if (!flags.json) {
+            process.stderr.write(
+              `[muabase dev] change detected in ${target}${filename ? `/${filename}` : ""} (preserving open SSE clients)\n`,
+            );
+          }
+        },
+      });
+      emit(out, flags.json, [
+        `Muabase Dev (${out.mode} mode${out.dryRun ? ", dry-run" : ""})`,
+        `  Endpoint:  ${out.endpoint}`,
+        `  Realtime:  ${out.realtimeSseUrl}`,
+        `  Studio:    ${out.studio.enabled ? out.studio.url : "disabled"}`,
+        `  psinode:   ${out.psinode.found ? out.psinode.binary : `not found (Docker: ${out.dockerFallback})`}`,
+        `  Watching:  ${out.watchTargets.length ? out.watchTargets.join(", ") : "(none)"}`,
+      ]);
       return;
     }
 

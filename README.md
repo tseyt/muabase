@@ -301,26 +301,24 @@ node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 
 ---
 
-## Build from Source
+<a name="build-from-source"></a>
+## Run Locally (3-Command Workflow)
 
-### Prerequisites
-- **Recommended:** Nix with flakes (`nix develop` provisions exact pinned Rust, `wasi-sdk`, Clang, Boost, ICU, OpenSSL, binaryen, and Node.js 24 / Yarn 4)
-- Or manually on Ubuntu 22.04 / 24.04 / WSL2:
-  - Clang 16+, CMake 3.22+, Make 4.3+, Boost, ICU, OpenSSL, binaryen, and `WASI_SDK_PREFIX` (wasi-sdk 29)
-  - Rust 1.98+ with `wasm32-wasip1` and `wasm32-unknown-unknown` targets
-  - Node.js 24+, Yarn 4+
-  - *(Note: `@muabase/headless-sdk` lives in `packages/shared-ui/headless-sdk` in this workspace.)*
+Start developing without compiling C++/Nix locally:
 
-### Compilation
-```sh
-git submodule update --init --recursive
-# Optional: nix develop
-mkdir build && cd build
-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=psidk ..
-make -j $(nproc)
-ctest -j $(nproc)
-make install
+```bash
+# 1. Scaffold a zero-middleware app (rental, dining, coop, humanitarian, waqf, blank)
+node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental
+
+# 2. Boot local standalone psinode + Studio + hot-reload watcher (--dry-run validates offline)
+node tools/muabase-cli/bin/muabase.mjs dev ./my-app --mode standalone --port 8080
+
+# 3. Verify node health, MCP tools, and canonical invariants
+node tools/muabase-cli/bin/muabase.mjs doctor --json
 ```
+
+- **Prebuilt binaries & Docker:** Tagged releases publish `muabase-*-linux-x86_64.tar.gz` + `SHA256SUMS.txt` and `ghcr.io/tseyt/muabase-psinode` via [`.github/workflows/release-psinode.yml`](.github/workflows/release-psinode.yml) and [`Dockerfile.psinode`](Dockerfile.psinode).
+- **Building from source (CMake / Nix / WASI):** See **[doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md)**.
 
 ---
 

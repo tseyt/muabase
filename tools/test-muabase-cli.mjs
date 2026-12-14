@@ -101,3 +101,43 @@ test("GIVEN Muabase MCP server WHEN calling muabase_scaffold_app THEN returns co
   const coopParsed = JSON.parse(coopRes.content[0].text);
   assert.ok(coopParsed.files["src/workflow.ts"].includes("client.coop.pools.reportRevenue"));
 });
+
+test("GIVEN muabase dev --dry-run --json WHEN invoked on a scaffolded app THEN validates mode, ports, watch targets, and rejects invalid modes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "muabase-dev-"));
+  try {
+    runCli(["init", dir, "--template", "rental", "--json"]);
+
+    const devPlan = JSON.parse(
+      runCli([
+        "dev",
+        dir,
+        "--mode",
+        "anchor",
+        "--anchor-interval",
+        "32",
+        "--port",
+        "8091",
+        "--dry-run",
+        "--json",
+      ]),
+    );
+    assert.equal(devPlan.ok, true);
+    assert.equal(devPlan.dryRun, true);
+    assert.equal(devPlan.mode, "anchor");
+    assert.equal(devPlan.anchorInterval, 32);
+    assert.equal(devPlan.endpoint, "http://127.0.0.1:8091");
+    assert.equal(devPlan.realtimeSseUrl, "http://127.0.0.1:8091/events/sse");
+    assert.equal(devPlan.hotReloadPolicy, "preserve-sse-connections");
+    assert.ok(devPlan.psinode.args.includes("--anchor-interval"));
+    assert.ok(devPlan.psinode.args.includes("32"));
+    assert.ok(devPlan.watchTargets.some((p) => p.endsWith("muabase.json")));
+    assert.match(devPlan.dockerFallback, /ghcr\.io\/tseyt\/muabase-psinode/);
+
+    assert.throws(
+      () => runCli(["dev", dir, "--mode", "invalid-mode", "--dry-run", "--json"]),
+      /Invalid execution mode/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

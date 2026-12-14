@@ -1,0 +1,51 @@
+# Multi-stage image for running Muabase psinode in standalone, anchor, or BFT mode
+# without requiring local Nix/CMake/WASI toolchains.
+FROM ubuntu:24.04 AS builder
+
+ARG BUILD_TYPE=Release
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    ca-certificates \
+    cmake \
+    git \
+    libssl-dev \
+    libsqlite3-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY . .
+
+# Build standalone muabase_db native libraries, proof tool, and benchmarks
+RUN cmake -S libraries/muabase_db -B /build-db \
+    -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \
+    -DMUABASE_DB_BUILD_BENCH=ON \
+    && cmake --build /build-db -j \
+    && ctest --test-dir /build-db --output-on-failure
+
+FROM ubuntu:24.04 AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libssl3t64 \
+    libsqlite3-0 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data
+
+COPY --from=builder /build-db/muabase-proof-tool /usr/local/bin/muabase-proof-tool
+COPY --from=builder /build-db/muabase_db_bench /usr/local/bin/muabase_db_bench
+COPY --from=builder /build-db/realtime_fanout_bench /usr/local/bin/realtime_fanout_bench
+
+# When prebuilt psidk/bin/psinode is supplied during release packaging, copy it into PATH
+ARG PSINODE_BIN=""
+VOLUME ["/data"]
+EXPOSE 8080
+
+LABEL org.opencontainers.image.source="https://github.com/tseyt/muabase" \
+      org.opencontainers.image.description="Muabase verifiable runtime & DWAL Merkle tools" \
+      org.opencontainers.image.licenses="MIT"
+
+CMD ["muabase-proof-tool", "--help"]
