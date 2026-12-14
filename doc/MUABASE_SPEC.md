@@ -3,15 +3,15 @@
 **Status:** Normative Specification & Technical Blueprint  
 **Version:** 1.0.0-rc1  
 **Target Runtime:** `psibase` / `Triedent` Memory-Mapped Wasm State Machine  
-**Regulatory Profile:** NYC BitLicense (`23 NYCRR § 200.2(q)`) Safe Harbor / US Uniform Commercial Code (UCC Article 12)
+**Regulatory Design Target:** NYC BitLicense (`23 NYCRR § 200.2(q)`) Pure Software Exemption / US UCC Article 12 *(architectural design target; not legal advice)*
 
 ---
 
 ## 1. Executive Summary & Foundational Tenets
 
-Muabase is a verifiable, real-time backend—unifying application server, memory-mapped database (`Triedent`), and Byzantine Fault Tolerant (BFT) consensus into a single runtime with zero plumbing. It is built for non-extractive apps users can trust and own, including Real-World Asset (RWA) syndication, Family Office capital governance, peer-to-peer (P2P) lending/rental marketplaces, programmable endowments, and B2B trade cooperatives.
+Muabase is a verifiable, real-time backend—unifying application server, memory-mapped database (`Triedent` / `muabase_db`), and Byzantine Fault Tolerant (BFT) consensus into a single runtime. It is built for non-extractive apps users can trust and own, including Real-World Asset (RWA) syndication, Family Office capital governance, peer-to-peer (P2P) lending/rental marketplaces, programmable endowments, and B2B trade cooperatives.
 
-Built on the `psibase` Wasm-on-Trie architecture, Muabase executes all business logic, index queries, and access controls within deterministic WebAssembly services running directly over memory-mapped Trie storage (`Triedent`). It delivers microsecond query latencies and reactive event streams comparable to Spacetime while executing on an asynchronous BFT state machine.
+Built on the `psibase` Wasm-on-Trie architecture, Muabase executes business logic, index queries, and access controls within deterministic WebAssembly services running directly over memory-mapped Trie storage. It combines low-latency local storage reads and reactive event streams with an asynchronous `3f + 1` BFT state machine and offline-verifiable Merkle state proofs (see [`bench/README.md`](../bench/README.md) for measured storage and Merkle proof numbers and scope boundaries).
 
 Crucially, Muabase enforces the mathematical invariants of classical Islamic commercial jurisprudence (*Fiqh al-Mu‘amalat*) at the state-transition level without requiring specialized religious terminology in the primary code primitives. All Wasm services, data tables, and actions use neutral, institutional identifiers while supporting dynamic dual-locale presentation.
 
@@ -87,7 +87,7 @@ graph TD
 ### 3.1 Layer 1: Native `psinode` BFT + Joint Consensus
 - Operates a high-throughput, pipelined $3f + 1$ Byzantine Fault Tolerant consensus engine with instant 1-block optimistic confirmation.
 - Uses **Joint Consensus** for deterministic validator set reconfiguration without downtime.
-- State transactions execute directly in Wasm against memory-mapped Trie storage (`Triedent`), yielding sub-millisecond execution times and deterministic gas/CPU accounting.
+- State transactions execute directly in Wasm against memory-mapped Trie storage (`Triedent` / `muabase_db`) with deterministic gas/CPU accounting (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency).
 
 ### 3.2 Layer 2: Proof-of-Amanah (*Tawatur*) & External State Anchors
 - **Sybil Resistance without Volatile Tokens:** Rather than relying on speculative Proof-of-Stake token holdings, network participation and validator weight are anchored in **Proof-of-Amanah**:

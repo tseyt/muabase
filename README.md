@@ -7,10 +7,12 @@
   <p>
     &bull;
     <a href="#overview">Overview</a> &bull;
+    <a href="#when-not-to-use-muabase">Trade-offs</a> &bull;
+    <a href="bench/README.md">Benchmarks</a> &bull;
     <a href="#core-capabilities-matrix">Capabilities Matrix</a> &bull;
     <a href="#hardcoded-commercial-invariants">Commercial Invariants</a> &bull;
     <a href="#institutional-architecture">Core Architecture</a> &bull;
-    <a href="#regulatory-safe-harbor">Regulatory Compliance</a> &bull;
+    <a href="#regulatory-safe-harbor">Regulatory Design Profile</a> &bull;
     <a href="compliance.md">Ethical & Shariah Compliance</a> &bull;
     <a href="#headless-commerce-quickstart">Headless Quickstart</a> &bull;
     <a href="#reference-guides">Apps &amp; Quickstarts</a> &bull;
@@ -22,33 +24,43 @@
 
 ## Overview
 
-**Muabase** is a verifiable, real-time backend that fuses your application server, memory-mapped database (`Triedent`), and Byzantine fault-tolerant consensus into a single runtime. It replaces both the sprawling Web2 backend stack (PostgreSQL + Redis + GraphQL servers + auth microservices + sync layers) and slow, speculative smart-contract blockchains—with **zero plumbing**.
+**Muabase** is a verifiable, real-time backend that fuses an application runtime, memory-mapped database (`Triedent` / `muabase_db`), and Byzantine fault-tolerant (BFT) consensus into a single process. It targets applications that want the operational simplicity of an embedded-logic database without giving up cryptographic state verification or consensus-enforced invariants.
 
-By executing WebAssembly directly inside memory-mapped Trie storage (`Triedent`), Muabase pairs sub-millisecond query latency and reactive table subscriptions (like **Spacetime**) with BFT consensus and hardcoded fair-exchange invariants. Violations of equitable commercial law aren't merely discouraged by policy—they fail consensus. (For full Shariah and classical Islamic jurisprudence specifications, see [compliance.md](compliance.md).)
+By executing deterministic WebAssembly services directly over memory-mapped Trie storage, Muabase combines low-latency local storage reads and reactive table subscriptions with `3f + 1` BFT consensus, canonical SHA-256 Merkle state proofs (`muabase.dwal_merkle.v1`), and hardcoded fair-exchange invariants. Violations of commercial invariants fail state transition validation rather than relying solely on off-chain policy. (See [bench/README.md](bench/README.md) for reproducible storage & Merkle benchmarks and scope boundaries, and [compliance.md](compliance.md) for classical Islamic jurisprudence specifications.)
 
-### The Broken Status Quo: Extractive Web2 vs. Speculative Web3
+### Architectural Motivation: Multi-Tier Web2 vs. Smart-Contract Stacks
 
-Founders building high-trust marketplaces, peer-to-peer rentals, verified rankings, or multi-party financial apps are trapped between two broken paradigms:
+Teams building high-trust marketplaces, peer-to-peer rentals, auditable rankings, or multi-party financial workflows typically choose between two architectural extremes:
 
-1. **Legacy Web2 is Extractive, Opaque, and Heavy:** Centralized incumbents extract 20%–35% take-rates, trap user data in walled gardens, sell pay-to-play rankings, and carry heavy custodial liability. Worse, shipping a competitor means stitching together brittle databases, caches, API servers, and sync engines costing thousands a month before acquiring a single user.
-2. **Traditional Web3 is Slow, Costly, and Casino-Like:** Smart-contract chains suffer from 1–15 second RPC latency, brittle indexing subgraphs, volatile gas spikes, and speculative tokens that invite regulatory risk instead of durable product utility.
+1. **Multi-Tier Centralized Stacks:** Combining an application server, ORM, relational database, cache, and real-time sync layer introduces server-to-DB round trips, operational overhead, and custodial/counterparty trust assumptions (where fee splits, ranking algorithms, and dispute resolution remain opaque to users).
+2. **General-Purpose Smart-Contract Chains:** Public L1/L2 networks provide verifiable execution, but typically incur multi-second finality, external indexing infrastructure (subgraphs), volatile gas markets, and native speculative tokens.
 
-### The Muabase Solution: Zero Plumbing, Provably Fair Apps
+### The Muabase Approach: Embedded Wasm + Verifiable State
 
-Muabase gives founders and AI agents a single, verifiable backend where **non-extractive rules, non-custodial payouts, and evidentiary verification are enforced directly in state transitions**.
+Muabase executes application logic directly inside `psinode` over memory-mapped Trie storage, exposing GraphQL queries, reactive Server-Sent Events (`useMuabaseTable`), and offline-verifiable Merkle proofs (`POST /native/proof/state`) directly to clients (Next.js, Vite, React Native, or autonomous agents) without an intermediate application server.
 
-Clients (Next.js, Vite, React Native, or autonomous agents) connect directly to `psinode` with zero backend plumbing—querying state in microseconds and subscribing to live tables via reactive Server-Sent Events (`useMuabaseTable`).
+Instead of single-vertical templates, Muabase ships **composable canonical primitives** enforced at state transitions:
+- **93% Creator & Owner Take-Home (`lease`, `mutual_shield`):** Deterministic 93% owner / 4% mutual protection reserve / 3% SaaS operator split enforced on-chain.
+- **Dual-Witness Attestations & Disputes (`evidence_gate`):** Requires 2-witness quorums—co-signed by soulbound domain credentials (`domain_badge`) and reliability scores (`trust_score`)—to verify cryptographic photo or receipt hashes before attestations or payouts clear.
+- **Deterministic Rankings (`evals`):** Ranks restaurants, bounties, and claims with deterministic Schulze Condorcet pairwise tournaments executed in WebAssembly (people are never ranked).
+- **Non-Custodial Payouts (`external_vault`):** Operators hold **0 keys** to user funds. Settlement intents execute via client-side multisig (Bitcoin Taproot Miniscript, EVM Safe, Solana Squads) or Stripe Connect destination splits.
+- **Non-Profiteering Late Deterrence (`charity_sink`):** Proven direct costs reimburse the injured party, while 100% of punitive late or cancellation surcharges route to a designated public charity sink account (`"charity"`).
+- **Real-Asset Backing Floor (`tangible_floor` >= 51%):** Secondary trading of real-world asset shares at non-par automatically halts if tangible physical backing drops below 51%.
+- **Immutable Endowment Locks (`principal_lock`):** Principal accounts reject outward consumption transfers at consensus—keeping the corpus invested while yield flows to beneficiaries.
 
-Instead of rigid, single-vertical templates, Muabase ships **universal canonical primitives** for non-extractive apps users can trust and own:
-- **93% Creator & Owner Take-Home (`lease`, `mutual_shield`):** Undercut 20%–35% Web2 middlemen on day one. Keep a clean 3% operator fee, route 93% straight to creators, lenders, and asset owners, and fund a member-owned mutual protection pool with 4%.
-- **Bot-Proof Reviews & Disputes (`evidence_gate`):** Kill astroturfing and fake claims. Require 2-witness quorums—co-signed by soulbound domain credentials (`domain_badge`) and reliability scores (`trust_score`)—to verify cryptographic photo or receipt hashes before attestations or payouts clear.
-- **Un-Gameable Rankings (`evals`):** Ditch pay-to-play feeds and popularity contests. Rank restaurants, bounties, and claims with deterministic Schulze Condorcet tournaments executed directly in WebAssembly.
-- **Zero-Custody Payouts (`external_vault`):** Hold **0 operator keys** and skip custodial liability. Settle directly via client-side multisig (Bitcoin Taproot Miniscript, EVM Safe, Solana Squads) or Stripe Connect destination splits under the NYDFS BitLicense pure software safe harbor (`23 NYCRR § 200.2(q)`).
-- **Zero Late-Fee Profiteering (`charity_sink`):** Deter bad behavior without profiting from distress. Proven direct costs reimburse the injured party, while 100% of punitive late or cancellation fees route straight to a public endowment charity sink.
-- **Real-Asset Backing Floor (`tangible_floor` >= 51%):** Prevent naked debt speculation and predatory discounting. Secondary trading of real-world asset shares at non-par automatically halts if tangible physical backing drops below 51%.
-- **Unbreakable Endowment Locks (`principal_lock`):** Guarantee capital preservation in code, not bylaws. Principal accounts reject outward consumption transfers at consensus—keeping the corpus invested while yield flows cleanly to beneficiaries.
+---
 
-Whether you're building a peer-to-peer luxury rental marketplace, an un-gameable social restaurant ranking app, a real estate cooperative, a programmable endowment, or a multilateral B2B clearinghouse, you compose the same universal primitives directly from the client.
+<a name="when-not-to-use-muabase"></a>
+## When NOT to Use Muabase (Architectural Trade-offs)
+
+Muabase optimizes for **verifiable, multi-party state transitions with consensus-enforced invariants**. It is intentionally not the right tool for every workload:
+
+| If your primary requirement is… | Prefer… | Why |
+| :--- | :--- | :--- |
+| **Maximum single-node mutable throughput** (e.g. MMO game state, real-time physics, 250k+ end-to-end TPS without BFT or state proofs) | **SpacetimeDB** | SpacetimeDB keeps tables in RAM with pipelined WAL and skips BFT consensus and Merkle state-root hashing. See [bench/README.md](bench/README.md) for scope and numbers. |
+| **Ad-hoc SQL, complex OLAP joins, or multi-TB BI ecosystems** | **PostgreSQL / DuckDB** | Muabase uses ordered KV/Trie tables exposed via GraphQL rather than a full SQL planner or relational extension ecosystem. |
+| **Permissionless global DeFi liquidity & EVM composability** | **Ethereum / EVM L2s** | Muabase has no native speculative token and is designed for non-custodial commercial/institutional apps rather than permissionless AMM composability. |
+| **Embedded Wasm-in-DB + BFT consensus + offline Merkle proofs + consensus-enforced commercial/humanitarian invariants** | **Muabase** | Combines local Trie storage performance (`~187k–332k` buffered DWAL TPS, `21 µs` p50 Merkle proof generation, `57 µs` p50 offline verification on a 2-vCPU VM) with `3f + 1` BFT finality. |
 
 ---
 
@@ -56,7 +68,7 @@ Whether you're building a peer-to-peer luxury rental marketplace, an un-gameable
 
 | Capability | Canonical Key | Professional Primitive | Legacy Web2 / Web3 Stack | Muabase Native Advantage |
 | :--- | :--- | :--- | :--- | :--- |
-| **Execution Latency** | `psinode` / `Triedent` | **Verifiable, Real-Time Backend (Wasm-on-Trie)** | 1–15s RPC latency, external indexers, multi-tier API plumbing | **Sub-millisecond Wasm-on-Trie execution** on `Triedent`—server, DB & consensus in one with built-in GraphQL, reactive SSE streams, and zero plumbing. |
+| **Execution & Verifiability** | `psinode` / `muabase_db` | **Verifiable, Real-Time Backend (Wasm-on-Trie)** | Multi-tier API + DB + indexer plumbing, or opaque centralized state | **Embedded Wasm-on-Trie execution** with built-in GraphQL, reactive SSE streams, and offline `muabase.dwal_merkle.v1` state proofs ([benchmarks](bench/README.md)). |
 | **P2P Rental Economics** | `lease` | **Fixed Lease / P2P Rental** | Platforms extract 20%–35% take-rate with opaque dispute processes | **93%+ Lender Payout:** Transparent on-chain fee split (93% asset owner, 4% mutual shield pool, 3% SaaS operator). |
 | **Damage Protection** | `mutual_shield` | **Mutual Protection Reserve Pool** | High insurance markups, slow claim denials by centralized adjusters | **Member-Owned Mutual Pool:** User-contributed reserve pool with fast 3-peer evidence triage and annual underwriting surplus rebates. |
 | **Dispute Resolution** | `claim_council` & `evidence_gate` | **Peer Triage Committee & Dual-Witness Gate** | Centralized claim adjusters, slow black-box ticket systems | **3-Peer Rapid Triage:** 2-witness quorum verifies cryptographic photo/receipt hashes before instant reserve disbursement. |
@@ -147,9 +159,10 @@ Muabase equips developers with a set of universal canonical primitives implement
 ---
 
 <a name="regulatory-safe-harbor"></a>
-## NYC BitLicense & Martin Act Regulatory Safe Harbor
+## Regulatory Design Profile (Non-Custodial Architecture)
 
-Muabase is explicitly designed to operate under the **New York Department of Financial Services (NYDFS) BitLicense Pure Software Exemption (`23 NYCRR § 200.2(q)`)** and US Federal securities guidelines:
+> [!NOTE]
+> **Not Legal Advice:** The architectural properties below describe Muabase’s non-custodial software design targets (including alignment with the NYDFS BitLicense pure software exemption, `23 NYCRR § 200.2(q)`, and US federal non-custodial software guidance). Legal classification depends on deployment jurisdiction and operator conduct; operators must obtain independent legal counsel.
 
 1. **Zero Native Speculative Utility Token:** The protocol has no native volatile gas or governance token. Transaction bandwidth and storage are managed directly via CPU time accounting and bonded capacity without secondary market speculation.
 2. **Soulbound Non-Transferable Credentials:** Reputation scores (`trust_score`) and verification credentials (`domain_badge`) are strictly soulbound to account keys and cannot be transferred, sold, or borrowed.
@@ -337,6 +350,7 @@ node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 ```
 ├── .mcp.json & .claude-plugin/ # Auto-discovered MCP server & Claude Code plugin manifest
 ├── AGENTS.md & llms.txt        # Cross-agent instructions & canonical machine context
+├── bench/                      # Reproducible storage & Merkle benchmarks vs SQLite WAL
 ├── skills/                     # Reusable Agent Skills (muabase, muabase-studio, muabase-humanitarian-waqf)
 ├── libraries/
 │   └── muabase_db/             # C++ COW-ART, DWAL Merkle proofs, SAL & transactional storage
