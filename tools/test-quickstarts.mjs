@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { CANONICAL_SERVICE_SLUGS, CANONICAL_TERMINOLOGY } from './lib/catalog.mjs';
 
 const QUICKSTARTS = [
   'doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md',
@@ -8,23 +9,8 @@ const QUICKSTARTS = [
   'doc/ESCROW_TAHKIM_QUICKSTART.md',
 ];
 
-const VALID_SERVICES = new Set([
-  'creds',
-  'staged-tx',
-  'netting',
-  'ext-vault',
-  'waqf',
-  'escrow',
-  'auth-delg',
-  'producers',
-  'tokens',
-  'lease',
-  'evals',
-  'claims',
-  'takaful',
-  'yields',
-  'branding',
-]);
+// Core psibase system service `producers` is used alongside Muabase's 14 canonical services in quickstarts.
+const VALID_SERVICES = new Set([...CANONICAL_SERVICE_SLUGS, 'producers']);
 
 const EXAMPLE_QUICKSTARTS = [
   'packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md',
@@ -66,7 +52,8 @@ test('GIVEN all three institutional quickstarts WHEN audited THEN zero fictional
     }
   }
 });
-test('GIVEN llms.txt, SDK examples, and Studio UI WHEN scanned for drifted service slugs THEN only canonical Wasm service slugs appear', () => {
+
+test('GIVEN llms.txt, SDK examples, Studio UI, and tools WHEN scanned for drifted service slugs THEN only canonical Wasm service slugs appear', () => {
   const STALE_SLUGS = [
     'claimcouncil',
     'creditclear',
@@ -83,6 +70,9 @@ test('GIVEN llms.txt, SDK examples, and Studio UI WHEN scanned for drifted servi
   ];
   const FILES = [
     'llms.txt',
+    'skills/muabase/SKILL.md',
+    'skills/muabase-humanitarian-waqf/SKILL.md',
+    'skills/muabase-studio/SKILL.md',
     'packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md',
     'packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md',
     'packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md',
@@ -92,8 +82,8 @@ test('GIVEN llms.txt, SDK examples, and Studio UI WHEN scanned for drifted servi
     'packages/user/Studio/ui/src/pages/overview-page.tsx',
     'packages/user/Studio/ui/src/pages/actions-playground-page.tsx',
     'packages/user/Studio/ui/src/pages/invariants-studio-page.tsx',
-    'tools/muabase-mcp/src/catalog.mjs',
-    'tools/muabase-cli/src/scaffold.mjs',
+    'tools/lib/catalog.mjs',
+    'tools/lib/scaffold.mjs',
   ];
 
   for (const file of FILES) {
@@ -117,12 +107,38 @@ test('GIVEN headless-sdk example quickstarts WHEN audited THEN no deprecated ser
   }
 });
 
-test('GIVEN llms.txt and compliance.md WHEN audited THEN all documented Wasm service slugs are canonical', () => {
+test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN all documented slugs and all 25 terminology keys stay in sync', () => {
   const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"', '"lease-eng"', '"claim-coun"', '"mut-shield"', '"cred-clear"', '"tok-stream"', '"waqf-treas"', '"evaluation"', '"credential"'];
-  for (const path of ['llms.txt', 'compliance.md']) {
+  for (const path of ['llms.txt', 'compliance.md', 'skills/muabase/SKILL.md']) {
     const md = readFileSync(path, 'utf8');
     for (const bad of forbidden) {
       assert.ok(!md.includes(bad), `${path} must not contain non-canonical service slug ${bad}`);
+    }
+  }
+
+  // Guard against known AGENTS.md / SKILL.md contradictions & stale slugs
+  const agentsMd = readFileSync('AGENTS.md', 'utf8');
+  assert.ok(!agentsMd.includes('presentation terms (`ijarah`, `takaful`'), 'AGENTS.md must not contradict canonical slug takaful');
+  const skillMd = readFileSync('skills/muabase/SKILL.md', 'utf8');
+  assert.ok(!skillMd.includes('"ijarah" or "takaful"'), 'SKILL.md must not contradict canonical slug takaful');
+  assert.ok(!skillMd.includes('"ext-vault", "waqf", "muamalat"'), 'SKILL.md must use "escrow" instead of stale "muamalat"');
+  assert.ok(!skillMd.includes('"eval" Condorcet'), 'SKILL.md must use canonical "evals" instead of "eval"');
+
+  // Verify all 25 canonical terminology keys exist across Branding Rust service and all 4 canonical docs
+  const brandingRs = readFileSync('packages/user/Branding/service/src/lib.rs', 'utf8');
+  const docTargets = ['llms.txt', 'compliance.md', 'doc/MUABASE_SPEC.md', 'README.md'];
+  const docContents = Object.fromEntries(docTargets.map((p) => [p, readFileSync(p, 'utf8')]));
+  assert.equal(CANONICAL_TERMINOLOGY.length, 25);
+  for (const entry of CANONICAL_TERMINOLOGY) {
+    assert.ok(
+      brandingRs.includes(`"${entry.key}"`),
+      `Branding/service/src/lib.rs missing canonical terminology key '${entry.key}'`,
+    );
+    for (const docPath of docTargets) {
+      assert.ok(
+        docContents[docPath].includes(`\`${entry.key}\``),
+        `${docPath} missing canonical terminology key \`${entry.key}\``,
+      );
     }
   }
 });

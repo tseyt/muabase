@@ -38,6 +38,7 @@ To accommodate both traditional commercial syndicates (Manhattan family offices,
 | `liquidity_bridge` | Earned-Respect Liquidity Bridge | *Wajahah & Hawalah* | Novation and debt assignment backed by commercial goodwill, reputation (*Wajahah*), and collateral. |
 | `trust_score` | Reliability & Audit Score | *‘Adalah* | Non-transferable track record of probity, contract fulfillment, and truthful witness testimony. |
 | `domain_badge` | Domain Competence Credential | *Ikhtisas* | Soulbound domain capability verification (e.g. textile inspection, real estate appraisal). |
+| `precision_score` | Domain Precision & Verification Score | *Dabt (Verification Precision)* | Soulbound domain verification precision record required alongside *‘Adalah* for accredited verifiers. |
 | `tangible_floor` | Tangible Asset Backing Ratio | *Nisbat al-‘Ayn al-Haqiqiyyah* | Mathematical floor enforcing >= 51% tangible asset/usufruct backing to prevent naked debt trading (Wasm: `tangible_ratio_bps`). |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | *Bayyinah (Dual Proof / Attestation)* | 2-witness quorum verification of physical evidence digests (receipt hashes, condition photos) prior to escrow or claim release. |
 | `external_vault` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)* | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript, eliminating platform custody liability. |
@@ -47,6 +48,8 @@ To accommodate both traditional commercial syndicates (Manhattan family offices,
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | Licensed bridge-country exchange houses publishing non-custodial Safe/Taproot vaults and live FX spread metadata (`CreditClear`). |
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | *Tabarru‘ / Sadaqah Nafilah Infrastructure Split* | Voluntary donor gratuity split funding gas, node ops, and bridge FX spreads outside Zakat principal. |
 | `remittance` | Non-Commercial P2P Personal Remittance Attestation | *Hawalah Shakhsiyyah & Iqrar Ghayr Tijari* | Ricardian digest attesting non-commercial P2P personal remittance to non-SDN individuals (OFAC GL 6). |
+| `waqf_treasury` | Programmable Endowment & Masjid Treasury OS | *Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)* | Rule-locked endowment corpus preservation, donor *shurut* caps, 2-of-3 board quorum, and key recovery (`waqf`). |
+| `escrow` | Commercial Milestone Escrow & 2-of-3 Arbitration | *Commercial Muamalat & Native Tahkim Arbitration* | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitration (`escrow`). |
 
 
 ---

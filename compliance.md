@@ -85,7 +85,7 @@ Smart contracts and programmatic agreements within `StagedTx` enforce Ricardian 
 
 Muabase provides a native terminology translation layer in `packages/user/Branding`. The table below establishes the canonical correspondence between neutral institutional identifiers, professional commercial primitives, and classical jurisprudence terms:
 
-| Canonical Key (`key`) | Institutional Primitive (`"institutional"`) | Jurisprudential Locale (`"escrow"`) | Transliteration & Linguistic Root | Classical Legal Basis & AAOIFI Standard Citation | Underlying Wasm Service |
+| Canonical Key (`key`) | Institutional Primitive (`"institutional"`) | Jurisprudential Locale (`"muamalat"`) | Transliteration & Linguistic Root | Classical Legal Basis & AAOIFI Standard Citation | Underlying Wasm Service |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `asset_pool` | RWA Asset Series / Series LLC | **Sukuk al-Qirad / Musharakah** | *Ṣukūk al-Qirāḍ / Mushārakah* (شراكة / صكوك) | Fractional co-ownership of real physical assets (*A‘yān*) with shared equity, risk, and liability. **AAOIFI Standard No. 12 (Sharika) & No. 17 (Investment Sukuk).** | `"tokens"` |
 | `lease` | Fixed Lease / P2P Rental | **Ijarah al-A‘yan wa al-Manafi‘** | *Ijārah al-A‘yān wa al-Manāfi‘* (إجارة المنافع) | Legal separation of permanent asset corpus (*‘Ayn*) from temporary right-of-use (*Manfa‘ah*). **AAOIFI Standard No. 9 (Ijarah).** | `"lease"` |
@@ -110,6 +110,8 @@ Muabase provides a native terminology translation layer in `packages/user/Brandi
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | **Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)** | *Maktab al-Ṣarf wa al-Ḥawālah* (مكتب الصرف والحوالة) | Non-custodial directory of licensed bridge-country exchange desks publishing Safe/Taproot multisig vaults and transparent FX spreads without platform custody. **AAOIFI Standard No. 1 (Trading in Currencies / Sarf) & No. 7 (Hawalah).** | `"netting"` |
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | **Tabarru‘ / Sadaqah Nafilah Infrastructure Split** | *Ṣadaqah Nāfilah / Tabarru‘* (صدقة نافلة / تبرع) | Separate voluntary donor gratuity (*Tabarru‘*) funding node operations, gas, and corridor FX spreads so Zakat principal remains 100% intact. **AAOIFI Standard No. 35.** | `"ext-vault"` |
 | `remittance` | Non-Commercial P2P Personal Remittance Attestation | **Hawalah Shakhsiyyah & Iqrar Ghayr Tijari** | *Ḥawālah Shakhṣiyyah wa Iqrār* (حوالة شخصية وإقرار) | Standardized Ricardian declaration confirming non-commercial peer-to-peer family/humanitarian remittance to verified non-SDN individuals. **Majallah, Art. 1587 (Iqrar); OFAC GL 6.** | `"staged-tx"` |
+| `waqf_treasury` | Programmable Endowment & Masjid Treasury OS | **Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)** | *Waqf / Ḥifẓ Aṣl al-Waqf* (وقف / حفظ أصل الوقف) | Rule-locked endowment corpus preservation, donor *shurut* disbursement caps, 2-of-3 board quorum, and multi-party key recovery. **AAOIFI Standard No. 33 (Waqf).** | `"waqf"` |
+| `escrow` | Commercial Milestone Escrow & 2-of-3 Arbitration | **Commercial Muamalat & Native Tahkim Arbitration** | *Mu‘āmalāt wa Taḥkīm* (معاملات وتحكيم) | Scholar-attested *Istisna‘* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitrator rulings. **AAOIFI Standard No. 11 (Istisna‘) & No. 13 (Mudarabah).** | `"escrow"` |
 
 ---
 

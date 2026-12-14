@@ -19,10 +19,10 @@ Welcome, AI coding agent! This repository is **Muabase**, a serverless, real-tim
 
 ## Hard Rules (Never Violate)
 
-- **Never hallucinate Wasm service slugs**: Use only the 14 canonical slugs (`tokens`, `lease`, `staged-tx`, `evals`, `claims`, `takaful`, `ext-vault`, `netting`, `yields`, `auth-delg`, `creds`, `waqf`, `escrow`, `branding`). Never use presentation terms (`ijarah`, `takaful`, `zakat_vault`) or legacy slugs (`claimcouncil`, `creditclear`, `tokenstream`, `mutualshield`, `auth-delegate`).
+- **Never hallucinate Wasm service slugs**: Use only the 14 canonical slugs (`tokens`, `lease`, `staged-tx`, `evals`, `claims`, `takaful`, `ext-vault`, `netting`, `yields`, `auth-delg`, `creds`, `waqf`, `escrow`, `branding`). Never use presentation terms (`ijarah`, `bayyinah`, `zakat_vault`) or legacy slugs (`claimcouncil`, `creditclear`, `tokenstream`, `mutualshield`, `auth-delegate`).
 - **Exact integer units**: Never pass raw floats into `{ value }` or minor-unit cent fields.
 - **Hardcoded invariants**: `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, `protocolFeeDeduction === 0` for `ZAKAT_TAMLIK_100`, 64-hex-char SHA-256 digests with zero PII on-chain, `charitySinkAccount` defaults to `"charity"`.
 - **Run drift & invariant tests before finishing**:
   ```bash
-  node --test tools/test-quickstarts.mjs tools/test-muabase-mcp.mjs tools/test-checkpoint-anchor.mjs
+  node --test tools/test-*.mjs
   ```

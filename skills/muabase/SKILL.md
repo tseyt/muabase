@@ -28,7 +28,7 @@ node tools/muabase-cli/bin/muabase.mjs doctor --json
 
 ## 2. Canonical Wasm Service Slugs (Never Hallucinate)
 
-Always use these exact 14 string literals (never use presentation labels like `"ijarah"` or `"takaful"` as service names):
+Always use these exact 14 string literals (never use presentation labels like `"ijarah"` or `"bayyinah"` as service names):
 
 | Wasm Service Slug | Primary Tables | Key Actions |
 | :--- | :--- | :--- |
@@ -52,12 +52,12 @@ Always use these exact 14 string literals (never use presentation labels like `"
 1. **Basis Points (`bps`)**: `100% = 10000 bps`, `51% = 5100 bps`. `tangibleRatioBps` MUST be `>= 5100` (otherwise reverts with `Bay' al-Dayn Violation`).
 2. **Integer Units (Zero Floats)**:
    - `"tokens"` & `"lease"`: `{ value: Math.round(amountUsd * 10000) }` (4 decimal places).
-   - `"ext-vault"`, `"waqf"`, `"muamalat"`: integer minor units (e.g. cents: `$100.00 = 10000`).
+   - `"ext-vault"`, `"waqf"`, `"escrow"`: integer minor units (e.g. cents: `$100.00 = 10000`).
 3. **Commercial Split (`COMMERCIAL_93_4_3`)**: `9300 bps` Owner / `400 bps` `takaful` / `300 bps` SaaS Operator using exact integer math.
 4. **Zero-Fee Zakat Split (`ZAKAT_TAMLIK_100`)**: `100%` of `zakatPrincipalAmount` to `recipientBridgeVault` (`protocolFeeDeduction === 0` or panics with `Tamlik Violation`). Optional separate `sadaqahTipAmount` funds gas/FX.
 5. **Dual-Witness & Zero-PII**: `witnessQuorum >= 2`; all `*Hash` fields are 64 hex chars (32-byte SHA-256). Never store beneficiary PII on-chain.
 6. **Charity Sink Default**: `charitySinkAccount` defaults to `"charity"`. Creditors never profit from punitive late fees.
-7. **Zero People-Ranking**: `"eval"` Condorcet tournaments rank objective deliverables/venues/claims only — never human beings.
+7. **Zero People-Ranking**: `"evals"` Condorcet tournaments rank objective deliverables/venues/claims only — never human beings.
 
 ## 4. Standard `@muabase/headless-sdk` Pattern
 
