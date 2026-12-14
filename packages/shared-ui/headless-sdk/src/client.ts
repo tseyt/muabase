@@ -16,6 +16,7 @@ import {
 import {
   assertValidEndpointUrl,
   createBrandingNamespace,
+  resolveServiceActionUrl,
   resolveServiceGraphqlUrl,
   type MuabaseRpcTransport,
 } from "./transport.js";
@@ -93,6 +94,10 @@ export class MuabaseClient implements MuabaseRpcTransport {
     return resolveServiceGraphqlUrl(this.endpoint, this.transport, service);
   }
 
+  public resolveActionUrl(service: string, method: string): string {
+    return resolveServiceActionUrl(this.endpoint, this.transport, service, method);
+  }
+
   /**
    * Raw GraphQL query runner directly against psinode
    */
@@ -145,10 +150,10 @@ export class MuabaseClient implements MuabaseRpcTransport {
   }
 
   /**
-   * Action submission via configured gateway proxy or local signer bridge
+   * Action submission via configured gateway proxy or native psinode subdomain routing
    */
   public async transact(service: string, method: string, args: Record<string, any>): Promise<any> {
-    const url = `${this.endpoint}/api/${service}/action/${method}`;
+    const url = this.resolveActionUrl(service, method);
     const res = await fetch(url, {
       method: "POST",
       headers: {

@@ -96,7 +96,11 @@ export function createClaimsNamespace(rpc: MuabaseRpcTransport) {
       approve: boolean;
       approvedPayout: { value: number };
     }) => {
-      return rpc.transact(MUABASE_SERVICES.CLAIMS, "voteDamageClaim", args);
+      return rpc.transact(MUABASE_SERVICES.CLAIMS, "voteDamageClaim", {
+        claim_id: args.claimId,
+        approve: args.approve,
+        approved_payout: args.approvedPayout,
+      });
     },
   };
 }

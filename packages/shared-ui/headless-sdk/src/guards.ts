@@ -19,6 +19,24 @@ export function assertNonNegativeInteger(value: number, fieldName: string): numb
   return value;
 }
 
+export function assertTangibleRatioBps(tangibleRatioBps: number): number {
+  if (!Number.isInteger(tangibleRatioBps) || tangibleRatioBps < 5100 || tangibleRatioBps > BPS_DENOMINATOR) {
+    throw new Error(
+      `Bay' al-Dayn Violation: tangibleRatioBps (${tangibleRatioBps}) must be between 5100 and ${BPS_DENOMINATOR} (51%–100% tangible asset floor)`,
+    );
+  }
+  return tangibleRatioBps;
+}
+
+export function assertWitnessQuorum(witnessQuorum: number, minQuorum = 2): number {
+  if (!Number.isInteger(witnessQuorum) || witnessQuorum < minQuorum) {
+    throw new Error(
+      `Bayyinah Violation: Dual-witness quorum invariant requires witnessQuorum >= ${minQuorum}, got ${witnessQuorum}`,
+    );
+  }
+  return witnessQuorum;
+}
+
 /**
  * Client-side Zero-PII guard: ensures `digestHex` is an exact, non-zero 32-byte SHA-256 hex string
  * (`0x`-prefixed or 64 raw hex chars) and never plaintext beneficiary PII.

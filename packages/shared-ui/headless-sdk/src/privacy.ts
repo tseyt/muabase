@@ -51,6 +51,15 @@ async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(digest);
 }
 
+export async function computeSha256Hex(
+  input: string | Uint8Array,
+  prefix0x = true,
+): Promise<string> {
+  const bytes = typeof input === "string" ? new TextEncoder().encode(input) : input;
+  const hex = bytesToHex(await sha256(bytes));
+  return prefix0x ? `0x${hex}` : hex;
+}
+
 /**
  * Computes `0x` + SHA-256(salt || 0x1F || utf8(payload)) matching `muabase_institutional`.
  */

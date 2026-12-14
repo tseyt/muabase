@@ -1,3 +1,4 @@
+import { MUABASE_SERVICES } from "./services.js";
 import type {
   AnchoredMerkleProof,
   MuabaseTransportMode,
@@ -11,6 +12,7 @@ export interface MuabaseRpcTransport {
   readonly account: string;
   readonly transport: MuabaseTransportMode;
   resolveGraphqlUrl(service: string): string;
+  resolveActionUrl(service: string, method: string): string;
   query<T = any>(service: string, queryStr: string, variables?: Record<string, any>): Promise<T>;
   transact(service: string, method: string, args: Record<string, any>): Promise<any>;
   fetchStateProof(request: StateProofRequest): Promise<AnchoredMerkleProof>;
@@ -29,41 +31,60 @@ export function assertValidEndpointUrl(endpoint: string): string {
   return endpoint.replace(/\/$/, "");
 }
 
+function resolveSubdomainUrl(endpoint: string, service: string, pathname: string): string {
+  const parsed = new URL(endpoint);
+  const isRawIp =
+    /^(\d{1,3}\.){3}\d{1,3}$/.test(parsed.hostname) ||
+    parsed.hostname.startsWith("[") ||
+    parsed.hostname.includes(":");
+  if (isRawIp) {
+    throw new Error(
+      `Subdomain transport cannot prepend "${service}." to IP endpoint "${parsed.hostname}". ` +
+        `Use a hostname like "http://muabase.localhost:${parsed.port || 8080}" or transport: "gateway".`,
+    );
+  }
+  parsed.hostname = `${service}.${parsed.hostname}`;
+  parsed.pathname = pathname;
+  parsed.search = "";
+  return parsed.toString();
+}
+
 export function resolveServiceGraphqlUrl(
   endpoint: string,
   transport: MuabaseTransportMode,
   service: string,
 ): string {
   if (transport === "subdomain") {
-    const parsed = new URL(endpoint);
-    const isRawIp =
-      /^(\d{1,3}\.){3}\d{1,3}$/.test(parsed.hostname) ||
-      parsed.hostname.startsWith("[") ||
-      parsed.hostname.includes(":");
-    if (isRawIp) {
-      throw new Error(
-        `Subdomain transport cannot prepend "${service}." to IP endpoint "${parsed.hostname}". ` +
-          `Use a hostname like "http://muabase.localhost:${parsed.port || 8080}" or transport: "gateway".`,
-      );
-    }
-    parsed.hostname = `${service}.${parsed.hostname}`;
-    parsed.pathname = "/graphql";
-    parsed.search = "";
-    return parsed.toString();
+    return resolveSubdomainUrl(endpoint, service, "/graphql");
   }
   return `${endpoint}/api/${service}/graphql`;
+}
+
+export function resolveServiceActionUrl(
+  endpoint: string,
+  transport: MuabaseTransportMode,
+  service: string,
+  method: string,
+): string {
+  if (transport === "subdomain") {
+    return resolveSubdomainUrl(endpoint, service, `/action/${method}`);
+  }
+  return `${endpoint}/api/${service}/action/${method}`;
 }
 
 export function createBrandingNamespace(rpc: MuabaseRpcTransport) {
   return {
     getNetworkName: async (): Promise<string> => {
-      const data = await rpc.query<{ networkName: string }>("branding", "{ networkName }");
+      const data = await rpc.query<{ networkName: string }>(
+        MUABASE_SERVICES.BRANDING,
+        "{ networkName }",
+      );
       return data.networkName;
     },
 
     getTerminologyLocale: async (): Promise<TerminologyLocale> => {
       const data = await rpc.query<{ terminologyLocale: TerminologyLocale }>(
-        "branding",
+        MUABASE_SERVICES.BRANDING,
         "{ terminologyLocale }",
       );
       return data.terminologyLocale;
@@ -78,13 +99,13 @@ export function createBrandingNamespace(rpc: MuabaseRpcTransport) {
           institutional: string;
           muamalat: string;
         }>;
-      }>("branding", "{ terminologyDictionary { key institutional muamalat } }");
+      }>(MUABASE_SERVICES.BRANDING, "{ terminologyDictionary { key institutional muamalat } }");
       return data.terminologyDictionary;
     },
 
     translateTerm: async (term: string): Promise<string> => {
       const data = await rpc.query<{ translateTerm: string }>(
-        "branding",
+        MUABASE_SERVICES.BRANDING,
         "query ($term: String!) { translateTerm(term: $term) }",
         { term },
       );

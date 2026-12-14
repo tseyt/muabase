@@ -20,6 +20,7 @@ import {
   assertPositiveInteger,
   assertValidCorridorJurisdiction,
   assertValidSha256Commitment,
+  assertWitnessQuorum,
   assertZakatTamlikSplitInvariant,
 } from "../guards.js";
 import { MUABASE_SERVICES } from "../services.js";
@@ -57,12 +58,7 @@ export function createStagedTxNamespace(rpc: MuabaseRpcTransport) {
         "nonCommercialPersonalDeclarationHash",
       );
       const corridorJurisdiction = assertValidCorridorJurisdiction(input.corridorJurisdiction);
-      const witnessQuorum = input.witnessQuorum ?? 2;
-      if (!Number.isInteger(witnessQuorum) || witnessQuorum < 2) {
-        throw new Error(
-          `Bayyinah Violation: PersonalRemittanceAttestation requires witnessQuorum >= 2, got ${witnessQuorum}`,
-        );
-      }
+      const witnessQuorum = assertWitnessQuorum(input.witnessQuorum ?? 2);
 
       return rpc.transact(MUABASE_SERVICES.STAGED_TX, "proposeRemittanceAttestation", {
         recipient_commitment_hash: recipientCommitmentHash,
@@ -222,7 +218,10 @@ export function createNettingNamespace(rpc: MuabaseRpcTransport) {
      * Wasm Service: "netting", Action: "executeBilateralNetting"
      */
     executeBilateralNetting: async (args: { invoice1Id: number; invoice2Id: number }) => {
-      return rpc.transact(MUABASE_SERVICES.NETTING, "executeBilateralNetting", args);
+      return rpc.transact(MUABASE_SERVICES.NETTING, "executeBilateralNetting", {
+        invoice_1_id: args.invoice1Id,
+        invoice_2_id: args.invoice2Id,
+      });
     },
 
     /**
