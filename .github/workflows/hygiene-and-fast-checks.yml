@@ -39,11 +39,13 @@ jobs:
         with:
           components: clippy, rustfmt
 
-      - name: Run muabase_institutional unit tests
-        run: cargo test --manifest-path rust/Cargo.toml -p muabase_institutional
+      - name: Run muabase_institutional & muabase_test suites
+        run: |
+          cargo test --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test
 
-      - name: Run clippy on muabase_institutional
-        run: cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional --all-targets -- -D warnings
+      - name: Run clippy on muabase_institutional & muabase_test
+        run: |
+          cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test --all-targets -- -D warnings
 
   headless-sdk:
     name: Headless SDK (typecheck & tests)

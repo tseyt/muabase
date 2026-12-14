@@ -29,12 +29,30 @@ Before opening a pull request, run the lightweight checks relevant to your chang
 # 1. Offline tools, checkpoint anchor, Merkle verifier, and slug/quickstart drift guards
 node --test tools/test-*.mjs
 
-# 2. Institutional Rust core unit tests & lints
-cargo test --manifest-path rust/Cargo.toml -p muabase_institutional
-cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional --all-targets -- -D warnings
+# 2. Institutional Rust core & in-process TestContext harness (tests & lints)
+cargo test --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test
+cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test --all-targets -- -D warnings
 
 # 3. Headless TypeScript SDK typecheck & tests (requires Yarn 4 / TypeScript)
 cd packages/shared-ui/headless-sdk && npm run typecheck && npm test
+```
+
+### Testing Services In-Process (`muabase_test`)
+
+Use `muabase_test::TestContext` to test atomic rollbacks (on `Err` or `panic!`), private-by-default table gates, caller-scoped `#[view]` functions, deterministic time/RNG, and stubbed outbound HTTP without booting `psinode`:
+
+```rust
+use muabase_test::TestContext;
+
+let mut ctx = TestContext::new("my-service");
+ctx.as_account("alice");
+ctx.clock.advance_secs(60);
+let res = ctx.with_action_tx::<_, &str, _>(|tx| {
+    tx.db.put_json("items", "1", &42u64).unwrap();
+    Err("rollback") // automatically reverts `tx.db`
+});
+assert!(res.is_err());
+assert!(ctx.db.get("items", "1").is_none());
 ```
 
 If you built the native C++ proof tool (`build-native/muabase-proof-tool`), enforce live C++ Merkle vector verification as well:
