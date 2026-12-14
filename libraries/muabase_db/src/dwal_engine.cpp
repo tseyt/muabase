@@ -23,18 +23,29 @@ namespace muabase_db
       using detail::prefix_successor;
       using detail::starts_with;
 
-      // Standard IEEE 802.3 CRC32 for WAL frame integrity
+      // Standard IEEE 802.3 CRC32 lookup table for fast WAL frame integrity
+      constexpr std::array<std::uint32_t, 256> make_crc32_table() noexcept
+      {
+         std::array<std::uint32_t, 256> tbl{};
+         for (std::uint32_t i = 0; i < 256; ++i)
+         {
+            std::uint32_t c = i;
+            for (int bit = 0; bit < 8; ++bit)
+               c = (c >> 1) ^ (0xEDB88320u & -(c & 1u));
+            tbl[i] = c;
+         }
+         return tbl;
+      }
+
+      inline constexpr auto kCrc32Table = make_crc32_table();
+
       std::uint32_t crc32_ieee(std::span<const std::byte> data) noexcept
       {
          std::uint32_t crc = 0xFFFFFFFFu;
          for (std::byte b : data)
          {
-            crc ^= std::to_integer<std::uint8_t>(b);
-            for (int bit = 0; bit < 8; ++bit)
-            {
-               const std::uint32_t mask = -(crc & 1u);
-               crc                      = (crc >> 1) ^ (0xEDB88320u & mask);
-            }
+            const auto idx = static_cast<std::uint8_t>((crc ^ std::to_integer<std::uint8_t>(b)) & 0xFFu);
+            crc            = (crc >> 8) ^ kCrc32Table[idx];
          }
          return ~crc;
       }
@@ -124,19 +135,22 @@ namespace muabase_db
             throw std::out_of_range("DWAL root_id exceeds kMaxRoots");
       }
 
-      void append_wal_frame(WalOp                      op,
-                            ValueTag                   tag,
-                            std::uint16_t              root_id,
-                            std::uint64_t              epoch,
-                            std::span<const std::byte> key,
-                            std::span<const std::byte> val)
+      static void encode_wal_frame_into(std::vector<std::byte>&    out,
+                                        WalOp                      op,
+                                        ValueTag                   tag,
+                                        std::uint16_t              root_id,
+                                        std::uint64_t              epoch,
+                                        std::span<const std::byte> key,
+                                        std::span<const std::byte> val)
       {
          const auto        klen     = static_cast<std::uint32_t>(key.size());
          const auto        vlen     = static_cast<std::uint32_t>(val.size());
          const std::size_t body_len = 20u + klen + vlen;
+         const std::size_t base     = out.size();
+         out.resize(base + 12u + body_len);
 
-         std::vector<std::byte> frame(12u + body_len);
-         std::byte*             body = frame.data() + 12;
+         std::byte* frame = out.data() + base;
+         std::byte* body  = frame + 12;
 
          body[0] = static_cast<std::byte>(op);
          body[1] = static_cast<std::byte>(tag);
@@ -153,13 +167,48 @@ namespace muabase_db
          const auto          blen  = static_cast<std::uint32_t>(body_len);
          const std::uint32_t crc   = crc32_ieee({body, body_len});
 
-         std::memcpy(frame.data() + 0, &magic, 4);
-         std::memcpy(frame.data() + 4, &blen, 4);
-         std::memcpy(frame.data() + 8, &crc, 4);
+         std::memcpy(frame + 0, &magic, 4);
+         std::memcpy(frame + 4, &blen, 4);
+         std::memcpy(frame + 8, &crc, 4);
+      }
+
+      void append_wal_frame(WalOp                      op,
+                            ValueTag                   tag,
+                            std::uint16_t              root_id,
+                            std::uint64_t              epoch,
+                            std::span<const std::byte> key,
+                            std::span<const std::byte> val)
+      {
+         std::vector<std::byte> frame;
+         encode_wal_frame_into(frame, op, tag, root_id, epoch, key, val);
 
          std::lock_guard lk{wal_mtx};
          write_all_fd(wal_fd, frame.data(), frame.size());
          if (cfg.sync_wal_on_write)
+            ::fdatasync(wal_fd);
+      }
+
+      void append_wal_batch(std::uint16_t                 root_id,
+                            std::uint64_t                 epoch,
+                            std::span<const DwalMutation> mutations,
+                            bool                          force_sync)
+      {
+         std::size_t total_bytes = 0;
+         for (const auto& m : mutations)
+            total_bytes += 32u + m.key.size() + (m.is_remove ? 0u : m.value.size());
+
+         std::vector<std::byte> buf;
+         buf.reserve(total_bytes);
+         for (const auto& m : mutations)
+         {
+            encode_wal_frame_into(buf, m.is_remove ? WalOp::Remove : WalOp::Upsert,
+                                  m.is_remove ? ValueTag::Bytes : m.tag, root_id, epoch, m.key,
+                                  m.is_remove ? std::span<const std::byte>{} : m.value);
+         }
+
+         std::lock_guard lk{wal_mtx};
+         write_all_fd(wal_fd, buf.data(), buf.size());
+         if (force_sync || cfg.sync_wal_on_write)
             ::fdatasync(wal_fd);
       }
 
@@ -377,6 +426,54 @@ namespace muabase_db
          slot.rw.clear();
          slot.ro_epoch = slot.rw_epoch++;
       }
+   }
+
+   void DwalEngine::apply_batch(std::uint16_t                 root_id,
+                                std::span<const DwalMutation> mutations,
+                                bool                          sync)
+   {
+      _impl->check_root(root_id);
+      if (mutations.empty())
+      {
+         if (sync)
+            sync_wal();
+         return;
+      }
+
+      auto&            slot = _impl->roots[root_id];
+      std::unique_lock lk{slot.mtx};
+
+      _impl->append_wal_batch(root_id, slot.rw_epoch, mutations, sync);
+      for (const auto& m : mutations)
+      {
+         std::vector<std::byte> kvec(m.key.begin(), m.key.end());
+         if (m.is_remove)
+         {
+            slot.rw[std::move(kvec)] = OverlayValue{.tombstone = true};
+         }
+         else
+         {
+            slot.rw[std::move(kvec)] = OverlayValue{
+                .tombstone = false,
+                .tag       = m.tag,
+                .value     = {m.value.begin(), m.value.end()},
+            };
+         }
+      }
+
+      if (slot.rw.size() >= _impl->cfg.swap_threshold_ops && slot.ro.empty())
+      {
+         slot.ro       = std::move(slot.rw);
+         slot.rw.clear();
+         slot.ro_epoch = slot.rw_epoch++;
+      }
+   }
+
+   void DwalEngine::sync_wal()
+   {
+      std::lock_guard lk{_impl->wal_mtx};
+      if (_impl->wal_fd >= 0)
+         ::fdatasync(_impl->wal_fd);
    }
 
    bool DwalEngine::swap_rw_to_ro(std::uint16_t root_id)

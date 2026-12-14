@@ -32,6 +32,14 @@ namespace muabase_db
       std::uint64_t wal_replayed   = 0;
    };
 
+   struct DwalMutation
+   {
+      bool                       is_remove = false;
+      ValueTag                   tag       = ValueTag::Bytes;
+      std::span<const std::byte> key{};
+      std::span<const std::byte> value{};
+   };
+
    // Dual-Mode Write-Ahead Log + Buffered In-Memory Overlay Engine (PsiTri DWAL pattern).
    // Supports up to 512 independent sharded roots, serving live merged reads across
    // active RW overlay -> frozen RO snapshot -> persistent CowArt base snapshot.
@@ -56,6 +64,14 @@ namespace muabase_db
                   ValueTag                   tag = ValueTag::Bytes);
 
       void remove(std::uint16_t root_id, std::span<const std::byte> key);
+
+      // Append a multi-key batch in one WAL write + optional single fdatasync (group commit)
+      void apply_batch(std::uint16_t                 root_id,
+                       std::span<const DwalMutation> mutations,
+                       bool                          sync = false);
+
+      // Explicitly fdatasync the WAL file descriptor (group-commit barrier)
+      void sync_wal();
 
       // Freeze active RW overlay into immutable RO snapshot without blocking new RW writes
       bool swap_rw_to_ro(std::uint16_t root_id);

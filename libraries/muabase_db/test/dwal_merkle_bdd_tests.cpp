@@ -473,6 +473,49 @@ SCENARIO("Merkle proof generation reuses memoized sibling summaries without re-h
    }
 }
 
+SCENARIO("DWAL apply_batch commits multi-key mutations in one WAL write and recovers after reopen")
+{
+   GIVEN("an initialized DWAL engine with a pre-existing key")
+   {
+      ScopedDir        dir{"dwal_batch_commit"};
+      SegmentAllocator sal{dir.path / "sal", SalConfig{.segment_bytes = 64 * 1024}};
+      CowArt           art{sal};
+
+      {
+         DwalEngine dwal{dir.path / "wal", art, DwalConfig{.sync_wal_on_write = false}};
+         dwal.upsert(0, bspan("acct/0"), bspan("100"));
+         dwal.upsert(0, bspan("acct/obsolete"), bspan("temp"));
+
+         WHEN("applying a mixed upsert+remove batch with group-commit sync")
+         {
+            const std::array<DwalMutation, 3> batch = {
+                DwalMutation{.is_remove = false, .key = bspan("acct/0"), .value = bspan("90")},
+                DwalMutation{.is_remove = false, .key = bspan("acct/1"), .value = bspan("10")},
+                DwalMutation{.is_remove = true, .key = bspan("acct/obsolete")},
+            };
+            dwal.apply_batch(0, batch, /*sync=*/true);
+
+            THEN("live reads reflect all batched changes immediately")
+            {
+               auto v0 = dwal.get(0, bspan("acct/0"));
+               auto v1 = dwal.get(0, bspan("acct/1"));
+               REQUIRE(v0.has_value() && sview(*v0) == "90");
+               REQUIRE(v1.has_value() && sview(*v1) == "10");
+               REQUIRE(!dwal.get(0, bspan("acct/obsolete")).has_value());
+            }
+         }
+      }
+
+      // Reopen from WAL without prior flush -> all batched frames must replay cleanly
+      DwalEngine reopened{dir.path / "wal", art, DwalConfig{}};
+      auto       r0 = reopened.get(0, bspan("acct/0"));
+      auto       r1 = reopened.get(0, bspan("acct/1"));
+      REQUIRE(r0.has_value() && sview(*r0) == "90");
+      REQUIRE(r1.has_value() && sview(*r1) == "10");
+      REQUIRE(!reopened.get(0, bspan("acct/obsolete")).has_value());
+   }
+}
+
 int main()
 {
    return bdd_lite::run_all("MuabaseDB DWAL + Batch-Boundary Merkle Proofs BDD Suite");
