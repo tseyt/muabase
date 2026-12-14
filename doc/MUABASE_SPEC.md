@@ -288,21 +288,21 @@ sequenceDiagram
 
 ---
 
-## 9. Choose Your App: Reference Implementations & Quickstarts
+## 9. Choose Your App
 
-### Institutional Reference Implementations & Quickstarts
+### Non-Institutional Apps (Consumer, P2P & Cooperative)
 
-| Reference Implementation | Core Services | Quickstart Guide |
+| Reference Implementation | Core Services | Quickstart |
 |---|---|---|
-| **App 1: Verifiable Humanitarian & Zakat Corridor** (*QırımBridge / Ummah Rails*) | `creds`, `staged-tx`, `netting`, `ext-vault` | [`doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md`](HUMANITARIAN_CORRIDOR_QUICKSTART.md) |
-| **App 2: Programmable *Waqf* & Masjid Treasury OS** | `waqf`, `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx` | [`doc/WAQF_MASJID_TREASURY_QUICKSTART.md`](WAQF_MASJID_TREASURY_QUICKSTART.md) |
-| **App 3: Commercial *Muamalat* + Native *Tahkim* Arbitration** | `escrow`, `staged-tx`, `creds` | [`doc/ESCROW_TAHKIM_QUICKSTART.md`](ESCROW_TAHKIM_QUICKSTART.md) |
+| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `lease`, `takaful`, `claims`, `staged-tx`, `ext-vault` | [`packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md`](../packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md) |
+| **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `evals`, `staged-tx`, `creds`, `ext-vault`, `lease` | [`packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md`](../packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md) |
+| **Real Estate & Solar Cooperative** (*MizanVest*) | `tokens`, `yields`, `auth-delg`, `token-swap` | [`packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md`](../packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md) |
+| **Positive-Sum Ethical Forecasting** (*Irfan.Markets*) | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md`](../packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md) |
 
-### Non-Institutional Reference Implementations & Quickstarts (Consumer, P2P & Cooperative)
+### Institutional Apps (Humanitarian, Endowment & B2B Arbitration)
 
-| Reference Implementation | Core Services | Quickstart Guide |
+| Reference Implementation | Core Services | Quickstart |
 |---|---|---|
-| **App 1: High-Trust P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `lease`, `takaful`, `claims`, `staged-tx`, `ext-vault` | [`packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md`](../packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md) |
-| **App 2: Un-Gameable Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `evals`, `staged-tx`, `creds`, `ext-vault`, `lease` | [`packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md`](../packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md) |
-| **App 3: Real Estate & Solar Infrastructure Cooperative** (*MizanVest*) | `tokens`, `yields`, `auth-delg`, `token-swap` | [`packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md`](../packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md) |
-| **App 4: Positive-Sum Ethical Forecasting Protocol** (*Irfan.Markets*) | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md`](../packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md) |
+| **Verifiable Humanitarian & Zakat Corridor** (*QırımBridge / Ummah Rails*) | `creds`, `staged-tx`, `netting`, `ext-vault` | [`doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md`](HUMANITARIAN_CORRIDOR_QUICKSTART.md) |
+| **Programmable *Waqf* & Masjid Treasury OS** | `waqf`, `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx` | [`doc/WAQF_MASJID_TREASURY_QUICKSTART.md`](WAQF_MASJID_TREASURY_QUICKSTART.md) |
+| **Commercial *Muamalat* + Native *Tahkim* Arbitration** | `escrow`, `staged-tx`, `creds` | [`doc/ESCROW_TAHKIM_QUICKSTART.md`](ESCROW_TAHKIM_QUICKSTART.md) |
