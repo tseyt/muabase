@@ -1,3 +1,4 @@
+import { MUABASE_SERVICES } from "@shared/headless-sdk/src";
 import type { TerminologyLocale } from "@shared/headless-sdk/src/types";
 
 export interface TerminologyMapping {
@@ -13,15 +14,15 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
         key: "asset_pool",
         institutional: "RWA Asset Series / Series LLC",
         muamalat: "Sukuk al-Qirad / Musharakah",
-        service: "tokens",
+        service: MUABASE_SERVICES.TOKENS,
         description:
             "Fractional co-ownership of real physical assets with shared revenue and par-value floor (>= 51%).",
     },
     {
         key: "lease",
-        institutional: "Fixed Usufruct Lease / P2P Rental",
+        institutional: "Fixed Lease / P2P Rental",
         muamalat: "Ijarah al-A‘yan wa al-Manafi‘",
-        service: "lease",
+        service: MUABASE_SERVICES.LEASE,
         description:
             "Separation of permanent asset ownership from temporary right-of-use with 93%/4%/3% splits.",
     },
@@ -212,20 +213,20 @@ export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = [
 ];
 
 export const STUDIO_CANONICAL_SERVICES = [
-    { slug: "tokens", category: "Assets", tables: 1, actions: 3 },
-    { slug: "lease", category: "Commerce", tables: 1, actions: 5 },
-    { slug: "staged-tx", category: "Verification", tables: 1, actions: 9 },
-    { slug: "evals", category: "Governance", tables: 1, actions: 8 },
-    { slug: "claims", category: "Protection", tables: 1, actions: 2 },
-    { slug: "takaful", category: "Protection", tables: 1, actions: 3 },
-    { slug: "ext-vault", category: "Settlement", tables: 1, actions: 4 },
-    { slug: "netting", category: "Clearing", tables: 2, actions: 3 },
-    { slug: "yields", category: "Yield", tables: 1, actions: 7 },
-    { slug: "auth-delg", category: "Endowment", tables: 1, actions: 1 },
-    { slug: "creds", category: "Identity", tables: 1, actions: 4 },
-    { slug: "waqf", category: "Endowment", tables: 1, actions: 6 },
-    { slug: "escrow", category: "Escrow", tables: 1, actions: 6 },
-    { slug: "branding", category: "Locale", tables: 1, actions: 2 },
+    { slug: MUABASE_SERVICES.TOKENS, category: "Assets", tables: 1, actions: 3 },
+    { slug: MUABASE_SERVICES.LEASE, category: "Commerce", tables: 1, actions: 5 },
+    { slug: MUABASE_SERVICES.STAGED_TX, category: "Verification", tables: 1, actions: 9 },
+    { slug: MUABASE_SERVICES.EVALS, category: "Governance", tables: 1, actions: 8 },
+    { slug: MUABASE_SERVICES.CLAIMS, category: "Protection", tables: 1, actions: 2 },
+    { slug: MUABASE_SERVICES.TAKAFUL, category: "Protection", tables: 1, actions: 3 },
+    { slug: MUABASE_SERVICES.EXT_VAULT, category: "Settlement", tables: 1, actions: 4 },
+    { slug: MUABASE_SERVICES.NETTING, category: "Clearing", tables: 2, actions: 3 },
+    { slug: MUABASE_SERVICES.YIELDS, category: "Yield", tables: 1, actions: 7 },
+    { slug: MUABASE_SERVICES.AUTH_DELG, category: "Endowment", tables: 1, actions: 1 },
+    { slug: MUABASE_SERVICES.CREDS, category: "Identity", tables: 1, actions: 4 },
+    { slug: MUABASE_SERVICES.WAQF, category: "Endowment", tables: 1, actions: 6 },
+    { slug: MUABASE_SERVICES.ESCROW, category: "Escrow", tables: 1, actions: 6 },
+    { slug: MUABASE_SERVICES.BRANDING, category: "Locale", tables: 1, actions: 2 },
 ] as const;
 
 export function formatTerm(

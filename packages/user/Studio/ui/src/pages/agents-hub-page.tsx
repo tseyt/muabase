@@ -13,7 +13,10 @@ import {
     Wrench,
 } from "lucide-react";
 
-import { computeCommercialSplitCents } from "@shared/headless-sdk/src";
+import {
+    assertZakatTamlikSplitInvariant,
+    computeCommercialSplitCents,
+} from "@shared/headless-sdk/src";
 import { Badge } from "@shared/shadcn/ui/badge";
 import { Button } from "@shared/shadcn/ui/button";
 import {
@@ -70,7 +73,7 @@ export const AgentsHubPage: React.FC = () => {
     );
     const [toolOutput, setToolOutput] = useState<string>("");
 
-    const oneLineSetup = `node tools/muabase-agent-setup.mjs --target ${target} --endpoint ${endpoint} --transport ${transport} --account ${activeAccount.account} --locale ${locale}`;
+    const oneLineSetup = `node tools/muabase-cli/bin/muabase.mjs setup --target ${target} --endpoint ${endpoint} --transport ${transport} --account ${activeAccount.account} --locale ${locale}`;
 
     const targetConfigs = useMemo<
         Record<
@@ -180,34 +183,49 @@ export const AgentsHubPage: React.FC = () => {
                 );
             } else if (selectedTool === "muabase_compute_split") {
                 if (args.mode === "ZAKAT_TAMLIK_100") {
-                    const fee = Number(args.protocolFeeDeduction ?? 0);
-                    if (fee !== 0) {
+                    try {
+                        const checked = assertZakatTamlikSplitInvariant({
+                            attestationId: 1,
+                            mode: "ZAKAT_TAMLIK_100",
+                            railType: "evm_safe",
+                            corridorJurisdiction: "TR",
+                            recipientBridgeVault: "",
+                            zakatPrincipalAmount: Math.trunc(
+                                Number(args.amountMinorUnits || 100000),
+                            ),
+                            sadaqahTipAmount: Math.trunc(
+                                Number(args.sadaqahTipAmount || 0),
+                            ),
+                            protocolFeeDeduction: Number(
+                                args.protocolFeeDeduction ?? 0,
+                            ),
+                            recipientCommitmentHash: "",
+                        });
                         setToolOutput(
                             JSON.stringify(
                                 {
-                                    isError: true,
-                                    error: `Tamlik Violation: protocolFeeDeduction MUST be 0, got ${fee}`,
+                                    mode: "ZAKAT_TAMLIK_100",
+                                    zakatPrincipalAmount:
+                                        checked.zakatPrincipalAmount,
+                                    beneficiaryReceivesAmount:
+                                        checked.zakatPrincipalAmount,
+                                    protocolFeeDeduction: 0,
+                                    sadaqahTipAmount: checked.sadaqahTipAmount,
+                                    principalPreserved100Pct: true,
                                 },
                                 null,
                                 2,
                             ),
                         );
-                    } else {
-                        const principal = Math.trunc(
-                            Number(args.amountMinorUnits || 100000),
-                        );
-                        const tip = Math.trunc(
-                            Number(args.sadaqahTipAmount || 0),
-                        );
+                    } catch (err) {
                         setToolOutput(
                             JSON.stringify(
                                 {
-                                    mode: "ZAKAT_TAMLIK_100",
-                                    zakatPrincipalAmount: principal,
-                                    beneficiaryReceivesAmount: principal,
-                                    protocolFeeDeduction: 0,
-                                    sadaqahTipAmount: tip,
-                                    principalPreserved100Pct: true,
+                                    isError: true,
+                                    error:
+                                        err instanceof Error
+                                            ? err.message
+                                            : String(err),
                                 },
                                 null,
                                 2,

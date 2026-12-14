@@ -110,7 +110,7 @@ export const client = createMuabaseClient({
 });
 
 // 1. Report verified solar PPA or workforce housing revenue
-await client.coop.revenue.reportAndDistribute({
+await client.coop.pools.reportRevenue({
   poolId: 1,
   source: "commercial_solar_ppa",
   grossAmountCents: 4250000,

@@ -29,6 +29,7 @@ import { Button } from "@shared/shadcn/ui/button";
 
 import { useStudio, StudioEventLog } from "../context/studio-context";
 import {
+    CANONICAL_TERMINOLOGY,
     STUDIO_ACCOUNTS,
     STUDIO_CANONICAL_SERVICES,
     STUDIO_TABLES,
@@ -142,7 +143,7 @@ export const StudioLayout: React.FC = () => {
             to: "/sdk",
             label: "Headless SDK & Locales",
             icon: <Code2 className="h-4 w-4" />,
-            badge: "25 Keys",
+            badge: `${CANONICAL_TERMINOLOGY.length} Keys`,
         },
         {
             to: "/agents",

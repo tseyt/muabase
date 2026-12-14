@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import {
     computeCommercialSplitCents,
+    computeSha256Hex,
     createMuabaseClient,
     MUABASE_SERVICES,
     MuabaseClient,
@@ -24,6 +25,9 @@ import {
     StudioAccountProfile,
     formatTerm,
 } from "../lib/studio-data";
+import { validateStudioActionInvariants } from "../lib/studio-invariants";
+
+export { computeSha256Hex };
 
 export interface StudioEventLog {
     id: string;
@@ -83,25 +87,6 @@ const StudioContext = createContext<StudioContextValue | null>(null);
 
 function makeEventId(): string {
     return `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
-export async function computeSha256Hex(input: string): Promise<string> {
-    if (typeof window !== "undefined" && window.crypto?.subtle) {
-        const encoder = new TextEncoder();
-        const data = encoder.encode(input);
-        const digest = await window.crypto.subtle.digest("SHA-256", data);
-        const hex = Array.from(new Uint8Array(digest))
-            .map((b) => b.toString(16).padStart(2, "0"))
-            .join("");
-        return `0x${hex}`;
-    }
-    let h = 0x811c9dc5;
-    for (let i = 0; i < input.length; i++) {
-        h ^= input.charCodeAt(i);
-        h = Math.imul(h, 0x01000193);
-    }
-    const base = Math.abs(h).toString(16).padStart(8, "0");
-    return `0x${base.repeat(8)}`;
 }
 
 const INITIAL_EVENTS: StudioEventLog[] = [
@@ -268,112 +253,27 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
         }> => {
             const t0 = performance.now();
 
-            // Hardcoded commercial invariant validation
-            if (service === "tokens" && action === "configureAssetPool") {
-                const cfg = payload.config ?? payload;
-                const ratio = Number(cfg.tangibleRatioBps ?? 10000);
-                if (ratio < 5100) {
-                    const revertEvent: StudioEventLog = {
-                        id: makeEventId(),
-                        timestamp: new Date().toLocaleTimeString(),
-                        service,
-                        action,
-                        account: activeAccount.account,
-                        latencyMs: 0.08,
-                        status: "reverted",
-                        mode: connectionStatus === "live" ? "live" : "sandbox",
-                        summary: `Reverted: Bay' al-Dayn Violation — tangibleRatioBps (${ratio}) < 5100 bps minimum floor`,
-                        payload,
-                    };
-                    pushEvent(revertEvent);
-                    return {
-                        ok: false,
-                        mode: revertEvent.mode,
-                        message: `Bay' al-Dayn Violation: tangibleRatioBps (${ratio}) must be >= 5100 (51.00% tangible asset floor).`,
-                    };
-                }
-            }
-
-            if (
-                service === "staged-tx" &&
-                (action === "recordAttestation" ||
-                    action === "proposeRemittanceAttestation")
-            ) {
-                const hash = String(
-                    payload.evidenceHash ?? payload.recipientCommitmentHash ?? "",
-                );
-                if (!/^(?:0x)?[0-9a-fA-F]{64}$/.test(hash)) {
-                    const revertEvent: StudioEventLog = {
-                        id: makeEventId(),
-                        timestamp: new Date().toLocaleTimeString(),
-                        service,
-                        action,
-                        account: activeAccount.account,
-                        latencyMs: 0.07,
-                        status: "reverted",
-                        mode: connectionStatus === "live" ? "live" : "sandbox",
-                        summary:
-                            "Reverted: Invalid Ricardian SHA-256 digest (must be 64 hex chars)",
-                        payload,
-                    };
-                    pushEvent(revertEvent);
-                    return {
-                        ok: false,
-                        mode: revertEvent.mode,
-                        message:
-                            "Invalid Evidence Digest: hash must be a 32-byte SHA-256 hex string (64 hex chars, optional 0x prefix).",
-                    };
-                }
-                if (Number(payload.witnessQuorum ?? 2) < 2) {
-                    const revertEvent: StudioEventLog = {
-                        id: makeEventId(),
-                        timestamp: new Date().toLocaleTimeString(),
-                        service,
-                        action,
-                        account: activeAccount.account,
-                        latencyMs: 0.09,
-                        status: "reverted",
-                        mode: connectionStatus === "live" ? "live" : "sandbox",
-                        summary:
-                            "REVERTED: Dual-Witness Gate Invariant (witnessQuorum < 2)",
-                        payload,
-                    };
-                    pushEvent(revertEvent);
-                    return {
-                        ok: false,
-                        mode: revertEvent.mode,
-                        message:
-                            "Dual-Witness Gate Invariant: witnessQuorum must be >= 2.",
-                    };
-                }
-            }
-
-            if (
-                service === MUABASE_SERVICES.EXT_VAULT &&
-                action === "createZakatRemittanceSplit"
-            ) {
-                if (Number(payload.protocolFeeDeduction ?? 0) !== 0) {
-                    const revertEvent: StudioEventLog = {
-                        id: makeEventId(),
-                        timestamp: new Date().toLocaleTimeString(),
-                        service,
-                        action,
-                        account: activeAccount.account,
-                        latencyMs: 0.06,
-                        status: "reverted",
-                        mode: connectionStatus === "live" ? "live" : "sandbox",
-                        summary:
-                            "REVERTED: Tamlik Violation — protocolFeeDeduction MUST be 0 for ZAKAT_TAMLIK_100",
-                        payload,
-                    };
-                    pushEvent(revertEvent);
-                    return {
-                        ok: false,
-                        mode: revertEvent.mode,
-                        message:
-                            "Tamlik Violation: protocolFeeDeduction MUST be 0 for ZAKAT_TAMLIK_100 (100% principal delivery).",
-                    };
-                }
+            // Hardcoded commercial invariant validation (delegated to @muabase/headless-sdk guards)
+            const violation = validateStudioActionInvariants(service, action, payload);
+            if (violation) {
+                const revertEvent: StudioEventLog = {
+                    id: makeEventId(),
+                    timestamp: new Date().toLocaleTimeString(),
+                    service,
+                    action,
+                    account: activeAccount.account,
+                    latencyMs: Number(Math.max(0.05, performance.now() - t0).toFixed(2)),
+                    status: "reverted",
+                    mode: connectionStatus === "live" ? "live" : "sandbox",
+                    summary: violation.summary,
+                    payload,
+                };
+                pushEvent(revertEvent);
+                return {
+                    ok: false,
+                    mode: revertEvent.mode,
+                    message: violation.message,
+                };
             }
 
             // Try live psinode RPC call first, marking sandbox fallback explicitly when offline

@@ -23,6 +23,7 @@ import {
     CardTitle,
 } from "@shared/shadcn/ui/card";
 
+import { computeCommercialSplitCents } from "@shared/headless-sdk/src";
 import { computeSha256Hex, useStudio } from "../context/studio-context";
 
 export const InvariantsStudioPage: React.FC = () => {
@@ -34,9 +35,11 @@ export const InvariantsStudioPage: React.FC = () => {
     const [latePenaltyUsd, setLatePenaltyUsd] = useState<number>(35);
     const [directPrepCostUsd, setDirectPrepCostUsd] = useState<number>(20);
 
-    const owner93Usd = grossUsd * 0.93;
-    const shield4Usd = grossUsd * 0.04;
-    const saas3Usd = grossUsd * 0.03;
+    const grossCents = Math.max(1, Math.round(grossUsd * 100));
+    const commercialSplit = computeCommercialSplitCents(grossCents);
+    const owner93Usd = commercialSplit.ownerAmountCents / 100;
+    const shield4Usd = commercialSplit.mutualShieldReserveCents / 100;
+    const saas3Usd = commercialSplit.platformFeeCents / 100;
 
     // 2. Tangible Asset Floor state
     const [tangibleBps, setTangibleBps] = useState<number>(8500);
