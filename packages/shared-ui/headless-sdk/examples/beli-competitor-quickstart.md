@@ -9,7 +9,7 @@ Beli demonstrated that modern diners crave pairwise restaurant comparisons, pers
 4. **Heavy Backend Infrastructure:** Building a Beli clone in Web2 requires orchestrating PostgreSQL, Redis caches, GraphQL microservices, and sync servers—costing thousands of dollars a month and months of dev time.
 5. **No Native Transaction or Escrow Primitives:** Incumbents cannot facilitate tasting-menu reservations, private supper club ticketing, or group dining deposits without massive custodial liability.
 
-**Muabase solves this entirely.** As a verifiable, executable backend—fusing server, memory-mapped DB (`Triedent`), and consensus in one—Muabase lets you ship a hyper-fast, non-extractive dining app with cryptographic proof-of-visit, 93% creator revenue splits, and zero plumbing.
+**Muabase solves this entirely.** As a verifiable, real-time backend—fusing server, memory-mapped DB (`Triedent`), and consensus in one—Muabase lets you ship a hyper-fast, non-extractive dining app with cryptographic proof-of-visit, 93% creator revenue splits, and zero plumbing.
 
 ---
 

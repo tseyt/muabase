@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Foundational Tenets
 
-Muabase is a verifiable, executable backend—unifying application server, memory-mapped database (`Triedent`), and Byzantine Fault Tolerant (BFT) consensus into a single runtime with zero plumbing. It is built for non-extractive apps users can trust and own, including Real-World Asset (RWA) syndication, Family Office capital governance, peer-to-peer (P2P) lending/rental marketplaces, programmable endowments, and B2B trade cooperatives.
+Muabase is a verifiable, real-time backend—unifying application server, memory-mapped database (`Triedent`), and Byzantine Fault Tolerant (BFT) consensus into a single runtime with zero plumbing. It is built for non-extractive apps users can trust and own, including Real-World Asset (RWA) syndication, Family Office capital governance, peer-to-peer (P2P) lending/rental marketplaces, programmable endowments, and B2B trade cooperatives.
 
 Built on the `psibase` Wasm-on-Trie architecture, Muabase executes all business logic, index queries, and access controls within deterministic WebAssembly services running directly over memory-mapped Trie storage (`Triedent`). It delivers microsecond query latencies and reactive event streams comparable to Spacetime while executing on an asynchronous BFT state machine.
 

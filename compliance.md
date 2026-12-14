@@ -7,7 +7,7 @@
 
 ## 1. Executive Summary & Juridical Philosophy
 
-Muabase is a verifiable, executable backend—fusing application server, memory-mapped DB (`Triedent`), and BFT consensus into one runtime—engineered to execute commercial exchange under the strict mathematical constraints of classical Islamic commercial jurisprudence (**Fiqh al-Mu‘amalat**).
+Muabase is a verifiable, real-time backend—fusing application server, memory-mapped DB (`Triedent`), and BFT consensus into one runtime—engineered to execute commercial exchange under the strict mathematical constraints of classical Islamic commercial jurisprudence (**Fiqh al-Mu‘amalat**).
 
 Traditional financial infrastructure and smart contract platforms expose participants to systemic structural harms:
 1. **Extractive Middlemen & Unearned Penalties (*Riba*):** Modern commerce platforms extract 20%–35% take-rates and enrich themselves on borrower distress, cancellation fees, and compounding late penalties.

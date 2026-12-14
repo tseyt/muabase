@@ -1,6 +1,6 @@
 <div align="center">
   <h1>Muabase</h1>
-  <p><strong>Verifiable, Executable Backend &mdash; Server, DB &amp; Consensus in One</strong></p>
+  <p><strong>Verifiable Backend &mdash; Server, DB &amp; Consensus in One</strong></p>
   <p>
     <em>Zero Plumbing &bull; In-Memory Speed, Consensus Truth &bull; Built for Non-Extractive Apps Users Can Trust and Own</em>
   </p>
@@ -22,7 +22,7 @@
 
 ## Overview
 
-**Muabase** is a verifiable, executable backend that fuses your application server, memory-mapped database (`Triedent`), and Byzantine fault-tolerant consensus into a single runtime. It replaces both the sprawling Web2 backend stack (PostgreSQL + Redis + GraphQL servers + auth microservices + sync layers) and slow, speculative smart-contract blockchains—with **zero plumbing**.
+**Muabase** is a verifiable, real-time backend that fuses your application server, memory-mapped database (`Triedent`), and Byzantine fault-tolerant consensus into a single runtime. It replaces both the sprawling Web2 backend stack (PostgreSQL + Redis + GraphQL servers + auth microservices + sync layers) and slow, speculative smart-contract blockchains—with **zero plumbing**.
 
 By executing WebAssembly directly inside memory-mapped Trie storage (`Triedent`), Muabase pairs sub-millisecond query latency and reactive table subscriptions (like **Spacetime**) with BFT consensus and hardcoded fair-exchange invariants. Violations of equitable commercial law aren't merely discouraged by policy—they fail consensus. (For full Shariah and classical Islamic jurisprudence specifications, see [compliance.md](compliance.md).)
 
@@ -56,7 +56,7 @@ Whether you're building a peer-to-peer luxury rental marketplace, an un-gameable
 
 | Capability | Canonical Key | Professional Primitive | Legacy Web2 / Web3 Stack | Muabase Native Advantage |
 | :--- | :--- | :--- | :--- | :--- |
-| **Execution Latency** | `psinode` / `Triedent` | **Verifiable, Executable Backend (Wasm-on-Trie)** | 1–15s RPC latency, external indexers, multi-tier API plumbing | **Sub-millisecond Wasm-on-Trie execution** on `Triedent`—server, DB & consensus in one with built-in GraphQL, reactive SSE streams, and zero plumbing. |
+| **Execution Latency** | `psinode` / `Triedent` | **Verifiable, Real-Time Backend (Wasm-on-Trie)** | 1–15s RPC latency, external indexers, multi-tier API plumbing | **Sub-millisecond Wasm-on-Trie execution** on `Triedent`—server, DB & consensus in one with built-in GraphQL, reactive SSE streams, and zero plumbing. |
 | **P2P Rental Economics** | `lease` | **Fixed Lease / P2P Rental** | Platforms extract 20%–35% take-rate with opaque dispute processes | **93%+ Lender Payout:** Transparent on-chain fee split (93% asset owner, 4% mutual shield pool, 3% SaaS operator). |
 | **Damage Protection** | `mutual_shield` | **Mutual Protection Reserve Pool** | High insurance markups, slow claim denials by centralized adjusters | **Member-Owned Mutual Pool:** User-contributed reserve pool with fast 3-peer evidence triage and annual underwriting surplus rebates. |
 | **Dispute Resolution** | `claim_council` & `evidence_gate` | **Peer Triage Committee & Dual-Witness Gate** | Centralized claim adjusters, slow black-box ticket systems | **3-Peer Rapid Triage:** 2-witness quorum verifies cryptographic photo/receipt hashes before instant reserve disbursement. |
