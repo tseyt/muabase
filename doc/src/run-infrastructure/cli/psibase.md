@@ -389,15 +389,15 @@ Upload a file to a service's subdomain. The file will be stored to and served fr
 
 `psibase` *subcommand* [*args*\.\.\.]__
 
-Additional `psibase` subcommands can be implemented in WASM. They will be found in *$PREFIX/share/psibase/wasm/*.
+Additional `psibase` subcommands can be implemented in WASM. They will be found in `$PREFIX/share/psibase/wasm/`.
 
 ## FILES
 
-- *$PREFIX/share/psibase/packages/index.json*
+- `$PREFIX/share/psibase/packages/index.json`
 
   Local package repository
 
-- *$PREFIX/share/psibase/wasm/psibase-\*.wasm*
+- `$PREFIX/share/psibase/wasm/psibase-*.wasm`
 
   Custom subcommands
 

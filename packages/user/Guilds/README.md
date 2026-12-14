@@ -35,7 +35,11 @@ graph TD
 ### 2.2 Objective Ranking vs. Human Ranking
 - **Strict Prohibition:** No human account may ever be submitted as a candidate in an `Evaluations` poll.
 - **Candidate Domain:** The set of candidates $C$ in any ranking instance consists exclusively of:
-  $$C = \{ o_1, o_2, \dots, o_m \} \quad \text{where } o_i \in (\text{Claims} \cup \text{Bounties} \cup \text{AssetProposals})$$
+
+  $$
+  C = \{ o_1, o_2, \dots, o_m \} \quad \text{where } o_i \in (\text{Claims} \cup \text{Bounties} \cup \text{AssetProposals})
+  $$
+
 - **Rank Ordering:** Evaluators submit pairwise preferences over candidates based on objective metrics (adherence to specification, evidence completeness, cost reasonableness). The Condorcet winner is computed deterministically by `Evaluations` (`evals`).
 
 ---
@@ -50,7 +54,7 @@ graph TD
 5. Upon quorum, `MutualShield` (`mutual_shield`) instantly disburses the funds from the guild's protection pool.
 
 ### 3.2 RWA Syndication & Family Office Due Diligence
-1. A sponsor proposes fractionalizing a $500,000 commercial equipment fleet.
+1. A sponsor proposes fractionalizing a \$500,000 commercial equipment fleet.
 2. The legal wrapper hash (Delaware/Wyoming Series LLC) and UCC-1 filing hash are submitted.
 3. A 7-member `InvestmentCommitteePod` audits asset title, tangible asset backing ratio ($\ge 51\%$), and custodian SLA.
 4. The committee approves the asset series registration (`asset_pool` / `RwaSeriesConfig`) in `packages/user/Tokens`.

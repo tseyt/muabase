@@ -127,9 +127,13 @@ In `packages/user/LeaseEngine` and `packages/user/TokenStream`, any penalty or c
 1. **Actual Direct Compensatory Damage ($L_{\text{direct}}$):** Directly provable costs incurred by the injured party (e.g., dry cleaning, repair fees, documented kitchen prep costs).
 2. **Punitive Deterrence Surcharge ($P_{\text{punitive}}$):** An enforced penalty designed to deter willful negligence.
 
-$$\text{Disbursement to Lessor / Injured Party} = \min(S_{\text{total}}, L_{\text{direct}})$$
+$$
+\text{Disbursement to Lessor / Injured Party} = \min(S_{\text{total}}, L_{\text{direct}})
+$$
 
-$$\text{Disbursement to Charity Sink} = \max(0, S_{\text{total}} - L_{\text{direct}})$$
+$$
+\text{Disbursement to Charity Sink} = \max(0, S_{\text{total}} - L_{\text{direct}})
+$$
 
 100% of $P_{\text{punitive}}$ is routed automatically by the state transition to the public endowment charity vault (`charity_sink_account`, default `"charity"`). Under no circumstances can the lessor, lender, or node operator receive more than their exact compensatory restitution ($L_{\text{direct}}$).
 
@@ -147,7 +151,9 @@ Disputes in digital commerce are frequently compromised by fraudulent reviews, b
 #### The Mathematical Solution in Muabase
 In `packages/system/StagedTx` and `packages/user/ClaimCouncil`, escrow releases and damage claims cannot enter peer adjudication without satisfying a cryptographic 2-witness quorum:
 
-$$\text{Quorum Valid} \iff \sum_{i=1}^{n} \mathbb{I}\left(\text{Sign}(W_i, H(M)) \land \text{trust\_score}(W_i) \ge \theta \land \text{domain\_badge}(W_i) \in \mathcal{D}\right) \ge 2$$
+$$
+\text{Quorum Valid} \iff \sum_{i=1}^{n} \mathbb{I}\left(\text{Sign}(W_i, H(M)) \land \text{trust\_score}(W_i) \ge \theta \land \text{domain\_badge}(W_i) \in \mathcal{D}\right) \ge 2
+$$
 
 Where:
 - $H(M)$ is the 32-byte SHA-256 digest of the physical evidence (e.g., photo of returned item, itemized POS receipt hash).
@@ -185,11 +191,15 @@ The trading of debt contracts (*Bay‘ al-Dayn*) at a discount or premium is str
 #### The Mathematical Solution in Muabase
 In `packages/user/Tokens` and `packages/user/TokenSwap`, RWA tokens are annotated with a verifiable tangible backing ratio:
 
-$$\text{tangible\_ratio\_bps} = \frac{\text{Value of Physical Real Assets } (A‘yān) + \text{Usufruct } (Manāfi‘)}{\text{Total Portfolio Valuation}} \times 10,000$$
+$$
+\text{tangible\_ratio\_bps} = \frac{\text{Value of Physical Real Assets (A‘yān)} + \text{Usufruct (Manāfi‘)}}{\text{Total Portfolio Valuation}} \times 10{,}000
+$$
 
 The consensus engine enforces the strict invariant:
 
-$$\text{tangible\_ratio\_bps} \ge 5100 \quad (51.00\%)$$
+$$
+\text{tangible\_ratio\_bps} \ge 5100 \quad (51.00\%)
+$$
 
 If an asset pool's physical backing drops below 51% (e.g., due to asset liquidation or excess cash receivables), secondary market trading at a discount or premium is **automatically halted by the state machine**. The asset may only be liquidated or transferred at exact nominal par value ($P = 1.0$), eliminating speculative debt discounting.
 
@@ -206,7 +216,7 @@ When an owner of a fractional property or business asset sells their share to an
 
 #### The Mathematical Solution in Muabase
 When a co-owner lists their digital shares (`Tokens`) for sale:
-1. An on-chain pre-emption lock (`priority_window_sec`, default $86,400\text{ seconds} = 24\text{ hours}$) is automatically activated.
+1. An on-chain pre-emption lock (`priority_window_sec`, default $86{,}400\text{ seconds} = 24\text{ hours}$) is automatically activated.
 2. During this window, only existing shareholders of that specific `tokenId` series can purchase the offered units.
 3. External accounts attempting to execute `purchaseDigitalShares` are rejected with `Shuf'ah Pre-emption Lock Active`.
 
@@ -275,17 +285,23 @@ Across all four classical Sunni *madhahib* (Hanafi, Maliki, Shafi‘i, Hanbali) 
 #### The Mathematical Solution in Muabase
 1. **Strict Zero-Fee Principal Conservation (`CorridorSplitMode::ZAKAT_TAMLIK_100`):** In `packages/user/ExternalVault`, commercial lease splits (`COMMERCIAL_93_4_3`) are strictly segregated from Zakat disbursements (`ZAKAT_TAMLIK_100`). Let $Z_{\text{principal}} > 0$ denote the donor's obligatory Zakat principal, $T_{\text{sadaqah}} \ge 0$ denote an optional, separate voluntary *Sadaqah Nafilah* tip (`sadaqah_tip_amount`), and $F_{\text{deducted}}$ denote any fee deducted from $Z_{\text{principal}}$:
 
-$$\text{Mode} = \text{ZAKAT\_TAMLIK\_100} \implies F_{\text{deducted}} = 0 \quad \land \quad \text{Amount}(\text{recipientBridgeVault}) = Z_{\text{principal}}$$
+   $$
+   \text{Mode} = \text{ZAKAT\_TAMLIK\_100} \implies F_{\text{deducted}} = 0 \quad \land \quad \text{Amount}(\text{recipientBridgeVault}) = Z_{\text{principal}}
+   $$
 
-$$\text{Total Donor Debit} = Z_{\text{principal}} + T_{\text{sadaqah}}, \qquad \text{Amount}(\text{infraOpsVault} / \text{charity\_sink}) = T_{\text{sadaqah}}$$
+   $$
+   \text{Total Donor Debit} = Z_{\text{principal}} + T_{\text{sadaqah}}, \qquad \text{Amount}(\text{infraOpsVault} / \text{charity\_sink}) = T_{\text{sadaqah}}
+   $$
 
-Any transaction attempting to pass $F_{\text{deducted}} > 0$ when `mode == ZAKAT_TAMLIK_100` immediately panics in WebAssembly (`Tamlik Violation`), aborting state execution.
+   Any transaction attempting to pass $F_{\text{deducted}} > 0$ when `mode == ZAKAT_TAMLIK_100` immediately panics in WebAssembly (`Tamlik Violation`), aborting state execution.
 
 2. **Zero-PII Salted Beneficiary Commitments & Dual-Witness *Asnaf* Gate (`PersonalRemittanceAttestation`):** Consistent with *Satr* (protecting beneficiary dignity and safety) and *La Darar wa la Dirar* ("neither harm nor reciprocating harm"), `packages/system/StagedTx` prohibits plaintext names, IBANs, or street addresses on-chain. Instead, verifiers attest to a 32-byte salted SHA-256 commitment $C = \text{SHA256}(\text{salt} \parallel \text{encryptedBeneficiaryPacket})$ alongside an ISO-3166-1 alpha-2 bridge code (`"TR"`, `"AE"`, `"UA"`, `"UZ"`) and a Ricardian non-commercial P2P declaration digest:
 
-$$\text{Release Permitted} \iff |\mathcal{W}_{\text{verified}}(C)| \ge 2, \quad \forall w \in \mathcal{W}_{\text{verified}}(C): \; \text{badge}(w) = \text{"humanitarian-verifier"} \land \text{trust\_score}(w) \ge 8000$$
+   $$
+   \text{Release Permitted} \iff |\mathcal{W}_{\text{verified}}(C)| \ge 2, \quad \forall w \in \mathcal{W}_{\text{verified}}(C): \; \text{badge}(w) = \text{"humanitarian-verifier"} \land \text{trust\_score}(w) \ge 8000
+   $$
 
-`ExternalVault::createZakatRemittanceSplit` and `ExternalVault::confirmRemittanceSettlement` invoke `StagedTx::verifyRemittanceQuorum` synchronously, blocking settlement if fewer than two independent qualified verifiers have attested.
+   `ExternalVault::createZakatRemittanceSplit` and `ExternalVault::confirmRemittanceSettlement` invoke `StagedTx::verifyRemittanceQuorum` synchronously, blocking settlement if fewer than two independent qualified verifiers have attested.
 
 #### Shariah Citation
 > *“Zakah expenditures are only for the poor (al-Fuqara’) and for the needy (al-Masakin)… and for those in bondage, for those in debt (al-Gharimin), for the cause of Allah, and for the stranded traveler (Ibn al-Sabil)—an obligation ordained by Allah.”*  

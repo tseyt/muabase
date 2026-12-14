@@ -259,7 +259,11 @@ export async function launchTastemakerGuild(params: {
 ```
 
 ### Fee Distribution Breakdown:
-$$\text{Gross Membership Revenue} = 100\%$$
+
+$$
+\text{Gross Membership Revenue} = 100\%
+$$
+
 - **93% $\rightarrow$ Tastemaker / Curator:** Autonomous instant payout.
 - **4% $\rightarrow$ Mutual Dining Shield (*Takaful* Pool):** Underwrites chef cancellations, bad reservation experiences, or fraudulent claims.
 - **3% $\rightarrow$ Your App Platform:** Sustainable SaaS fee without advertising extraction.

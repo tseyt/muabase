@@ -121,15 +121,28 @@ graph TD
 
 **Mathematical Definition:**
 Let $P_{\text{total}}$ be the total late penalty levied on a delinquent account:
-$$P_{\text{total}} = C_{\text{actual}} + S_{\text{deterrent}}$$
+
+$$
+P_{\text{total}} = C_{\text{actual}} + S_{\text{deterrent}}
+$$
+
 where:
 - $C_{\text{actual}}$ is the verifiable, documented administrative and direct economic cost caused by the delay (e.g., third-party storage fees, rebooking expenses, direct inspection).
 - $S_{\text{deterrent}}$ is the punitive deterrence surcharge specified in the lease contract.
 
 **State Transition Invariant:**
-$$\Delta \text{Balance}(\text{Lessor}) \le C_{\text{actual}}$$
-$$\Delta \text{Balance}(\text{CharitySink}) = S_{\text{deterrent}}$$
-$$\forall \text{ transaction } t, \quad \frac{\partial \text{Balance}(\text{Lessor})}{\partial S_{\text{deterrent}}} = 0$$
+
+$$
+\Delta \text{Balance}(\text{Lessor}) \le C_{\text{actual}}
+$$
+
+$$
+\Delta \text{Balance}(\text{CharitySink}) = S_{\text{deterrent}}
+$$
+
+$$
+\forall \text{ transaction } t, \quad \frac{\partial \text{Balance}(\text{Lessor})}{\partial S_{\text{deterrent}}} = 0
+$$
 
 Inside `packages/user/LeaseEngine` and `packages/user/TokenStream`, this invariant is enforced at the WebAssembly level: any transaction that attempts to route $S_{\text{deterrent}}$ to any account other than the designated `charity_sink` vault (Wasm state field: `charity_sink_account`) immediately asserts failure and aborts state execution.
 
@@ -140,9 +153,22 @@ Inside `packages/user/LeaseEngine` and `packages/user/TokenStream`, this invaria
 **Mathematical Definition:**
 Let an evidentiary submission $E$ consist of a cryptographic digest $H(M)$ where $M$ is the canonical Ricardian metadata (e.g. condition photos, repair invoices, bill of lading).
 For $E$ to unlock state execution in `StagedTx` or `ClaimCouncil`:
-$$\text{WitnessSet}(E) = \{ w_i \in \text{Accounts} \mid \text{VerifySig}(w_i, H(M)) = \text{true} \}$$
-$$\forall w_i \in \text{WitnessSet}(E): \quad \text{trust\_score}(w_i) \ge \tau_{\text{trust}} \quad \land \quad \text{domain}(E) \in \text{domain\_badge}(w_i)$$
-$$\text{Status}(E) = \begin{cases} \text{Approved}, & \text{if } |\text{WitnessSet}(E)| \ge 2 \\ \text{PendingWitnessQuorum}, & \text{otherwise} \end{cases}$$
+
+$$
+\text{WitnessSet}(E) = \{ w_i \in \text{Accounts} \mid \text{VerifySig}(w_i, H(M)) = \text{true} \}
+$$
+
+$$
+\forall w_i \in \text{WitnessSet}(E): \quad \text{trust\_score}(w_i) \ge \tau_{\text{trust}} \quad \land \quad \text{domain}(E) \in \text{domain\_badge}(w_i)
+$$
+
+$$
+\text{Status}(E) = \begin{cases}
+\text{Approved}, & \text{if } |\text{WitnessSet}(E)| \ge 2 \\
+\text{PendingWitnessQuorum}, & \text{otherwise}
+\end{cases}
+$$
+
 *(Underlying service contracts record these in `packages/system/Credentials` via `AdalahScore` and `IkhtisasTag`).*
 
 ### 4.3 Tangible Asset Floor & Secondary Market Debt Trading (*Bay‘ al-Dayn*)
@@ -151,12 +177,26 @@ $$\text{Status}(E) = \begin{cases} \text{Approved}, & \text{if } |\text{WitnessS
 
 **Mathematical Definition:**
 Let an RWA token series $S$ have total asset valuation $V(S)$, partitioned into:
-$$V(S) = V_{\text{tangible}} + V_{\text{receivables}} + V_{\text{cash}}$$
+
+$$
+V(S) = V_{\text{tangible}} + V_{\text{receivables}} + V_{\text{cash}}
+$$
+
 The canonical `tangible_floor` in basis points (`tangible_ratio_bps`) is defined as:
-$$\text{tangible\_ratio} = \left\lfloor \frac{V_{\text{tangible}} + V_{\text{usufruct}}}{V(S)} \times 10,000 \right\rfloor$$
+
+$$
+\text{tangible\_ratio} = \left\lfloor \frac{V_{\text{tangible}} + V_{\text{usufruct}}}{V(S)} \times 10{,}000 \right\rfloor
+$$
 
 **Order Book Enforcement in `TokenSwap`:**
-$$\text{AllowTrade}(P_{\text{order}}, P_{\text{par}}) = \begin{cases} \text{true}, & \text{if } \text{tangible\_ratio} \ge 5100 \\ \text{true}, & \text{if } \text{tangible\_ratio} < 5100 \ \land \ P_{\text{order}} = P_{\text{par}} \\ \text{false}, & \text{if } \text{tangible\_ratio} < 5100 \ \land \ P_{\text{order}} \ne P_{\text{par}} \end{cases}$$
+
+$$
+\text{AllowTrade}(P_{\text{order}}, P_{\text{par}}) = \begin{cases}
+\text{true}, & \text{if } \text{tangible\_ratio} \ge 5100 \\
+\text{true}, & \text{if } \text{tangible\_ratio} < 5100 \land P_{\text{order}} = P_{\text{par}} \\
+\text{false}, & \text{if } \text{tangible\_ratio} < 5100 \land P_{\text{order}} \ne P_{\text{par}}
+\end{cases}
+$$
 
 Any limit order or market swap in `TokenSwap` that deviates from $P_{\text{par}}$ when $\text{tangible\_ratio} < 5100$ is rejected by the service transaction hook.
 
@@ -167,9 +207,20 @@ Any limit order or market swap in `TokenSwap` that deviates from $P_{\text{par}}
 **State Machine Implementation:**
 When a fractional co-owner lists $N$ units of `TokenId` in `TokenSwap` at timestamp $T_{\text{list}}$:
 1. An exclusive pre-emption window (`priority_window`, contract field `rofr_window_sec`) is initialized:
-   $$W_{\text{priority}} = [T_{\text{list}}, \; T_{\text{list}} + \text{priority\_window})$$
+
+   $$
+   W_{\text{priority}} = [T_{\text{list}}, \; T_{\text{list}} + \text{priority\_window})
+   $$
+
 2. For any trade fill attempt at timestamp $t$:
-   $$\text{CanFill}(Buyer, t) = \begin{cases} \text{true}, & \text{if } t \ge T_{\text{list}} + \text{priority\_window} \\ \text{true}, & \text{if } t < T_{\text{list}} + \text{priority\_window} \ \land \ \text{Balance}(Buyer, \text{TokenId}) > 0 \\ \text{false}, & \text{otherwise} \end{cases}$$
+
+   $$
+   \text{CanFill}(\text{Buyer}, t) = \begin{cases}
+   \text{true}, & \text{if } t \ge T_{\text{list}} + \text{priority\_window} \\
+   \text{true}, & \text{if } t < T_{\text{list}} + \text{priority\_window} \land \text{Balance}(\text{Buyer}, \text{TokenId}) > 0 \\
+   \text{false}, & \text{otherwise}
+   \end{cases}
+   $$
 
 ---
 
@@ -181,12 +232,18 @@ In trade credit networks and inter-node settlement, participants frequently need
 
 The bilateral credit limit $L_{A \to B}$ extended from Node $B$ to Node $A$ across independent network clusters is given by:
 
-$$L_{A \to B} = \min \left( \alpha \cdot V_{\text{settled}}(A)_{90\text{d}} \cdot (1 - D_A)^k, \; \beta \cdot R_{\text{Waqf}}(A) \right)$$
+$$
+L_{A \to B} = \min \left( \alpha \cdot V_{\text{settled}}(A)_{90\text{d}} \cdot (1 - D_A)^k, \; \beta \cdot R_{\text{Waqf}}(A) \right)
+$$
 
 Where:
 - $V_{\text{settled}}(A)_{90\text{d}}$ is the verifiable 90-day rolling aggregate volume of fully settled commercial trades executed by Node $A$.
 - $D_A \in [0, 1)$ is Node $A$'s historical default/dispute rate:
-  $$D_A = \frac{\sum \text{Disputed Volume}}{\sum \text{Total Volume}}$$
+
+  $$
+  D_A = \frac{\sum \text{Disputed Volume}}{\sum \text{Total Volume}}
+  $$
+
 - $k \ge 1$ is the risk-penalty exponent (protocol default: $k = 2.0$), ensuring non-linear decay of credit lines upon the first emergence of payment disputes.
 - $R_{\text{Waqf}}(A)$ is the locked, unencumbered principal capital in Node $A$'s `EndowmentGuard` vault.
 - $\alpha \in (0, 1]$ is the trade volume velocity coefficient (protocol default: $\alpha = 0.25$, allowing credit up to 25% of quarterly settled trade).
@@ -198,7 +255,11 @@ At scheduled clearing epochs (e.g. daily at 00:00 UTC), `CreditClear` runs a det
 1. Let $G = (V, E)$ be the directed credit graph where directed edge $(u, v)$ represents an unpaid net balance $B_{uv}$.
 2. The engine identifies all directed cycles $C = (v_1, v_2, \dots, v_n, v_1)$.
 3. For each cycle, the net clearing amount is:
-   $$\Delta_{\text{clear}} = \min_{(u, v) \in C} B_{uv}$$
+
+   $$
+   \Delta_{\text{clear}} = \min_{(u, v) \in C} B_{uv}
+   $$
+
 4. All obligations along cycle $C$ are simultaneously reduced by $\Delta_{\text{clear}}$, extinguishing the mutual debt obligations without requiring external fiat or cryptocurrency transfers.
 
 ---

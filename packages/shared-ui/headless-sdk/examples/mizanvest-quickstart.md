@@ -173,13 +173,17 @@ export async function logQuarterlyRevenue(params: {
 
 At the close of each quarter, the distribution protocol computes net operational yield and executes the stabilization formula:
 
-$$\text{Net Yield} = \frac{\text{Rent} + \text{Solar Revenue} - \text{Operating Expenses}}{\text{Portfolio Valuation}}$$
+$$
+\text{Net Yield} = \frac{\text{Rent} + \text{Solar Revenue} - \text{Operating Expenses}}{\text{Portfolio Valuation}}
+$$
 
-$$\text{Distribution} = \begin{cases}
-12\% & \text{if Net Yield} > 12\% \quad (\text{Surplus} \longrightarrow \text{Stabilization Fund}) \\
-\text{Net Yield} & \text{if } 8\% \le \text{Net Yield} \le 12\% \\
-\min(8\%, \text{Net Yield} + \text{Fund Draw}) & \text{if Net Yield} < 8\%
-\end{cases}$$
+$$
+\text{Distribution} = \begin{cases}
+12\%, & \text{if } \text{Net Yield} > 12\% \quad (\text{Surplus} \longrightarrow \text{Stabilization Fund}) \\
+\text{Net Yield}, & \text{if } 8\% \le \text{Net Yield} \le 12\% \\
+\min(8\%, \; \text{Net Yield} + \text{Fund Draw}), & \text{if } \text{Net Yield} < 8\%
+\end{cases}
+$$
 
 ```typescript
 // actions/executeDistribution.ts
