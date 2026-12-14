@@ -2,12 +2,13 @@
 
 use crate::tables::tables::{UsufructLease, STATUS_ACTIVE, STATUS_CREATED};
 use muabase_institutional::{
-    compute_commercial_split, validate_non_zero_digest, CommercialSplit,
+    compute_commercial_split, validate_custodian_fee, validate_non_zero_digest, CommercialSplit,
+    DEFAULT_SAAS_FEE_BPS, DEFAULT_SHIELD_FEE_BPS,
 };
 use psibase::{AccountNumber, Checksum256};
 
-pub const DEFAULT_PROTOCOL_SAAS_FEE_BPS: u16 = 300;
-pub const DEFAULT_MUTUAL_SHIELD_FEE_BPS: u16 = 400;
+pub const DEFAULT_PROTOCOL_SAAS_FEE_BPS: u16 = DEFAULT_SAAS_FEE_BPS;
+pub const DEFAULT_MUTUAL_SHIELD_FEE_BPS: u16 = DEFAULT_SHIELD_FEE_BPS;
 
 #[allow(clippy::too_many_arguments)]
 pub fn validate_lease_creation(
@@ -29,12 +30,8 @@ pub fn validate_lease_creation(
     );
     validate_non_zero_digest(&pre_condition_evidence_hash.0, "pre_condition_evidence_hash")
         .unwrap_or_else(|e| panic!("{e}"));
-    if custodian_fee_bps > 0 {
-        assert_ne!(
-            custodian_account.value, 0,
-            "custodian_account must be set when custodian_fee_bps > 0"
-        );
-    }
+    validate_custodian_fee(custodian_fee_bps, custodian_account.value)
+        .unwrap_or_else(|e| panic!("{e}"));
     compute_commercial_split(
         gross_payment,
         DEFAULT_PROTOCOL_SAAS_FEE_BPS,
@@ -57,12 +54,8 @@ pub fn validate_settlement_and_compute_split(
         lease.status, STATUS_CREATED,
         "Lease payment already settled or not in CREATED state"
     );
-    if lease.custodian_fee_bps > 0 {
-        assert_ne!(
-            lease.custodian_account.value, 0,
-            "custodian_account must be set when custodian_fee_bps > 0"
-        );
-    }
+    validate_custodian_fee(lease.custodian_fee_bps, lease.custodian_account.value)
+        .unwrap_or_else(|e| panic!("{e}"));
     compute_commercial_split(
         lease.gross_payment.value,
         lease.protocol_saas_fee_bps,

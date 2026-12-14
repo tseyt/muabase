@@ -1,13 +1,9 @@
-use sha2::{Digest, Sha256};
-
 mod db;
 mod event;
 mod policy;
 
 pub fn sha256(data: &[u8]) -> [u8; 32] {
-    let mut hasher = Sha256::new();
-    hasher.update(data);
-    hasher.finalize().into()
+    muabase_institutional::sha256_bytes(data)
 }
 
 /// A service for staged transaction proposal and execution
@@ -55,41 +51,29 @@ pub mod service {
     /// Strictly parses and validates a 32-byte SHA-256 hex digest string (with optional `0x` prefix).
     /// Rejects any plaintext PII, malformed hex, non-32-byte length, or all-zero digest.
     pub fn validate_32_byte_commitment_hex(digest_hex: &str) -> [u8; 32] {
-        let trimmed = digest_hex.strip_prefix("0x").unwrap_or(digest_hex);
-        assert!(
-            trimmed.len() == 64 && trimmed.chars().all(|c| c.is_ascii_hexdigit()),
-            "PII Guard Violation: Commitment hash must be an exact 32-byte (64-hex-char) SHA-256 digest; plaintext PII is strictly forbidden"
-        );
-
-        let mut out = [0u8; 32];
-        for (i, chunk) in trimmed.as_bytes().chunks_exact(2).enumerate() {
-            let byte_str = std::str::from_utf8(chunk).unwrap();
-            out[i] = u8::from_str_radix(byte_str, 16).unwrap();
-        }
-        assert!(
-            out != [0u8; 32],
-            "PII Guard Violation: Commitment hash cannot be an uninitialized all-zero 32-byte digest"
-        );
-        out
+        muabase_institutional::parse_non_zero_digest_hex(digest_hex, "Commitment hash")
+            .unwrap_or_else(|e| panic!("{e}"))
     }
 
     /// Ensures a `Checksum256` digest is non-zero (preventing empty/trivial commitment records).
     pub fn validate_non_zero_digest(digest: &Checksum256, field_name: &str) {
-        assert!(
-            *digest != Checksum256::from([0u8; 32]),
-            "PII Guard Violation: {} must be a non-zero 32-byte salted SHA-256 commitment",
-            field_name
-        );
+        muabase_institutional::validate_non_zero_digest(&digest.0, field_name)
+            .unwrap_or_else(|e| panic!("{e}"));
     }
 
     /// Validates that `corridor_jurisdiction` is a canonical uppercase ISO-3166-1 alpha-2 country code
     /// (e.g., "TR", "AE", "UA", "UZ"), preventing free-form PII leakage in table metadata.
     pub fn validate_corridor_jurisdiction(corridor: &str) {
-        assert!(
-            corridor.len() == 2 && corridor.chars().all(|c| c.is_ascii_uppercase()),
-            "PII & Compliance Violation: corridorJurisdiction '{}' must be a 2-letter uppercase ISO-3166-1 alpha-2 bridge code (e.g. TR, AE, UA, UZ)",
-            corridor
-        );
+        muabase_institutional::validate_iso_country_code(corridor, "corridorJurisdiction")
+            .unwrap_or_else(|e| panic!("{e}"));
+    }
+
+    fn fetch_witness_credentials(witness: AccountNumber, domain_badge: &str) -> (bool, u32, u32) {
+        let credentials = Credentials::call();
+        let has_badge = credentials.hasDomainBadge(witness, domain_badge.to_string());
+        let trust_score = credentials.trustScoreOf(witness);
+        let precision_score = credentials.precisionScoreOf(witness, domain_badge.to_string());
+        (has_badge, trust_score, precision_score)
     }
 
     pub fn is_humanitarian_verifier_badge(domain_badge: &str) -> bool {
@@ -416,10 +400,8 @@ pub mod service {
         assert!(staged_tx.required_witnesses > 0, "This staged tx does not require witnesses");
         let witness = get_sender();
 
-        let credentials = Credentials::call();
-        let has_badge = credentials.hasDomainBadge(witness, domain_badge.clone());
-        let trust_score = credentials.trustScoreOf(witness);
-        let precision_score = credentials.precisionScoreOf(witness, domain_badge.clone());
+        let (has_badge, trust_score, precision_score) =
+            fetch_witness_credentials(witness, &domain_badge);
         let parties: Vec<AccountNumber> = staged_tx
             .action_list
             .actions
@@ -636,10 +618,8 @@ pub mod service {
             .expect("Unknown PersonalRemittanceAttestation");
         let witness = get_sender();
 
-        let credentials = Credentials::call();
-        let has_badge = credentials.hasDomainBadge(witness, domain_badge.clone());
-        let trust_score = credentials.trustScoreOf(witness);
-        let precision_score = credentials.precisionScoreOf(witness, domain_badge.clone());
+        let (has_badge, trust_score, precision_score) =
+            fetch_witness_credentials(witness, &domain_badge);
 
         let updated_record = apply_remittance_witness_attestation(
             existing,

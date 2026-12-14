@@ -45,7 +45,7 @@ pub mod service {
         InitTable::read()
             .get_index_pk()
             .get(&())
-            .expect("muamalat service not initialized");
+            .expect("escrow service not initialized");
     }
 
     /// Registers a scholar-attested commercial contract template (`ISTISNA` or `MUDARABAH`).

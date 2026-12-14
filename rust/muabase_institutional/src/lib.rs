@@ -24,8 +24,10 @@ pub use privacy::{
 };
 pub use tahkim::{TahkimPanel, TahkimRuling, TahkimVote};
 pub use validation::{
-    compute_commercial_split, parse_non_zero_digest_hex, validate_iso_country_code,
-    validate_non_zero_digest, CommercialSplit, BPS_DENOMINATOR,
+    compute_commercial_split, next_seq_id, parse_non_zero_digest_hex, validate_custodian_fee,
+    validate_iso_country_code, validate_non_zero_digest, CommercialSplit, BPS_DENOMINATOR,
+    CANONICAL_CHARITY_SINK, CANONICAL_PLATFORM_ACCOUNT, CANONICAL_TAKAFUL_ACCOUNT,
+    DEFAULT_SAAS_FEE_BPS, DEFAULT_SHIELD_FEE_BPS, MIN_TANGIBLE_RATIO_BPS,
 };
 
 #[cfg(test)]
@@ -55,6 +57,13 @@ mod tests {
         assert!(validate_iso_country_code("tr", "corridor").is_err());
         assert!(validate_iso_country_code("TUR", "corridor").is_err());
         assert!(validate_iso_country_code("T1", "corridor").is_err());
+
+        assert!(validate_custodian_fee(0, 0).is_ok());
+        assert!(validate_custodian_fee(150, 42).is_ok());
+        assert!(validate_custodian_fee(150, 0).is_err());
+
+        assert_eq!(next_seq_id(0).unwrap(), 1);
+        assert!(next_seq_id(u64::MAX).is_err());
     }
 
     #[test]

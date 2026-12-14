@@ -683,7 +683,7 @@ mod unit_tests {
     #[test]
     #[cfg(not(target_family = "wasm"))]
     #[should_panic(
-        expected = "PII Guard Violation: Commitment hash must be an exact 32-byte (64-hex-char) SHA-256 digest; plaintext PII is strictly forbidden"
+        expected = "PII Guard Violation: Commitment hash must be a 32-byte (64-hex-char) SHA-256 digest"
     )]
     fn test_pii_guard_rejects_plaintext_beneficiary_name_or_iban() {
         crate::service::validate_32_byte_commitment_hex("Amina Qirimli | TR330006100519786457841326");
@@ -692,7 +692,7 @@ mod unit_tests {
     #[test]
     #[cfg(not(target_family = "wasm"))]
     #[should_panic(
-        expected = "PII Guard Violation: Commitment hash must be an exact 32-byte (64-hex-char) SHA-256 digest; plaintext PII is strictly forbidden"
+        expected = "PII Guard Violation: Commitment hash must be a 32-byte (64-hex-char) SHA-256 digest"
     )]
     fn test_pii_guard_rejects_non_32_byte_hex_digest() {
         crate::service::validate_32_byte_commitment_hex("0xdeadbeef");
@@ -701,7 +701,7 @@ mod unit_tests {
     #[test]
     #[cfg(not(target_family = "wasm"))]
     #[should_panic(
-        expected = "PII Guard Violation: Commitment hash cannot be an uninitialized all-zero 32-byte digest"
+        expected = "PII Guard Violation: Commitment hash must be a non-zero 32-byte SHA-256 digest"
     )]
     fn test_pii_guard_rejects_zero_32_byte_digest() {
         crate::service::validate_32_byte_commitment_hex(
@@ -712,7 +712,7 @@ mod unit_tests {
     #[test]
     #[cfg(not(target_family = "wasm"))]
     #[should_panic(
-        expected = "PII & Compliance Violation: corridorJurisdiction 'Istanbul, Street 12' must be a 2-letter uppercase ISO-3166-1 alpha-2 bridge code"
+        expected = "PII & Compliance Violation: corridorJurisdiction 'Istanbul, Street 12' must be a 2-letter uppercase ISO-3166-1 alpha-2 code"
     )]
     fn test_pii_guard_rejects_freeform_address_in_corridor_jurisdiction() {
         let proposer = account!("donor");

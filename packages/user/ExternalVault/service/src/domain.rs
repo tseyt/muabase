@@ -3,14 +3,16 @@
 use crate::tables::tables::{CorridorReceipt, CorridorSplitMode, ZakatRemittanceIntent};
 use muabase_institutional::{
     compute_commercial_split, validate_iso_country_code, validate_non_zero_digest, JournalEntry,
+    CANONICAL_CHARITY_SINK, CANONICAL_PLATFORM_ACCOUNT, CANONICAL_TAKAFUL_ACCOUNT,
+    DEFAULT_SAAS_FEE_BPS, DEFAULT_SHIELD_FEE_BPS,
 };
 use psibase::{AccountNumber, Checksum256};
 
-pub const COMMERCIAL_SAAS_FEE_BPS: u16 = 300;
-pub const COMMERCIAL_SHIELD_FEE_BPS: u16 = 400;
-pub const CANONICAL_MUTUAL_SHIELD_ACCOUNT: &str = "takaful";
-pub const CANONICAL_SAAS_ACCOUNT: &str = "platform";
-pub const DEFAULT_CHARITY_SINK_VAULT: &str = "charity";
+pub const COMMERCIAL_SAAS_FEE_BPS: u16 = DEFAULT_SAAS_FEE_BPS;
+pub const COMMERCIAL_SHIELD_FEE_BPS: u16 = DEFAULT_SHIELD_FEE_BPS;
+pub const CANONICAL_MUTUAL_SHIELD_ACCOUNT: &str = CANONICAL_TAKAFUL_ACCOUNT;
+pub const CANONICAL_SAAS_ACCOUNT: &str = CANONICAL_PLATFORM_ACCOUNT;
+pub const DEFAULT_CHARITY_SINK_VAULT: &str = CANONICAL_CHARITY_SINK;
 pub const RECEIPT_KEY_PREFIX: &str = "receipt/corridor";
 
 pub fn validate_settlement_caller(

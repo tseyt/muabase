@@ -6,6 +6,24 @@ use serde::{Deserialize, Serialize};
 /// Basis points denominator (`10_000` bps = 100.00%).
 pub const BPS_DENOMINATOR: u128 = 10_000;
 
+/// Minimum tangible physical asset backing floor (`5_100` bps = 51.00%, Bay' al-Dayn guard).
+pub const MIN_TANGIBLE_RATIO_BPS: u16 = 5_100;
+
+/// Default SaaS operator fee in commercial 93/4/3 splits (`300` bps = 3.00%).
+pub const DEFAULT_SAAS_FEE_BPS: u16 = 300;
+
+/// Default Takaful mutual protection reserve fee in commercial 93/4/3 splits (`400` bps = 4.00%).
+pub const DEFAULT_SHIELD_FEE_BPS: u16 = 400;
+
+/// Canonical default charity sink account name.
+pub const CANONICAL_CHARITY_SINK: &str = "charity";
+
+/// Canonical SaaS operator account name.
+pub const CANONICAL_PLATFORM_ACCOUNT: &str = "platform";
+
+/// Canonical Takaful mutual shield account name.
+pub const CANONICAL_TAKAFUL_ACCOUNT: &str = "takaful";
+
 /// Rejects uninitialized all-zero 32-byte SHA-256 digests (zero-PII commitment guard).
 pub fn validate_non_zero_digest(digest: &[u8; 32], field_name: &str) -> Result<(), String> {
     if *digest == [0u8; 32] {
@@ -14,6 +32,22 @@ pub fn validate_non_zero_digest(digest: &[u8; 32], field_name: &str) -> Result<(
         ));
     }
     Ok(())
+}
+
+/// Ensures a non-zero custodian account is configured whenever `custodian_fee_bps > 0`.
+pub fn validate_custodian_fee(
+    custodian_fee_bps: u16,
+    custodian_account_raw: u64,
+) -> Result<(), &'static str> {
+    if custodian_fee_bps > 0 && custodian_account_raw == 0 {
+        return Err("custodian_account must be set when custodian_fee_bps > 0");
+    }
+    Ok(())
+}
+
+/// Computes an overflow-safe monotonically increasing sequence ID (`current + 1`).
+pub fn next_seq_id(current: u64) -> Result<u64, &'static str> {
+    current.checked_add(1).ok_or("Sequence ID overflow")
 }
 
 /// Parses an optional `0x`/`0X`-prefixed 32-byte SHA-256 hex string and rejects all-zero digests.

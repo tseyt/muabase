@@ -65,6 +65,21 @@ pub mod service {
             "Claimant and respondent must be distinct"
         );
         assert!(claimed_amount.value > 0, "Claimed amount must be positive");
+        muabase_institutional::validate_non_zero_digest(
+            &pre_condition_evidence_hash.0,
+            "pre_condition_evidence_hash",
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        muabase_institutional::validate_non_zero_digest(
+            &post_condition_evidence_hash.0,
+            "post_condition_evidence_hash",
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        muabase_institutional::validate_non_zero_digest(
+            &repair_quote_hash.0,
+            "repair_quote_hash",
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
         let claim_id = CouncilIdRow::next_id();
 
         let claim = DamageClaim {
@@ -147,6 +162,8 @@ pub mod service {
             "Sponsor and contractor must be distinct"
         );
         assert!(reward_amount.value > 0, "Reward amount must be positive");
+        muabase_institutional::validate_non_zero_digest(&deliverable_hash.0, "deliverable_hash")
+            .unwrap_or_else(|e| panic!("{e}"));
         let table = BountyEvaluationTable::new();
         assert!(
             table.get_index_pk().get(&bounty_id).is_none(),

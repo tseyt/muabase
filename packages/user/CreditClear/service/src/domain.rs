@@ -11,8 +11,8 @@ pub fn calculate_wajahah_limit(
     disputed_volume: u64,
     waqf_reserve: u64,
 ) -> u64 {
-    let alpha_bps: u64 = 2500; // alpha = 0.25 (25%)
-    let beta_bps: u64 = 10000; // beta = 1.0 (100%)
+    let alpha_bps: u128 = 2500; // alpha = 0.25 (25%)
+    let beta_bps: u128 = muabase_institutional::BPS_DENOMINATOR; // beta = 1.0 (100%)
 
     let v_settled = settled_volume_90d as u128;
     let v_disputed = disputed_volume as u128;
@@ -27,8 +27,11 @@ pub fn calculate_wajahah_limit(
     // (1 - D_A)^2
     let trust_decay_ppm = (trust_factor_ppm * trust_factor_ppm) / 1_000_000;
 
-    let volume_capacity = (v_settled * alpha_bps as u128 / 10000) * trust_decay_ppm / 1_000_000;
-    let reserve_capacity = (waqf_reserve as u128 * beta_bps as u128) / 10000;
+    let volume_capacity = (v_settled * alpha_bps / muabase_institutional::BPS_DENOMINATOR)
+        * trust_decay_ppm
+        / 1_000_000;
+    let reserve_capacity =
+        (waqf_reserve as u128 * beta_bps) / muabase_institutional::BPS_DENOMINATOR;
 
     std::cmp::min(volume_capacity, reserve_capacity) as u64
 }

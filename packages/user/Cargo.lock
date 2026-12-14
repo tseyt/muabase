@@ -613,6 +613,7 @@ version = "0.29.0"
 dependencies = [
  "async-graphql",
  "claim-council-pkg",
+ "muabase_institutional",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_macros",
@@ -1150,6 +1151,30 @@ checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "escrow"
+version = "0.29.0"
+dependencies = [
+ "async-graphql",
+ "escrow-pkg",
+ "muabase_institutional",
+ "psibase",
+ "psibase-user-workspace-hack",
+ "psibase_macros",
+ "psibase_service",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "escrow-pkg"
+version = "0.29.0"
+dependencies = [
+ "escrow",
+ "psibase",
+ "psibase-user-workspace-hack",
 ]
 
 [[package]]
@@ -2315,30 +2340,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "muamalat-tahkim"
-version = "0.29.0"
-dependencies = [
- "async-graphql",
- "muabase_institutional",
- "muamalat-tahkim-pkg",
- "psibase",
- "psibase-user-workspace-hack",
- "psibase_macros",
- "psibase_service",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "muamalat-tahkim-pkg"
-version = "0.29.0"
-dependencies = [
- "muamalat-tahkim",
- "psibase",
- "psibase-user-workspace-hack",
-]
-
-[[package]]
 name = "multer"
 version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2360,6 +2361,7 @@ name = "mutual-shield"
 version = "0.29.0"
 dependencies = [
  "async-graphql",
+ "muabase_institutional",
  "mutual-shield-pkg",
  "psibase",
  "psibase-user-workspace-hack",
