@@ -21,6 +21,7 @@ add_library(muabase_db
    src/merkleizer.cpp
    src/merkle_verify.cpp
    src/proof_json.cpp
+   src/realtime_bus.cpp
    src/tx_session.cpp)
 target_compile_features(muabase_db PUBLIC cxx_std_20)
 target_include_directories(muabase_db PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -51,6 +52,10 @@ add_executable(muabase-db-tx-tests test/tx_session_bdd_tests.cpp)
 target_link_libraries(muabase-db-tx-tests PUBLIC muabase_db)
 muabase_db_register_test(muabase-db-tx-tests)
 
+add_executable(muabase-db-realtime-tests test/realtime_bus_bdd_tests.cpp)
+target_link_libraries(muabase-db-realtime-tests PUBLIC muabase_db)
+muabase_db_register_test(muabase-db-realtime-tests)
+
 add_executable(muabase-proof-tool tools/muabase_proof_tool.cpp)
 target_link_libraries(muabase-proof-tool PUBLIC muabase_db)
 set_target_properties(muabase-proof-tool PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${ROOT_BINARY_DIR})
@@ -67,5 +72,12 @@ if(MUABASE_DB_BUILD_BENCH)
          target_link_libraries(muabase_db_bench PRIVATE SQLite::SQLite3)
       endif()
       set_target_properties(muabase_db_bench PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${ROOT_BINARY_DIR})
+   endif()
+
+   set(_fanout_bench_src "${CMAKE_CURRENT_SOURCE_DIR}/../../bench/realtime_fanout_bench.cpp")
+   if(EXISTS "${_fanout_bench_src}")
+      add_executable(realtime_fanout_bench "${_fanout_bench_src}")
+      target_link_libraries(realtime_fanout_bench PUBLIC muabase_db)
+      set_target_properties(realtime_fanout_bench PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${ROOT_BINARY_DIR})
    endif()
 endif()

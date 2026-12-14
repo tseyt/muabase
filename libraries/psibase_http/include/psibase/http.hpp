@@ -226,8 +226,10 @@ namespace psibase::http
       generic_json_t      new_key           = {};
       unlock_keyring_t    unlock_keyring    = {};
       lock_keyring_t      lock_keyring      = {};
-      get_pkcs11_tokens_t get_pkcs11_tokens = {};
-      generic_json_t      get_state_proof   = {};
+      get_pkcs11_tokens_t get_pkcs11_tokens       = {};
+      generic_json_t      get_state_proof         = {};
+      generic_json_t      get_realtime_sse        = {};
+      generic_json_t      dispatch_action_gateway = {};
       // This contains some cached state that the reader thread might modify
       mutable std::atomic<http_status> status;
 

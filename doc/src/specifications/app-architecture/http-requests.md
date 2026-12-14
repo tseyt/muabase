@@ -4,16 +4,26 @@
 flowchart TD
    200[200 OK]
    404[404 Not Found]
+   422[422 Action Reverted]
    308[308 Permanent Redirect]
 
    A[HTTP Request]
-   B[psinode]
+   B[psinode / psibase_http]
+   SSE["GET /events/sse (RealtimeEventBus)"]
+   ACT["POST /api/:svc/action/:method"]
+   PRF["POST /native/proof/state"]
    X[x-http service]
    C[http-server service]
    sites[sites service's serveSys action]
    serveSys{{serveSys handles request?}}
 
-   A --> B --> X --> C
+   A --> B
+   B -->|"/events/sse or /events"| SSE --> 200
+   B -->|"/api/:svc/action/:method"| ACT
+   ACT -->|committed| 200
+   ACT -->|reverted| 422
+   B -->|"/native/proof/state"| PRF --> 200
+   B -->|standard subdomain / GraphQL| X --> C
    sites --> E{{was site data found?}} -->|yes| 200
    E -->|no| 404
    C --> R{{root host / no subdomain?}}
@@ -28,6 +38,20 @@ flowchart TD
    serveSys -->|yes| 200
    serveSys -->|no| sites
 ```
+
+## Native Realtime Push (`/events/sse` & `/events`)
+
+`psinode` exposes native table-change subscriptions powered by `muabase_db::RealtimeEventBus`, which filters committed `ChangeSet` write intervals (`AccessRange::is_write`) against subscribed `(service, table, prefix)` filters:
+
+- **SSE endpoint:** `GET /events/sse?service=<slug>&table=<table>[&prefix=<utf8>][&includeProof=true][&lastEventId=<seq>]`
+- **Event frame:** `id: <seqId>\nevent: tableUpdate\ndata: {"event":"tableUpdate","seqId":...,"blockNum":...,"service":...,"table":...,"writtenRanges":...}`
+- **Reconnect semantics (`Last-Event-ID`):** Clients reconnecting with a `Last-Event-ID` header (or `lastEventId` query parameter) replay missed events strictly greater than that sequence ID in ascending order from the bounded event ring buffer without duplicates.
+
+## Native Action Gateway (`/api/<service>/action/<method>`)
+
+`POST /api/<service>/action/<method>` validates the canonical route syntax via `parse_action_gateway_path` (rejecting path traversal or malformed slugs), forwards optional `X-Psibase-Account` attribution, and returns:
+- `200 OK` (`application/json`) when committed
+- `422 Unprocessable Entity` (`{"ok":false,"status":422,"code":"ACTION_REVERTED","service":...,"method":...,"error":...}`) when an action reverts, emitting zero realtime events.
 
 ## Query Service
 

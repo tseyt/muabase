@@ -154,18 +154,31 @@ export class MuabaseClient implements MuabaseRpcTransport {
    */
   public async transact(service: string, method: string, args: Record<string, any>): Promise<any> {
     const url = this.resolveActionUrl(service, method);
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (this.account && this.account !== "anonymous") {
+      headers["X-Psibase-Account"] = this.account;
+    }
     const res = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify(args),
     });
 
     if (!res.ok) {
-      const err = await res.text().catch(() => "");
+      const raw = await res.text().catch(() => "");
+      let detail = raw || res.statusText;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.error === "string") {
+          detail = parsed.code ? `${parsed.code}: ${parsed.error}` : parsed.error;
+        }
+      } catch {
+        // non-JSON revert response
+      }
       throw new Error(
-        `Transaction Execution Reverted [${res.status}] (${service}::${method}): ${err || res.statusText}`,
+        `Transaction Execution Reverted [${res.status}] (${service}::${method}): ${detail}`,
       );
     }
 

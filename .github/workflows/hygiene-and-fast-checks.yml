@@ -90,6 +90,8 @@ jobs:
           REQUIRE_PROOF_TOOL: "1"
         run: node --test tools/test-verify-merkle-proof.mjs
 
-      - name: Smoke-test storage benchmark (--fast --json)
-        run: ./build-native/muabase_db_bench --fast --json | node -e "JSON.parse(require('fs').readFileSync(0,'utf8'))"
+      - name: Smoke-test storage & realtime fanout benchmarks (--fast --json)
+        run: |
+          ./build-native/muabase_db_bench --fast --json | node -e "JSON.parse(require('fs').readFileSync(0,'utf8'))"
+          ./build-native/realtime_fanout_bench --fast --json | node -e "JSON.parse(require('fs').readFileSync(0,'utf8'))"
 

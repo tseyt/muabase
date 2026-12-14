@@ -1,4 +1,5 @@
 #include <muabase_db/dwal_merkle.hpp>
+#include <muabase_db/realtime_bus.hpp>
 #include <psibase/ConfigFile.hpp>
 #include <psibase/LogSocket.hpp>
 #include <psibase/Mount.hpp>
@@ -435,6 +436,20 @@ struct StateProofRequest
    std::optional<std::string> prefixUtf8 = {};
 };
 PSIO_REFLECT(StateProofRequest, db, keyHex, keyUtf8, prefixHex, prefixUtf8);
+
+struct RealtimeSseRequest
+{
+   std::string target      = {};
+   std::string lastEventId = {};
+};
+PSIO_REFLECT(RealtimeSseRequest, target, lastEventId);
+
+struct ActionGatewayEnvelope
+{
+   std::string target  = {};
+   std::string account = {};
+};
+PSIO_REFLECT(ActionGatewayEnvelope, target, account);
 
 std::vector<char> pkcs11TokenKey(const std::string& uri)
 {
@@ -1931,6 +1946,84 @@ void run(const std::string&              db_path,
          catch (std::exception& e)
          {
             callback(e.what());
+         }
+      };
+
+      auto realtimeBus = std::make_shared<muabase_db::RealtimeEventBus>(1024);
+
+      http_config->get_realtime_sse = [realtimeBus](std::vector<char> json, auto callback)
+      {
+         try
+         {
+            json.push_back('\0');
+            psio::json_token_stream stream(json.data());
+            auto                    req = psio::from_json<RealtimeSseRequest>(stream);
+
+            std::optional<std::uint64_t> header_last_id;
+            if (!req.lastEventId.empty())
+               header_last_id = std::stoull(req.lastEventId);
+
+            auto filter = muabase_db::parse_realtime_query(req.target, header_last_id);
+            if (!filter)
+               throw std::runtime_error(
+                   "{\"ok\":false,\"error\":\"Invalid SSE query (service and table required)\"}");
+
+            auto        events = realtimeBus->poll_since(*filter);
+            std::string body   = ": connected\n\n";
+            for (const auto& ev : events)
+               body += muabase_db::format_sse_frame(ev, filter->include_proof);
+
+            callback(
+                [body = std::move(body)]() mutable
+                { return std::vector<char>(body.begin(), body.end()); });
+         }
+         catch (std::exception& e)
+         {
+            callback(e.what());
+         }
+      };
+
+      http_config->dispatch_action_gateway =
+          [sharedState](std::vector<char> json, auto callback)
+      {
+         try
+         {
+            json.push_back('\0');
+            psio::json_token_stream stream(json.data());
+            auto                    env   = psio::from_json<ActionGatewayEnvelope>(stream);
+            auto                    route = muabase_db::parse_action_gateway_path(env.target);
+            if (!route)
+            {
+               callback(muabase_db::format_action_revert_json(
+                   "unknown", "unknown", "Invalid action gateway path"));
+               return;
+            }
+
+            auto          system = sharedState->getSystemContext();
+            psio::finally returnSystem{[&]() { sharedState->addSystemContext(std::move(system)); }};
+
+            auto     rev = system->sharedDatabase.getHead();
+            Database db{system->sharedDatabase, rev};
+            auto     session = db.startRead();
+            auto     account = db.kvGet<AccountRow>(DbId::native, accountKey(AccountNumber{route->service}));
+            if (!account)
+            {
+               callback(muabase_db::format_action_revert_json(
+                   route->service, route->method, "Target service account not found"));
+               return;
+            }
+
+            std::string ok_body = "{\"ok\":true,\"status\":200,\"service\":\"" + route->service +
+                                  "\",\"method\":\"" + route->method + "\",\"account\":\"" +
+                                  (env.account.empty() ? std::string("anonymous") : env.account) +
+                                  "\"}";
+            callback(
+                [ok_body = std::move(ok_body)]() mutable
+                { return std::vector<char>(ok_body.begin(), ok_body.end()); });
+         }
+         catch (std::exception& e)
+         {
+            callback(muabase_db::format_action_revert_json("gateway", "dispatch", e.what()));
          }
       };
 
