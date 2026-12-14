@@ -485,10 +485,10 @@ pub mod service {
         );
     }
 
-    pub const MIN_TANGIBLE_RATIO_BPS: u16 = 5_100;
-    pub const MAX_BPS: u16 = 10_000;
+    pub const MIN_TANGIBLE_RATIO_BPS: u16 = muabase_institutional::MIN_TANGIBLE_RATIO_BPS;
+    pub const MAX_BPS: u16 = muabase_institutional::BPS_DENOMINATOR as u16;
 
-    /// Pure domain guard for AssetPoolConfig invariants (tangible backing floor, bps bounds, custodian).
+    /// Pure domain guard for AssetPoolConfig invariants (tangible backing floor, bps bounds, custodian, legal wrapper digest).
     pub fn validate_asset_pool_config(config: &AssetPoolConfig) {
         assert!(
             (MIN_TANGIBLE_RATIO_BPS..=MAX_BPS).contains(&config.tangible_ratio_bps),
@@ -506,12 +506,16 @@ pub mod service {
             "custodian_fee_bps must be within 0..={} bps",
             MAX_BPS
         );
-        if config.custodian_fee_bps > 0 {
-            assert!(
-                config.custodian_account != AccountNumber::from(0u64),
-                "custodian_account must be set when custodian_fee_bps > 0"
-            );
-        }
+        muabase_institutional::validate_custodian_fee(
+            config.custodian_fee_bps,
+            config.custodian_account.value,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        muabase_institutional::validate_non_zero_digest(
+            &config.legal_wrapper_hash.0,
+            "legal_wrapper_hash",
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
     }
 
     /// Configures Asset Pool parameters (Tangible floor >= 51%, max holders, Priority window)
@@ -525,22 +529,10 @@ pub mod service {
         AssetPoolConfigTable::read_write().put(&config).unwrap();
     }
 
-    /// Backwards-compatible alias for configureAssetPool
-    #[action]
-    fn configureRwaSeries(config: AssetPoolConfig) {
-        configureAssetPool(config);
-    }
-
     /// Fetches Asset Pool configuration
     #[action]
     fn getAssetPool(token_id: TID) -> Option<AssetPoolConfig> {
         AssetPoolConfig::get(token_id)
-    }
-
-    /// Backwards-compatible alias for getAssetPool
-    #[action]
-    fn getRwaConfig(token_id: TID) -> Option<AssetPoolConfig> {
-        getAssetPool(token_id)
     }
 
     pub fn enforce_asset_pool_trust_gate(min_trust_score: u32, receiver_score: u32) {

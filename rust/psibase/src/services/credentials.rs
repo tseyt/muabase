@@ -131,24 +131,10 @@ pub mod service {
         unimplemented!()
     }
 
-    /// Backwards-compatible alias for updateTrustScore
-    #[action]
-    #[allow(non_snake_case)]
-    fn updateAdalahScore(account: AccountNumber, score: u32, is_success: bool) {
-        unimplemented!()
-    }
-
     /// Fetches the trust score reliability record for an account
     #[action]
     #[allow(non_snake_case)]
     fn getTrustScore(account: AccountNumber) -> Option<super::TrustScoreRecord> {
-        unimplemented!()
-    }
-
-    /// Backwards-compatible alias for getTrustScore
-    #[action]
-    #[allow(non_snake_case)]
-    fn getAdalahRecord(account: AccountNumber) -> Option<super::TrustScoreRecord> {
         unimplemented!()
     }
 
@@ -167,13 +153,6 @@ pub mod service {
         unimplemented!()
     }
 
-    /// Backwards-compatible alias for issueDomainBadge
-    #[action]
-    #[allow(non_snake_case)]
-    fn issueIkhtisasTag(account: AccountNumber, domain: String, cert_hash: crate::Checksum256) {
-        unimplemented!()
-    }
-
     /// Revokes a domain competence badge
     #[action]
     #[allow(non_snake_case)]
@@ -181,24 +160,10 @@ pub mod service {
         unimplemented!()
     }
 
-    /// Backwards-compatible alias for revokeDomainBadge
-    #[action]
-    #[allow(non_snake_case)]
-    fn revokeIkhtisasTag(account: AccountNumber, domain: String) {
-        unimplemented!()
-    }
-
     /// Checks whether an account holds an active domain badge
     #[action]
     #[allow(non_snake_case)]
     fn hasDomainBadge(account: AccountNumber, domain: String) -> bool {
-        unimplemented!()
-    }
-
-    /// Backwards-compatible alias for hasDomainBadge
-    #[action]
-    #[allow(non_snake_case)]
-    fn hasIkhtisas(account: AccountNumber, domain: String) -> bool {
         unimplemented!()
     }
 
@@ -214,24 +179,10 @@ pub mod service {
         unimplemented!()
     }
 
-    /// Backwards-compatible Muamalat alias for updatePrecisionScore (Dabt)
-    #[action]
-    #[allow(non_snake_case)]
-    fn updateDabtScore(account: AccountNumber, domain: String, score: u32, is_accurate: bool) {
-        unimplemented!()
-    }
-
     /// Returns the account's current domain-scoped precision_score (Dabt), or 0 if inactive/missing
     #[action]
     #[allow(non_snake_case)]
     fn precisionScoreOf(account: AccountNumber, domain: String) -> u32 {
-        unimplemented!()
-    }
-
-    /// Backwards-compatible Muamalat alias for precisionScoreOf (Dabt)
-    #[action]
-    #[allow(non_snake_case)]
-    fn dabtScoreOf(account: AccountNumber, domain: String) -> u32 {
         unimplemented!()
     }
 }

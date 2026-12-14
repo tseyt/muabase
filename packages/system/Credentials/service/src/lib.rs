@@ -328,25 +328,11 @@ pub mod service {
         table.put(&record).unwrap();
     }
 
-    /// Backwards-compatible alias for updateTrustScore
-    #[action]
-    #[allow(non_snake_case)]
-    fn updateAdalahScore(account: AccountNumber, score: u32, is_success: bool) {
-        updateTrustScore(account, score, is_success);
-    }
-
     /// Fetches the trust score reliability record for an account
     #[action]
     #[allow(non_snake_case)]
     fn getTrustScore(account: AccountNumber) -> Option<TrustScoreRecord> {
         TrustScoreTable::read().get_index_pk().get(&account)
-    }
-
-    /// Backwards-compatible alias for getTrustScore
-    #[action]
-    #[allow(non_snake_case)]
-    fn getAdalahRecord(account: AccountNumber) -> Option<TrustScoreRecord> {
-        getTrustScore(account)
     }
 
     /// Returns the account's current trust score, or 0 if it has no record.
@@ -367,6 +353,8 @@ pub mod service {
     fn issueDomainBadge(account: AccountNumber, domain: String, cert_hash: Checksum256) {
         enforce_issuer_policy(get_sender(), Some(&domain));
         validate_domain_badge_issuance(get_sender(), account, &domain);
+        muabase_institutional::validate_non_zero_digest(&cert_hash.0, "cert_hash")
+            .unwrap_or_else(|e| panic!("{e}"));
         let table = DomainBadgeTable::read_write();
         let record = DomainBadgeRecord {
             account,
@@ -380,13 +368,6 @@ pub mod service {
             regressions_recorded: 0,
         };
         table.put(&record).unwrap();
-    }
-
-    /// Backwards-compatible alias for issueDomainBadge
-    #[action]
-    #[allow(non_snake_case)]
-    fn issueIkhtisasTag(account: AccountNumber, domain: String, cert_hash: Checksum256) {
-        issueDomainBadge(account, domain, cert_hash);
     }
 
     /// Updates the domain-scoped execution accuracy score (precision_score / Dabt) on an active badge
@@ -408,13 +389,6 @@ pub mod service {
         table.put(&updated).unwrap();
     }
 
-    /// Backwards-compatible Muamalat alias for updatePrecisionScore (Dabt)
-    #[action]
-    #[allow(non_snake_case)]
-    fn updateDabtScore(account: AccountNumber, domain: String, score: u32, is_accurate: bool) {
-        updatePrecisionScore(account, domain, score, is_accurate);
-    }
-
     /// Returns the account's current domain-scoped precision_score (Dabt), or 0 if inactive/missing
     #[action]
     #[allow(non_snake_case)]
@@ -425,13 +399,6 @@ pub mod service {
             .filter(|r| r.active)
             .map(|r| r.precision_score)
             .unwrap_or(0)
-    }
-
-    /// Backwards-compatible Muamalat alias for precisionScoreOf (Dabt)
-    #[action]
-    #[allow(non_snake_case)]
-    fn dabtScoreOf(account: AccountNumber, domain: String) -> u32 {
-        precisionScoreOf(account, domain)
     }
 
     /// Revokes a domain competence badge
@@ -449,13 +416,6 @@ pub mod service {
         }
     }
 
-    /// Backwards-compatible alias for revokeDomainBadge
-    #[action]
-    #[allow(non_snake_case)]
-    fn revokeIkhtisasTag(account: AccountNumber, domain: String) {
-        revokeDomainBadge(account, domain);
-    }
-
     /// Checks whether an account holds an active domain badge
     #[action]
     #[allow(non_snake_case)]
@@ -465,13 +425,6 @@ pub mod service {
             .get(&(account, domain))
             .map(|r| r.active)
             .unwrap_or(false)
-    }
-
-    /// Backwards-compatible alias for hasDomainBadge
-    #[action]
-    #[allow(non_snake_case)]
-    fn hasIkhtisas(account: AccountNumber, domain: String) -> bool {
-        hasDomainBadge(account, domain)
     }
 
     pub fn validate_trust_score_update(sender: AccountNumber, account: AccountNumber, score: u32) {

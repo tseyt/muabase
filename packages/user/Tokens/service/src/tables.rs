@@ -1107,6 +1107,4 @@ pub mod tables {
             AssetPoolConfigTable::read().get_index_pk().get(&token_id)
         }
     }
-    pub type RwaSeriesConfig = AssetPoolConfig;
-    pub type RwaSeriesConfigTable = AssetPoolConfigTable;
 }

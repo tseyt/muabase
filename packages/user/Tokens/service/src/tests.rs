@@ -693,4 +693,13 @@ mod unit_tests {
         cfg.custodian_account = psibase::AccountNumber::from(0u64);
         crate::service::validate_asset_pool_config(&cfg);
     }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "PII Guard Violation: legal_wrapper_hash must be a non-zero 32-byte SHA-256 digest")]
+    fn given_zero_legal_wrapper_hash_when_validated_then_rejected() {
+        let mut cfg = sample_pool_config();
+        cfg.legal_wrapper_hash = psibase::Checksum256::from([0u8; 32]);
+        crate::service::validate_asset_pool_config(&cfg);
+    }
 }
