@@ -96,38 +96,38 @@ Start single-node with zero cluster ceremony and upgrade durability/verifiabilit
 
 ## Hardcoded Commercial Invariants
 
-Muabase embeds strict commercial ethics and non-extractive rules directly into state transition logic:
+Commercial and humanitarian constraints are enforced directly inside Wasm state transitions—invalid transitions revert at consensus rather than relying on off-chain policy:
 
 ```mermaid
-flowchart TD
-    subgraph Rental_or_Lease ["Lease Execution (lease)"]
-        Lessee["Lessee / Diner / Member"] -->|Gross Payment| LeaseEngine["packages/user/LeaseEngine"]
-        LeaseEngine -->|93% Pro-Rata Yield| Owners["Asset Co-Owners / Tastemaker (Tokens / pod)"]
-        LeaseEngine -->|4% Mutual Reserve Contribution| Shield["MutualShield (Reserve Pool / mutual_shield)"]
-        LeaseEngine -->|3% Platform Fee| Infra["Node Operator SaaS"]
+flowchart LR
+    subgraph Splits ["Non-Custodial Splits (ext-vault)"]
+        Comm["COMMERCIAL_93_4_3"] -->|93%| Owner["Asset Owner / Creator"]
+        Comm -->|4%| Takaful["Mutual Pool (takaful)"]
+        Comm -->|3%| Ops["App Operator"]
+        Zakat["ZAKAT_TAMLIK_100 (fee == 0)"] -->|100% Principal| Benef["Beneficiary Bridge Vault"]
     end
 
-    subgraph Late_Return_Detriment ["Ethical Deterrence Routing (charity_sink)"]
-        LateReturn["Late Return / Cancellation"] --> LeaseEngine
-        LeaseEngine -->|Actual Direct Damage / Prep Cost| Reimbursement["Lessor / Chef Restitution"]
-        LeaseEngine -->|100% Punitive Late Surcharge| CharitySink["Charity Sink Vault (charity_sink)"]
+    subgraph Deterrence ["Late Deterrence (lease)"]
+        Late["Late Return / Cancellation"] -->|Proven Direct Cost| Injured["Lessor / Host"]
+        Late -->|100% Punitive Surcharge| Charity["charity_sink (charity)"]
     end
 
-    subgraph Evidentiary_Gate ["Dual-Witness Evidentiary Gate (evidence_gate)"]
-        Evidence["Photo / Receipt Proof Hash (H(M))"] --> Quorum{"Witness Quorum >= 2\n(trust_score + domain_badge)"}
-        Quorum -->|Valid Evidence Attestation| ClaimCouncil["ClaimCouncil / evals"]
-        ClaimCouncil -->|Approved Claim| Payout["Instant MutualShield Disbursement"]
+    subgraph Evidence ["Dual-Witness Gate (staged-tx)"]
+        Hash["32-byte SHA-256 Digest (0 PII)"] --> Quorum{"witnessQuorum >= 2\n(creds: trust_score + domain_badge)"}
+        Quorum -->|Attested| Release["claims / escrow Release"]
     end
 ```
 
-1. **Non-Profiteering Late-Fee Routing (`charity_sink` / Public Endowment Charity Sink):** Creditors, lenders, lessors, and booking platforms can never profit from time-value late penalties or guest distress. In `LeaseEngine` and `TokenStream`, punitive late deterrences are mathematically hard-routed to a designated `charity_sink` public endowment vault (Wasm: `charity_sink_account`).
-2. **Elimination of Subjective People-Ranking (`evals` / Objective Bounty & Claim Ranking):** `Fractals`, `FractalCore`, and `FractalTester` are deprecated from the active build. Humans are never subjected to popularity contests or vanity follower algorithms. `evals`, `Guilds`, and `Subgroups` exclusively rank objective, verified work items (`ClaimId`, `BountyId`, `RestaurantRankBallot`, `DealProposalId`) via Wasm-native Schulze Condorcet tournaments.
-3. **Dual-Witness Evidentiary Gate (`evidence_gate` / Dual-Witness Gate):** Prior to entering dispute triage or releasing escrow in `StagedTx`, at least 2 qualified witnesses (`witness_quorum >= 2`) holding verified `trust_score` (Reliability Score) and `domain_badge` (Domain Competence Credential) credentials must co-sign the Ricardian evidence digest.
-4. **Tangible Asset Floor (`tangible_floor` / Tangible Asset Backing Ratio >= 51%):** Secondary market trading of real-world asset (RWA) tokens above or below par value is strictly gated in `TokenSwap`. When tangible physical asset backing falls below 51% (`tangible_ratio_bps < 5100`), secondary trading at non-par is halted to prevent naked debt speculation and predatory debt discounting.
-5. **Right of First Refusal (`priority_window` / Co-Owner Pre-emption Window):** When fractional co-owners list an asset share for sale, existing co-owners enjoy an automated exclusive pre-emption window (`priority_window_sec`, default 86,400s / 24h) before units can be purchased by outside investors.
-6. **Immutable Endowment Guard (`principal_lock` / Trust Principal Preservation Lock):** Accounts tagged as trust principal reject outward capital consumption transfers via `principal_lock` (`EndowmentGuard`); principal is locked to productive investments, while 100% of generated yield flows into a dedicated distributable account.
-7. **Multilateral Invoice Netting & Earned-Trust Routing (`netting` & `liquidity_bridge` / Multilateral Invoice Netting & Liquidity Bridge):** Bilateral and cyclic multi-party B2B invoices are algorithmically netted without cash transfers, while trade credit routes across verified trust graphs without debt monetization.
-8. **Zero-Custody Trustee Escrow (`external_vault` / Non-Custodial Multi-Chain Splits):** Protocol maintaining entities hold zero custody over fiat or digital assets. Escrow and payments resolve via client-side multisig (Bitcoin Taproot Miniscript, EVM Safe, Solana Squads) or automated Stripe Connect destination splits, qualifying under the NYDFS BitLicense pure software safe harbor (`23 NYCRR § 200.2(q)`).
+| Invariant | Service Slug(s) | Hardcoded Rule (Reverts on Violation) |
+| :--- | :--- | :--- |
+| **Non-Custodial Splits (`COMMERCIAL_93_4_3` / `ZAKAT_TAMLIK_100`)** | `"ext-vault"` | 93% / 4% / 3% commercial split or 100% beneficiary delivery (`protocolFeeDeduction === 0` or panic); operators hold **0 keys** (Taproot, EVM Safe, Squads, Stripe Connect). |
+| **Non-Profiteering Late Deterrence (`charity_sink`)** | `"lease"`, `"yields"` | Proven direct costs reimburse the injured party; 100% of punitive surcharges route to `charitySinkAccount` (default `"charity"`). |
+| **Dual-Witness & Zero-PII Gate (`evidence_gate` / `asnaf_gate`)** | `"staged-tx"`, `"creds"` | Requires `witnessQuorum >= 2` co-signed by soulbound `trust_score` and `domain_badge` holders over 64-hex SHA-256 digests (`trust_score >= 8000` for `"humanitarian-verifier"`); zero plaintext PII on-chain. |
+| **Tangible Asset Floor (`tangible_floor`)** | `"tokens"` | `tangibleRatioBps >= 5100` (51% physical backing); secondary non-par trading halts if backing drops below floor. |
+| **Co-Owner Pre-emption (`priority_window`)** | `"tokens"` | Automated Right of First Refusal window (`priorityWindowSec`, default `86400`s / 24h) before outside buyers can purchase listed shares. |
+| **Immutable Principal Lock (`principal_lock`)** | `"auth-delg"`, `"waqf"` | Principal corpus accounts reject outward consumption transfers; only yield flows, subject to *shurut* caps and 2-of-3 board quorum. |
+| **Objective Ranking & Arbitration (`evals` / `escrow`)** | `"evals"`, `"claims"`, `"escrow"` | Deterministic Schulze Condorcet pairwise ranking for objective items only (people are never ranked); 3-peer damage triage (`claims`) and 2-of-3 *Tahkim* rulings (`escrow`). |
+| **Zero-Fee Multilateral Netting (`netting`)** | `"netting"` | Bilateral and cyclic B2B invoice set-off without cash transfers or bank factoring fees, plus licensed non-custodial FX bridge discovery. |
 
 ---
 
