@@ -63,30 +63,14 @@ export interface AssetPoolConfig {
   legalWrapperHash: string; // SHA-256 of Series LLC / Trust agreement
   maxHolders: number;
   minTrustScore: number;    // Minimum trust score (0-10,000) to hold or rent
-  minAdalahScore?: number;  // Backwards-compatible alias
   tangibleRatioBps: number; // >= 5100 (tangible_ratio)
   priorityWindowSec: number; // Co-owner Right of First Refusal window in seconds
-  rofrWindowSec?: number;    // Backwards-compatible alias
   custodianAccount: string;
   custodianFeeBps: number;
   charitySinkAccount: string;
 }
 
 export type RwaSeriesConfig = AssetPoolConfig;
-
-export interface CreateAssetInput {
-  title: string;
-  dayRateUsd: number;
-  replacementValueUsd: number;
-  minTrustScore?: number;    // Defaults to 7000
-  minAdalahScore?: number;   // Backwards-compatible alias
-  tangibleRatioBps?: number; // Defaults to 10000 (100%)
-  priorityWindowSec?: number;// Defaults to 86400 (24h)
-  rofrWindowSec?: number;    // Backwards-compatible alias
-  custodianAccount?: string;
-  custodianFeeBps?: number;
-  maxHolders?: number;
-}
 
 export interface UsufructLease {
   leaseId: string;
@@ -101,26 +85,6 @@ export interface UsufructLease {
   postConditionEvidenceHash?: string;
   isProgressiveBuyout: boolean;
   buyoutEquityUnits: number;
-}
-
-export interface CheckoutLeaseInput {
-  assetId: number;
-  durationDays: number;
-  preConditionEvidenceHash: string;
-  isProgressiveBuyout?: boolean;
-  buyoutEquityUnits?: number;
-  rail?: "stripe_connect" | "bitcoin_taproot" | "evm_safe" | "solana_squads";
-}
-
-export interface DamageClaimInput {
-  namespace?: string;
-  leaseId: string;
-  respondent?: string;
-  claimedAmountUsd: number;
-  preConditionEvidenceHash: string;
-  postConditionEvidenceHash: string;
-  repairQuoteHash: string;
-  requiredApprovals?: number;
 }
 
 // Tenant-Isolated Verifiable Object Primitives (staged-tx, claims, evals)
@@ -210,121 +174,15 @@ export interface RankingReceipt {
   receiptHash: string;
 }
 
-// Cooperative & Real Estate Infrastructure Types (MizanVest)
-export interface CoopPoolInput {
-  name: string;
-  targetYieldMinBps: number; // e.g. 800 (8.00%)
-  targetYieldMaxBps: number; // e.g. 1200 (12.00%)
-  stabilizationReserveCapBps: number; // e.g. 500 (5.00% of portfolio)
-  tangibleRatioBps?: number; // Defaults to 10000 (100% tangible)
-  priorityWindowSec?: number; // Co-owner pre-emption (Haqq al-Shuf'ah)
-  legalWrapperHash: string; // Master Series LLC / Trust deed hash
-  custodianAccount?: string;
-}
-
-export interface RevenueReportInput {
-  poolId: number;
-  source: "workforce_housing_rent" | "commercial_solar_ppa";
-  grossAmountCents: number;
-  operatingExpensesCents: number;
-  evidenceHash: string; // Utility statement or tenant ledger digest
-}
-
 export interface DistributionResult {
   distributionId: string;
   poolId: number;
   grossYieldBps: number;
   netYieldBps: number;
-  effectivePayoutBps: number; // Clamped between 800 and 1200 bps
+  effectivePayoutBps: number; // Clamped between targetYieldMinBps and targetYieldMaxBps
   reserveSurplusAddedCents: number;
   reserveDrawCents: number;
   reserveTotalBalanceCents: number;
-}
-
-// Ethical Forecasting & Ju'alah Knowledge Bounty Types (Irfan.Markets)
-export interface CreateMarketInput {
-  namespace?: string;
-  question: string;
-  category: string;
-  outcomes: string[];
-  outcomeDigests?: string[];
-  resolutionTimestamp: number;
-  oracleAccount: string;
-  minTrustScore?: number; // Required reliability score to participate
-  descriptionHash: string;
-}
-
-export interface StakeAllocationInput {
-  marketId: number;
-  outcomeIndex: number;
-  principalAmountUsd: number;
-  rail?: "solana_marinade" | "native_usdc" | "evm_safe";
-}
-
-export interface MarketPosition {
-  positionId: string;
-  marketId: number;
-  account: string;
-  outcomeIndex: number;
-  principalAmountUsd: number;
-  prizeShares: number; // Time-weighted: Principal * Seconds
-  allocationTimestamp: number;
-  status: "Active" | "Claimed" | "Refunded";
-}
-
-export interface MarketResolutionInput {
-  namespace?: string;
-  marketId: number;
-  winningOutcomeIndex: number;
-  evidenceHash: string;
-  witnessQuorum?: number; // Binary Bayyinah gate (>= 2)
-  requiredDomain?: string;
-}
-
-export interface ClaimRewardResult {
-  positionId: string;
-  principalRefundUsd: number; // Always 100% of principal
-  yieldPrizeRewardUsd: number; // Pro-rata share of accrued yield
-  skillPointsEarned: number; // Soulbound trust_score increment
-}
-
-// Social Restaurant Tracking & Tastemaker Curation Types (Beli Competitor)
-export interface RegisterRestaurantInput {
-  name: string;
-  cuisine: string;
-  neighborhood: string;
-  city: string;
-  priceTier: 1 | 2 | 3 | 4;
-  tangibleRatioBps?: number; // Defaults to 10000 (100% tangible physical dining)
-  minTrustScore?: number; // Minimum reliability score to contribute official ratings
-}
-
-export interface ProofOfVisitInput {
-  namespace?: string;
-  restaurantId: number;
-  dinerAccount?: string;
-  receiptDigestHash: string; // SHA-256 of bill / itemized POS check (Binary Bayyinah)
-  visitTimestamp: number;
-  overallRatingBps: number; // e.g. 8850 = 8.85 / 10.0
-  dishesOrdered: string[];
-  notes?: string;
-  witnessAccounts?: string[]; // 2-witness quorum (trust_score + domain_badge)
-  requiredDomain?: string;
-}
-
-export interface PairwiseComparisonInput {
-  roundId: number;
-  winnerDigest: string;
-  loserDigest: string;
-  receiptDigestHash?: string;
-}
-
-export interface SupperClubBookingInput {
-  clubId: number;
-  seats: number;
-  pricePerSeatCents: number;
-  rail?: "stripe_connect" | "native_usdc" | "evm_safe";
-  preConditionEvidenceHash?: string;
 }
 
 export interface SupperClubBookingResult {
@@ -339,20 +197,6 @@ export interface SupperClubBookingResult {
     mutualShieldReserveCents: number; // 4% to mutual protection reserve
     platformFeeCents: number;         // 3% SaaS operator fee
   };
-}
-
-export interface BookingCancellationInput {
-  bookingId: string;
-  actualKitchenCostCents: number; // Compensate restaurant for perishable ingredients prepared
-  punitiveLateFeeCents: number;   // Punitive deterrence hard-routed to charity sink
-}
-
-export interface TastemakerGuildInput {
-  name: string;
-  curatorAccount: string;
-  curatorDomainBadge: string; // e.g. "sommelier_l3", "michelin_inspector", "nyc_food_critic"
-  monthlyMembershipCents: number;
-  legalWrapperHash: string;
 }
 
 /**
@@ -501,7 +345,7 @@ export interface RegisterBridgeLiquidityDeskInput {
 }
 
 /**
- * Filter options for `client.creditClear.listBridgeCorridors(...)`.
+ * Filter options for `client.netting.listBridgeCorridors(...)`.
  */
 export interface ListBridgeCorridorsFilter {
   /** Optional 2-letter ISO bridge code (e.g. `"TR"`, `"AE"`, `"UA"`, `"UZ"`). */

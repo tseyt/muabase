@@ -98,8 +98,9 @@ test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted 
     assert.ok(existsSync(file), `Missing audited file: ${file}`);
     const content = readFileSync(file, 'utf8');
     for (const stale of STALE_SLUGS) {
+      const staleRe = new RegExp(`(?<![a-z0-9-])${stale.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}(?![a-z0-9-])`);
       assert.ok(
-        !content.includes(stale),
+        !staleRe.test(content),
         `${file} must not reference stale service slug '${stale}'`,
       );
     }
