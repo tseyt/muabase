@@ -84,15 +84,16 @@ export const MUABASE_SERVICES = [
   {
     slug: "ext-vault",
     canonicalKeys: ["external_vault", "zakat_tamlik", "sadaqah_tip"],
-    tables: ["SplitIntentTable"],
+    tables: ["SplitIntentTable", "BountyPayoutIntentTable"],
     actions: [
       "generateSplitIntent",
       "generateInvestmentIntent",
       "createZakatRemittanceSplit",
       "confirmRemittanceSettlement",
+      "createBountyPayoutSplit",
     ],
     description:
-      "Non-custodial 0-key multi-party payouts (COMMERCIAL_93_4_3 and ZAKAT_TAMLIK_100 100% principal delivery).",
+      "Non-custodial 0-key multi-party payouts (COMMERCIAL_93_4_3, ZAKAT_TAMLIK_100, and quorum-gated bounty payouts).",
   },
   {
     slug: "netting",
@@ -127,29 +128,36 @@ export const MUABASE_SERVICES = [
   {
     slug: "auth-delg",
     canonicalKeys: ["principal_lock"],
-    tables: ["EndowmentPolicyTable"],
-    actions: ["setEndowmentPolicy"],
-    graphqlQueries: ["endowmentPolicy"],
+    tables: ["EndowmentPolicyTable", "PasskeyTable"],
+    actions: ["setEndowmentPolicy", "registerPasskey", "revokePasskey"],
+    graphqlQueries: ["endowmentPolicy", "passkeys"],
     description:
-      "Immutable Hifz Asl al-Waqf principal preservation policy lock.",
+      "Immutable Hifz Asl al-Waqf principal preservation policy lock and scoped WebAuthn P-256 passkey registry.",
   },
   {
     slug: "creds",
     canonicalKeys: ["trust_score", "domain_badge", "precision_score"],
-    tables: ["CredentialTable"],
+    tables: ["CredentialTable", "SponsorPolicyTable", "SponsorUsageTable"],
     actions: [
       "authorizeIssuer",
       "issueDomainBadge",
       "updateTrustScore",
       "updatePrecisionScore",
+      "configureSponsorPolicy",
+      "authorizeSponsoredAction",
     ],
     description:
-      "Soulbound reliability ('Adalah), domain competence (Ikhtisas), and precision (Dabt) credentials.",
+      "Soulbound reliability ('Adalah), domain competence (Ikhtisas), precision (Dabt) credentials, and anti-Sybil sponsored onboarding quotas.",
   },
   {
     slug: "waqf",
     canonicalKeys: ["waqf_treasury"],
-    tables: ["EndowmentTable"],
+    tables: [
+      "EndowmentTable",
+      "ShurutTranchePolicyTable",
+      "YieldAttestationTable",
+      "QuarterlyTrancheTable",
+    ],
     actions: [
       "createEndowment",
       "recordYieldInflow",
@@ -157,9 +165,14 @@ export const MUABASE_SERVICES = [
       "approveDisbursement",
       "proposeKeyRecovery",
       "approveKeyRecovery",
+      "configureShurutTranchePolicy",
+      "proposeYieldAttestation",
+      "approveYieldAttestation",
+      "attestYieldAsCpa",
+      "unlockQuarterlyBountyTranche",
     ],
     description:
-      "Programmable Waqf & Masjid Treasury OS with shurut caps and 2-of-3 board quorum.",
+      "Programmable Waqf & Masjid Treasury OS with shurut caps, quorum-gated yield attestation, and 2-of-3 board quorum.",
   },
   {
     slug: "escrow",
