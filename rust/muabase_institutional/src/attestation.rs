@@ -230,3 +230,30 @@ pub fn ensure_unique_subject_digest(
     }
     Ok(())
 }
+
+/// Validates non-custodial bounty payout parameters prior to `ext-vault` intent creation.
+pub fn validate_bounty_payout_params(
+    bounty_id: u64,
+    rail_type: &str,
+    recipient_vault: &str,
+    payout_amount_cents: u64,
+    deliverable_digest: &[u8; 32],
+    already_paid: bool,
+) -> Result<(), String> {
+    if already_paid {
+        return Err("Replay Violation: deliverable_digest has already unlocked a bounty payout".into());
+    }
+    if bounty_id == 0 {
+        return Err("bounty_id must be strictly positive".into());
+    }
+    if rail_type.trim().is_empty() {
+        return Err("rail_type must be non-empty".into());
+    }
+    if recipient_vault.trim().is_empty() {
+        return Err("recipient_vault must be a non-empty non-custodial destination".into());
+    }
+    if payout_amount_cents == 0 {
+        return Err("payout_amount_cents must be strictly positive".into());
+    }
+    validate_non_zero_digest(deliverable_digest, "deliverable_digest")
+}

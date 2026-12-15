@@ -23,8 +23,9 @@ pub mod views;
 
 pub use attestation::{
     apply_evidence_witness, build_attestation_receipt, ensure_unique_subject_digest,
-    propose_evidence_attestation, verify_evidence_quorum, AttestationReceipt, EvidenceAttestation,
-    DEFAULT_MIN_WITNESS_PRECISION_BPS, DEFAULT_MIN_WITNESS_TRUST_BPS, MIN_EVIDENCE_WITNESS_QUORUM,
+    propose_evidence_attestation, validate_bounty_payout_params, verify_evidence_quorum,
+    AttestationReceipt, EvidenceAttestation, DEFAULT_MIN_WITNESS_PRECISION_BPS,
+    DEFAULT_MIN_WITNESS_TRUST_BPS, MIN_EVIDENCE_WITNESS_QUORUM,
 };
 pub use codec::{
     dwal_merkle_leaf_hash, from_hex, from_hex_fixed, sha256_bytes, to_hex, DWAL_LEAF_DOMAIN_TAG,
@@ -351,6 +352,14 @@ mod tests {
         // Replay of duplicate (namespace, subject_digest) rejected
         assert!(ensure_unique_subject_digest(false, "halal-trace").is_ok());
         assert!(ensure_unique_subject_digest(true, "halal-trace").is_err());
+
+        // Quorum-gated bounty payout validation rejects zero amount, zero digest, empty vault, or replay
+        assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 250_000, &digest, false).is_ok());
+        assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 250_000, &digest, true).is_err());
+        assert!(validate_bounty_payout_params(0, "evm_safe", "0xsafe", 250_000, &digest, false).is_err());
+        assert!(validate_bounty_payout_params(7, "evm_safe", "   ", 250_000, &digest, false).is_err());
+        assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 0, &digest, false).is_err());
+        assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 250_000, &[0u8; 32], false).is_err());
     }
 
     #[test]

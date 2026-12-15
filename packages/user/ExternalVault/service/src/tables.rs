@@ -208,4 +208,51 @@ pub mod tables {
         pub total_sadaqah_tips: u64,
         pub total_fees_deducted: u64,
     }
+
+    /// Non-custodial bounty payout intent unlocked only after `staged-tx::verifyEvidenceQuorum` passes.
+    #[table(name = "BountyPayoutIntentTable", index = 100)]
+    #[derive(
+        Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
+    )]
+    pub struct BountyPayoutIntent {
+        pub intent_id: u64,
+        pub attestation_id: u64,
+        pub namespace: AccountNumber,
+        pub bounty_id: u64,
+        pub payer: AccountNumber,
+        pub rail_type: String,
+        pub recipient_vault: String,
+        pub payout_amount_cents: u64,
+        pub deliverable_digest: Checksum256,
+        pub payload_json: String,
+        pub receipt_leaf_hash: Checksum256,
+    }
+    impl BountyPayoutIntent {
+        #[primary_key]
+        fn pk(&self) -> u64 {
+            self.intent_id
+        }
+
+        #[secondary_key(1)]
+        fn by_attestation(&self) -> (u64, u64) {
+            (self.attestation_id, self.intent_id)
+        }
+    }
+
+    /// Replay guard ensuring a deliverable digest can unlock at most one bounty payout per namespace.
+    #[table(name = "BountyDigestReplayTable", index = 101)]
+    #[derive(
+        Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
+    )]
+    pub struct BountyDigestReplayRow {
+        pub namespace: AccountNumber,
+        pub deliverable_digest: Checksum256,
+        pub intent_id: u64,
+    }
+    impl BountyDigestReplayRow {
+        #[primary_key]
+        fn pk(&self) -> (AccountNumber, Checksum256) {
+            (self.namespace, self.deliverable_digest.clone())
+        }
+    }
 }

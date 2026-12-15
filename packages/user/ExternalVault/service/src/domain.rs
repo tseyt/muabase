@@ -251,3 +251,53 @@ pub fn build_corridor_receipt(
         receipt_leaf_hash: Checksum256::from(leaf),
     }
 }
+
+pub const BOUNTY_RECEIPT_KEY_PREFIX: &str = "receipt/bounty";
+
+#[allow(clippy::too_many_arguments)]
+pub fn build_bounty_payout_payload(
+    attestation_id: u64,
+    namespace: AccountNumber,
+    bounty_id: u64,
+    rail_type: &str,
+    recipient_vault: &str,
+    payout_amount_cents: u64,
+    deliverable_digest: &Checksum256,
+) -> String {
+    serde_json::json!({
+        "custody": "strict_non_custodial_23_nycrr_200_2_q",
+        "kind": "bounty_deliverable_payout",
+        "attestation_id": attestation_id,
+        "namespace": namespace.to_string(),
+        "bounty_id": bounty_id,
+        "rail_type": rail_type,
+        "recipient_vault": recipient_vault,
+        "payout_amount_cents": payout_amount_cents,
+        "protocol_fee_deducted": 0,
+        "deliverable_digest": deliverable_digest.to_string()
+    })
+    .to_string()
+}
+
+pub fn compute_bounty_receipt_leaf(
+    intent_id: u64,
+    namespace: AccountNumber,
+    payer: AccountNumber,
+    recipient_vault: &str,
+    payout_amount_cents: u64,
+    deliverable_digest: &Checksum256,
+) -> Checksum256 {
+    let entry = JournalEntry::transfer(
+        intent_id,
+        format!("bounty:{namespace}"),
+        format!("payer:{payer}"),
+        format!("vault:{recipient_vault}"),
+        payout_amount_cents,
+        deliverable_digest.0,
+    )
+    .expect("Double-entry bounty payout conservation violated");
+    let leaf = entry
+        .receipt_leaf_hash(BOUNTY_RECEIPT_KEY_PREFIX)
+        .expect("Bounty receipt digest failed");
+    Checksum256::from(leaf)
+}

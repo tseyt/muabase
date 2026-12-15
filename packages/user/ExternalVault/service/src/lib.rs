@@ -11,9 +11,10 @@ pub use tables::tables as external_vault_tables;
 #[psibase::service(name = "ext-vault", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
-        build_commercial_split_payload, build_corridor_receipt, build_remittance_multisig_payload,
-        compute_corridor_split, compute_split_amounts, validate_rail_type,
-        validate_settlement_caller, validate_zakat_remittance_split, DEFAULT_CHARITY_SINK_VAULT,
+        build_bounty_payout_payload, build_commercial_split_payload, build_corridor_receipt,
+        build_remittance_multisig_payload, compute_bounty_receipt_leaf, compute_corridor_split,
+        compute_split_amounts, validate_rail_type, validate_settlement_caller,
+        validate_zakat_remittance_split, DEFAULT_CHARITY_SINK_VAULT,
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
@@ -42,6 +43,7 @@ pub mod service {
         add_index("remitGenerated", 0);
         add_index("remitSettled", 0);
         add_index("complianceReceipt", 0);
+        add_index("bountyPayoutGenerated", 0);
     }
 
     #[pre_action(exclude(init))]
@@ -288,6 +290,93 @@ pub mod service {
             .complianceReceipt(intent_id, receipt.receipt_leaf_hash);
     }
 
+    /// Generates a zero-fee non-custodial bounty payout intent gated synchronously by
+    /// `staged-tx::verifyEvidenceQuorum` (`witnessQuorum >= 2`) and namespace replay protection.
+    #[action]
+    pub fn createBountyPayoutSplit(
+        attestation_id: u64,
+        namespace: AccountNumber,
+        bounty_id: u64,
+        rail_type: String,
+        recipient_vault: String,
+        payout_amount_cents: u64,
+        deliverable_digest: Checksum256,
+    ) -> u64 {
+        let payer = get_sender();
+        let replay_table = BountyDigestReplayTable::new();
+        let replay_key = (namespace, deliverable_digest.clone());
+        let already_paid = replay_table.get_index_pk().get(&replay_key).is_some();
+
+        muabase_institutional::validate_bounty_payout_params(
+            bounty_id,
+            &rail_type,
+            &recipient_vault,
+            payout_amount_cents,
+            &deliverable_digest.0,
+            already_paid,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+
+        let quorum_ok = StagedTxSvc::call().verifyEvidenceQuorum(
+            attestation_id,
+            namespace,
+            deliverable_digest.clone(),
+        );
+        assert!(
+            quorum_ok,
+            "Bounty payout blocked: deliverable witness quorum not satisfied"
+        );
+
+        let intent_id = IntentIdRow::next_id();
+        let payload_json = build_bounty_payout_payload(
+            attestation_id,
+            namespace,
+            bounty_id,
+            &rail_type,
+            &recipient_vault,
+            payout_amount_cents,
+            &deliverable_digest,
+        );
+        let receipt_leaf_hash = compute_bounty_receipt_leaf(
+            intent_id,
+            namespace,
+            payer,
+            &recipient_vault,
+            payout_amount_cents,
+            &deliverable_digest,
+        );
+
+        let intent = BountyPayoutIntent {
+            intent_id,
+            attestation_id,
+            namespace,
+            bounty_id,
+            payer,
+            rail_type,
+            recipient_vault,
+            payout_amount_cents,
+            deliverable_digest: deliverable_digest.clone(),
+            payload_json,
+            receipt_leaf_hash: receipt_leaf_hash.clone(),
+        };
+        BountyPayoutIntentTable::new().put(&intent).unwrap();
+        replay_table
+            .put(&BountyDigestReplayRow {
+                namespace,
+                deliverable_digest,
+                intent_id,
+            })
+            .unwrap();
+        Wrapper::emit().history().bountyPayoutGenerated(
+            intent_id,
+            attestation_id,
+            bounty_id,
+            payout_amount_cents,
+            receipt_leaf_hash,
+        );
+        intent_id
+    }
+
     #[event(history)]
     pub fn configRegistered(account: AccountNumber) {}
 
@@ -313,6 +402,16 @@ pub mod service {
     #[event(history)]
     pub fn complianceReceipt(intent_id: u64, receipt_leaf_hash: Checksum256) {}
 
+    #[event(history)]
+    pub fn bountyPayoutGenerated(
+        intent_id: u64,
+        attestation_id: u64,
+        bounty_id: u64,
+        payout_amount_cents: u64,
+        receipt_leaf_hash: Checksum256,
+    ) {
+    }
+
     struct Query;
 
     #[Object]
@@ -327,6 +426,10 @@ pub mod service {
 
         async fn get_remittance_intent(&self, intent_id: u64) -> Option<ZakatRemittanceIntent> {
             RemittanceIntentTable::read().get_index_pk().get(&intent_id)
+        }
+
+        async fn get_bounty_payout_intent(&self, intent_id: u64) -> Option<BountyPayoutIntent> {
+            BountyPayoutIntentTable::read().get_index_pk().get(&intent_id)
         }
 
         async fn remittance_intent_table(
