@@ -16,6 +16,7 @@ Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, o
    - Scaffold an app in 1 command: `node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json`
    - Run diagnostics or preview node launch: `node tools/muabase-cli/bin/muabase.mjs doctor --json` / `dev ./my-app --dry-run --json`
    - Start MCP server (12 tools, 10 resources, 2 prompts): `node tools/muabase-cli/bin/muabase.mjs mcp` (or MCP tool `muabase_scaffold_app`).
+   - Full single-file context for large-context LLMs: [`llms-full.txt`](./llms-full.txt) (regenerate with `node tools/generate-llms-full.mjs`, slice with `--section docs|sdk|blueprints|core`, or export multi-file upload folders with `--bundle <dir>`).
 
 ---
 
@@ -255,4 +256,49 @@ Tables in `#[psibase::service_tables]` are **private by default** (`IS_PUBLIC = 
 Generate a `tsc --strict` TypeScript client with branded integer units (`Cents`, `Bps`, `TokenUnits4`, `Hex32`) directly from a `muabase.service_abi.v1` JSON schema:
 ```bash
 node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/generated --json
+```
+
+---
+
+## 5. Documentation Index & Feeding Muabase into Any LLM (`llmstxt.org`)
+
+### Core Context & Manifests
+- [Full Single-File Context (`llms-full.txt`)](./llms-full.txt): Complete 7-part compilation (docs, manifests, specs, compliance, skills, blueprints, `@muabase/headless-sdk`, and C++20/Rust core interfaces) for large-context LLMs.
+- [Design Convictions (`OPINIONS.md`)](./OPINIONS.md): Durable architectural, commercial, and engineering beliefs and explicit trade-offs.
+- [AI Agent Instructions (`AGENTS.md`)](./AGENTS.md): Hard rules, tooling entrypoints, and change hygiene.
+- [Protocol Manifest (`spec/protocol-manifest.json`)](./spec/protocol-manifest.json): Single source of truth for the 14 Wasm service slugs, 25 dual-locale terminology keys, and invariants.
+- [Blueprints Registry (`blueprints/manifest.json`)](./blueprints/manifest.json): Capability-tagged reference apps and templates.
+
+### Specifications, Compliance & Benchmarks
+- [Repository Overview (`README.md`)](./README.md): Capabilities matrix, tiered execution modes (`standalone` / `anchor` / `bft`), and architecture diagrams.
+- [Technical Specification (`doc/MUABASE_SPEC.md`)](./doc/MUABASE_SPEC.md): Storage, consensus, Wasm runtime, and service architecture.
+- [Ethical & Shariah Compliance (`compliance.md`)](./compliance.md): Classical *Fiqh al-Mu‘amalat* jurisprudence mapping and formal invariants.
+- [Verifiable On-Chain Frontends (`doc/src/default-apps/sites.md`)](./doc/src/default-apps/sites.md): Consensus-hosted static UIs, strict CSP, and `supervisor` isolation.
+- [Reproducible Benchmarks (`bench/README.md`)](./bench/README.md): `muabase_db` DWAL, Merkle proof, and SSE fanout benchmarks with scope boundaries.
+- [Multi-Agent & MCP Setup (`doc/AGENT_SETUP.md`)](./doc/AGENT_SETUP.md): One-command setup for Claude Code, Cursor, Codex, Antigravity, VS Code, and Windsurf.
+- [Build from Source (`doc/BUILD_FROM_SOURCE.md`)](./doc/BUILD_FROM_SOURCE.md): Native `muabase_db` and full `psinode` + Wasm build instructions.
+
+### Reference Blueprints
+- [P2P Rental Marketplace (`blueprints/fashion-guild.md`)](./blueprints/fashion-guild.md)
+- [Verified Dining & Curation (`blueprints/beli-competitor.md`)](./blueprints/beli-competitor.md)
+- [Real Estate & Solar Co-Op (`blueprints/mizanvest.md`)](./blueprints/mizanvest.md)
+- [Positive-Sum Ethical Forecasting (`blueprints/irfan-markets.md`)](./blueprints/irfan-markets.md)
+- [Zero-Fee Zakat Humanitarian Corridor (`blueprints/humanitarian-corridor.md`)](./blueprints/humanitarian-corridor.md)
+- [Programmable Waqf & Operating Treasury (`blueprints/waqf-masjid-treasury.md`)](./blueprints/waqf-masjid-treasury.md)
+- [Commercial Milestone Escrow & Tahkim (`blueprints/escrow-tahkim.md`)](./blueprints/escrow-tahkim.md)
+
+### Sharing with Unindexed-Repo LLMs (Gemini, Claude, ChatGPT, NotebookLM)
+```bash
+# 1. Single full-context file (upload llms-full.txt to Gemini 1M+ context)
+node tools/generate-llms-full.mjs
+
+# 2. Inspect section & preset token sizes before uploading
+node tools/generate-llms-full.mjs --list-sections
+
+# 3. Export a focused slice (presets: docs, api, all; sections: orientation, manifests, specs, skills, blueprints, sdk, core)
+node tools/generate-llms-full.mjs --section docs --out /tmp/muabase-docs.txt
+node tools/generate-llms-full.mjs --section api --stdout | pbcopy   # macOS (or xclip -selection clipboard on Linux)
+
+# 4. Export a clean multi-file upload folder (for Gemini Gems, NotebookLM, or Claude Projects)
+node tools/generate-llms-full.mjs --bundle /tmp/muabase-llm-bundle
 ```

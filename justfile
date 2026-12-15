@@ -67,3 +67,11 @@ build-full:
 # Launch local Muabase dev workflow (pass extra flags after `--`)
 dev *ARGS:
     node tools/muabase-cli/bin/muabase.mjs dev {{ARGS}}
+
+# Regenerate llms-full.txt from canonical docs, manifests, blueprints, SDK, and core interfaces
+llms-full:
+    node tools/generate-llms-full.mjs
+
+# Export upload-ready modular LLM context files into a local directory (for Gemini Gems / NotebookLM)
+llm-bundle DIR="/tmp/muabase-llm-bundle":
+    node tools/generate-llms-full.mjs --bundle "{{DIR}}"
