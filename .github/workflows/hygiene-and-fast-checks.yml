@@ -67,6 +67,9 @@ jobs:
           npm run typecheck
           npm test
 
+      - name: Verify packed npm tarballs (SDK, CLI, MCP)
+        run: node --test tools/test-npm-pack.mjs
+
   muabase-db-cpp:
     name: C++ muabase_db (BDD suites, C++->JS proof vectors & bench smoke)
     runs-on: ubuntu-latest
