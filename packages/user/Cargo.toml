@@ -78,6 +78,8 @@ members = [
     "Waqf/service",
     "Escrow",
     "Escrow/service",
+    "Groups",
+    "Groups/service",
 ]
 
 exclude = [
