@@ -4,7 +4,7 @@
   "description": "Official Model Context Protocol (MCP) server for Muabase — inspect canonical Wasm services, query Triedent tables via GraphQL, validate commercial invariants, dispatch actions, and verify Merkle state proofs.",
   "type": "module",
   "bin": {
-    "muabase-mcp": "./dist/bin/muabase-mcp.mjs"
+    "muabase-mcp": "dist/bin/muabase-mcp.mjs"
   },
   "exports": {
     ".": "./dist/src/server.mjs",
@@ -24,7 +24,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/tseyt/muabase.git",
+    "url": "git+https://github.com/tseyt/muabase.git",
     "directory": "tools/muabase-mcp"
   },
   "keywords": [

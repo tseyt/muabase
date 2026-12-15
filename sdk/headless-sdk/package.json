@@ -80,7 +80,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/tseyt/muabase.git",
+    "url": "git+https://github.com/tseyt/muabase.git",
     "directory": "sdk/headless-sdk"
   },
   "peerDependencies": {
