@@ -1,25 +1,25 @@
-# Muabase Architectural Specification: Protocols, Fiqh Invariants, & Headless Commerce
+# Muabase Architectural Specification: Protocols, Invariants & Headless Commerce
 
 **Status:** Normative Specification & Technical Blueprint  
 **Version:** 1.0.0-rc1  
-**Target Runtime:** `psibase` / `Triedent` Memory-Mapped Wasm State Machine  
-**Regulatory Design Target:** NYC BitLicense (`23 NYCRR § 200.2(q)`) Pure Software Exemption / US UCC Article 12 *(architectural design target; not legal advice)*
+**Target Runtime:** `psibase` (`Triedent`) Memory-Mapped Wasm State Machine + `libraries/muabase_db`  
+**Regulatory Design Target:** Non-Custodial Pure Software Design (e.g., NYDFS `23 NYCRR § 200.2(q)` / US UCC Article 12) *(architectural design target; not legal advice)*
 
 ---
 
 ## 1. Executive Summary & Foundational Tenets
 
-Muabase is a verifiable, real-time backend—unifying application server, memory-mapped database (`Triedent` / `muabase_db`), and Byzantine Fault Tolerant (BFT) consensus into a single runtime. It is built for non-extractive apps users can trust and own, including Real-World Asset (RWA) syndication, Family Office capital governance, peer-to-peer (P2P) lending/rental marketplaces, programmable endowments, and B2B trade cooperatives.
+Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), memory-mapped persistent trie storage (`Triedent` + `libraries/muabase_db`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and optional `3f + 1` Byzantine Fault Tolerant (BFT) consensus in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, programmable endowments, and B2B trade clearing—without an intermediate application server or custodial key holding.
 
-Built on the `psibase` Wasm-on-Trie architecture, Muabase executes business logic, index queries, and access controls within deterministic WebAssembly services running directly over memory-mapped Trie storage. It combines low-latency local storage reads and reactive event streams with an asynchronous `3f + 1` BFT state machine and offline-verifiable Merkle state proofs (see [`bench/README.md`](../bench/README.md) for measured storage and Merkle proof numbers and scope boundaries).
+Services execute business logic, table indexing, and caller-scoped `#[view]` access controls directly inside WebAssembly over memory-mapped storage, exposing GraphQL queries, reactive event streams, and `POST /native/proof/state` inclusion proofs (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency and explicit scope boundaries).
 
-Crucially, Muabase enforces the mathematical invariants of classical Islamic commercial jurisprudence (*Fiqh al-Mu‘amalat*) at the state-transition level without requiring specialized religious terminology in the primary code primitives. All Wasm services, data tables, and actions use neutral, institutional identifiers while supporting dynamic dual-locale presentation.
+Muabase enforces invariants drawn from equitable commercial jurisprudence (*Fiqh al-Mu‘amalat*) at the state-transition level while keeping primary Wasm service slugs and schemas neutral and English-based, paired with a dynamic dual-locale presentation layer in `packages/user/Branding`.
 
 ---
 
 ## 2. Dual-Locale Terminology Specification
 
-To accommodate both traditional commercial syndicates (Manhattan family offices, commercial fleet co-ops, fashion rental platforms) and faith-based ethical financial institutions, Muabase features a protocol-native dual-locale translation layer exposed via `packages/user/Branding`.
+To serve both general commercial deployments (real-asset syndicates, equipment cooperatives, rental marketplaces) and faith-aligned ethical finance institutions, Muabase separates canonical code identifiers from presentation labels via `packages/user/Branding`.
 
 ### 2.1 Terminology Mapping Matrix
 
@@ -56,7 +56,7 @@ To accommodate both traditional commercial syndicates (Manhattan family offices,
 
 ## 3. The 3-Layer Consensus & Governance Architecture
 
-Muabase establishes consensus and governance through a three-layer decoupled architecture:
+Muabase separates execution, external checkpoint anchoring, and application-level verification into three decoupled layers:
 
 ```mermaid
 graph TD
@@ -75,7 +75,7 @@ graph TD
     subgraph Layer_2 ["Layer 2: Proof-of-Amanah & State Anchors"]
         TrustGraph["Tawatur Max-Flow Trust Network"]
         DamanBonds["Zero-Interest Daman Surety Bonds"]
-        BtcL2Anchors["Hourly Bitcoin OP_RETURN & EVM Checkpoints"]
+        BtcL2Anchors["Bitcoin OP_RETURN & EVM Checkpoints"]
         TrustGraph --> DamanBonds
         DamanBonds --> BtcL2Anchors
         BtcL2Anchors -.->|External Finality Proof| Producers
@@ -95,13 +95,13 @@ graph TD
 - **`standalone` (default):** Single-node DWAL execution with zero peer configuration (`127.0.0.1:8080`, producer `"local"`) and automatic crash recovery on restart.
 - **`anchor`:** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `muabase.dwal_merkle.v1` proofs suitable for external checkpoint anchoring.
 - **`bft`:** Full $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
-- Across all three modes, state transactions execute directly in Wasm against memory-mapped Trie storage (`Triedent` / `muabase_db`) with deterministic gas/CPU accounting (see [`bench/README.md`](../bench/README.md) for measured mode-by-mode storage and Merkle proof latency).
+- Across all three modes, state transactions execute directly in Wasm against memory-mapped Trie storage (`Triedent` / `muabase_db`) with deterministic `cpu-limit` resource accounting (see [`bench/README.md`](../bench/README.md) for measured mode-by-mode storage and Merkle proof latency).
 
-### 3.2 Layer 2: Proof-of-Amanah (*Tawatur*) & External State Anchors
-- **Sybil Resistance without Volatile Tokens:** Rather than relying on speculative Proof-of-Stake token holdings, network participation and validator weight are anchored in **Proof-of-Amanah**:
-  1. *Tawatur Trust Flow:* Continuous maximum-flow computation over a web of trust formed by mutual non-interest surety endorsements (*Daman*).
-  2. *Surety Capital Reserves:* Validators post capital in locked non-custodial vaults (`Payrails`), subject to automatic slashing upon cryptographic equivocation.
-  3. *Cross-Chain State Anchoring:* Every 3,600 blocks (1 hour), the state-root checksum is committed into the Bitcoin blockchain via `OP_RETURN` transactions and into major EVM L2s via `Producers::recordExternalAnchor`, securing immutability against long-range reorganization.
+### 3.2 Layer 2: Governance Design (*Proof-of-Amanah*) & External State Anchors
+- **Sybil Resistance without Volatile Tokens:** Rather than relying on speculative Proof-of-Stake tokens, the governance architecture models validator weight and participant accountability through **Proof-of-Amanah**:
+  1. *Tawatur Trust Flow:* Maximum-flow trust weighting over mutual non-interest surety endorsements (*Daman*), complemented today by soulbound credentials (`creds`) and `netting` credit limits.
+  2. *Surety Capital Reserves:* Non-custodial reserve commitments (`Payrails`) subject to deterministic dispute and arbitration rules.
+  3. *Cross-Chain State Anchoring:* Operators fetch sealed state-root proofs from `POST /native/proof/state`, commit them to Bitcoin (`OP_RETURN`) or EVM L2s using `tools/checkpoint-anchor.mjs`, and record the resulting external checkpoint on-chain via `Producers::recordExternalAnchor`.
 
 ### 3.3 Layer 3: *Halaqa* Composable Verifiable-Object Primitives
 - **Strict Deprecation of Social Credit / People-Ranking:** Traditional popularity-contest mechanisms (e.g. `Fractals`) are completely disabled. Human beings are never ranked.
@@ -166,7 +166,7 @@ $$
 \forall \text{ transaction } t, \quad \frac{\partial \text{Balance}(\text{Lessor})}{\partial S_{\text{deterrent}}} = 0
 $$
 
-Inside `packages/user/Lease` and `packages/user/Yields`, this invariant is enforced at the WebAssembly level: any transaction that attempts to route $S_{\text{deterrent}}$ to any account other than the designated `charity_sink` vault (Wasm state field: `charity_sink_account`) immediately asserts failure and aborts state execution.
+Inside `packages/user/Lease`, this invariant is enforced at the WebAssembly level: any transaction that attempts to route $S_{\text{deterrent}}$ to any account other than the designated `charity_sink` vault (Wasm state field: `charity_sink_account`, paired with destination settlement configuration in `packages/user/Payrails`) immediately asserts failure and aborts state execution.
 
 ### 4.2 Binary *Bayyinah* (Dual-Witness Evidentiary Gate)
 
@@ -267,54 +267,55 @@ Where:
   $$
 
 - $k \ge 1$ is the risk-penalty exponent (protocol default: $k = 2.0$), ensuring non-linear decay of credit lines upon the first emergence of payment disputes.
-- $R_{\text{Waqf}}(A)$ is the locked, unencumbered principal capital in Node $A$'s `EndowmentGuard` vault.
+- $R_{\text{Waqf}}(A)$ is the locked, unencumbered principal capital in Node $A$'s `waqf` / `auth-delg` (`EndowmentPolicyTable`) principal-locked account.
 - $\alpha \in (0, 1]$ is the trade volume velocity coefficient (protocol default: $\alpha = 0.25$, allowing credit up to 25% of quarterly settled trade).
 - $\beta \ge 1$ is the capital reserve multiplier (protocol default: $\beta = 1.0$, requiring 100% reserve backstop).
 
-### 5.2 Multilateral Clearing (*Muqassah*) Engine
+### 5.2 Bilateral Set-Off & Multilateral Clearing (*Muqassah*)
 
-At scheduled clearing epochs (e.g. daily at 00:00 UTC), `Netting` runs a deterministic maximum-flow debt cancellation algorithm across the directed graph of accounts:
+On-chain, `packages/user/Netting` enforces deterministic bilateral invoice set-off via `executeBilateralNetting(invoice_1_id, invoice_2_id)`, while multi-party clearing cycles discovered across epochs reduce to pairwise set-offs:
 1. Let $G = (V, E)$ be the directed credit graph where directed edge $(u, v)$ represents an unpaid net balance $B_{uv}$.
-2. The engine identifies all directed cycles $C = (v_1, v_2, \dots, v_n, v_1)$.
+2. Off-chain or scheduled clearing solvers identify directed cycles $C = (v_1, v_2, \dots, v_n, v_1)$.
 3. For each cycle, the net clearing amount is:
 
    $$
    \Delta_{\text{clear}} = \min_{(u, v) \in C} B_{uv}
    $$
 
-4. All obligations along cycle $C$ are simultaneously reduced by $\Delta_{\text{clear}}$, extinguishing the mutual debt obligations without requiring external fiat or cryptocurrency transfers.
+4. All obligations along cycle $C$ are simultaneously reduced by $\Delta_{\text{clear}}$, extinguishing reciprocal debt obligations without requiring external fiat or cryptocurrency transfers.
 
 ---
 
-## 6. NYC BitLicense & Regulatory Compliance Architecture
+## 6. Regulatory Design Targets (Non-Custodial Architecture)
 
-Muabase is specifically architected to comply with the stringent regulatory framework of the New York State Department of Financial Services (NYDFS) and US Federal securities law.
+> [!NOTE]
+> **Not Legal Advice:** This section describes software design properties intended to support non-custodial operation. Regulatory classification (including under NYDFS `23 NYCRR § 200.2(q)`, US federal securities law, and money-transmission rules) depends on deployment jurisdiction, governance structure, and operator conduct. Operators must consult independent legal counsel.
 
-### 6.1 Pure Software Exemption (`23 NYCRR § 200.2(q)`)
+### 6.1 Pure Software Design Properties (`23 NYCRR § 200.2(q)`)
 
 Under New York Codes, Rules and Regulations (`23 NYCRR § 200.2(q)`):
 > *"Virtual Currency Business Activity does not include the development and dissemination of software in and of itself."*
 
-Muabase achieves complete compliance under this safe harbor through four architectural guarantees:
-1. **Zero Native Speculative Utility Token:** The protocol does not mint, distribute, sell, or require a native speculative gas token. Network bandwidth is allocated through computational CPU limit staking and deterministic quotas.
-2. **100% Non-Custodial Architecture (`Payrails`):** Neither the software developers, the foundation, nor node operators ever hold, custody, manage, or maintain private keys controlling customer funds. All digital asset movements require direct cryptographic signatures from the users' client devices:
+Muabase adopts four architectural design properties to separate software development from custodial financial intermediation:
+1. **Zero Native Speculative Utility Token:** The protocol does not mint, distribute, sell, or require a native speculative gas token. Network bandwidth is allocated through `cpu-limit` computational resource accounting and deterministic quotas.
+2. **Non-Custodial Execution (`Payrails`):** Software contributors and standard node operators hold zero private keys controlling user funds. Digital asset settlements resolve through client-authorized multi-party primitives:
    - *Bitcoin:* Native Taproot Miniscript PSBTs (`P2TR`) signed client-side via hardware wallets or WebAuthn passkeys.
    - *Ethereum / Arbitrum / Base:* Native multi-signature transactions executed directly on user-owned `Safe` contracts.
    - *Solana:* Native `Squads` multi-party vaults.
-3. **Mainstream Fiat Direct Splits (Stripe Connect):** For fiat-denominated marketplaces (such as P2P clothing rentals), payments settle directly via **Stripe Connect Custom/Express accounts**. The client generates deterministic payment intents with split recipients:
-   - 93% transferred directly to the lender's bank account via Stripe destination charges.
-   - 4% transferred directly to the guild's segregated mutual risk pool account.
-   - 3% transferred to the SaaS node host.
-   At no point do funds enter an intermediate custody wallet managed by the software vendor.
-4. **Soulbound, Non-Tradable Reputation:** Reputation and trust metrics (`trust_score` / `domain_badge`, recorded in contracts via `AdalahScore` and `IkhtisasTag`) are stored as non-fungible, non-transferable data attributes tied immutably to user public keys. They cannot be traded, transferred, encumbered, or monetized, completely eliminating classification as an investment contract or virtual currency under the Howey and Martin Act tests.
+3. **Fiat Direct Destination Splits (Stripe Connect):** For fiat-denominated marketplaces (such as P2P rentals), clients generate deterministic payment intents targeting **Stripe Connect Custom/Express accounts**:
+   - 93% routed to the owner's connected account via Stripe destination charges.
+   - 4% routed to the segregated mutual risk pool account.
+   - 3% routed to the application operator.
+   At the protocol level, funds settle across connected payment accounts rather than an intermediate software-vendor custody wallet.
+4. **Soulbound, Non-Transferable Reputation:** Reputation and trust metrics (`trust_score`, `precision_score`, and `domain_badge`, recorded in `packages/system/Credentials`) are non-transferable attributes bound to account keys and cannot be sold, transferred, or pledged.
 
 ---
 
 ## 7. Headless Commerce Architecture & Reactive SDK
 
-The Muabase Headless Commerce SDK (`@muabase/headless-sdk`) enables rapid frontend development (Next.js, React Native, Vite) by abstracting low-level Wasm actions into reactive, type-safe hooks and service calls.
+The Muabase Headless Commerce SDK (`@muabase/headless-sdk`) enables frontend applications (Next.js, React Native, Vite) to call Wasm service actions and subscribe to reactive table queries directly without intermediate API servers.
 
-### 7.1 P2P Rental Lifecycle Example (Fashion / Equipment Lending)
+### 7.1 P2P Rental Lifecycle Example
 
 ```mermaid
 sequenceDiagram
@@ -322,30 +323,31 @@ sequenceDiagram
     actor Lender as Lender (Asset Owner)
     actor Borrower as Borrower (Renter)
     participant Client as Frontend (@muabase/headless-sdk)
-    participant Psibase as Wasm DB (Lease + RiskPool)
+    participant Psibase as Wasm DB (tokens + lease + claims + riskpool)
     participant Stripe as Stripe Connect / Payrails
 
     Lender->>Client: List Asset (Day Rate: $45, Value: $1200)
-    Client->>Psibase: guild.assets.create(AssetPoolConfig)
-    Psibase-->>Client: Asset Registered (#1042)
+    Client->>Psibase: client.tokens.configureAssetPool(AssetPoolConfig)
+    Psibase-->>Client: Asset Pool Registered (#1042)
 
     Borrower->>Client: Book Rental (4 Days, $180 Gross)
     Borrower->>Client: Capture Pre-Condition Photos
-    Client->>Psibase: guild.leases.checkout(pre_condition_hash)
+    Client->>Psibase: client.lease.createLease(preConditionEvidenceHash)
+    Client->>Psibase: client.payrails.generateSplitIntent(93% / 4% / 3%)
     Psibase->>Stripe: Deterministic Split (93% Owner / 4% Risk Pool / 3% SaaS)
-    Stripe-->>Borrower: Apple Pay / Card Confirmation
+    Stripe-->>Borrower: Card / Apple Pay Confirmation
     Psibase-->>Client: Lease Status: Active
 
     Borrower->>Client: Return Asset + Capture Post-Condition Photos
-    Client->>Psibase: guild.leases.confirmReturn(post_condition_hash)
+    Client->>Psibase: client.lease.confirmCleanReturn(postConditionEvidenceHash)
     alt Clean Return
         Lender->>Client: Acknowledge Condition
-        Psibase-->>Lender: Deposit Release / trust_score increment
+        Psibase-->>Lender: Settlement Finalized / trust_score updated
     else Damaged Asset
         Lender->>Client: File Damage Claim ($250 repair)
-        Client->>Psibase: guild.claims.submitEvidence(hashes, quotes)
-        Note over Psibase: 3-Peer Claims Triage (Bayyinah)
-        Psibase->>RiskPool: Instant Risk Pool Repair Payout
+        Client->>Psibase: client.claims.submitTriageCase(evidenceDigests, capAmount)
+        Note over Psibase: Peer Triage (claims) + Dual-Witness Gate (staged-tx)
+        Psibase->>Psibase: client.riskpool.disbursePayout(TriageReceipt)
         Psibase-->>Lender: $250 Repair Disbursed
     end
 ```
@@ -355,25 +357,25 @@ sequenceDiagram
 ## 8. Summary of Service Directory Structure
 
 - `packages/system/StagedTx` (`staged-tx`): Ricardian contracts, tenant-isolated 2-witness `EvidenceAttestation` → `AttestationReceipt` (`witness_quorum >= 2`), humanitarian remittance attestations, and multi-sig transaction pipeline.
-- `packages/system/AuthDelegate` (`auth-delg`): Soulbound permissions and immutable `principal_lock` (`EndowmentGuard`) principal locks.
+- `packages/system/AuthDelegate` (`auth-delg`): Scoped WebAuthn passkeys and immutable `principal_lock` (`EndowmentPolicyTable`) principal locks.
 - `packages/system/Credentials` (`creds`): Non-transferable `trust_score` (reliability / `AdalahScore`), `precision_score` (`Dabt`), and `domain_badge` (competence / `IkhtisasTag`).
-- `packages/system/Producers` (`producers`): Consensus parameters and hourly Bitcoin/EVM L2 state-root checkpoints.
+- `packages/system/Producers` (`producers`): Consensus parameters and external Bitcoin/EVM L2 state-root anchor recording (`recordExternalAnchor`).
 - `packages/user/Branding` (`branding`): Dual-locale institutional/muamalat terminology translations (25 canonical keys) and network branding.
 - `packages/user/Tokens` (`tokens`): `asset_pool` (`RwaSeriesConfig`) metadata, investor count limits, 51% `tangible_floor` (`tangible_ratio_bps >= 5100`) enforcement.
 - `packages/user/Nft` (`nft`): Physical item tokenization, custody tracking, condition hashes.
 - `packages/user/TokenSwap` (`token-swap`): Zero-debt-speculation trading rules, Shuf'ah (`priority_window` / `rofr_window_sec`) exclusive windows.
 - `packages/user/Lease` (`lease`): General-purpose short-term `lease` rental & progressive `equity_lease` with non-profiteering `charity_sink` penalty routing.
-- `packages/user/RiskPool` (`riskpool`): `risk_pool` mutual risk pool with annual surplus rebates.
+- `packages/user/RiskPool` (`riskpool`): `risk_pool` mutual risk pool with epoch surplus rebates.
 - `packages/user/Claims` (`claims`): Tenant-isolated *k*-of-*n* bounded peer triage (`TriageCase` → pull-based `TriageReceipt`, `claim_council`).
 - `packages/user/Evaluations` (`evals`): Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests (`RankingRound` → `RankingReceipt`; zero people-ranking).
-- `packages/user/Netting` (`netting`): Multilateral B2B invoice clearing (`netting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
+- `packages/user/Netting` (`netting`): Bilateral B2B invoice clearing (`executeBilateralNetting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
 - `packages/user/Yields` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults.
 - `packages/user/Payrails` (`payrails`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`payrails`).
 - `packages/user/Waqf` (`waqf`): Perpetual corpus-locked *Waqf* endowment (`waqf`) with immutable *shurut* periodic tranche caps, quorum/auditor yield attestation, public aggregate conservation, and board-quorum key recovery.
 - `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
 - `packages/user/Studio/ui`: Muabase Studio console — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspection, live Wasm Action & GraphQL playground, commercial invariant simulators (`93/4/3`, `ZAKAT_TAMLIK_100`, `>= 5100 bps`, Bayyinah, Condorcet), Headless SDK generator, and Agents & MCP Hub (`/agents`).
 - `rust/muabase_core`: Shared double-entry ledger, `dwal_merkle` receipt leaf hasher, tenant-isolated `attestation`, `triage`, and Schulze `condorcet` engines, scholar attestation / compliance policy hooks, 2-of-3 *Tahkim* panel, and selective-privacy envelopes.
-- `tools/muabase-mcp` (`@muabase/mcp`) & `tools/muabase-cli` (`@muabase/cli`): Zero-dependency MCP server (12 tools, 10 resources, 2 prompts), JSON-first CLI (`init`, `doctor`, `services`, `query`, `call`, `split`, `hash`, `mcp`, `setup`), Agent Skills (`.agents/skills/`), `.mcp.json`, `.claude-plugin/`, `AGENTS.md`, `OPINIONS.md`, and [`doc/AGENT_SETUP.md`](AGENT_SETUP.md).
+- `tools/muabase-mcp` (`@muabase/mcp`) & `tools/muabase-cli` (`@muabase/cli`): Zero-dependency MCP server (12 tools, 10 resources, 2 prompts), JSON-first CLI (`init`, `dev`, `gen`, `doctor`, `services`, `invariants`, `translate`, `query`, `call`, `split`, `hash`, `mcp`, `setup`), Agent Skills (`.agents/skills/`), `.mcp.json`, `.claude-plugin/`, `AGENTS.md`, `OPINIONS.md`, and [`doc/AGENT_SETUP.md`](AGENT_SETUP.md).
 - `tools/verify-merkle-proof.mjs` & `tools/checkpoint-anchor.mjs`: Zero-dependency offline `muabase.dwal_merkle.v1` proof verifier and federated checkpoint-anchoring CLI (`POST /native/proof/state` -> Bitcoin `OP_RETURN` / EVM / `producers::recordExternalAnchor`).
 - `sdk/headless-sdk`: Reactive TypeScript SDK (`MuabaseClient`, `useMuabaseTable`, subdomain/gateway GraphQL transport, `/native/proof/state`, WebCrypto selective-disclosure envelopes).
 
@@ -383,10 +385,10 @@ sequenceDiagram
 
 | Blueprint | Category | Core Services | Guide |
 |---|---|---|---|
-| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `marketplace` | `tokens`, `lease`, `riskpool`, `claims`, `staged-tx`, `payrails` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
-| **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `curation` | `evals`, `staged-tx`, `creds`, `payrails`, `lease` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
-| **Real Estate & Solar Cooperative** (*MizanVest*) | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting` | [`blueprints/mizanvest.md`](../blueprints/mizanvest.md) |
-| **Positive-Sum Ethical Forecasting** (*Irfan.Markets*) | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`blueprints/irfan-markets.md`](../blueprints/irfan-markets.md) |
-| **Verifiable Humanitarian & Zakat Corridor** (*QırımBridge / Ummah Rails*) | `humanitarian` | `creds`, `staged-tx`, `netting`, `payrails` | [`blueprints/humanitarian-corridor.md`](../blueprints/humanitarian-corridor.md) |
-| **Programmable *Waqf* & Masjid Treasury OS** | `endowment` | `waqf`, `auth-delg`, `staged-tx`, `evals`, `payrails`, `creds`, `branding` | [`blueprints/waqf-masjid-treasury.md`](../blueprints/waqf-masjid-treasury.md) |
-| **Commercial *Muamalat* + Native *Tahkim* Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds` | [`blueprints/escrow-tahkim.md`](../blueprints/escrow-tahkim.md) |
+| **P2P Rental Marketplace** | `marketplace` | `tokens`, `lease`, `riskpool`, `claims`, `staged-tx`, `payrails` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
+| **Verified Dining & Pairwise Curation** | `curation` | `evals`, `staged-tx`, `creds`, `payrails`, `lease` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
+| **Real Estate & Solar Cooperative** | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting` | [`blueprints/mizanvest.md`](../blueprints/mizanvest.md) |
+| **Principal-Protected Forecasting** | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`blueprints/irfan-markets.md`](../blueprints/irfan-markets.md) |
+| **Zero-Fee Humanitarian & Zakat Corridor** | `humanitarian` | `creds`, `staged-tx`, `netting`, `payrails` | [`blueprints/humanitarian-corridor.md`](../blueprints/humanitarian-corridor.md) |
+| **Programmable Waqf & Masjid Treasury OS** | `endowment` | `waqf`, `auth-delg`, `staged-tx`, `evals`, `payrails`, `creds`, `branding` | [`blueprints/waqf-masjid-treasury.md`](../blueprints/waqf-masjid-treasury.md) |
+| **Milestone Escrow & 2-of-3 Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds` | [`blueprints/escrow-tahkim.md`](../blueprints/escrow-tahkim.md) |
