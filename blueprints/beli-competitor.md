@@ -1,30 +1,30 @@
-# Quickstart: Build an Un-Gameable Social Restaurant Ranking & Tastemaker App on Muabase (15 Minutes)
+# Quickstart: Build a Verifiable Dining & Pairwise Curation App on Muabase
 
-This quickstart guides you through building a high-trust, social restaurant ranking and tastemaker platform—engineered specifically to **outcompete Web2 incumbents like Beli**—using `@muabase/headless-sdk`.
+This quickstart walks through building a social restaurant ranking and dining curation application—combining pairwise comparisons, cryptographic proof-of-visit, and non-custodial supper club payouts—using `@muabase/headless-sdk`.
 
-Beli demonstrated that modern diners crave pairwise restaurant comparisons, personal taste maps, and curated friend recommendations over outdated 5-star review platforms like Yelp or Google Maps. However, Beli suffers from the classic structural flaws of centralized Web2 platforms:
-1. **Zero Creator Monetization:** Foodies, critics, and tastemakers spend thousands of dollars dining out and hundreds of hours curating lists, yet capture **0%** of the platform's financial upside.
-2. **Review Astroturfing & Sybil Manipulation:** Unverified, self-reported dining claims allow PR agencies, burner accounts, and bot rings to game rankings with zero proof-of-visit.
-3. **Black-Box Proprietary Algorithms:** Diners are subjected to opaque recommendation rankings vulnerable to future pay-to-play sponsored placements.
-4. **Heavy Backend Infrastructure:** Building a Beli clone in Web2 requires orchestrating PostgreSQL, Redis caches, GraphQL microservices, and sync servers—costing thousands of dollars a month and months of dev time.
-5. **No Native Transaction or Escrow Primitives:** Incumbents cannot facilitate tasting-menu reservations, private supper club ticketing, or group dining deposits without massive custodial liability.
+Social dining apps often face five architectural trade-offs when built on conventional multi-tier stacks:
+1. **Uncompensated Curation:** Contributors spend time and money dining and curating lists without built-in revenue sharing for paid guides or supper clubs.
+2. **Unverified Visit Claims:** Self-reported reviews without receipt or point-of-sale commitments are susceptible to astroturfing and Sybil accounts.
+3. **Opaque Ranking Logic:** Centralized recommendation scores cannot be independently verified by diners or restaurants.
+4. **Multi-Tier Infrastructure Overhead:** Running a relational database, cache, API server, and real-time sync layer adds operational complexity before product validation.
+5. **Payment & Escrow Friction:** Facilitating supper club deposits or tasting-menu reservations directly often creates custodial payment obligations.
 
-**Muabase solves this entirely.** As a verifiable, real-time backend—fusing server, memory-mapped DB (`Triedent`), and consensus in one—Muabase lets you ship a hyper-fast, non-extractive dining app with cryptographic proof-of-visit, 93% creator revenue splits, and zero plumbing.
+Muabase addresses these with embedded Wasm execution over memory-mapped storage (`Triedent` + `libraries/muabase_db`), receipt SHA-256 attestations, Condorcet-consistent pairwise tournaments, and non-custodial 93/4/3 splits.
 
 ---
 
-## The Strategic Battle: Beli (Web2) vs. Your App on Muabase
+## Architectural Comparison: Centralized Review Platforms vs. Verifiable Curation on Muabase
 
-| Feature / Dimension | Beli (Web2 Incumbent) | Your Challenger App on Muabase |
+| Dimension | Typical Multi-Tier Review Stack | App Built on Muabase |
 | :--- | :--- | :--- |
-| **Creator Monetization** | **0%:** Curators and foodies work as unpaid data generators for the platform. | **93% Curator Take-Home:** Curators monetize private dining guides and supper clubs with transparent 93% splits (4% mutual risk pool, 3% SaaS operator). |
-| **Visit Verification** | **Unverified:** Anyone can log visits to restaurants they never set foot in. | **Cryptographic *Bayyinah*:** Receipt SHA-256 hashes, POS check digests, and optional dual-witness attestations. |
-| **Identity & Reputation** | Centralized follower counts & gamified badges. Highly vulnerable to Sybils. | **Soulbound Credentials:** Non-transferable reliability (`trust_score`) and domain expertise badges (`domain_badge`, e.g., "Verified Sommelier", "Michelin Inspector"). |
-| **Pairwise Ranking** | Proprietary, opaque Elo-style algorithm running in a black-box database. | **Wasm-Native Condorcet Tournaments (`evals`):** Mathematically optimal, un-gameable pairwise ranking executed on-chain. |
-| **Supper Clubs & Escrow** | None. Users must coordinate group dining and payments via Venmo/Splitwise. | **Non-Custodial Multi-Party Splits (`Payrails`):** Seamless Stripe Connect, EVM Safe, or Bitcoin Taproot splits. Operator holds **0 keys**. |
-| **Cancellation Ethics** | Opaque platform cancellation fees pocketed entirely by third parties. | **Zero-*Riba* Food Rescue Sink (`charity_sink`):** Kitchens receive direct ingredient reimbursement; punitive late fees route 100% to a community food charity. |
-| **Database & API Tier** | Multi-tier AWS stack (Postgres + Redis + Node/Go + WebSockets), 100–500ms latency. | **Memory-Mapped Wasm Runtime (`Triedent`):** Server, DB & consensus in one—microsecond reads/writes, direct client GraphQL, reactive SSE streams, zero plumbing. |
-| **Regulatory Risk** | Custodial payment processing risks under state money transmission laws. | **NYC BitLicense Safe Harbor (`23 NYCRR § 200.2(q)`):** Pure software exemption; non-custodial cryptographic execution. |
+| **Creator Revenue** | **0% built-in split:** Curators typically rely on external monetization tools. | **93% Curator Payout:** Paid guides and supper clubs execute `93/4/3` splits (`93%` host/creator, `4%` mutual risk pool, `3%` operator). |
+| **Visit Verification** | **Self-reported:** Reviews generally lack cryptographic proof of transaction. | **Cryptographic *Bayyinah*:** POS receipt SHA-256 hashes with optional dual-witness attestation (`staged-tx`). |
+| **Identity & Reputation** | Mutable follower counts and platform badges. | **Soulbound Credentials (`creds`):** Non-transferable reliability (`trust_score`) and domain badges (`domain_badge`). |
+| **Pairwise Ranking** | Server-side proprietary scoring in an application database. | **Wasm Condorcet Tournaments (`evals`):** Deterministic Schulze pairwise ranking over artifact digests (never people). |
+| **Supper Clubs & Escrow** | External payment links or manual group settlement. | **Non-Custodial Splits (`payrails`):** Client-authorized Stripe Connect, EVM Safe, or Bitcoin Taproot splits with 0 operator keys. |
+| **Cancellation Handling** | Platform-retained or discretionary cancellation fees. | **Charity Sink Deterrence (`charity_sink`):** Direct prep costs reimburse the kitchen; punitive surcharges route to `"charity"`. |
+| **Backend Topology** | Separate API server, DB, cache, and real-time worker. | **Single-Runtime Wasm + Trie:** Direct GraphQL, reactive SSE, and `/native/proof/state` Merkle proofs from `psinode`. |
+| **Software Design Profile** | Platform-hosted payment flows may trigger money-transmission review. | **Non-Custodial Design Target:** Zero operator keys (`23 NYCRR § 200.2(q)` design target; not legal advice). |
 
 ---
 
@@ -388,21 +388,16 @@ export function LocaleToggle() {
 
 ---
 
-## 11. Summary of Mathematical Guarantees & Regulatory Safe Harbor
+## 11. Summary of Architectural Guarantees & Design Profile
 
-1. **Zero Native Speculative Token:** No volatile gas or governance tokens. Bandwidth is provisioned via bonded compute capacity, insulating your app from SEC classification.
-2. **NYDFS BitLicense Pure Software Exemption (`23 NYCRR § 200.2(q)`):** Your app provides non-custodial software interfaces to decentralized Wasm state machines and multi-party payment rails (Stripe Connect / Taproot / Safe). You hold **zero customer funds**.
-3. **Sybil Resistance via Soulbound Identity:** `trust_score` and `domain_badge` are non-transferable and mathematically linked to cryptographic keys, preventing review farms and paid shill accounts from diluting rankings.
-4. **Sub-Millisecond Wasm Speed:** All queries and mutations resolve directly against memory-mapped Trie databases (`Triedent`), giving your users the responsive feel of a local SQLite database with global BFT synchronization.
+1. **Zero Native Speculative Token:** No volatile gas or governance tokens. Bandwidth is governed via `cpu-limit` resource quotas rather than speculative fee markets.
+2. **Non-Custodial Software Design (`23 NYCRR § 200.2(q)` target; not legal advice):** Your app provides non-custodial interfaces to Wasm state machines and multi-party payment rails (Stripe Connect / Taproot / Safe) with **zero operator keys** controlling user funds.
+3. **Sybil Resistance via Soulbound Identity:** `trust_score` and `domain_badge` are non-transferable and bound to account keys, deterring review farms and sybil accounts from diluting rankings.
+4. **Embedded Memory-Mapped State:** Queries and mutations execute inside Wasm over memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`), exposing direct GraphQL, SSE streams, and offline-verifiable Merkle proofs.
 
 ---
 
 ## Next Steps
 
-<<<<<<<< HEAD:sdk/headless-sdk/examples/beli-competitor-quickstart.md
-- Clone the [Fashion Guild Quickstart](fashion-guild-quickstart.md) or [MizanVest Quickstart](mizanvest-quickstart.md) for related peer-to-peer and cooperative patterns.
-- Read the complete protocol specification in [MUABASE_SPEC.md](../../../doc/MUABASE_SPEC.md).
-========
-- Clone the [Fashion Guild Blueprint](fashion-guild.md) or [MizanVest Blueprint](mizanvest.md) for related peer-to-peer and cooperative patterns.
+- Explore the [P2P Rental Blueprint](fashion-guild.md) or [Cooperative Blueprint](mizanvest.md) for related peer-to-peer and cooperative patterns.
 - Read the complete protocol specification in [MUABASE_SPEC.md](../doc/MUABASE_SPEC.md).
->>>>>>>> c6e0756 (refactor(blueprints): unify reference apps into capability-tagged registry):blueprints/beli-competitor.md

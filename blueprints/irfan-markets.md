@@ -1,8 +1,8 @@
-# Quickstart: Build an Ethical Positive-Sum Forecasting Protocol on Muabase (15 Minutes)
+# Quickstart: Build a Principal-Protected Forecasting Protocol on Muabase
 
-This quickstart guides you through building a principal-protected, positive-sum forecasting and prediction market protocol (outcompeting speculative zero-sum casinos like Polymarket) using `@muabase/headless-sdk`. Inspired by [Irfan.Markets](https://tseyt.gitlab.io/irfan-markets), this architecture rewards deep analytical research while guaranteeing zero gambling loss (*Maysir*).
+This quickstart guides you through building a principal-protected, yield-funded forecasting protocol using `@muabase/headless-sdk`. Inspired by [Irfan.Markets](https://tseyt.gitlab.io/irfan-markets), this architecture rewards analytical research with yield-derived bounties while keeping participant principal intact (*Zero-Maysir*).
 
-Key architectural advantages:
+Key architectural properties:
 - **100% Principal Protection (Zero-*Maysir* Invariant):** Forecasters never risk their capital. Deposited funds sit in a **Unified Yield Vault** (`principal_lock`) earning native staking or RWA yield (e.g., Marinade mSOL, tokenized T-Bills, or low-risk cooperative yield). When a market resolves, 100% of principal is returned to all participants.
 - **Ju‘alah Reward Structure (*Ju‘alah al-Irfan*):** Rewards are framed legally and jurisprudentially as performance bounties (*Ju‘alah*) derived exclusively from redirected *yield*, never from other contestants' forfeited losses.
 - **Time-Weighted Conviction (Prize Shares):** Early and steadfast predictions accrue higher reward weight via $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ (`stake_seconds`), neutralizing last-minute speculative front-running.

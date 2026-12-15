@@ -1,4 +1,4 @@
-# Escrowed Commercial *Muamalat* + Native *Tahkim* Arbitration Quickstart (App 3)
+# Escrowed Commercial *Muamalat* + Native *Tahkim* Arbitration Quickstart
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `escrow` (`packages/user/Escrow`), `staged-tx`, `creds`, `auth-dyn`  

@@ -1,4 +1,4 @@
-# Humanitarian & Zakat Corridor Quickstart (App 1)
+# Humanitarian & Zakat Corridor Quickstart
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `creds`, `staged-tx`, `netting`, `payrails`, `producers`  

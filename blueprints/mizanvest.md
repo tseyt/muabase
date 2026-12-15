@@ -1,15 +1,15 @@
-# Quickstart: Build a Sharia-Compliant Real Estate & Infrastructure Cooperative on Muabase (15 Minutes)
+# Quickstart: Build a Real Estate & Solar Cooperative on Muabase
 
-This quickstart guides you through building a high-yield, transparent real-asset digital cooperative—pooling **Workforce Housing** and **Commercial Solar** infrastructure—using `@muabase/headless-sdk`. Inspired by [MizanVest](https://tseyt.gitlab.io/mizanvest), this architecture delivers predictable quarterly income with cryptographic verification and zero gas fees for investors.
+This quickstart guides you through building a real-asset cooperative—pooling **Workforce Housing** and **Commercial Solar** assets—using `@muabase/headless-sdk`. Inspired by [MizanVest](https://tseyt.gitlab.io/mizanvest), this design emphasizes transparent asset backing, yield smoothing, and verifiable ledger reads without intermediate API servers.
 
-Key architectural advantages:
-- **Glass Vault Verifiable Transparency:** 100% of application interfaces, financial logic, and property ledgers execute directly on-chain inside Muabase's memory-mapped Wasm runtime (`Sites`), eliminating phishing vectors, backend plumbing, and black-box databases.
-- **Yield Stabilization Fund (*Sanduq al-Mizan / Himayah*):** Mathematical distribution smoothing that absorbs volatile asset cash flows (historical 14–35% yields from rent and utility solar contracts) into a predictable **8–12% annual distribution**. Excess yield above 12% is automatically routed to a community-owned reserve fund (capped at 5% of total portfolio value); deficits below 8% draw from this reserve.
-- **True Risk-Sharing, Zero-Debt Guarantees:** In accordance with classical *Musharakah* equity principles, if the Yield Stabilization Fund is depleted, investors receive actual operational returns rather than manufactured debt promises.
-- **Frictionless Zero-Gas Transactions:** Psibase computational CPU limit staking allows the Cooperative to absorb network execution costs at the protocol level—investors check balances, view transactions, and receive distributions without micro-gas fee friction.
-- **100% Tangible Asset Floor (*Bay‘ al-Dayn* Invariant):** Digital shares directly represent physical real estate (*A‘yan*) and solar usufruct rights (*Manafi‘*). The protocol enforces `tangible_ratio_bps >= 5100` (default 10,000 / 100%), barring naked debt speculation or discounted secondary debt trading.
-- **Co-Owner Right of First Refusal (*Haqq al-Shuf‘ah*):** Fractional co-owners enjoy an automated pre-emption window (`priority_window_sec: 86400`, 24 hours) before secondary shares can be traded to external parties.
-- **Dual-Locale Terminology:** Seamlessly toggle between commercial institutional terms ("Digital Shares", "Yield Stabilization Reserve") and authentic *Fiqh al-Mu‘amalat* terms (*Musharakah*, *Sukuk al-Ijarah*, *Sanduq al-Himayah*).
+Key architectural properties:
+- **Consensus-Hosted UIs (`sites`):** Application frontends, asset registries, and ledgers can run on `psinode` with strict default CSP, reducing third-party hosting tampering surfaces.
+- **Yield Stabilization Fund (*Sanduq al-Mizan / Himayah*):** Distribution smoothing targets a **8–12% annual band** by routing excess cash flow above 12% into a reserve fund (capped at 5% of total portfolio value) and drawing from that reserve during shortfalls below 8%.
+- **Risk-Sharing Without Fixed-Debt Promises:** In accordance with *Musharakah* equity principles, if the Yield Stabilization Fund is depleted, participants receive actual operational returns rather than fixed debt obligations.
+- **Account-Sponsored Resource Quotas (`cpu-limit`):** The Cooperative can absorb `psinode` bandwidth costs via `cpu-limit` quotas so members check balances and receive distributions without per-action gas friction.
+- **Tangible Asset Floor (`tangible_floor >= 5100`):** Digital shares represent physical real estate (*A‘yan*) and solar usufruct rights (*Manafi‘*), enforcing `tangible_ratio_bps >= 5100` (default `10000` / 100%) to bar non-par secondary trading below the floor.
+- **Co-Owner Right of First Refusal (*Haqq al-Shuf‘ah*):** Co-owners receive an automated pre-emption window (`priority_window_sec: 86400`, 24 hours) before secondary shares can be sold externally.
+- **Dual-Locale Terminology:** Toggle between `"institutional"` labels ("Digital Shares", "Yield Stabilization Reserve") and `"muamalat"` terms (*Musharakah*, *Sukuk al-Ijarah*, *Sanduq al-Himayah*).
 
 ---
 

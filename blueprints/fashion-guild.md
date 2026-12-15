@@ -1,8 +1,8 @@
-# Quickstart: Build a P2P Rental Marketplace on Muabase (15 Minutes)
+# Quickstart: Build a P2P Rental Marketplace on Muabase
 
-This quickstart guides you through building a high-trust peer-to-peer luxury fashion and equipment rental marketplace (outcompeting Web2 platforms like Pickle) using `@muabase/headless-sdk`. 
+This quickstart shows how to build a peer-to-peer luxury fashion and equipment rental marketplace using `@muabase/headless-sdk` and Muabase's state-transition primitives.
 
-Key architectural advantages:
+Key architectural properties:
 - **93% Lender Take-Home:** Slashes incumbent platform take-rates (typically 20–30%) down to 3% protocol fee + 4% mutual risk pool (`risk_pool` / *Takaful*).
 - **Zero-*Riba* Deterrence:** 100% of punitive late-return penalties are hard-routed to a designated community charity sink (`charity_sink`, contract field `charity_sink_account`).
 - **Peer Triage Committee (`claim_council` / *Majlis al-Tahkim*):** Disputed returns are arbitrated by 3 independent guild peers via photo evidence hashes rather than opaque centralized customer support.

@@ -1,4 +1,4 @@
-# Programmable *Waqf* & Masjid Treasury OS Quickstart (App 2)
+# Programmable *Waqf* & Masjid Treasury OS Quickstart
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `invite`  
