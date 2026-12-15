@@ -27,7 +27,8 @@ pub mod tables {
         pub fn next_endowment() -> u64 {
             let table = SeqIdTable::new();
             let mut row = table.get_index_pk().get(&()).unwrap_or_default();
-            row.next_endowment_id += 1;
+            row.next_endowment_id = muabase_core::next_seq_id(row.next_endowment_id)
+                .unwrap_or_else(|e| panic!("{e}"));
             table.put(&row).unwrap();
             row.next_endowment_id
         }
@@ -35,7 +36,8 @@ pub mod tables {
         pub fn next_proposal() -> u64 {
             let table = SeqIdTable::new();
             let mut row = table.get_index_pk().get(&()).unwrap_or_default();
-            row.next_proposal_id += 1;
+            row.next_proposal_id = muabase_core::next_seq_id(row.next_proposal_id)
+                .unwrap_or_else(|e| panic!("{e}"));
             table.put(&row).unwrap();
             row.next_proposal_id
         }
@@ -43,7 +45,8 @@ pub mod tables {
         pub fn next_recovery() -> u64 {
             let table = SeqIdTable::new();
             let mut row = table.get_index_pk().get(&()).unwrap_or_default();
-            row.next_recovery_id += 1;
+            row.next_recovery_id = muabase_core::next_seq_id(row.next_recovery_id)
+                .unwrap_or_else(|e| panic!("{e}"));
             table.put(&row).unwrap();
             row.next_recovery_id
         }

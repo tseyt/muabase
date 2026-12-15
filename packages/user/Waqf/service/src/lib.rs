@@ -6,8 +6,6 @@ mod tables;
 mod tests;
 pub mod waqf_yield;
 
-pub use tables::tables as waqf_tables;
-
 #[allow(clippy::too_many_arguments)]
 #[psibase::service(name = "waqf", tables = "tables::tables")]
 pub mod service {

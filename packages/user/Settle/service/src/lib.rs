@@ -5,8 +5,6 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-pub use tables::tables as external_vault_tables;
-
 #[allow(clippy::too_many_arguments)]
 #[psibase::service(name = "settle", tables = "tables::tables")]
 pub mod service {

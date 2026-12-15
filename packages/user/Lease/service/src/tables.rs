@@ -33,7 +33,8 @@ pub mod tables {
         pub fn next_id() -> u64 {
             let table = LeaseIdTable::new();
             let mut row = table.get_index_pk().get(&()).unwrap_or_default();
-            row.next_id += 1;
+            row.next_id = muabase_core::next_seq_id(row.next_id)
+                .unwrap_or_else(|e| panic!("{e}"));
             table.put(&row).unwrap();
             row.next_id
         }

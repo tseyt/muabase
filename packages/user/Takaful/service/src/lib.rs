@@ -5,8 +5,6 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-pub use tables::tables as shield_tables;
-
 #[psibase::service(name = "takaful", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{

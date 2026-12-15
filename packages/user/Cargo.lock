@@ -629,7 +629,6 @@ dependencies = [
  "claims",
  "psibase",
  "psibase-user-workspace-hack",
- "takaful-pkg",
 ]
 
 [[package]]
@@ -2121,7 +2120,6 @@ dependencies = [
  "lease",
  "psibase",
  "psibase-user-workspace-hack",
- "takaful-pkg",
 ]
 
 [[package]]

@@ -16,8 +16,6 @@ services = ["claims"]
 Credentials = "0.29.0"
 Events = "0.29.0"
 HttpServer = "0.29.0"
-Takaful = "0.29.0"
-Sites = "0.29.0"
 Tokens = "0.29.0"
 Transact = "0.29.0"
 
@@ -28,5 +26,4 @@ crate-type = ["rlib"]
 [dependencies]
 psibase.workspace = true
 claims = { path = "service", version = "0.29.0" }
-takaful-pkg = { path = "../Takaful", version = "0.29.0" }
 psibase-user-workspace-hack.workspace = true

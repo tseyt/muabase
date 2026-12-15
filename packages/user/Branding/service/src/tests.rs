@@ -49,5 +49,9 @@ mod unit_tests {
             resolve_term_for_locale("muamalat_tahkim", "institutional"),
             "Commercial Milestone Escrow & 2-of-3 Arbitration"
         );
+        assert_eq!(
+            resolve_term_for_locale("settle", "institutional"),
+            "Non-Custodial Multi-Chain Splits"
+        );
     }
 }

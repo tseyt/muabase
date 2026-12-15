@@ -5,8 +5,6 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-pub use tables::tables as credit_tables;
-
 #[allow(clippy::too_many_arguments)]
 #[psibase::service(name = "netting", tables = "tables::tables")]
 pub mod service {

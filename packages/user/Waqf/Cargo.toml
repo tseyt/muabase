@@ -15,6 +15,7 @@ services = ["waqf"]
 [package.metadata.psibase.dependencies]
 AuthDelegate = "0.29.0"
 AuthDyn = "0.29.0"
+Credentials = "0.29.0"
 Events = "0.29.0"
 HttpServer = "0.29.0"
 StagedTx = "0.29.0"
