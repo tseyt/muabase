@@ -18,10 +18,13 @@ Use this skill for high-assurance institutional & charitable workflows governed 
   - `asnafCategory` must be one of `"FUQARA"`, `"MASAKIN"`, `"GHARIMIN"`, `"IBN_AL_SABIL"`, `"GENERAL_SADAQAH"`.
   - Humanitarian witnesses require `trust_score >= 8000`, `precision_score >= 8000`, and active soulbound `domain_badge = "humanitarian-verifier"`, with `witnessQuorum >= 2`.
 
-## 2. Programmable Waqf & Masjid Treasury OS (`"waqf"`)
+## 2. Perpetual Endowment (`"waqf"`) & 3-Fund Treasury Segregation
 
-- Core actions: `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`.
-- Enforces *Hifz Asl al-Waqf* principal preservation lock (`"auth-delg"` `setEndowmentPolicy`), donor *shurut* caps, and 2-of-3 board quorum.
+- Core actions: `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche`.
+- **3-fund segregation rule** (never unlock endowment corpus inside `"waqf"`):
+  - **Perpetual Endowment (locked corpus, yield-only spend):** `"waqf"` + `"auth-delg"` (`principal_lock`).
+  - **Spendable Operating Treasury (principal spendable by board quorum):** compose `"guilds"` + `"auth-dyn"` + `"staged-tx"` + `"tokens"` / `"payrails"`; route `"waqf"` yield tranches into the operating account via `PeriodPolicy.tranche_sink_account` as a one-way *shurut*-capped faucet.
+  - **Zakat / Restricted Relief (100% pass-through, 0% fee):** `"staged-tx"` (`asnaf_gate`) + `"payrails"` (`ZAKAT_TAMLIK_100`).
 - Amounts use integer minor units (cents).
 
 ## 3. Commercial Muamalat & Native Tahkim (`"escrow"`)

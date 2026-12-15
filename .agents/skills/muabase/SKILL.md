@@ -43,7 +43,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 | `"yields"` | `StreamTable` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake`, `claimYieldReward` |
 | `"auth-delg"` | `EndowmentPolicyTable` | `setEndowmentPolicy` |
 | `"creds"` | `CredentialTable` | `authorizeIssuer`, `issueDomainBadge`, `updateTrustScore`, `updatePrecisionScore` |
-| `"waqf"` | `EndowmentTable` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery` |
+| `"waqf"` | `EndowmentTable`, `PeriodPolicyTable`, `YieldAttestationTable`, `PeriodLedgerTable` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche` |
 | `"escrow"` | `ContractTable` | `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote` |
 | `"branding"` | `TerminologyDictionaryTable` | `setNetworkName`, `setTerminologyLocale` |
 

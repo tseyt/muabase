@@ -130,6 +130,20 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
   assert.ok(!skillMd.includes('"ijarah" or "takaful"'), 'SKILL.md must not contradict canonical slug takaful');
   assert.ok(!skillMd.includes('"payrails", "waqf", "muamalat"'), 'SKILL.md must use "escrow" instead of stale "muamalat"');
   assert.ok(!skillMd.includes('"eval" Condorcet'), 'SKILL.md must use canonical "evals" instead of "eval"');
+  assert.ok(
+    skillMd.includes('configurePeriodPolicy') && skillMd.includes('releasePeriodTranche'),
+    'SKILL.md must document configurePeriodPolicy and releasePeriodTranche',
+  );
+  const llmsTxt = readFileSync('llms.txt', 'utf8');
+  assert.ok(
+    llmsTxt.includes('configurePeriodPolicy') && llmsTxt.includes('releasePeriodTranche'),
+    'llms.txt must document configurePeriodPolicy and releasePeriodTranche',
+  );
+  const blueprintsManifestRaw = readFileSync('blueprints/manifest.json', 'utf8');
+  assert.ok(
+    !blueprintsManifestRaw.includes('shurut-capped bounty tranches'),
+    'blueprints/manifest.json must use period tranches instead of bounty tranches',
+  );
 
   // Verify all 25 canonical terminology keys exist across Branding Rust service and all 4 canonical docs
   const brandingRs = readFileSync('packages/user/Branding/service/src/lib.rs', 'utf8');

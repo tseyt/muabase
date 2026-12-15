@@ -77,7 +77,7 @@
       "features": ["sites-public-square-ui"],
       "quickstartPath": "blueprints/waqf-masjid-treasury.md",
       "hasActionJson": true,
-      "description": "Immutable endowment corpus lock, quorum-gated yield attestation, shurut-capped bounty tranches, and strict-CSP Public Square UI for sites."
+      "description": "Immutable endowment corpus lock, quorum-gated yield attestation, shurut-capped period tranches, and strict-CSP Public Square UI for sites."
     },
     {
       "id": "escrow",

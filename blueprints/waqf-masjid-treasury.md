@@ -8,7 +8,12 @@
 
 ## 1. Architecture & Governance Flow
 
-A *Waqf* or Masjid endowment separates **immutable principal (*asl*)** from **distributable yield**, enforces donor stipulations (*shurut* categories + per-disbursement caps) deterministically at execution time, requires a **2-of-3 board quorum** (either natively in `waqf` or via `auth-dyn` + `staged-tx`), emits `dwal_merkle`-compatible audit receipts, and supports **board-quorum treasurer key recovery** without risking single-person fund loss or lockout.
+A *Waqf* or Masjid endowment separates **immutable principal (*asl*)** from **distributable yield**, enforces donor stipulations (*shurut* categories + per-disbursement and periodic caps) deterministically at execution time, requires a **2-of-3 board quorum** (either natively in `waqf` or via `auth-dyn` + `staged-tx`), emits `dwal_merkle`-compatible audit receipts, and supports **board-quorum treasurer key recovery** without risking single-person fund loss or lockout.
+
+> **3-Fund Segregation Pattern (Perpetual Corpus vs. Spendable Operating Treasury vs. Zakat):**
+> - **Perpetual Endowment (`waqf` + `auth-delg`):** `corpus_principal` is permanently locked (`principal_locked == true`); only net yield flows out.
+> - **Spendable Operating Treasury (`masjidops` via `auth-dyn` + `staged-tx` + `payrails`):** Day-to-day spendable operating budgets live in a separate multisig account fed by `waqf` via `PeriodPolicy.tranche_sink_account` as a one-way *shurut*-capped yield faucet.
+> - **Restricted Relief (`payrails` `ZAKAT_TAMLIK_100`):** 100% pass-through Zakat disbursements stay separate via zero-fee splits and `staged-tx` dual-witness attestations.
 
 ```mermaid
 flowchart LR
@@ -144,6 +149,75 @@ curl -s -X POST http://auth-delg.muabase.localhost:8080/graphql \
 When `masjid` uses `auth-dyn` (weighted board multisig via `guilds` + `staged-tx`), board members propose and accept a staged transaction targeting `waqf::executeStagedDisbursement`:
 - `staged-tx::propose` wraps `{ sender: "masjid", service: "waqf", method: "executeStagedDisbursement", data: { ... } }`
 - `staged-tx::accept` collects 2-of-3 board signatures; once accepted, `staged-tx` executes `executeStagedDisbursement` atomically.
+
+### Step 3B — Periodic Yield Attestation & Two-Account Operating Treasury Faucet (`PeriodPolicy`)
+
+To fund a spendable operating account (`masjidops`, governed by `auth-dyn` + `staged-tx` + `payrails`) from locked endowment yield without ever exposing `corpus_principal`, lock an immutable `PeriodPolicy` (`200 bps` = 2% periodic tranche cap on `masjid_utilities`, `500 bps` anti-inflation yield ceiling), attest the off-chain brokerage statement (`$350.00` gross yield − `$50.00` custody expenses = `$300.00` net yield), co-attest with an accredited `cpa-auditor` (`audit1`, or finalize via a second board member calling `approveYieldAttestation`), and release `$200.00` (`20000` cents) into `masjidops`:
+
+```json
+[
+  {
+    "sender": "masjid",
+    "service": "waqf",
+    "method": "configurePeriodPolicy",
+    "data": {
+      "endowment_id": 1,
+      "period_cap_bps": 200,
+      "max_period_yield_bps": 500,
+      "tranche_category": "masjid_utilities",
+      "tranche_sink_account": "masjidops",
+      "auditor_badge_domain": "cpa-auditor",
+      "allow_auditor_co_attest": true,
+      "auto_release_on_auditor_attest": false
+    }
+  },
+  {
+    "sender": "chair",
+    "service": "waqf",
+    "method": "proposeYieldAttestation",
+    "data": {
+      "endowment_id": 1,
+      "period_id": "2026-Q4",
+      "statement_hash": "5555555555555555555555555555555555555555555555555555555555555555",
+      "gross_yield": 35000,
+      "custody_expenses": 5000,
+      "net_yield": 30000,
+      "auto_release_tranche": false,
+      "supersedes_attestation_id": null
+    }
+  },
+  {
+    "sender": "audit1",
+    "service": "waqf",
+    "method": "attestYieldAsAuditor",
+    "data": {
+      "attestation_id": 1,
+      "domain_badge": "cpa-auditor"
+    }
+  },
+  {
+    "sender": "masjid",
+    "service": "waqf",
+    "method": "releasePeriodTranche",
+    "data": {
+      "endowment_id": 1,
+      "period_id": "2026-Q4",
+      "amount": 20000,
+      "evidence_hash": "6666666666666666666666666666666666666666666666666666666666666666"
+    }
+  }
+]
+```
+
+> Push each action signed by its respective caller key (`masjid` — or a `staged-tx` proposal executed by `masjid` — `chair`, and `audit1` holding an active `"cpa-auditor"` badge in `creds` with `trust_score >= 8000` and `precision_score >= 8000`).
+
+Query the locked `PeriodPolicy` and cumulative `PeriodLedger` via GraphQL:
+
+```bash
+curl -s -X POST http://waqf.muabase.localhost:8080/graphql \
+  -H "Content-Type: application/json" \
+  -d '{"query":"{ periodPolicy(endowmentId: 1) { periodCapBps maxPeriodYieldBps trancheCategory trancheSinkAccount allowAuditorCoAttest locked } periodLedgers(endowmentId: 1) { periodId periodCapAmount yieldAttested trancheReleased } }"}'
+```
 
 ---
 
