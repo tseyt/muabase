@@ -318,27 +318,20 @@ pub fn approve_yield_attestation_board(
     if att.finalized {
         return Err("YieldAttestation already finalized".into());
     }
-    if !endowment.board_members.iter().any(|m| m == approver) {
-        return Err("Only an active board member may approve a yield attestation".into());
-    }
-    if att.approvals.iter().any(|a| a == approver) {
-        return Err("Board member has already approved this yield attestation".into());
-    }
-
-    att.approvals.push(approver.to_string());
-    let active_approvals = att
-        .approvals
-        .iter()
-        .filter(|m| endowment.board_members.iter().any(|b| b == *m))
-        .count();
-
     let required = if att.supersedes_attestation_id.is_some() {
         endowment.board_members.len()
     } else {
         endowment.quorum_threshold as usize
     };
+    let quorum_reached = crate::compliance::record_active_member_approval(
+        &endowment.board_members,
+        &mut att.approvals,
+        approver.to_string(),
+        None,
+        required,
+    )?;
 
-    if active_approvals >= required {
+    if quorum_reached {
         finalize_yield_credit(endowment, policy, att, ledger, att.auto_unlock_tranche)?;
         Ok(true)
     } else {

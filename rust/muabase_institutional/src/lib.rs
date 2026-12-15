@@ -34,7 +34,7 @@ pub use codec::{
     dwal_merkle_leaf_hash, from_hex, from_hex_fixed, sha256_bytes, to_hex, DWAL_LEAF_DOMAIN_TAG,
     DWAL_VALUE_TAG_BYTES,
 };
-pub use compliance::{CompliancePolicy, ReviewerAttestation};
+pub use compliance::{record_active_member_approval, CompliancePolicy, ReviewerAttestation};
 pub use condorcet::{
     create_ranking_round, finalize_ranking_round, record_pairwise_ballot, PairwiseBallot,
     RankedCandidate, RankingReceipt, RankingRound,
@@ -209,6 +209,15 @@ mod tests {
         assert!(policy.validate_disbursement("masjid-ops", "unapproved", 10_000, 0).is_err());
         assert!(policy.validate_disbursement("masjid-ops", "utility", 600_000, 0).is_err());
         assert!(policy.validate_disbursement("outsider", "utility", 10_000, 0).is_err());
+
+        // Active-board quorum counting ignores rotated-out and excluded seats
+        let board = vec!["chair", "treas2", "trustee"];
+        let mut approvals = vec!["treas_rotated"];
+        assert!(record_active_member_approval(&board, &mut approvals, "outsider", None, 2).is_err());
+        assert!(record_active_member_approval(&board, &mut approvals, "chair", Some(&"chair"), 2).is_err());
+        assert!(!record_active_member_approval(&board, &mut approvals, "chair", None, 2).unwrap());
+        assert!(record_active_member_approval(&board, &mut approvals, "chair", None, 2).is_err());
+        assert!(record_active_member_approval(&board, &mut approvals, "treas2", None, 2).unwrap());
     }
 
     #[test]
