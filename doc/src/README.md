@@ -4,17 +4,15 @@
 
 ## What is Muabase
 
-**Muabase** is a verifiable, real-time backend—fusing application server, memory-mapped DB (`Triedent`), and Byzantine fault-tolerant consensus into one runtime with zero plumbing. Built for non-extractive apps users can trust and own, it pairs in-memory speed and consensus truth with hardcoded invariants of equitable commercial law (*Fiqh al-Mu‘amalat*), non-custodial multi-chain splits, selective-disclosure privacy, and offline-verifiable `dwal_merkle` proofs.
+**Muabase** is a verifiable, real-time backend combining a deterministic WebAssembly runtime (`psibase`), memory-mapped persistent trie storage (`Triedent` + `libraries/muabase_db`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and optional `3f + 1` Byzantine fault-tolerant consensus in a single runtime.
 
-Founders, communities, and institutions can ship and self-host non-extractive applications—from P2P marketplaces and verifiable rankings to programmable *Waqf* & Masjid treasuries, zero-fee humanitarian corridors, and commercial milestone escrow with native *Tahkim* arbitration—without extractive middlemen or custodial keys.
+Applications—from P2P rental marketplaces and verified pairwise curation to cooperatives, programmable *Waqf* treasuries, zero-fee humanitarian corridors, and milestone escrow with *Tahkim* arbitration—enforce commercial and stewardship invariants directly at state transitions without intermediate application servers or custodial key holding.
 
 ## This documentation
 
-The documentation is organized into the following sections:
-
-* [Reference apps & blueprints](./blueprints/README.md) — unified quickstart guides for P2P rentals, verifiable restaurant ranking, real-asset cooperatives, positive-sum forecasting, Zakat/humanitarian corridors, programmable *Waqf* & Masjid treasuries, and commercial *Muamalat* + *Tahkim* arbitration
-* [Specifications](./specifications/README.md) — core `psibase` / `Triedent` runtime and Muabase protocol specifications
-* [Development guides](./development/README.md) — building Rust/C++ Wasm services and frontend apps
-* [Running infrastructure](./run-infrastructure/README.md) — operating `psinode` validators and community infrastructure
-* [Default apps](./default-apps/README.md) — system and default services bundled on the network
-* [Contributing guide](./contribute/README.md) — contributing to Muabase and the underlying runtime
+- [Reference apps & blueprints](./blueprints/README.md) — unified quickstart guides covering P2P rentals, verified dining curation, real-asset cooperatives, principal-protected forecasting, humanitarian corridors, programmable *Waqf* treasuries, and milestone escrow
+- [Specifications](./specifications/README.md) — core `psibase` / `Triedent` runtime and [Muabase protocol specification](./specifications/muabase-spec.md)
+- [Development guides](./development/README.md) — building Rust/C++ Wasm services and frontend apps
+- [Running infrastructure](./run-infrastructure/README.md) — operating `psinode` nodes and validators
+- [Default apps](./default-apps/README.md) — system and default services bundled on the network
+- [Contributing guide](./contribute/README.md) — contributing to Muabase and the underlying runtime

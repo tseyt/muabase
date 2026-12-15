@@ -3,13 +3,13 @@
 - [Introduction](README.md)
 
 - [Reference Apps & Blueprints](blueprints/README.md)
-  - [P2P Rental Marketplace (Fashion Guild)](blueprints/fashion-guild.md)
-  - [Social Restaurant Ranking (Beli Competitor)](blueprints/beli-competitor.md)
-  - [Real Estate & Solar Cooperative (MizanVest)](blueprints/mizanvest.md)
-  - [Ethical Positive-Sum Forecasting (Irfan.Markets)](blueprints/irfan-markets.md)
-  - [Humanitarian & Zakat Corridor](blueprints/humanitarian-corridor.md)
+  - [P2P Rental Marketplace](blueprints/fashion-guild.md)
+  - [Verified Dining & Pairwise Curation](blueprints/beli-competitor.md)
+  - [Real Estate & Solar Cooperative](blueprints/mizanvest.md)
+  - [Principal-Protected Forecasting](blueprints/irfan-markets.md)
+  - [Zero-Fee Humanitarian & Zakat Corridor](blueprints/humanitarian-corridor.md)
   - [Programmable Waqf & Masjid Treasury OS](blueprints/waqf-masjid-treasury.md)
-  - [Commercial Muamalat + Tahkim Arbitration](blueprints/escrow-tahkim.md)
+  - [Milestone Escrow & 2-of-3 Arbitration](blueprints/escrow-tahkim.md)
 
 - [Specifications](specifications/README.md)
 
