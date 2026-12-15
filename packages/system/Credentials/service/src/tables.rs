@@ -189,7 +189,7 @@ pub mod tables {
     }
 
     /// Institutional sponsor quota policy gating CPU/storage onboarding against Sybil drain.
-    #[table(name = "SponsorPolicyTable", index = 100)]
+    #[table(name = "SponsorPolicyTable", index = 6)]
     #[derive(Pack, Unpack, ToSchema, Serialize, Deserialize, Debug, Clone)]
     pub struct SponsorPolicyRecord {
         pub sponsor: AccountNumber,
@@ -215,7 +215,7 @@ pub mod tables {
     }
 
     /// Per-beneficiary rolling epoch usage tracker enforcing sponsored quota caps.
-    #[table(name = "SponsorUsageTable", index = 101)]
+    #[table(name = "SponsorUsageTable", index = 7)]
     #[derive(Pack, Unpack, ToSchema, Serialize, Deserialize, Debug, Clone)]
     pub struct SponsorUsageRecord {
         pub sponsor: AccountNumber,
