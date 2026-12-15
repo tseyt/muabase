@@ -22,7 +22,8 @@ pub mod validation;
 pub mod views;
 
 pub use attestation::{
-    apply_evidence_witness, build_attestation_receipt, propose_evidence_attestation,
+    apply_evidence_witness, build_attestation_receipt, ensure_unique_subject_digest,
+    propose_evidence_attestation, validate_bounty_payout_params, validate_witness_credentials,
     verify_evidence_quorum, AttestationReceipt, EvidenceAttestation,
     DEFAULT_MIN_WITNESS_PRECISION_BPS, DEFAULT_MIN_WITNESS_TRUST_BPS, MIN_EVIDENCE_WITNESS_QUORUM,
 };
@@ -348,6 +349,35 @@ mod tests {
         assert!(verify_evidence_quorum(&a2, "halal-trace", &digest).is_ok());
         // Cross-namespace verification rejected
         assert!(verify_evidence_quorum(&a2, "other-app", &digest).is_err());
+        // Replay of duplicate (namespace, subject_digest) rejected
+        assert!(ensure_unique_subject_digest(false, "halal-trace").is_ok());
+        assert!(ensure_unique_subject_digest(true, "halal-trace").is_err());
+
+        // Quorum-gated bounty payout validation rejects zero amount, zero digest, empty vault, or replay
+        assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 250_000, &digest, false).is_ok());
+        assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 250_000, &digest, true).is_err());
+        assert!(validate_bounty_payout_params(0, "evm_safe", "0xsafe", 250_000, &digest, false).is_err());
+        assert!(validate_bounty_payout_params(7, "evm_safe", "   ", 250_000, &digest, false).is_err());
+        assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 0, &digest, false).is_err());
+        assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 250_000, &[0u8; 32], false).is_err());
+        // Direct validate_witness_credentials checks (covering staged-tx require_active_badge_always)
+        assert!(validate_witness_credentials(None, "master_appraiser", false, false, 9000, 8000, 9000, 8000).is_ok());
+        assert_eq!(
+            validate_witness_credentials(None, "master_appraiser", false, true, 9000, 8000, 9000, 8000).unwrap_err(),
+            "Witness does not hold an active domain badge: master_appraiser"
+        );
+        assert_eq!(
+            validate_witness_credentials(Some("master_appraiser"), "wrong", true, true, 9000, 8000, 9000, 8000).unwrap_err(),
+            "Witness must attest with the required domain badge: master_appraiser"
+        );
+        assert_eq!(
+            validate_witness_credentials(None, "master_appraiser", true, true, 7999, 8000, 9000, 8000).unwrap_err(),
+            "Witness trust_score 7999 is below the required 8000"
+        );
+        assert_eq!(
+            validate_witness_credentials(Some("master_appraiser"), "master_appraiser", true, true, 9500, 8000, 7999, 8000).unwrap_err(),
+            "Witness precision_score 7999 is below the required 8000"
+        );
     }
 
     #[test]

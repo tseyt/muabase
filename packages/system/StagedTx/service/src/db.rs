@@ -406,6 +406,24 @@ pub mod tables {
             row.next_id
         }
     }
+
+    /// Per-namespace replay-protection registry ensuring a `(namespace, subject_digest)`
+    /// deliverable cannot be proposed or unlocked more than once.
+    #[table(name = "SubjectReplayTable", index = 100)]
+    #[derive(
+        Pack, Unpack, Serialize, Deserialize, ToSchema, SimpleObject, Clone, Debug, PartialEq, Eq,
+    )]
+    pub struct SubjectReplayRow {
+        pub namespace: AccountNumber,
+        pub subject_digest: Checksum256,
+        pub attestation_id: u64,
+    }
+    impl SubjectReplayRow {
+        #[primary_key]
+        fn pk(&self) -> (AccountNumber, Checksum256) {
+            (self.namespace, self.subject_digest.clone())
+        }
+    }
 }
 
 pub mod impls {

@@ -110,6 +110,51 @@ pub fn propose_evidence_attestation(
     })
 }
 
+/// Validates that a witness holds the required active domain badge and meets
+/// minimum `trust_score` and `precision_score` thresholds.
+///
+/// When `require_active_badge_always` is `true`, `has_active_badge` is enforced
+/// even when `required_domain` is `None`.
+#[allow(clippy::too_many_arguments)]
+pub fn validate_witness_credentials(
+    required_domain: Option<&str>,
+    domain_badge: &str,
+    has_active_badge: bool,
+    require_active_badge_always: bool,
+    trust_score: u32,
+    min_trust_score: u32,
+    precision_score: u32,
+    min_precision_score: u32,
+) -> Result<(), String> {
+    if let Some(required) = required_domain {
+        if domain_badge != required {
+            return Err(format!(
+                "Witness must attest with the required domain badge: {required}"
+            ));
+        }
+        if !has_active_badge {
+            return Err(format!(
+                "Witness does not hold an active domain badge: {required}"
+            ));
+        }
+    } else if require_active_badge_always && !has_active_badge {
+        return Err(format!(
+            "Witness does not hold an active domain badge: {domain_badge}"
+        ));
+    }
+    if trust_score < min_trust_score {
+        return Err(format!(
+            "Witness trust_score {trust_score} is below the required {min_trust_score}"
+        ));
+    }
+    if precision_score < min_precision_score {
+        return Err(format!(
+            "Witness precision_score {precision_score} is below the required {min_precision_score}"
+        ));
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn apply_evidence_witness(
     mut attestation: EvidenceAttestation,
@@ -131,30 +176,16 @@ pub fn apply_evidence_witness(
     if attestation.verified_witnesses.contains(&witness) {
         return Err("Witness has already attested to this evidence record".into());
     }
-    if let Some(required) = &attestation.required_domain {
-        if domain_badge != required {
-            return Err(format!(
-                "Witness must attest with required domain badge '{required}'"
-            ));
-        }
-        if !has_active_badge {
-            return Err(format!(
-                "Witness does not hold an active domain badge '{required}'"
-            ));
-        }
-    }
-    if trust_score < attestation.min_trust_score {
-        return Err(format!(
-            "Witness trust_score ({trust_score}) is below required {}",
-            attestation.min_trust_score
-        ));
-    }
-    if precision_score < attestation.min_precision_score {
-        return Err(format!(
-            "Witness precision_score ({precision_score}) is below required {}",
-            attestation.min_precision_score
-        ));
-    }
+    validate_witness_credentials(
+        attestation.required_domain.as_deref(),
+        domain_badge,
+        has_active_badge,
+        false,
+        trust_score,
+        attestation.min_trust_score,
+        precision_score,
+        attestation.min_precision_score,
+    )?;
 
     let was_satisfied = attestation.quorum_satisfied;
     attestation.verified_witnesses.push(witness);
@@ -216,4 +247,44 @@ pub fn build_attestation_receipt(
     let value = serde_json::to_vec(&receipt).map_err(|e| e.to_string())?;
     receipt.receipt_hash = dwal_merkle_leaf_hash(key.as_bytes(), &value);
     Ok(receipt)
+}
+
+/// Prevents replay of an already-attested subject digest within the same tenant namespace.
+pub fn ensure_unique_subject_digest(
+    already_registered: bool,
+    namespace: &str,
+) -> Result<(), String> {
+    if already_registered {
+        return Err(format!(
+            "Replay Violation: subject_digest is already registered under namespace '{namespace}'"
+        ));
+    }
+    Ok(())
+}
+
+/// Validates non-custodial bounty payout parameters prior to `ext-vault` intent creation.
+pub fn validate_bounty_payout_params(
+    bounty_id: u64,
+    rail_type: &str,
+    recipient_vault: &str,
+    payout_amount_cents: u64,
+    deliverable_digest: &[u8; 32],
+    already_paid: bool,
+) -> Result<(), String> {
+    if already_paid {
+        return Err("Replay Violation: deliverable_digest has already unlocked a bounty payout".into());
+    }
+    if bounty_id == 0 {
+        return Err("bounty_id must be strictly positive".into());
+    }
+    if rail_type.trim().is_empty() {
+        return Err("rail_type must be non-empty".into());
+    }
+    if recipient_vault.trim().is_empty() {
+        return Err("recipient_vault must be a non-empty non-custodial destination".into());
+    }
+    if payout_amount_cents == 0 {
+        return Err("payout_amount_cents must be strictly positive".into());
+    }
+    validate_non_zero_digest(deliverable_digest, "deliverable_digest")
 }
