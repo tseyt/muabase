@@ -22,8 +22,8 @@ pub mod validation;
 pub mod views;
 
 pub use attestation::{
-    apply_evidence_witness, build_attestation_receipt, propose_evidence_attestation,
-    verify_evidence_quorum, AttestationReceipt, EvidenceAttestation,
+    apply_evidence_witness, build_attestation_receipt, ensure_unique_subject_digest,
+    propose_evidence_attestation, verify_evidence_quorum, AttestationReceipt, EvidenceAttestation,
     DEFAULT_MIN_WITNESS_PRECISION_BPS, DEFAULT_MIN_WITNESS_TRUST_BPS, MIN_EVIDENCE_WITNESS_QUORUM,
 };
 pub use codec::{
@@ -348,6 +348,9 @@ mod tests {
         assert!(verify_evidence_quorum(&a2, "halal-trace", &digest).is_ok());
         // Cross-namespace verification rejected
         assert!(verify_evidence_quorum(&a2, "other-app", &digest).is_err());
+        // Replay of duplicate (namespace, subject_digest) rejected
+        assert!(ensure_unique_subject_digest(false, "halal-trace").is_ok());
+        assert!(ensure_unique_subject_digest(true, "halal-trace").is_err());
     }
 
     #[test]

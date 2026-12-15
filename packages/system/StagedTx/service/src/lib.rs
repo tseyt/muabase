@@ -686,6 +686,14 @@ pub mod service {
         witness_quorum: u8,
         conflict_set: Vec<AccountNumber>,
     ) -> u64 {
+        let replay_table = SubjectReplayTable::new();
+        let replay_key = (namespace, subject_digest.clone());
+        muabase_institutional::ensure_unique_subject_digest(
+            replay_table.get_index_pk().get(&replay_key).is_some(),
+            &namespace.to_string(),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+
         let attestation_id = EvidenceIdRow::next_id();
         let proposer = get_sender();
         let created_at = Transact::call().currentBlock().time;
@@ -729,6 +737,13 @@ pub mod service {
         };
 
         EvidenceAttestationTable::new().put(&record).unwrap();
+        replay_table
+            .put(&SubjectReplayRow {
+                namespace,
+                subject_digest: subject_digest.clone(),
+                attestation_id,
+            })
+            .unwrap();
         emit_update(subject_digest, StagedTxEvent::PROPOSED);
         attestation_id
     }

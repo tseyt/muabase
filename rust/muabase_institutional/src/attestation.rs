@@ -217,3 +217,16 @@ pub fn build_attestation_receipt(
     receipt.receipt_hash = dwal_merkle_leaf_hash(key.as_bytes(), &value);
     Ok(receipt)
 }
+
+/// Prevents replay of an already-attested subject digest within the same tenant namespace.
+pub fn ensure_unique_subject_digest(
+    already_registered: bool,
+    namespace: &str,
+) -> Result<(), String> {
+    if already_registered {
+        return Err(format!(
+            "Replay Violation: subject_digest is already registered under namespace '{namespace}'"
+        ));
+    }
+    Ok(())
+}
