@@ -22,26 +22,47 @@ import type {
 import type { MuabaseRpcTransport } from "../transport.js";
 import { assertPositiveInteger, computeCommercialSplitCents } from "../guards.js";
 import { MUABASE_SERVICES } from "../services.js";
+import type {
+  createClaimsNamespace,
+  createEvalsNamespace,
+  createLeaseNamespace,
+  createTokensNamespace,
+  createYieldsNamespace,
+} from "./commerce.js";
+import type {
+  createExtVaultNamespace,
+  createNettingNamespace,
+  createStagedTxNamespace,
+} from "./institutional.js";
+
+export interface DomainServiceContext extends MuabaseRpcTransport {
+  tokens: ReturnType<typeof createTokensNamespace>;
+  lease: ReturnType<typeof createLeaseNamespace>;
+  stagedTx: ReturnType<typeof createStagedTxNamespace>;
+  evals: ReturnType<typeof createEvalsNamespace>;
+  claims: ReturnType<typeof createClaimsNamespace>;
+  extVault: ReturnType<typeof createExtVaultNamespace>;
+  netting: ReturnType<typeof createNettingNamespace>;
+  yields: ReturnType<typeof createYieldsNamespace>;
+}
 
 /**
  * Guild domain namespace
  */
-export function createGuildDomain(rpc: MuabaseRpcTransport) {
+export function createGuildDomain(ctx: DomainServiceContext) {
   return {
     assets: {
       create: async (input: CreateAssetInput) => {
-        return rpc.transact(MUABASE_SERVICES.TOKENS, "configureAssetPool", {
-          config: {
-            tokenId: 1042,
-            legalWrapperHash: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
-            maxHolders: input.maxHolders || 99,
-            minTrustScore: input.minTrustScore ?? input.minAdalahScore ?? 7000,
-            tangibleRatioBps: input.tangibleRatioBps || 10000,
-            priorityWindowSec: input.priorityWindowSec ?? input.rofrWindowSec ?? 86400,
-            custodianAccount: input.custodianAccount || "custodian",
-            custodianFeeBps: input.custodianFeeBps || 0,
-            charitySinkAccount: "charity",
-          },
+        return ctx.tokens.configureAssetPool({
+          tokenId: 1042,
+          legalWrapperHash: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+          maxHolders: input.maxHolders || 99,
+          minTrustScore: input.minTrustScore ?? input.minAdalahScore ?? 7000,
+          tangibleRatioBps: input.tangibleRatioBps ?? 10000,
+          priorityWindowSec: input.priorityWindowSec ?? input.rofrWindowSec ?? 86400,
+          custodianAccount: input.custodianAccount || "custodian",
+          custodianFeeBps: input.custodianFeeBps || 0,
+          charitySinkAccount: "charity",
         });
       },
     },
@@ -49,7 +70,7 @@ export function createGuildDomain(rpc: MuabaseRpcTransport) {
     leases: {
       checkout: async (input: CheckoutLeaseInput): Promise<UsufructLease> => {
         const grossPayment = input.durationDays * 45 * 10000; // $45/day in precision 4
-        const result = await rpc.transact(MUABASE_SERVICES.LEASE, "createLease", {
+        const result = await ctx.lease.createLease({
           lessor: "asset-owner",
           tokenId: input.assetId,
           nftId: null,
@@ -66,7 +87,7 @@ export function createGuildDomain(rpc: MuabaseRpcTransport) {
 
         // If paying via mainstream Stripe Connect fiat rail, trigger non-custodial destination split intent
         if (input.rail === "stripe_connect") {
-          await rpc.transact(MUABASE_SERVICES.EXT_VAULT, "generateSplitIntent", {
+          await ctx.extVault.generateSplitIntent({
             leaseId: result.leaseId || 101,
             railType: "stripe_connect",
             grossAmountCents: input.durationDays * 45 * 100, // cents
@@ -77,7 +98,7 @@ export function createGuildDomain(rpc: MuabaseRpcTransport) {
         return {
           leaseId: String(result.leaseId || 101),
           lessor: "asset-owner",
-          lessee: rpc.account,
+          lessee: ctx.account,
           tokenId: input.assetId,
           durationSec: input.durationDays * 86400,
           grossPayment,
@@ -89,7 +110,7 @@ export function createGuildDomain(rpc: MuabaseRpcTransport) {
       },
 
       confirmReturn: async (input: { leaseId: string; postConditionEvidenceHash: string }) => {
-        return rpc.transact(MUABASE_SERVICES.LEASE, "confirmCleanReturn", {
+        return ctx.lease.confirmCleanReturn({
           leaseId: parseInt(input.leaseId, 10),
           postConditionEvidenceHash: input.postConditionEvidenceHash,
         });
@@ -98,33 +119,33 @@ export function createGuildDomain(rpc: MuabaseRpcTransport) {
 
     claims: {
       submitEvidence: async (input: DamageClaimInput) => {
-        return rpc.transact(MUABASE_SERVICES.CLAIMS, "submitTriageCase", {
+        return ctx.claims.submitTriageCase({
           namespace: input.namespace || "fashion-guild",
-          evidence_digests: [
+          evidenceDigests: [
             input.preConditionEvidenceHash,
             input.postConditionEvidenceHash,
             input.repairQuoteHash,
           ],
-          conflict_set: [input.respondent || "renter-account"],
-          cap_amount: { value: Math.round(input.claimedAmountUsd * 10000) },
-          required_approvals: Math.max(2, input.requiredApprovals ?? 2),
+          conflictSet: [input.respondent || "renter-account"],
+          capAmount: { value: Math.round(input.claimedAmountUsd * 10000) },
+          requiredApprovals: input.requiredApprovals ?? 2,
         });
       },
 
       voteTriage: async (input: { caseId: string; approve: boolean; payoutUsd: number }) => {
-        return rpc.transact(MUABASE_SERVICES.CLAIMS, "voteTriageCase", {
-          case_id: parseInt(input.caseId, 10),
+        return ctx.claims.voteTriageCase({
+          caseId: parseInt(input.caseId, 10),
           approve: input.approve,
-          approved_amount: { value: input.approve ? Math.round(input.payoutUsd * 10000) : 0 },
+          approvedAmount: { value: input.approve ? Math.round(input.payoutUsd * 10000) : 0 },
         });
       },
     },
 
     credit: {
       netInvoices: async (invoice1: string, invoice2: string) => {
-        return rpc.transact(MUABASE_SERVICES.NETTING, "executeBilateralNetting", {
-          invoice_1_id: parseInt(invoice1, 10),
-          invoice_2_id: parseInt(invoice2, 10),
+        return ctx.netting.executeBilateralNetting({
+          invoice1Id: parseInt(invoice1, 10),
+          invoice2Id: parseInt(invoice2, 10),
         });
       },
     },
@@ -134,27 +155,25 @@ export function createGuildDomain(rpc: MuabaseRpcTransport) {
 /**
  * Real Estate & Infrastructure Digital Cooperative namespace (MizanVest)
  */
-export function createCoopDomain(rpc: MuabaseRpcTransport) {
+export function createCoopDomain(ctx: DomainServiceContext) {
   return {
     pools: {
       create: async (input: CoopPoolInput) => {
-        return rpc.transact(MUABASE_SERVICES.TOKENS, "configureAssetPool", {
-          config: {
-            tokenId: 2001,
-            legalWrapperHash: input.legalWrapperHash,
-            maxHolders: 499,
-            minTrustScore: 6000,
-            tangibleRatioBps: input.tangibleRatioBps ?? 10000,
-            priorityWindowSec: input.priorityWindowSec ?? 86400,
-            custodianAccount: input.custodianAccount || "mizan-custodian",
-            custodianFeeBps: 200, // 2% annual management fee
-            charitySinkAccount: "charity",
-          },
+        return ctx.tokens.configureAssetPool({
+          tokenId: 2001,
+          legalWrapperHash: input.legalWrapperHash,
+          maxHolders: 499,
+          minTrustScore: 6000,
+          tangibleRatioBps: input.tangibleRatioBps ?? 10000,
+          priorityWindowSec: input.priorityWindowSec ?? 86400,
+          custodianAccount: input.custodianAccount || "mizan-custodian",
+          custodianFeeBps: 200, // 2% annual management fee
+          charitySinkAccount: "charity",
         });
       },
 
       reportRevenue: async (input: RevenueReportInput) => {
-        return rpc.transact(MUABASE_SERVICES.YIELDS, "recordGrossRevenue", {
+        return ctx.yields.recordGrossRevenue({
           poolId: input.poolId,
           source: input.source,
           grossAmountCents: input.grossAmountCents,
@@ -194,7 +213,7 @@ export function createCoopDomain(rpc: MuabaseRpcTransport) {
           effectivePayoutBps = 800;
         }
 
-        const res = await rpc.transact(MUABASE_SERVICES.YIELDS, "distributeCoopYield", {
+        const res = await ctx.yields.distributeCoopYield({
           poolId: params.poolId,
           netYieldBps,
           effectivePayoutBps,
@@ -218,18 +237,18 @@ export function createCoopDomain(rpc: MuabaseRpcTransport) {
     shares: {
       invest: async (input: { poolId: number; amountCents: number; rail?: string }) => {
         if (input.rail === "stripe_connect") {
-          return await rpc.transact(MUABASE_SERVICES.EXT_VAULT, "generateInvestmentIntent", {
+          return await ctx.extVault.generateInvestmentIntent({
             poolId: input.poolId,
             amountCents: input.amountCents,
             railType: "stripe_connect",
-            investorAccount: rpc.account,
+            investorAccount: ctx.account,
           });
         }
 
-        return await rpc.transact(MUABASE_SERVICES.TOKENS, "purchaseDigitalShares", {
+        return await ctx.tokens.purchaseDigitalShares({
           poolId: input.poolId,
           amountCents: input.amountCents,
-          buyer: rpc.account,
+          buyer: ctx.account,
         });
       },
     },
@@ -239,7 +258,7 @@ export function createCoopDomain(rpc: MuabaseRpcTransport) {
 /**
  * Ethical Forecasting & Ju'alah Knowledge Bounty namespace (Irfan.Markets)
  */
-export function createForecastingDomain(rpc: MuabaseRpcTransport) {
+export function createForecastingDomain(ctx: DomainServiceContext) {
   return {
     markets: {
       create: async (input: CreateMarketInput) => {
@@ -247,43 +266,43 @@ export function createForecastingDomain(rpc: MuabaseRpcTransport) {
           input.outcomeDigests && input.outcomeDigests.length >= 2
             ? input.outcomeDigests
             : [input.descriptionHash, "0x" + "f".repeat(64)];
-        return rpc.transact(MUABASE_SERVICES.EVALS, "createRankingRound", {
+        return ctx.evals.createRankingRound({
           namespace: input.namespace || "irfan-markets",
-          candidate_digests: candidateDigests,
-          conflict_set: [input.oracleAccount],
-          required_domain: "forecast-verifier",
-          min_trust_score: input.minTrustScore || 7000,
+          candidateDigests,
+          conflictSet: [input.oracleAccount],
+          requiredDomain: "forecast-verifier",
+          minTrustScore: input.minTrustScore || 7000,
         });
       },
 
       resolve: async (input: MarketResolutionInput) => {
-        return rpc.transact(MUABASE_SERVICES.STAGED_TX, "proposeEvidenceAttestation", {
+        return ctx.stagedTx.proposeEvidenceAttestation({
           namespace: input.namespace || "irfan-markets",
-          subject_digest: input.evidenceHash,
-          schema_hash: null,
-          required_domain: input.requiredDomain ?? "forecast-verifier",
-          min_trust_score: 8000,
-          min_precision_score: 8000,
-          witness_quorum: Math.max(2, input.witnessQuorum ?? 2),
-          conflict_set: [],
+          subjectDigest: input.evidenceHash,
+          schemaHash: null,
+          requiredDomain: input.requiredDomain ?? "forecast-verifier",
+          minTrustScore: 8000,
+          minPrecisionScore: 8000,
+          witnessQuorum: input.witnessQuorum ?? 2,
+          conflictSet: [],
         });
       },
     },
 
     vault: {
       allocateStake: async (input: StakeAllocationInput): Promise<MarketPosition> => {
-        const result = await rpc.transact(MUABASE_SERVICES.YIELDS, "allocateYieldStake", {
+        const result = await ctx.yields.allocateYieldStake({
           marketId: input.marketId,
           outcomeIndex: input.outcomeIndex,
           principalAmountUsd: input.principalAmountUsd,
-          staker: rpc.account,
+          staker: ctx.account,
           rail: input.rail || "native_usdc",
         });
 
         return {
           positionId: String(result.positionId ?? ""),
           marketId: input.marketId,
-          account: rpc.account,
+          account: ctx.account,
           outcomeIndex: input.outcomeIndex,
           principalAmountUsd: input.principalAmountUsd,
           prizeShares: Math.round(input.principalAmountUsd * 86400),
@@ -293,9 +312,9 @@ export function createForecastingDomain(rpc: MuabaseRpcTransport) {
       },
 
       claim: async (positionId: string): Promise<ClaimRewardResult> => {
-        const res = await rpc.transact(MUABASE_SERVICES.YIELDS, "claimYieldReward", {
-          position_id: parseInt(positionId, 10),
-          claimer: rpc.account,
+        const res = await ctx.yields.claimYieldReward({
+          positionId: parseInt(positionId, 10),
+          claimer: ctx.account,
         });
 
         return {
@@ -312,46 +331,44 @@ export function createForecastingDomain(rpc: MuabaseRpcTransport) {
 /**
  * Social Restaurant Tracking & Tastemaker Guild namespace (Beli Challenger)
  */
-export function createDiningDomain(rpc: MuabaseRpcTransport) {
+export function createDiningDomain(ctx: DomainServiceContext) {
   return {
     restaurants: {
       register: async (input: RegisterRestaurantInput) => {
-        return rpc.transact(MUABASE_SERVICES.TOKENS, "configureAssetPool", {
-          config: {
-            tokenId: 3001,
-            legalWrapperHash: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
-            maxHolders: 10000,
-            minTrustScore: input.minTrustScore || 6500,
-            tangibleRatioBps: input.tangibleRatioBps ?? 10000,
-            priorityWindowSec: 86400,
-            custodianAccount: "restaurant-registry",
-            custodianFeeBps: 0,
-            charitySinkAccount: "charity",
-          },
+        return ctx.tokens.configureAssetPool({
+          tokenId: 3001,
+          legalWrapperHash: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+          maxHolders: 10000,
+          minTrustScore: input.minTrustScore || 6500,
+          tangibleRatioBps: input.tangibleRatioBps ?? 10000,
+          priorityWindowSec: 86400,
+          custodianAccount: "restaurant-registry",
+          custodianFeeBps: 0,
+          charitySinkAccount: "charity",
         });
       },
 
       submitProofOfVisit: async (input: ProofOfVisitInput) => {
-        return rpc.transact(MUABASE_SERVICES.STAGED_TX, "proposeEvidenceAttestation", {
+        return ctx.stagedTx.proposeEvidenceAttestation({
           namespace: input.namespace || "dining-guild",
-          subject_digest: input.receiptDigestHash,
-          schema_hash: null,
-          required_domain: input.requiredDomain ?? "verified-diner",
-          min_trust_score: 7000,
-          min_precision_score: 7000,
-          witness_quorum: Math.max(2, input.witnessAccounts?.length ?? 2),
-          conflict_set: [],
+          subjectDigest: input.receiptDigestHash,
+          schemaHash: null,
+          requiredDomain: input.requiredDomain ?? "verified-diner",
+          minTrustScore: 7000,
+          minPrecisionScore: 7000,
+          witnessQuorum: Math.max(2, input.witnessAccounts?.length ?? 2),
+          conflictSet: [],
         });
       },
     },
 
     rankings: {
       recordComparison: async (input: PairwiseComparisonInput) => {
-        return rpc.transact(MUABASE_SERVICES.EVALS, "recordPairwiseVote", {
-          round_id: input.roundId,
-          winner_digest: input.winnerDigest,
-          loser_digest: input.loserDigest,
-          evidence_digest: input.receiptDigestHash || null,
+        return ctx.evals.recordPairwiseVote({
+          roundId: input.roundId,
+          winnerDigest: input.winnerDigest,
+          loserDigest: input.loserDigest,
+          evidenceDigest: input.receiptDigestHash ?? null,
         });
       },
     },
@@ -360,7 +377,7 @@ export function createDiningDomain(rpc: MuabaseRpcTransport) {
       book: async (input: SupperClubBookingInput): Promise<SupperClubBookingResult> => {
         const totalAmountCents = Math.round(input.seats * input.pricePerSeatCents);
         const split = computeCommercialSplitCents(totalAmountCents);
-        const result = await rpc.transact(MUABASE_SERVICES.LEASE, "createLease", {
+        const result = await ctx.lease.createLease({
           lessor: "host-chef",
           token_id: input.clubId,
           nft_id: null,
@@ -376,7 +393,7 @@ export function createDiningDomain(rpc: MuabaseRpcTransport) {
         });
 
         if (input.rail === "stripe_connect") {
-          await rpc.transact(MUABASE_SERVICES.EXT_VAULT, "generateSplitIntent", {
+          await ctx.extVault.generateSplitIntent({
             lease_id: result.leaseId || 401,
             rail_type: "stripe_connect",
             gross_amount_cents: totalAmountCents,
@@ -387,7 +404,7 @@ export function createDiningDomain(rpc: MuabaseRpcTransport) {
         return {
           bookingId: String(result.leaseId ?? ""),
           clubId: input.clubId,
-          diner: rpc.account,
+          diner: ctx.account,
           seats: input.seats,
           totalAmountCents,
           status: "Confirmed",
@@ -400,7 +417,7 @@ export function createDiningDomain(rpc: MuabaseRpcTransport) {
       },
 
       cancelWithEthicalDeterrence: async (input: BookingCancellationInput) => {
-        return rpc.transact(MUABASE_SERVICES.LEASE, "processLateReturn", {
+        return ctx.lease.processLateReturn({
           lease_id: parseInt(input.bookingId, 10),
           actual_cost: { value: Math.round(input.actualKitchenCostCents * 100) },
           late_deterrent_penalty: { value: Math.round(input.punitiveLateFeeCents * 100) },
@@ -411,7 +428,7 @@ export function createDiningDomain(rpc: MuabaseRpcTransport) {
 
     guilds: {
       createTastemakerGuild: async (input: TastemakerGuildInput) => {
-        return rpc.transact(MUABASE_SERVICES.GUILDS, "createPod", {
+        return ctx.transact(MUABASE_SERVICES.GUILDS, "createPod", {
           name: input.name,
           curator: input.curatorAccount,
           requiredDomainBadge: input.curatorDomainBadge,

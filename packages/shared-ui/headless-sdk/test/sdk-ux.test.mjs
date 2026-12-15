@@ -193,6 +193,35 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
     });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/ext-vault/action/createBountyPayoutSplit");
     assert.equal(calls.at(-1).body.payout_amount_cents, 250_000);
+
+    // Domain facades compose over canonical service namespaces so client-side guards run in one place
+    await assert.rejects(
+      () =>
+        client.guild.assets.create({
+          title: "Unbacked Paper",
+          dayRateUsd: 50,
+          replacementValueUsd: 500,
+          tangibleRatioBps: 5000,
+        }),
+      /Bay' al-Dayn/,
+    );
+    await assert.rejects(
+      () =>
+        client.forecasting.markets.resolve({
+          marketId: 1,
+          evidenceHash: "plaintext-not-sha256",
+        }),
+      /64-hex-char|SHA-256|hex/i,
+    );
+    await assert.rejects(
+      () =>
+        client.dining.rankings.recordComparison({
+          roundId: 1,
+          winnerDigest: digestA,
+          loserDigest: digestA,
+        }),
+      /distinct/i,
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }
