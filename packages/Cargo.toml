@@ -42,7 +42,6 @@ resolver = "2"
 
 exclude = [
     "user/CommonApi/common/packages/component-parser",
-    "user/FractalCore/plugin",
     "local/XAdmin/ui/wasm",
     # other excludes
 ]
