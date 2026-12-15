@@ -1,6 +1,6 @@
 # Building Muabase from Source
 
-Most application developers do **not** need to compile `psinode` from source—use `muabase dev` with a prebuilt binary or Docker (`Dockerfile.psinode`). Follow this guide when modifying core C++/Wasm services or `libraries/muabase_db`.
+Offline app scaffolding, invariant checks, typed codegen, MCP tools, and Merkle proof verification require only **Node.js 20+**. `Dockerfile.psinode` and tagged [`.github/workflows/release-psinode.yml`](../.github/workflows/release-psinode.yml) releases package the standalone `muabase_db` native tools (`muabase-proof-tool`, `muabase_db_bench`, `realtime_fanout_bench`). Follow this guide to build `libraries/muabase_db` natively or compile a full `psinode` runtime and Wasm service bundle from source.
 
 ## Fast Native Build (`libraries/muabase_db`, Proof Tool & Benchmarks)
 
@@ -19,10 +19,10 @@ ctest --test-dir build-native --output-on-failure
 ## Full `psinode` + Wasm Services Build
 
 ### Prerequisites
-- **Recommended:** Nix with flakes (`nix develop` provisions exact pinned Rust, `wasi-sdk`, Clang, Ninja, Boost, ICU, OpenSSL, binaryen, and Node.js 24 / Yarn 4)
+- **Recommended:** Nix with flakes (`nix develop` provisions exact pinned Rust 1.98.0, `wasi-sdk` 29, Clang, Ninja, Boost, ICU, OpenSSL, binaryen, and Node.js 24 / Yarn 4)
 - Or manually on Ubuntu 22.04 / 24.04 / WSL2:
   - Clang 16+, CMake 3.22+, Ninja (or Make 4.3+), Boost, ICU, OpenSSL, binaryen, and `WASI_SDK_PREFIX` (wasi-sdk 29)
-  - Rust 1.98+ with `wasm32-wasip1` and `wasm32-unknown-unknown` targets
+  - Rust 1.98.0 with `wasm32-wasip1` and `wasm32-unknown-unknown` targets
   - Node.js 24+, Yarn 4+
   - *(Note: `@muabase/headless-sdk` lives in `sdk/headless-sdk` in this workspace.)*
 

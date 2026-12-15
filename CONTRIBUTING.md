@@ -12,7 +12,7 @@ nix develop
 ```
 
 ### Manual Setup
-- **Linux (Ubuntu 22.04 / 24.04 / WSL2):** Clang 16+, CMake 3.22+, Make 4.3+, Boost, ICU, OpenSSL, `binaryen`, `WASI_SDK_PREFIX` (wasi-sdk 29), Rust 1.98+ (`wasm32-wasip1`, `wasm32-unknown-unknown`), Node.js 22+, and Yarn 4 via Corepack (`corepack enable`).
+- **Linux (Ubuntu 22.04 / 24.04 / WSL2):** Clang 16+, CMake 3.22+, Make 4.3+, Boost, ICU, OpenSSL, `binaryen`, `WASI_SDK_PREFIX` (wasi-sdk 29), Rust 1.98.0 (`wasm32-wasip1`, `wasm32-unknown-unknown`), Node.js 20+ (`Node.js 24+` for full builds matching `flake.nix`), and Yarn 4 via Corepack (`corepack enable`).
 - **macOS (Apple Silicon):** See [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md#macos-apple-silicon-prerequisites).
 
 Initialize submodules before building native C++ components:
