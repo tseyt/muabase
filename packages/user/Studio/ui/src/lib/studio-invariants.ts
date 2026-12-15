@@ -1,4 +1,8 @@
 import {
+    assertDistinctCandidateDigests,
+    assertNamespace,
+    assertNonEmptyEvidenceDigests,
+    assertPositiveInteger,
     assertTangibleRatioBps,
     assertValidSha256Commitment,
     assertWitnessQuorum,
@@ -29,18 +33,60 @@ export function validateStudioActionInvariants(
 
         if (
             service === MUABASE_SERVICES.STAGED_TX &&
-            (action === "recordAttestation" ||
+            (action === "proposeEvidenceAttestation" ||
                 action === "proposeRemittanceAttestation")
         ) {
             const field =
-                action === "recordAttestation"
-                    ? "evidenceHash"
+                action === "proposeEvidenceAttestation"
+                    ? "subjectDigest"
                     : "recipientCommitmentHash";
+            if (action === "proposeEvidenceAttestation") {
+                assertNamespace(String(payload.namespace ?? ""));
+            }
             assertValidSha256Commitment(
-                String(payload.evidenceHash ?? payload.recipientCommitmentHash ?? ""),
+                String(
+                    payload.subjectDigest ??
+                        payload.subject_digest ??
+                        payload.recipientCommitmentHash ??
+                        "",
+                ),
                 field,
             );
-            assertWitnessQuorum(Number(payload.witnessQuorum ?? 2));
+            assertWitnessQuorum(Number(payload.witnessQuorum ?? payload.witness_quorum ?? 2));
+        }
+
+        if (service === MUABASE_SERVICES.CLAIMS && action === "submitTriageCase") {
+            assertNamespace(String(payload.namespace ?? ""));
+            assertNonEmptyEvidenceDigests(
+                payload.evidenceDigests ?? payload.evidence_digests ?? [],
+            );
+            const cap = payload.capAmount ?? payload.cap_amount;
+            const capVal = typeof cap === "object" ? Number(cap?.value) : Number(cap);
+            assertPositiveInteger(capVal, "capAmount.value");
+            assertWitnessQuorum(
+                Number(payload.requiredApprovals ?? payload.required_approvals ?? 2),
+            );
+        }
+
+        if (service === MUABASE_SERVICES.EVALS && action === "createRankingRound") {
+            assertNamespace(String(payload.namespace ?? ""));
+            assertDistinctCandidateDigests(
+                payload.candidateDigests ?? payload.candidate_digests ?? [],
+            );
+        }
+
+        if (service === MUABASE_SERVICES.EVALS && action === "recordPairwiseVote") {
+            const win = assertValidSha256Commitment(
+                String(payload.winnerDigest ?? payload.winner_digest ?? ""),
+                "winnerDigest",
+            );
+            const lose = assertValidSha256Commitment(
+                String(payload.loserDigest ?? payload.loser_digest ?? ""),
+                "loserDigest",
+            );
+            if (win === lose) {
+                throw new Error("winnerDigest and loserDigest must be distinct");
+            }
         }
 
         if (

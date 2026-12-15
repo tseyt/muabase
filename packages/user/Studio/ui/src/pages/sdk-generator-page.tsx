@@ -78,25 +78,21 @@ export const client = createMuabaseClient({
   account: "${activeAccount.account}",
 });
 
-// 1. Record ${term("evidence_gate")} attestation (SHA-256 of POS receipt)
-await client.stagedTx.recordAttestation({
-  service: "evals",
-  entityId: 3001,
-  evidenceHash: "0x" + "b".repeat(64),
-  attester: "${activeAccount.account}",
+// 1. Propose tenant-isolated ${term("evidence_gate")} attestation (SHA-256 of POS receipt)
+const receiptDigest = "0x" + "b".repeat(64);
+await client.stagedTx.proposeEvidenceAttestation({
+  namespace: "dining-guild",
+  subjectDigest: receiptDigest,
+  requiredDomain: "verified-diner",
   witnessQuorum: 2, // Dual-witness invariant
-  metadata: {
-    ratingBps: 9400, // 9.40 / 10.0
-    timestamp: Math.floor(Date.now() / 1000),
-  },
 });
 
-// 2. Submit pairwise ballot into Wasm Schulze Condorcet tournament (${term("evals")})
+// 2. Submit pairwise ballot over artifact digests in Schulze Condorcet round (${term("evals")})
 await client.evals.recordPairwiseVote({
-  winnerId: 3001,
-  loserId: 2042,
-  category: "food",
-  voter: "${activeAccount.account}",
+  roundId: 1,
+  winnerDigest: "0x" + "1".repeat(64),
+  loserDigest: "0x" + "2".repeat(64),
+  evidenceDigest: receiptDigest,
 });`,
         },
         coop: {

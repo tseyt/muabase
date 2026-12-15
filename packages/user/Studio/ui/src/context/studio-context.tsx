@@ -111,16 +111,17 @@ const INITIAL_EVENTS: StudioEventLog[] = [
         id: "evt-init-2",
         timestamp: "1m ago",
         service: "staged-tx",
-        action: "recordAttestation",
+        action: "proposeEvidenceAttestation",
         account: "alice",
         latencyMs: 0.19,
         status: "success",
         mode: "sandbox",
         summary:
-            "Dual-witness Bayyinah digest verified (quorum: 2, score: 9400 bps)",
+            "Dual-witness Bayyinah digest proposed (namespace: dining-guild, quorum: 2)",
         payload: {
-            service: "evals",
-            entityId: 3001,
+            namespace: "dining-guild",
+            subjectDigest:
+                "0x8f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b0375",
             witnessQuorum: 2,
         },
     },
@@ -381,7 +382,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     summary = `Settled Lease #${targetId}: 100% of punitive surcharge ($${(penaltyVal / 10000).toFixed(2)}) routed to ${payload.charitySinkAccount || "charity"}`;
                 } else if (
                     service === "staged-tx" &&
-                    (action === "recordAttestation" ||
+                    (action === "proposeEvidenceAttestation" ||
                         action === "proposeRemittanceAttestation")
                 ) {
                     const nextId =
@@ -393,15 +394,24 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                         ) + 1;
                     const newRow = {
                         attestationId: nextId,
-                        service: String(payload.service || "staged-tx"),
-                        entityId: Number(payload.entityId || nextId),
-                        attester: String(payload.attester || activeAccount.account),
-                        witnessQuorum: Number(payload.witnessQuorum || 2),
-                        ratingBps: Number(payload.metadata?.ratingBps ?? 10000),
-                        evidenceHash: String(
-                            payload.evidenceHash ?? payload.recipientCommitmentHash,
+                        namespace: String(
+                            payload.namespace ||
+                                (action === "proposeRemittanceAttestation"
+                                    ? "humanitarian-corridor"
+                                    : "default-app"),
                         ),
-                        verified: true,
+                        proposer: String(activeAccount.account),
+                        requiredDomain: String(
+                            payload.requiredDomain ||
+                                (action === "proposeRemittanceAttestation"
+                                    ? "humanitarian-verifier"
+                                    : "verified-auditor"),
+                        ),
+                        witnessQuorum: Number(payload.witnessQuorum || 2),
+                        subjectDigest: String(
+                            payload.subjectDigest ?? payload.recipientCommitmentHash,
+                        ),
+                        quorumSatisfied: "Pending Witnesses",
                     };
                     next.EvidenceAttestationTable = [
                         newRow,
@@ -410,18 +420,23 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     summary =
                         action === "proposeRemittanceAttestation"
                             ? `Zero-PII Asnaf attestation #${nextId} (${payload.corridorJurisdiction || "TR"} / ${payload.asnafCategory || "FUQARA"})`
-                            : `Attestation #${nextId} recorded with ${newRow.witnessQuorum}-witness Bayyinah gate`;
+                            : `Evidence attestation #${nextId} proposed in namespace '${newRow.namespace}' (quorum >= ${newRow.witnessQuorum})`;
                 } else if (
                     service === MUABASE_SERVICES.EVALS &&
                     action === "recordPairwiseVote"
                 ) {
-                    const winnerId = Number(payload.winnerId);
-                    const loserId = Number(payload.loserId);
+                    const winnerDigest = String(
+                        payload.winnerDigest ?? payload.winner_digest ?? "",
+                    ).toLowerCase();
+                    const loserDigest = String(
+                        payload.loserDigest ?? payload.loser_digest ?? "",
+                    ).toLowerCase();
                     const updated = (prev.CondorcetRankingTable || []).map((r) => {
-                        if (Number(r.entityId) === winnerId) {
+                        const candidate = String(r.candidateDigest || "").toLowerCase();
+                        if (candidate === winnerDigest) {
                             return { ...r, pairwiseWins: Number(r.pairwiseWins) + 1 };
                         }
-                        if (Number(r.entityId) === loserId) {
+                        if (candidate === loserDigest) {
                             return {
                                 ...r,
                                 pairwiseLosses: Number(r.pairwiseLosses) + 1,
@@ -439,7 +454,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                         ...r,
                         schulzeRank: idx + 1,
                     }));
-                    summary = `Condorcet pairwise ballot recorded: Entity #${winnerId} > Entity #${loserId}`;
+                    summary = `Condorcet pairwise ballot recorded: ${winnerDigest.slice(0, 10)}… > ${loserDigest.slice(0, 10)}…`;
                 } else if (
                     service === MUABASE_SERVICES.EXT_VAULT &&
                     action === "generateSplitIntent"
@@ -511,37 +526,39 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     summary = `ZAKAT_TAMLIK_100 #${nextId}: 100% ($${(principal / 100).toFixed(2)}) beneficiary principal, $0 fee, +$${(tip / 100).toFixed(2)} Sadaqah ops tip`;
                 } else if (
                     service === MUABASE_SERVICES.CLAIMS &&
-                    action === "submitDamageClaim"
+                    action === "submitTriageCase"
                 ) {
                     const nextId =
                         Math.max(
                             700,
-                            ...(prev.DamageClaimTable || []).map((r) =>
-                                Number(r.claimId || 700),
+                            ...(prev.TriageCaseTable || []).map((r) =>
+                                Number(r.caseId || 700),
                             ),
                         ) + 1;
-                    const claimedVal =
-                        typeof payload.claimedAmount === "object"
-                            ? Number(payload.claimedAmount.value ?? 500000)
-                            : Number(payload.claimedAmount ?? 500000);
+                    const capVal =
+                        typeof payload.capAmount === "object"
+                            ? Number(payload.capAmount.value ?? 500000)
+                            : Number(payload.capAmount ?? 500000);
+                    const digests = Array.isArray(payload.evidenceDigests)
+                        ? payload.evidenceDigests
+                        : [];
                     const newRow = {
-                        claimId: nextId,
-                        leaseId: Number(payload.leaseId || 101),
-                        respondent: String(payload.respondent || "alice"),
-                        claimedAmount: claimedVal,
-                        votesApprove: 1,
-                        votesReject: 0,
-                        status: "InTriage",
-                        repairQuoteHash: String(
-                            payload.repairQuoteHash ||
-                                "0x" + "d5e6f7a8".repeat(8),
+                        caseId: nextId,
+                        namespace: String(payload.namespace || "fashion-guild"),
+                        proposer: activeAccount.account,
+                        capAmount: capVal,
+                        approvedAmount: 0,
+                        requiredApprovals: Number(payload.requiredApprovals ?? 2),
+                        status: "Pending",
+                        primaryEvidenceDigest: String(
+                            digests[0] || "0x" + "d5e6f7a8".repeat(8),
                         ),
                     };
-                    next.DamageClaimTable = [
+                    next.TriageCaseTable = [
                         newRow,
-                        ...(prev.DamageClaimTable || []),
+                        ...(prev.TriageCaseTable || []),
                     ];
-                    summary = `Submitted Damage Claim #${nextId} ($${(claimedVal / 10000).toFixed(2)}) to 3-peer ClaimCouncil`;
+                    summary = `Submitted Triage Case #${nextId} in '${newRow.namespace}' (cap $${(capVal / 10000).toFixed(2)}, quorum ${newRow.requiredApprovals})`;
                 } else if (
                     service === MUABASE_SERVICES.NETTING &&
                     action === "executeBilateralNetting"

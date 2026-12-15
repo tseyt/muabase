@@ -95,22 +95,31 @@ export function generateScaffoldFiles({
     grossAmountCents: 18000,
     lenderAccount: "asset-owner",
   });`,
-    dining: `  // 1. Record 2-witness SHA-256 POS receipt attestation
-  await client.stagedTx.recordAttestation({
-    service: "evals",
-    entityId: 3001,
-    evidenceHash: "0x" + "b".repeat(64),
-    attester: client.account,
+    dining: `  const venueA = "0x" + "a".repeat(64);
+  const venueB = "0x" + "b".repeat(64);
+  const receiptDigest = "0x" + "c".repeat(64);
+
+  // 1. Propose tenant-isolated 2-witness SHA-256 POS receipt attestation
+  await client.stagedTx.proposeEvidenceAttestation({
+    namespace: "dining-guild",
+    subjectDigest: receiptDigest,
+    requiredDomain: "verified-diner",
     witnessQuorum: 2,
-    metadata: { ratingBps: 9400, timestamp: Math.floor(Date.now() / 1000) },
   });
 
-  // 2. Submit objective pairwise Condorcet ballot (people are never ranked)
+  // 2. Open Condorcet ranking round over artifact digests (people are never ranked)
+  const { roundId } = await client.evals.createRankingRound({
+    namespace: "dining-guild",
+    candidateDigests: [venueA, venueB],
+    requiredDomain: "verified-diner",
+  });
+
+  // 3. Submit pairwise Condorcet ballot
   return client.evals.recordPairwiseVote({
-    winnerId: 3001,
-    loserId: 2042,
-    category: "food",
-    voter: client.account,
+    roundId,
+    winnerDigest: venueA,
+    loserDigest: venueB,
+    evidenceDigest: receiptDigest,
   });`,
     coop: `  // 1. Report verified solar PPA / cooperative revenue
   await client.coop.pools.reportRevenue({

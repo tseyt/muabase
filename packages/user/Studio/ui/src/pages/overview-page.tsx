@@ -73,22 +73,22 @@ export const OverviewPage: React.FC = () => {
             });
         } else if (vertical === "beli") {
             const hash = await computeSha256Hex(`pos-receipt-${Date.now()}`);
-            await executeStudioAction("staged-tx", "recordAttestation", {
-                service: "evals",
-                entityId: 3001,
-                evidenceHash: hash,
-                attester: activeAccount.account,
+            await executeStudioAction("staged-tx", "proposeEvidenceAttestation", {
+                namespace: "dining-guild",
+                subjectDigest: hash,
+                requiredDomain: "verified-diner",
                 witnessQuorum: 2,
-                metadata: { ratingBps: 9550 },
             });
             const res = await executeStudioAction(
                 "evals",
                 "recordPairwiseVote",
                 {
-                    winnerId: 3001,
-                    loserId: 2042,
-                    category: "food",
-                    voter: activeAccount.account,
+                    roundId: 1,
+                    winnerDigest:
+                        "0x1111111111111111111111111111111111111111111111111111111111111111",
+                    loserDigest:
+                        "0x2222222222222222222222222222222222222222222222222222222222222222",
+                    evidenceDigest: hash,
                 },
             );
             toast.success("Verified Dining Proof & Condorcet Vote Recorded", {

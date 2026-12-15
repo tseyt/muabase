@@ -93,14 +93,28 @@ export function validateActionPayload(service, action, payload = {}) {
     }
   }
 
-  if (service === "staged-tx" && (action === "recordAttestation" || action === "proposeRemittanceAttestation")) {
-    const hashField = action === "recordAttestation" ? "evidenceHash" : "recipientCommitmentHash";
-    const hashVal = data[hashField];
+  if (
+    service === "staged-tx" &&
+    (action === "proposeEvidenceAttestation" || action === "proposeRemittanceAttestation")
+  ) {
+    const hashField =
+      action === "proposeEvidenceAttestation" ? "subjectDigest" : "recipientCommitmentHash";
+    const hashVal = data[hashField] ?? data.subject_digest ?? data.recipient_commitment_hash;
     if (!hashVal || !isNonZeroSha256Hex(String(hashVal))) {
       errors.push(`${hashField} must be a non-zero 32-byte SHA-256 hex digest (64 hex chars).`);
     }
-    if (data.witnessQuorum !== undefined && Number(data.witnessQuorum) < 2) {
-      errors.push(`Dual-Witness Gate Invariant: witnessQuorum (${data.witnessQuorum}) must be >= 2.`);
+    const quorum = data.witnessQuorum ?? data.witness_quorum;
+    if (quorum !== undefined && Number(quorum) < 2) {
+      errors.push(`Dual-Witness Gate Invariant: witnessQuorum (${quorum}) must be >= 2.`);
+    }
+    if (action === "proposeEvidenceAttestation") {
+      if (!data.namespace || typeof data.namespace !== "string" || !data.namespace.trim()) {
+        errors.push("namespace must be a non-empty tenant account name.");
+      }
+      const schemaHash = data.schemaHash ?? data.schema_hash;
+      if (schemaHash && !isNonZeroSha256Hex(String(schemaHash))) {
+        errors.push("schemaHash must be a non-zero 32-byte SHA-256 hex digest.");
+      }
     }
     if (action === "proposeRemittanceAttestation") {
       if (data.corridorJurisdiction && !ISO_ALPHA2_RE.test(String(data.corridorJurisdiction))) {
@@ -115,6 +129,74 @@ export function validateActionPayload(service, action, payload = {}) {
       ) {
         errors.push("nonCommercialPersonalDeclarationHash must be a non-zero 32-byte SHA-256 hex digest.");
       }
+    }
+  }
+
+  if (service === "claims" && action === "submitTriageCase") {
+    if (!data.namespace || typeof data.namespace !== "string" || !data.namespace.trim()) {
+      errors.push("namespace must be a non-empty tenant account name.");
+    }
+    const digests = data.evidenceDigests ?? data.evidence_digests;
+    if (!Array.isArray(digests) || digests.length === 0) {
+      errors.push("evidenceDigests must contain at least one non-zero 32-byte SHA-256 hex digest.");
+    } else {
+      digests.forEach((d, idx) => {
+        if (!isNonZeroSha256Hex(String(d))) {
+          errors.push(`evidenceDigests[${idx}] must be a non-zero 32-byte SHA-256 hex digest.`);
+        }
+      });
+    }
+    const cap = data.capAmount ?? data.cap_amount;
+    const capVal = typeof cap === "object" ? cap?.value : cap;
+    if (capVal === undefined || !Number.isInteger(Number(capVal)) || Number(capVal) <= 0) {
+      errors.push("capAmount.value must be a positive integer in 4-decimal units.");
+    }
+    const reqApprovals = data.requiredApprovals ?? data.required_approvals;
+    if (reqApprovals !== undefined && Number(reqApprovals) < 2) {
+      errors.push(`Bayyinah Violation: requiredApprovals (${reqApprovals}) must be >= 2.`);
+    }
+  }
+
+  if (service === "evals" && action === "createRankingRound") {
+    if (!data.namespace || typeof data.namespace !== "string" || !data.namespace.trim()) {
+      errors.push("namespace must be a non-empty tenant account name.");
+    }
+    const candidates = data.candidateDigests ?? data.candidate_digests;
+    if (!Array.isArray(candidates) || candidates.length < 2) {
+      errors.push("candidateDigests must contain at least 2 distinct non-zero 32-byte SHA-256 artifact digests.");
+    } else {
+      const seen = new Set();
+      candidates.forEach((d, idx) => {
+        const s = String(d);
+        if (!isNonZeroSha256Hex(s)) {
+          errors.push(`candidateDigests[${idx}] must be a non-zero 32-byte SHA-256 hex digest.`);
+        } else {
+          const norm = s.replace(/^0x/i, "").toLowerCase();
+          if (seen.has(norm)) {
+            errors.push("candidateDigests must not contain duplicate artifact digests.");
+          }
+          seen.add(norm);
+        }
+      });
+    }
+  }
+
+  if (service === "evals" && action === "recordPairwiseVote") {
+    const win = data.winnerDigest ?? data.winner_digest;
+    const lose = data.loserDigest ?? data.loser_digest;
+    if (!win || !isNonZeroSha256Hex(String(win))) {
+      errors.push("winnerDigest must be a non-zero 32-byte SHA-256 artifact digest.");
+    }
+    if (!lose || !isNonZeroSha256Hex(String(lose))) {
+      errors.push("loserDigest must be a non-zero 32-byte SHA-256 artifact digest.");
+    }
+    if (
+      win &&
+      lose &&
+      String(win).replace(/^0x/i, "").toLowerCase() ===
+        String(lose).replace(/^0x/i, "").toLowerCase()
+    ) {
+      errors.push("winnerDigest and loserDigest must be distinct.");
     }
   }
 

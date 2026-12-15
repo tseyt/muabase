@@ -109,13 +109,12 @@ export const InvariantsStudioPage: React.FC = () => {
         const quorum = (witness1Signed ? 1 : 0) + (witness2Signed ? 1 : 0);
         const res = await executeStudioAction(
             "staged-tx",
-            "recordAttestation",
+            "proposeEvidenceAttestation",
             {
-                service: "lease",
-                entityId: 101,
-                evidenceHash: computedDigest,
+                namespace: "fashion-guild",
+                subjectDigest: computedDigest,
+                requiredDomain: "garment-inspector",
                 witnessQuorum: quorum,
-                metadata: { ratingBps: 9800 },
             },
         );
         if (res.ok) {
@@ -609,7 +608,7 @@ export const InvariantsStudioPage: React.FC = () => {
                         <div className="space-y-2">
                             {rankings.map((item) => (
                                 <div
-                                    key={item.entityId}
+                                    key={String(item.candidateDigest)}
                                     className="border-border bg-muted/25 flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
                                 >
                                     <div className="flex items-center gap-2.5">
@@ -618,11 +617,11 @@ export const InvariantsStudioPage: React.FC = () => {
                                         </span>
                                         <div>
                                             <div className="font-medium">
-                                                {item.entityName}
+                                                {item.label}
                                             </div>
                                             <div className="text-muted-foreground font-mono text-[10px]">
-                                                Entity #{item.entityId} &bull;{" "}
-                                                {item.category}
+                                                {item.namespace} &bull; Round #{item.roundId} &bull;{" "}
+                                                {String(item.candidateDigest).slice(0, 12)}…
                                             </div>
                                         </div>
                                     </div>
@@ -653,9 +652,11 @@ export const InvariantsStudioPage: React.FC = () => {
                                         "evals",
                                         "recordPairwiseVote",
                                         {
-                                            winnerId: 3001,
-                                            loserId: 2042,
-                                            category: "food",
+                                            roundId: 1,
+                                            winnerDigest:
+                                                "0x1111111111111111111111111111111111111111111111111111111111111111",
+                                            loserDigest:
+                                                "0x2222222222222222222222222222222222222222222222222222222222222222",
                                         },
                                     );
                                     toast.success(res.message);
@@ -663,7 +664,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 className="text-xs"
                             >
                                 <Sparkles className="mr-1.5 h-3.5 w-3.5 text-emerald-400" />
-                                Vote #3001 &gt; #2042
+                                Vote Sufra &gt; Al-Andalus
                             </Button>
 
                             <Button
@@ -674,9 +675,11 @@ export const InvariantsStudioPage: React.FC = () => {
                                         "evals",
                                         "recordPairwiseVote",
                                         {
-                                            winnerId: 2042,
-                                            loserId: 3001,
-                                            category: "food",
+                                            roundId: 1,
+                                            winnerDigest:
+                                                "0x2222222222222222222222222222222222222222222222222222222222222222",
+                                            loserDigest:
+                                                "0x1111111111111111111111111111111111111111111111111111111111111111",
                                         },
                                     );
                                     toast.success(res.message);
@@ -684,7 +687,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 className="text-xs"
                             >
                                 <Users className="mr-1.5 h-3.5 w-3.5 text-amber-400" />
-                                Vote #2042 &gt; #3001
+                                Vote Al-Andalus &gt; Sufra
                             </Button>
                         </div>
                     </CardContent>

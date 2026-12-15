@@ -86,12 +86,38 @@ test("GIVEN Muabase MCP tools WHEN computing splits, hashing evidence, translati
 
   const zeroHash = await server.callTool("muabase_validate_action", {
     service: "staged-tx",
-    action: "recordAttestation",
-    payload: { evidenceHash: "0x" + "0".repeat(64), witnessQuorum: 2 },
+    action: "proposeEvidenceAttestation",
+    payload: { namespace: "halal-trace", subjectDigest: "0x" + "0".repeat(64), witnessQuorum: 2 },
   });
   const zJson = JSON.parse(zeroHash.content[0].text);
   assert.equal(zJson.valid, false);
   assert.match(zJson.errors[0], /non-zero 32-byte SHA-256/);
+
+  const badTriage = await server.callTool("muabase_validate_action", {
+    service: "claims",
+    action: "submitTriageCase",
+    payload: {
+      namespace: "rental-app",
+      evidenceDigests: ["0x" + "a".repeat(64)],
+      capAmount: { value: 50000 },
+      requiredApprovals: 1,
+    },
+  });
+  const tBadJson = JSON.parse(badTriage.content[0].text);
+  assert.equal(tBadJson.valid, false);
+  assert.match(tBadJson.errors[0], /requiredApprovals/);
+
+  const dupCandidates = await server.callTool("muabase_validate_action", {
+    service: "evals",
+    action: "createRankingRound",
+    payload: {
+      namespace: "grants",
+      candidateDigests: ["0x" + "a".repeat(64), "0x" + "a".repeat(64)],
+    },
+  });
+  const dJson = JSON.parse(dupCandidates.content[0].text);
+  assert.equal(dJson.valid, false);
+  assert.match(dJson.errors[0], /duplicate/i);
 
   const goodPool = await server.callTool("muabase_call_action", {
     service: "tokens",

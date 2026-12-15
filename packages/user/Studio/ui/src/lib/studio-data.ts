@@ -375,93 +375,92 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         service: "staged-tx",
         canonicalKey: "evidence_gate",
         primaryKey: "attestationId",
-        indexes: ["attestationId (PK)", "service + entityId", "attester"],
-        invariantNote: "witnessQuorum >= 2; evidenceHash must be 32-byte SHA-256 hex with zero PII on-chain.",
+        indexes: ["attestationId (PK)", "namespace + attestationId", "subjectDigest"],
+        invariantNote: "Tenant-isolated by namespace; witnessQuorum >= 2; subjectDigest must be non-zero 32-byte SHA-256 with zero PII on-chain.",
         description:
-            "Dual-witness Ricardian evidence digests (SHA-256) gating escrow releases, humanitarian remittances, and verified dining reviews.",
+            "Tenant-isolated 2-witness Bayyinah evidence attestations emitting immutable pull-based AttestationReceipts.",
         graphqlQuery: `{
   evidenceAttestationTable {
     attestationId
-    service
-    entityId
-    attester
+    namespace
+    proposer
+    requiredDomain
     witnessQuorum
-    ratingBps
-    evidenceHash
-    verified
+    subjectDigest
+    quorumSatisfied
   }
 }`,
         columns: [
             { key: "attestationId", label: "Attestation ID", type: "number" },
-            { key: "service", label: "Target Service", type: "badge" },
-            { key: "entityId", label: "Entity ID", type: "number" },
-            { key: "attester", label: "Attester", type: "badge" },
+            { key: "namespace", label: "Namespace", type: "badge" },
+            { key: "proposer", label: "Proposer", type: "badge" },
+            { key: "requiredDomain", label: "Domain Badge", type: "badge" },
             { key: "witnessQuorum", label: "Witness Quorum", type: "number" },
-            { key: "ratingBps", label: "Score", type: "bps" },
-            { key: "evidenceHash", label: "SHA-256 Digest", type: "hash" },
+            { key: "subjectDigest", label: "Subject SHA-256", type: "hash" },
+            { key: "quorumSatisfied", label: "Receipt Ready", type: "badge" },
         ],
     },
     {
         id: "CondorcetRankingTable",
-        tableName: "CondorcetRankingTable",
+        tableName: "RankingRoundTable",
         service: "evals",
         canonicalKey: "evals",
-        primaryKey: "entityId",
-        indexes: ["entityId (PK)", "category + schulzeRank"],
-        invariantNote: "Objective deliverables, venues, and bounties only — human beings are never ranked.",
+        primaryKey: "candidateDigest",
+        indexes: ["roundId (PK)", "namespace + roundId"],
+        invariantNote: "Candidates are strictly non-zero 32-byte SHA-256 artifact digests — human accounts are structurally impossible to rank.",
         description:
-            "Wasm Schulze Condorcet pairwise tournament standings for verified deliverables, restaurants, and bounties (people are never ranked).",
+            "Tenant-isolated Schulze Condorcet pairwise ranking rounds over artifact digests emitting immutable RankingReceipts.",
         graphqlQuery: `{
-  condorcetRankingTable {
-    entityId
-    entityName
-    category
+  rankingRoundTable {
+    roundId
+    namespace
+    candidateDigest
+    label
     schulzeRank
     pairwiseWins
     pairwiseLosses
-    bountyPoolUsd4
   }
 }`,
         columns: [
-            { key: "entityId", label: "Entity ID", type: "number" },
-            { key: "entityName", label: "Deliverable / Venue", type: "string" },
-            { key: "category", label: "Category", type: "badge" },
+            { key: "roundId", label: "Round ID", type: "number" },
+            { key: "namespace", label: "Namespace", type: "badge" },
+            { key: "label", label: "Artifact Label", type: "string" },
+            { key: "candidateDigest", label: "Artifact SHA-256", type: "hash" },
             { key: "schulzeRank", label: "Condorcet Rank", type: "number" },
             { key: "pairwiseWins", label: "Pairwise Wins", type: "number" },
             { key: "pairwiseLosses", label: "Pairwise Losses", type: "number" },
-            { key: "bountyPoolUsd4", label: "Bounty Pool", type: "usd4" },
         ],
     },
     {
-        id: "DamageClaimTable",
-        tableName: "DamageClaimTable",
+        id: "TriageCaseTable",
+        tableName: "TriageCaseTable",
         service: "claims",
         canonicalKey: "claim_council",
-        primaryKey: "claimId",
-        indexes: ["claimId (PK)", "leaseId", "status"],
-        invariantNote: "3-peer rapid triage committee requiring pre-condition, post-condition, and repair quote SHA-256 digests.",
+        primaryKey: "caseId",
+        indexes: ["caseId (PK)", "namespace + caseId"],
+        invariantNote: "Tenant-isolated k-of-n bounded triage: non-empty SHA-256 evidenceDigests, voter recusal outside conflictSet, requiredApprovals >= 2, conservative min within capAmount.",
         description:
-            "3-peer rapid triage committee records for MutualShield protection disbursements.",
+            "Tenant-isolated peer triage cases emitting immutable pull-based TriageReceipts consumed by downstream app services.",
         graphqlQuery: `{
-  damageClaimTable {
-    claimId
-    leaseId
-    respondent
-    claimedAmount
-    votesApprove
-    votesReject
+  triageCaseTable {
+    caseId
+    namespace
+    proposer
+    capAmount
+    approvedAmount
+    requiredApprovals
     status
-    repairQuoteHash
+    primaryEvidenceDigest
   }
 }`,
         columns: [
-            { key: "claimId", label: "Claim ID", type: "number" },
-            { key: "leaseId", label: "Lease ID", type: "number" },
-            { key: "respondent", label: "Respondent", type: "badge" },
-            { key: "claimedAmount", label: "Claimed Amount", type: "usd4" },
-            { key: "votesApprove", label: "Approvals (of 3)", type: "number" },
+            { key: "caseId", label: "Case ID", type: "number" },
+            { key: "namespace", label: "Namespace", type: "badge" },
+            { key: "proposer", label: "Proposer", type: "badge" },
+            { key: "capAmount", label: "Cap Amount", type: "usd4" },
+            { key: "approvedAmount", label: "Approved (Min)", type: "usd4" },
             { key: "status", label: "Triage Status", type: "badge" },
-            { key: "repairQuoteHash", label: "Repair Quote H(M)", type: "hash" },
+            { key: "primaryEvidenceDigest", label: "Evidence H(M)", type: "hash" },
         ],
     },
     {
@@ -763,66 +762,67 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
     EvidenceAttestationTable: [
         {
             attestationId: 501,
-            service: "evals",
-            entityId: 3001,
-            attester: "alice",
+            namespace: "dining-guild",
+            proposer: "alice",
+            requiredDomain: "verified-diner",
             witnessQuorum: 2,
-            ratingBps: 9400,
-            evidenceHash:
+            subjectDigest:
                 "0x8f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b0375",
-            verified: true,
+            quorumSatisfied: "Receipt Ready",
         },
         {
             attestationId: 502,
-            service: "lease",
-            entityId: 101,
-            attester: "inspector-1",
+            namespace: "halal-trace",
+            proposer: "inspector-1",
+            requiredDomain: "food-auditor",
             witnessQuorum: 2,
-            ratingBps: 10000,
-            evidenceHash:
+            subjectDigest:
                 "0x4b9e2d1c8a7f6054321fedcba9876543210fedcba9876543210fedcba9876543",
-            verified: true,
+            quorumSatisfied: "Receipt Ready",
         },
     ],
     CondorcetRankingTable: [
         {
-            entityId: 3001,
-            entityName: "Sufra Woodfire Supper Club (SoHo)",
-            category: "food",
+            roundId: 1,
+            namespace: "dining-guild",
+            label: "Sufra Woodfire Supper Club (SoHo)",
+            candidateDigest:
+                "0x1111111111111111111111111111111111111111111111111111111111111111",
             schulzeRank: 1,
             pairwiseWins: 42,
             pairwiseLosses: 4,
-            bountyPoolUsd4: 12000000,
         },
         {
-            entityId: 2042,
-            entityName: "Al-Andalus Tasting Room (TriBeCa)",
-            category: "food",
+            roundId: 1,
+            namespace: "dining-guild",
+            label: "Al-Andalus Tasting Room (TriBeCa)",
+            candidateDigest:
+                "0x2222222222222222222222222222222222222222222222222222222222222222",
             schulzeRank: 2,
             pairwiseWins: 35,
             pairwiseLosses: 11,
-            bountyPoolUsd4: 8500000,
         },
         {
-            entityId: 4019,
-            entityName: "Zero-Copy Triedent B-Tree Compaction Patch",
-            category: "bounty",
+            roundId: 2,
+            namespace: "oss-grants",
+            label: "Zero-Copy Triedent B-Tree Compaction Patch",
+            candidateDigest:
+                "0x3333333333333333333333333333333333333333333333333333333333333333",
             schulzeRank: 1,
             pairwiseWins: 19,
             pairwiseLosses: 1,
-            bountyPoolUsd4: 50000000,
         },
     ],
-    DamageClaimTable: [
+    TriageCaseTable: [
         {
-            claimId: 701,
-            leaseId: 101,
-            respondent: "alice",
-            claimedAmount: 650000,
-            votesApprove: 3,
-            votesReject: 0,
-            status: "Disbursed",
-            repairQuoteHash:
+            caseId: 701,
+            namespace: "fashion-guild",
+            proposer: "asset-owner",
+            capAmount: 650000,
+            approvedAmount: 600000,
+            requiredApprovals: 2,
+            status: "Approved (Receipt)",
+            primaryEvidenceDigest:
                 "0x5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b",
         },
     ],

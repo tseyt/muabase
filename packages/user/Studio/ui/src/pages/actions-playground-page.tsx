@@ -89,28 +89,26 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `const lease = await client.lease.createLease(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "staged-tx.recordAttestation",
+        id: "staged-tx.proposeEvidenceAttestation",
         service: "staged-tx",
-        action: "recordAttestation",
+        action: "proposeEvidenceAttestation",
         canonicalKey: "evidence_gate",
         description:
-            "Record a Dual-Witness (Bayyinah) Ricardian evidence SHA-256 digest for POS dining receipts or condition photos.",
+            "Propose a tenant-isolated 2-witness (Bayyinah) SHA-256 evidence attestation emitting an immutable AttestationReceipt on quorum.",
         invariantRule:
-            "evidenceHash MUST be 0x + 64 hex chars (SHA-256) and witnessQuorum MUST be >= 2.",
+            "namespace must be non-empty, subjectDigest MUST be 0x + 64 hex chars (SHA-256), and witnessQuorum MUST be >= 2.",
         defaultPayload: {
-            service: "evals",
-            entityId: 3001,
-            evidenceHash:
+            namespace: "dining-guild",
+            subjectDigest:
                 "0x8f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b0375",
-            attester: "alice",
+            requiredDomain: "verified-diner",
+            minTrustScore: 8000,
+            minPrecisionScore: 8000,
             witnessQuorum: 2,
-            metadata: {
-                ratingBps: 9400,
-                timestamp: 1761510000,
-            },
+            conflictSet: [],
         },
         sdkSnippet: (p) =>
-            `await client.stagedTx.recordAttestation(${JSON.stringify(p, null, 2)});`,
+            `await client.stagedTx.proposeEvidenceAttestation(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "evals.recordPairwiseVote",
@@ -118,14 +116,17 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
         action: "recordPairwiseVote",
         canonicalKey: "evals",
         description:
-            "Submit a head-to-head pairwise comparison into the Wasm Schulze Condorcet tournament (people are never ranked).",
+            "Submit a head-to-head pairwise ballot over 32-byte artifact digests into a tenant-isolated Schulze Condorcet round (people are never ranked).",
         invariantRule:
-            "Only objective entities (restaurants, claims, bounties) can be ranked; subjective human ranking is disabled.",
+            "Candidates are strictly non-zero 32-byte SHA-256 artifact digests; human accounts cannot be ranked.",
         defaultPayload: {
-            winnerId: 3001,
-            loserId: 2042,
-            category: "food",
-            voter: "alice",
+            roundId: 1,
+            winnerDigest:
+                "0x1111111111111111111111111111111111111111111111111111111111111111",
+            loserDigest:
+                "0x2222222222222222222222222222222222222222222222222222222222222222",
+            evidenceDigest:
+                "0x8f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b03758f2d4a6c1e9b0375",
         },
         sdkSnippet: (p) =>
             `await client.evals.recordPairwiseVote(${JSON.stringify(p, null, 2)});`,
@@ -167,28 +168,27 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.lease.settleCancellation(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "claims.submitDamageClaim",
+        id: "claims.submitTriageCase",
         service: "claims",
-        action: "submitDamageClaim",
+        action: "submitTriageCase",
         canonicalKey: "claim_council",
         description:
-            "Submit a physical damage claim to the 3-peer rapid triage committee with pre/post condition SHA-256 digests.",
+            "Submit a tenant-isolated k-of-n bounded peer triage case with SHA-256 evidence digests, emitting an immutable TriageReceipt on quorum.",
         invariantRule:
-            "Requires verified pre-condition, post-condition, and repair quote SHA-256 digests.",
+            "Requires non-empty SHA-256 evidenceDigests, positive capAmount, requiredApprovals >= 2, and voter recusal outside conflictSet.",
         defaultPayload: {
-            leaseId: 101,
-            respondent: "alice",
-            poolId: 1,
-            claimedAmount: { value: 650000 },
-            preConditionEvidenceHash:
+            namespace: "fashion-guild",
+            evidenceDigests: [
                 "0x4b9e2d1c8a7f6054321fedcba9876543210fedcba9876543210fedcba9876543",
-            postConditionEvidenceHash:
                 "0x7f8e9d0c1b2a39485766554433221100fedcba9876543210fedcba9876543210",
-            repairQuoteHash:
                 "0x5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b",
+            ],
+            conflictSet: ["alice"],
+            capAmount: { value: 650000 },
+            requiredApprovals: 2,
         },
         sdkSnippet: (p) =>
-            `await client.claims.submitDamageClaim(${JSON.stringify(p, null, 2)});`,
+            `await client.claims.submitTriageCase(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "netting.executeBilateralNetting",
