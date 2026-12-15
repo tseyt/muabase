@@ -37,7 +37,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 | `"staged-tx"` | `EvidenceAttestationTable`, `AttestationReceiptTable` | `propose`, `accept`, `reject`, `execute`, `proposeEvidenceAttestation`, `attestEvidence`, `verifyEvidenceQuorum`, `getAttestationReceipt`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment` |
 | `"evals"` | `RankingRoundTable`, `RankingReceiptTable` | `create`, `start`, `propose`, `attest`, `close`, `createRankingRound`, `recordPairwiseVote`, `finalizeRankingRound`, `getRankingReceipt` |
 | `"claims"` | `TriageCaseTable`, `TriageReceiptTable` | `submitTriageCase`, `voteTriageCase`, `getTriageReceipt` |
-| `"riskpool"` | `RiskPoolTable` | `contribute`, `disburseClaim`, `rebateSurplus` |
+| `"riskpool"` | `RiskPoolTable` | `contribute`, `disbursePayout`, `distributeSurplus` |
 | `"payrails"` | `SplitIntentTable` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement` |
 | `"netting"` | `InvoiceNettingTable`, `BridgeCorridorTable` | `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread` |
 | `"yields"` | `StreamTable` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake`, `claimYieldReward` |

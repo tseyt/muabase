@@ -254,6 +254,24 @@ test('GIVEN spec/protocol-manifest.json and blueprints/manifest.json WHEN audite
     );
   }
 
+  const riskpoolSvc = manifest.services.find((s) => s.slug === 'riskpool');
+  assert.deepEqual(riskpoolSvc?.actions, ['contribute', 'disbursePayout', 'distributeSurplus']);
+  const riskpoolParityFiles = [
+    'packages/user/RiskPool/service/src/lib.rs',
+    'rust/psibase/src/services/riskpool.rs',
+    'sdk/headless-sdk/src/services/riskpool.ts',
+    'llms.txt',
+    '.agents/skills/muabase/SKILL.md',
+  ];
+  for (const filePath of riskpoolParityFiles) {
+    const text = readFileSync(filePath, 'utf8');
+    for (const action of riskpoolSvc.actions) {
+      assert.ok(text.includes(action), `${filePath} missing aligned riskpool action '${action}'`);
+    }
+    assert.ok(!text.includes('disburseClaim'), `${filePath} must not contain stale action 'disburseClaim'`);
+    assert.ok(!text.includes('rebateSurplus'), `${filePath} must not contain stale action 'rebateSurplus'`);
+  }
+
   const studioDataTs = readFileSync('packages/user/Studio/ui/src/lib/studio-data.ts', 'utf8');
   assert.ok(
     studioDataTs.includes('spec/protocol-manifest.json'),

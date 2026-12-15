@@ -90,6 +90,10 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     assert.equal("dining" in client, false);
     assert.equal("takaful" in client, false);
     assert.equal(typeof client.riskpool.contribute, "function");
+    assert.equal(typeof client.riskpool.disbursePayout, "function");
+    assert.equal(typeof client.riskpool.distributeSurplus, "function");
+    assert.equal("disburseClaim" in client.riskpool, false);
+    assert.equal("rebateSurplus" in client.riskpool, false);
     assert.equal(typeof client.authDelg.setEndowmentPolicy, "function");
 
     const rental = createRentalRecipe(client, {
@@ -254,6 +258,30 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/payrails/action/createBountyPayoutSplit");
     assert.equal(calls.at(-1).body.payout_amount_cents, 250_000);
+
+    await client.riskpool.contribute({ poolId: 1, amount: { value: 10000 }, from: "alice" });
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/riskpool/action/contribute");
+    assert.deepEqual(calls.at(-1).body, { pool_id: 1, amount: { value: 10000 }, from: "alice" });
+
+    await client.riskpool.disbursePayout({
+      claimId: 9,
+      poolId: 1,
+      recipient: "bob",
+      amount: { value: 5000 },
+      evidenceHash: digestA,
+    });
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/riskpool/action/disbursePayout");
+    assert.deepEqual(calls.at(-1).body, {
+      claim_id: 9,
+      pool_id: 1,
+      recipient: "bob",
+      amount: { value: 5000 },
+      evidence_hash: digestA,
+    });
+
+    await client.riskpool.distributeSurplus({ poolId: 1, epochId: 3 });
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/riskpool/action/distributeSurplus");
+    assert.deepEqual(calls.at(-1).body, { pool_id: 1, epoch_id: 3 });
 
     // Recipes compose strictly over canonical service namespaces so client-side guards run in one place
     await assert.rejects(

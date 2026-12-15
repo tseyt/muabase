@@ -4,7 +4,12 @@ export { createLeaseNamespace, type CreateLeaseInput, type ProcessLateReturnInpu
 export { createStagedTxNamespace } from "./staged-tx.js";
 export { createEvalsNamespace } from "./evals.js";
 export { createClaimsNamespace } from "./claims.js";
-export { createRiskPoolNamespace } from "./riskpool.js";
+export {
+  createRiskPoolNamespace,
+  type ContributeRiskPoolInput,
+  type DisbursePayoutInput,
+  type DistributeSurplusInput,
+} from "./riskpool.js";
 export {
   createPayrailsNamespace,
   type GenerateInvestmentIntentInput,

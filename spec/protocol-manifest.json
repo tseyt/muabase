@@ -75,7 +75,7 @@
       "category": "Protection",
       "canonicalKeys": ["risk_pool"],
       "tables": ["RiskPoolTable"],
-      "actions": ["contribute", "disburseClaim", "rebateSurplus"],
+      "actions": ["contribute", "disbursePayout", "distributeSurplus"],
       "description": "Member-owned mutual risk pool operating on cooperative loss-sharing funded by the 4% commercial split with epoch surplus rebates."
     },
     {
