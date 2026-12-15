@@ -586,4 +586,44 @@ export interface CastTahkimVoteInput {
   contractorAmount?: number;
 }
 
+export interface CreateBountyPayoutSplitInput {
+  attestationId: number;
+  namespace: string;
+  bountyId: number;
+  railType: "stripe_connect" | "evm_safe" | "bitcoin_taproot" | "solana_squads" | string;
+  recipientVault: string;
+  payoutAmountCents: number;
+  deliverableDigest: string;
+}
+
+export interface ConfigureShurutTranchePolicyInput {
+  endowmentId: number;
+  quarterlyCapBps: number;
+  maxPeriodYieldBps: number;
+  bountyCategory: string;
+  evalsPoolAccount?: string;
+  cpaBadgeDomain?: string | null;
+  allowCpaCoAttest?: boolean;
+  autoUnlockOnCpaAttest?: boolean;
+}
+
+export interface ProposeYieldAttestationInput {
+  endowmentId: number;
+  periodId: string;
+  statementHash: string;
+  grossYield: number;
+  custodyExpenses: number;
+  netYield: number;
+  autoUnlockTranche?: boolean;
+  supersedesAttestationId?: number | null;
+}
+
+export interface UnlockQuarterlyBountyTrancheInput {
+  endowmentId: number;
+  periodId: string;
+  amount: number;
+  evidenceHash: string;
+}
+
+
 

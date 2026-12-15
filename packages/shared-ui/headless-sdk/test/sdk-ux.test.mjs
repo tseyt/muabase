@@ -157,7 +157,64 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
 
     const locale = await client.branding.getTerminologyLocale();
     assert.equal(locale, "muamalat");
+
+    await client.waqf.proposeYieldAttestation({
+      endowmentId: 1,
+      periodId: "2026-Q4",
+      statementHash: digestA,
+      grossYield: 300_000,
+      custodyExpenses: 20_000,
+      netYield: 280_000,
+    });
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/waqf/action/proposeYieldAttestation");
+    assert.equal(calls.at(-1).body.net_yield, 280_000);
+
+    await assert.rejects(
+      () =>
+        client.waqf.proposeYieldAttestation({
+          endowmentId: 1,
+          periodId: "2026-Q4",
+          statementHash: digestA,
+          grossYield: 300_000,
+          custodyExpenses: 10_000,
+          netYield: 280_000,
+        }),
+      /Yield Conservation Violation/,
+    );
+
+    await client.extVault.createBountyPayoutSplit({
+      attestationId: 1,
+      namespace: "waqf",
+      bountyId: 7,
+      railType: "evm_safe",
+      recipientVault: "0x71c9a2e4b8f013579bdf02468ace13579bdf0246",
+      payoutAmountCents: 250_000,
+      deliverableDigest: digestA,
+    });
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/ext-vault/action/createBountyPayoutSplit");
+    assert.equal(calls.at(-1).body.payout_amount_cents, 250_000);
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("GIVEN buildSingleEntryReceiptProof WHEN verified by SDK and tools/verify-merkle-proof.mjs THEN both pass and reject tampering", async () => {
+  const { buildSingleEntryReceiptProof, verifySingleEntryReceiptProof } = await import("../dist/merkle.js");
+  const { verifyAnchoredProof } = await import("../../../../tools/verify-merkle-proof.mjs");
+
+  const bundle = await buildSingleEntryReceiptProof({
+    keyUtf8: "receipt/waqf/donation/42",
+    receiptPayload: { mode: "ZAKAT_TAMLIK_100", principalCents: 100_000, protocolFeeDeduction: 0 },
+  });
+
+  const sdkCheck = await verifySingleEntryReceiptProof(bundle);
+  assert.equal(sdkCheck.valid, true);
+
+  const cliCheck = verifyAnchoredProof(bundle);
+  assert.equal(cliCheck.valid, true);
+
+  const tampered = structuredClone(bundle);
+  tampered.valueHex = tampered.valueHex.replace(/^.{2}/, "ff");
+  assert.equal((await verifySingleEntryReceiptProof(tampered)).valid, false);
+  assert.equal(verifyAnchoredProof(tampered).valid, false);
 });
