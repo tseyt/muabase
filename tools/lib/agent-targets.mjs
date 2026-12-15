@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(__dirname, "../..");
 export const MCP_BIN = resolve(REPO_ROOT, "tools/muabase-mcp/bin/muabase-mcp.mjs");
-export const SKILLS_DIR = resolve(REPO_ROOT, "skills");
+export const SKILLS_DIR = resolve(REPO_ROOT, ".agents/skills");
 
 export const SKILL_NAMES = ["muabase", "muabase-studio", "muabase-humanitarian-waqf"];
 export const AGENT_TARGET_NAMES = ["claude", "cursor", "codex", "antigravity", "vscode", "windsurf"];

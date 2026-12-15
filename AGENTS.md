@@ -8,10 +8,10 @@ Welcome, AI coding agent! This repository is **Muabase**, a serverless, real-tim
 2. **Design Convictions & Trade-offs**: Before making architecture, API, product, or trade-off decisions, read [`OPINIONS.md`](./OPINIONS.md) to align with Muabase's durable beliefs (do not silently rewrite it during unrelated feature work; flag tensions instead).
 3. **Muabase MCP Server (12 Tools)**: Zero-dependency Model Context Protocol server at [`tools/muabase-mcp/bin/muabase-mcp.mjs`](./tools/muabase-mcp/bin/muabase-mcp.mjs) (pre-configured in [`.mcp.json`](./.mcp.json)). Use `muabase_list_services`, `muabase_get_invariants`, `muabase_scaffold_app`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_call_action`, `muabase_compute_split`, `muabase_hash_evidence`, and `muabase_verify_merkle_proof`.
 4. **Unified JSON-First CLI**: [`tools/muabase-cli/bin/muabase.mjs`](./tools/muabase-cli/bin/muabase.mjs) supports `init`, `doctor --json`, `services --json`, `query`, `call --dry-run`, `split`, `hash`, `mcp`, and `setup` with zero external dependencies.
-5. **Agent Skills**: Reusable skills live under [`skills/`](./skills/):
-   - `skills/muabase/SKILL.md` — Core Muabase architecture, slugs, invariants, and SDK.
-   - `skills/muabase-studio/SKILL.md` — Muabase Studio (`packages/user/Studio/ui`) development & debugging.
-   - `skills/muabase-humanitarian-waqf/SKILL.md` — `ZAKAT_TAMLIK_100` humanitarian corridors, `waqf`, and `escrow` Tahkim escrow.
+5. **Agent Skills**: Reusable skills live under [`.agents/skills/`](./.agents/skills/):
+   - `.agents/skills/muabase/SKILL.md` — Core Muabase architecture, slugs, invariants, and SDK.
+   - `.agents/skills/muabase-studio/SKILL.md` — Muabase Studio (`packages/user/Studio/ui`) development & debugging.
+   - `.agents/skills/muabase-humanitarian-waqf/SKILL.md` — `ZAKAT_TAMLIK_100` humanitarian corridors, `waqf`, and `escrow` Tahkim escrow.
 6. **One-Command Multi-Agent Setup**: See [`doc/AGENT_SETUP.md`](./doc/AGENT_SETUP.md) or run:
    ```bash
    node tools/muabase-cli/bin/muabase.mjs doctor --json

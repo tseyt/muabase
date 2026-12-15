@@ -70,9 +70,9 @@ test('GIVEN llms.txt, SDK examples, Studio UI, and tools WHEN scanned for drifte
   ];
   const FILES = [
     'llms.txt',
-    'skills/muabase/SKILL.md',
-    'skills/muabase-humanitarian-waqf/SKILL.md',
-    'skills/muabase-studio/SKILL.md',
+    '.agents/skills/muabase/SKILL.md',
+    '.agents/skills/muabase-humanitarian-waqf/SKILL.md',
+    '.agents/skills/muabase-studio/SKILL.md',
     'packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md',
     'packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md',
     'packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md',
@@ -124,7 +124,7 @@ test('GIVEN headless-sdk example quickstarts WHEN audited THEN no deprecated ser
 
 test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN all documented slugs and all 25 terminology keys stay in sync', () => {
   const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"', '"lease-eng"', '"claim-coun"', '"mut-shield"', '"cred-clear"', '"tok-stream"', '"waqf-treas"', '"evaluation"', '"credential"'];
-  for (const path of ['llms.txt', 'compliance.md', 'skills/muabase/SKILL.md']) {
+  for (const path of ['llms.txt', 'compliance.md', '.agents/skills/muabase/SKILL.md']) {
     const md = readFileSync(path, 'utf8');
     for (const bad of forbidden) {
       assert.ok(!md.includes(bad), `${path} must not contain non-canonical service slug ${bad}`);
@@ -134,7 +134,7 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
   // Guard against known AGENTS.md / SKILL.md contradictions & stale slugs
   const agentsMd = readFileSync('AGENTS.md', 'utf8');
   assert.ok(!agentsMd.includes('presentation terms (`ijarah`, `takaful`'), 'AGENTS.md must not contradict canonical slug takaful');
-  const skillMd = readFileSync('skills/muabase/SKILL.md', 'utf8');
+  const skillMd = readFileSync('.agents/skills/muabase/SKILL.md', 'utf8');
   assert.ok(!skillMd.includes('"ijarah" or "takaful"'), 'SKILL.md must not contradict canonical slug takaful');
   assert.ok(!skillMd.includes('"ext-vault", "waqf", "muamalat"'), 'SKILL.md must use "escrow" instead of stale "muamalat"');
   assert.ok(!skillMd.includes('"eval" Condorcet'), 'SKILL.md must use canonical "evals" instead of "eval"');

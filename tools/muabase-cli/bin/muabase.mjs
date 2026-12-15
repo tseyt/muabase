@@ -17,6 +17,7 @@ import { checkNodeHealth } from "../../lib/http.mjs";
 import {
   REPO_ROOT,
   MCP_BIN,
+  SKILLS_DIR,
   SKILL_NAMES,
   getAgentConfigPaths,
   verifyMcpServer,
@@ -139,7 +140,7 @@ async function runDoctor(flags) {
     agentsMd: existsSync(join(REPO_ROOT, "AGENTS.md")),
     llmsTxt: existsSync(join(REPO_ROOT, "llms.txt")),
     skillsCount: SKILL_NAMES.filter((s) =>
-      existsSync(join(REPO_ROOT, "skills", s, "SKILL.md")),
+      existsSync(join(SKILLS_DIR, s, "SKILL.md")),
     ).length,
     detectedConfigs,
   };

@@ -249,8 +249,8 @@ node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 ```
 
 - **MCP Server (`@muabase/mcp`)**: [`tools/muabase-mcp/bin/muabase-mcp.mjs`](tools/muabase-mcp/bin/muabase-mcp.mjs) (pre-configured in [`.mcp.json`](.mcp.json) and [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json)).
-- **Agent Skills (`SKILL.md`)**: [`skills/muabase`](skills/muabase/SKILL.md), [`skills/muabase-studio`](skills/muabase-studio/SKILL.md), [`skills/muabase-humanitarian-waqf`](skills/muabase-humanitarian-waqf/SKILL.md).
-- **Setup Guide**: [`doc/AGENT_SETUP.md`](doc/AGENT_SETUP.md) & [`AGENTS.md`](AGENTS.md).
+- **Agent Skills (`SKILL.md`)**: [`.agents/skills/muabase`](.agents/skills/muabase/SKILL.md), [`.agents/skills/muabase-studio`](.agents/skills/muabase-studio/SKILL.md), [`.agents/skills/muabase-humanitarian-waqf`](.agents/skills/muabase-humanitarian-waqf/SKILL.md).
+- **Setup Guide**: [`doc/AGENT_SETUP.md`](doc/AGENT_SETUP.md), [`AGENTS.md`](AGENTS.md), & [`OPINIONS.md`](OPINIONS.md).
 - **Muabase Studio**: [`packages/user/Studio/ui`](packages/user/Studio/ui) — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspector, live Wasm Action & GraphQL playground, commercial & `ZAKAT_TAMLIK_100` invariant simulators, Headless SDK generator, and Agents & MCP Hub (`/agents`).
 
 ---
@@ -258,10 +258,10 @@ node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 ## Repository Structure
 
 ```
+├── .agents/skills/             # Auto-discovered Agent Skills (muabase, muabase-studio, muabase-humanitarian-waqf)
 ├── .mcp.json & .claude-plugin/ # Auto-discovered MCP server & Claude Code plugin manifest
-├── AGENTS.md & llms.txt        # Cross-agent instructions & canonical machine context
+├── AGENTS.md, OPINIONS.md & llms.txt # Cross-agent rules, design convictions & canonical machine context
 ├── bench/                      # Reproducible storage & Merkle benchmarks vs SQLite WAL
-├── skills/                     # Reusable Agent Skills (muabase, muabase-studio, muabase-humanitarian-waqf)
 ├── libraries/
 │   └── muabase_db/             # C++ COW-ART, DWAL Merkle proofs, SAL & transactional storage
 ├── packages/

@@ -16,9 +16,9 @@
     "headless-sdk"
   ],
   "skills": [
-    "./skills/muabase",
-    "./skills/muabase-studio",
-    "./skills/muabase-humanitarian-waqf"
+    "./.agents/skills/muabase",
+    "./.agents/skills/muabase-studio",
+    "./.agents/skills/muabase-humanitarian-waqf"
   ],
   "mcpServers": {
     "muabase": {

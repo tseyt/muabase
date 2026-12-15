@@ -540,15 +540,15 @@ export const AgentsHubPage: React.FC = () => {
                     <CardContent className="text-muted-foreground space-y-1.5 font-mono text-xs">
                         <div className="flex items-center gap-1.5 text-zinc-200">
                             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                            skills/muabase/SKILL.md
+                            .agents/skills/muabase/SKILL.md
                         </div>
                         <div className="flex items-center gap-1.5 text-zinc-200">
                             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                            skills/muabase-studio/SKILL.md
+                            .agents/skills/muabase-studio/SKILL.md
                         </div>
                         <div className="flex items-center gap-1.5 text-zinc-200">
                             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                            skills/muabase-humanitarian-waqf/SKILL.md
+                            .agents/skills/muabase-humanitarian-waqf/SKILL.md
                         </div>
                     </CardContent>
                 </Card>
