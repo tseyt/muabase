@@ -3,7 +3,7 @@
 //! Runs actions, caller-scoped views, private/public table access checks, controllable clock,
 //! deterministic PRNG, and stubbed outbound HTTP calls in milliseconds without booting `psinode`.
 
-use muabase_institutional::{AccessError, ServiceAbiSchema, TableAccessGate, ViewContext};
+use muabase_core::{AccessError, ServiceAbiSchema, TableAccessGate, ViewContext};
 use serde::{de::DeserializeOwned, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;

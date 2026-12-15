@@ -1,7 +1,7 @@
 //! Pure Waqf corpus-preservation, shurut compliance, and board-quorum transition rules.
 
 use crate::tables::tables::{DisbursementProposal, Endowment, KeyRecoveryProposal};
-use muabase_institutional::{validate_non_zero_digest, CompliancePolicy, JournalEntry};
+use muabase_core::{validate_non_zero_digest, CompliancePolicy, JournalEntry};
 use psibase::{AccountNumber, Checksum256};
 
 pub const RECEIPT_KEY_PREFIX: &str = "receipt/waqf";
@@ -98,7 +98,7 @@ fn record_board_approval(
     approver: AccountNumber,
     excluded_member: Option<AccountNumber>,
 ) -> bool {
-    muabase_institutional::record_active_member_approval(
+    muabase_core::record_active_member_approval(
         &endowment.board_members,
         approvals,
         approver,

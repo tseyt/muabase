@@ -613,7 +613,7 @@ version = "0.29.0"
 dependencies = [
  "async-graphql",
  "claim-council-pkg",
- "muabase_institutional",
+ "muabase_core",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_macros",
@@ -804,7 +804,7 @@ version = "0.29.0"
 dependencies = [
  "async-graphql",
  "credit-clear-pkg",
- "muabase_institutional",
+ "muabase_core",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_macros",
@@ -1159,7 +1159,7 @@ version = "0.29.0"
 dependencies = [
  "async-graphql",
  "escrow-pkg",
- "muabase_institutional",
+ "muabase_core",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_macros",
@@ -1185,7 +1185,7 @@ dependencies = [
  "average",
  "ecies",
  "evaluations-pkg",
- "muabase_institutional",
+ "muabase_core",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_service",
@@ -1227,7 +1227,7 @@ version = "0.29.0"
 dependencies = [
  "async-graphql",
  "external-vault-pkg",
- "muabase_institutional",
+ "muabase_core",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_macros",
@@ -2153,7 +2153,7 @@ version = "0.29.0"
 dependencies = [
  "async-graphql",
  "lease-engine-pkg",
- "muabase_institutional",
+ "muabase_core",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_macros",
@@ -2331,7 +2331,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "muabase_institutional"
+name = "muabase_core"
 version = "0.29.0"
 dependencies = [
  "hmac",
@@ -2362,7 +2362,7 @@ name = "mutual-shield"
 version = "0.29.0"
 dependencies = [
  "async-graphql",
- "muabase_institutional",
+ "muabase_core",
  "mutual-shield-pkg",
  "psibase",
  "psibase-user-workspace-hack",
@@ -4156,7 +4156,7 @@ name = "tokens"
 version = "0.29.0"
 dependencies = [
  "async-graphql",
- "muabase_institutional",
+ "muabase_core",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_macros",
@@ -4589,7 +4589,7 @@ name = "waqf-treasury"
 version = "0.29.0"
 dependencies = [
  "async-graphql",
- "muabase_institutional",
+ "muabase_core",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_macros",

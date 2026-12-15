@@ -2593,7 +2593,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "muabase_institutional"
+name = "muabase_core"
 version = "0.29.0"
 dependencies = [
  "hmac",
@@ -2606,7 +2606,7 @@ dependencies = [
 name = "muabase_test"
 version = "0.29.0"
 dependencies = [
- "muabase_institutional",
+ "muabase_core",
  "serde",
  "serde_json",
 ]

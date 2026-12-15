@@ -203,8 +203,8 @@ If `treas` loses their device key, the remaining 2 board members (`chair` and `t
 ## 7. Run Local BDD Verification Tests
 
 ```bash
-cargo test --manifest-path packages/user/Cargo.toml -p waqfury --lib
-cargo check --manifest-path packages/user/Cargo.toml -p waqfury --target wasm32-wasip1
+cargo test --manifest-path packages/user/Cargo.toml -p waqf-treasury --lib
+cargo check --manifest-path packages/user/Cargo.toml -p waqf-treasury --target wasm32-wasip1
 ```
 
 ## 8. Troubleshooting

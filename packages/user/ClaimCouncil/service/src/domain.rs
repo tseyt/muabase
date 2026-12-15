@@ -6,21 +6,21 @@ use psibase::services::tokens::Quantity;
 use psibase::{AccountNumber, Checksum256};
 
 /// Minimum quorum floor for independent triage voters (Binary *Bayyinah* >= 2).
-pub const MIN_TRIAGE_QUORUM: u8 = muabase_institutional::MIN_TRIAGE_QUORUM;
+pub const MIN_TRIAGE_QUORUM: u8 = muabase_core::MIN_TRIAGE_QUORUM;
 
-fn to_institutional_status(status: u8) -> muabase_institutional::TriageStatus {
+fn to_core_status(status: u8) -> muabase_core::TriageStatus {
     match status {
-        TRIAGE_STATUS_APPROVED => muabase_institutional::TriageStatus::Approved,
-        TRIAGE_STATUS_REJECTED => muabase_institutional::TriageStatus::Rejected,
-        _ => muabase_institutional::TriageStatus::Pending,
+        TRIAGE_STATUS_APPROVED => muabase_core::TriageStatus::Approved,
+        TRIAGE_STATUS_REJECTED => muabase_core::TriageStatus::Rejected,
+        _ => muabase_core::TriageStatus::Pending,
     }
 }
 
-fn from_institutional_status(status: muabase_institutional::TriageStatus) -> u8 {
+fn from_core_status(status: muabase_core::TriageStatus) -> u8 {
     match status {
-        muabase_institutional::TriageStatus::Pending => TRIAGE_STATUS_PENDING,
-        muabase_institutional::TriageStatus::Approved => TRIAGE_STATUS_APPROVED,
-        muabase_institutional::TriageStatus::Rejected => TRIAGE_STATUS_REJECTED,
+        muabase_core::TriageStatus::Pending => TRIAGE_STATUS_PENDING,
+        muabase_core::TriageStatus::Approved => TRIAGE_STATUS_APPROVED,
+        muabase_core::TriageStatus::Rejected => TRIAGE_STATUS_REJECTED,
     }
 }
 
@@ -33,7 +33,7 @@ pub fn build_triage_case(
     cap_amount: Quantity,
     required_approvals: u8,
 ) -> TriageCase {
-    let validated = muabase_institutional::create_triage_case(
+    let validated = muabase_core::create_triage_case(
         case_id,
         namespace.to_string(),
         proposer.to_string(),
@@ -61,7 +61,7 @@ pub fn build_triage_case(
         cap_amount,
         approved_amount: validated.approved_amount.into(),
         required_approvals: validated.required_approvals,
-        status: from_institutional_status(validated.status),
+        status: from_core_status(validated.status),
         approvals: Vec::new(),
         rejections: Vec::new(),
     }
@@ -73,7 +73,7 @@ pub fn apply_triage_vote(
     approve: bool,
     approved_amount: Quantity,
 ) -> (TriageCase, Option<TriageReceipt>) {
-    let model = muabase_institutional::TriageCase {
+    let model = muabase_core::TriageCase {
         case_id: case.case_id,
         namespace: case.namespace.to_string(),
         proposer: case.proposer.to_string(),
@@ -82,13 +82,13 @@ pub fn apply_triage_vote(
         cap_amount: case.cap_amount.value,
         approved_amount: case.approved_amount.value,
         required_approvals: case.required_approvals,
-        status: to_institutional_status(case.status),
+        status: to_core_status(case.status),
         approvals: case.approvals.iter().map(|a| a.to_string()).collect(),
         rejections: case.rejections.iter().map(|a| a.to_string()).collect(),
     };
 
     let (updated, receipt) =
-        muabase_institutional::apply_triage_vote(model, voter.to_string(), approve, approved_amount.value)
+        muabase_core::apply_triage_vote(model, voter.to_string(), approve, approved_amount.value)
             .unwrap_or_else(|e| panic!("{e}"));
 
     if approve {
@@ -97,7 +97,7 @@ pub fn apply_triage_vote(
         case.rejections.push(voter);
     }
     case.approved_amount = updated.approved_amount.into();
-    case.status = from_institutional_status(updated.status);
+    case.status = from_core_status(updated.status);
 
     let receipt = receipt.map(|r| {
         let deciding_voters = if r.approved {

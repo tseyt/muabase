@@ -1,10 +1,8 @@
 //! Pure commercial Muamalat escrow & 2-of-3 Tahkim arbitration state-transition rules.
 
 use crate::tables::tables::{ContractTemplate, MuamalatContract, TahkimDispute};
-use muabase_institutional::{
-    validate_non_zero_digest, JournalEntry, ReviewerAttestation, TahkimPanel, TahkimRuling,
-    TahkimVote,
-};
+use crate::tahkim::{TahkimPanel, TahkimRuling, TahkimVote};
+use muabase_core::{validate_non_zero_digest, JournalEntry, ReviewerAttestation};
 use psibase::{AccountNumber, Checksum256};
 
 pub const CONTRACT_KIND_ISTISNA: &str = "ISTISNA";

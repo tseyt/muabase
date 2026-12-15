@@ -17,7 +17,7 @@
 ## Verification
 
 - [ ] `node --test tools/test-*.mjs`
-- [ ] `cargo test --manifest-path rust/Cargo.toml -p muabase_institutional`
+- [ ] `cargo test --manifest-path rust/Cargo.toml -p muabase_core -p muabase_test`
 - [ ] Relevant C++ / Wasm / UI tests pass locally
 - [ ] Updated docs / `llms.txt` / quickstarts if public slugs, schemas, or CLI flags changed
 

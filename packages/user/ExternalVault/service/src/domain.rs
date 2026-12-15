@@ -1,7 +1,7 @@
 //! Pure non-custodial commercial/corridor split math, payload builders, and compliance receipts.
 
 use crate::tables::tables::{CorridorReceipt, CorridorSplitMode, ZakatRemittanceIntent};
-use muabase_institutional::{
+use muabase_core::{
     compute_commercial_split, validate_iso_country_code, validate_non_zero_digest, JournalEntry,
     CANONICAL_CHARITY_SINK, CANONICAL_PLATFORM_ACCOUNT, CANONICAL_TAKAFUL_ACCOUNT,
     DEFAULT_SAAS_FEE_BPS, DEFAULT_SHIELD_FEE_BPS,

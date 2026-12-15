@@ -485,8 +485,8 @@ pub mod service {
         );
     }
 
-    pub const MIN_TANGIBLE_RATIO_BPS: u16 = muabase_institutional::MIN_TANGIBLE_RATIO_BPS;
-    pub const MAX_BPS: u16 = muabase_institutional::BPS_DENOMINATOR as u16;
+    pub const MIN_TANGIBLE_RATIO_BPS: u16 = muabase_core::MIN_TANGIBLE_RATIO_BPS;
+    pub const MAX_BPS: u16 = muabase_core::BPS_DENOMINATOR as u16;
 
     /// Pure domain guard for AssetPoolConfig invariants (tangible backing floor, bps bounds, custodian, legal wrapper digest).
     pub fn validate_asset_pool_config(config: &AssetPoolConfig) {
@@ -506,12 +506,12 @@ pub mod service {
             "custodian_fee_bps must be within 0..={} bps",
             MAX_BPS
         );
-        muabase_institutional::validate_custodian_fee(
+        muabase_core::validate_custodian_fee(
             config.custodian_fee_bps,
             config.custodian_account.value,
         )
         .unwrap_or_else(|e| panic!("{e}"));
-        muabase_institutional::validate_non_zero_digest(
+        muabase_core::validate_non_zero_digest(
             &config.legal_wrapper_hash.0,
             "legal_wrapper_hash",
         )

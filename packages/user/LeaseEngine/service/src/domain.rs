@@ -1,7 +1,7 @@
 //! Pure UsufructLease validation, commercial split conservation, and Anti-Riba late-return rules.
 
 use crate::tables::tables::{UsufructLease, STATUS_ACTIVE, STATUS_CREATED};
-use muabase_institutional::{
+use muabase_core::{
     compute_commercial_split, validate_custodian_fee, validate_non_zero_digest, CommercialSplit,
     DEFAULT_SAAS_FEE_BPS, DEFAULT_SHIELD_FEE_BPS,
 };

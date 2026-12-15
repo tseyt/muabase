@@ -298,7 +298,7 @@ node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 │   ├── AGENT_SETUP.md          # Multi-agent MCP + Skills setup & verification guide
 │   └── MUABASE_SPEC.md         # Mathematical specification, formulas, & regulatory proofs
 └── rust/
-    ├── muabase_institutional/  # Deterministic splits, double-entry ledger, Tahkim & privacy primitives
+    ├── muabase_core/  # Deterministic splits, double-entry ledger, Tahkim & privacy primitives
     └── psibase/                # Core memory-mapped Wasm state machine
 ```
 

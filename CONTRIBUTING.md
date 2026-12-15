@@ -29,9 +29,9 @@ If you have [`just`](https://just.systems) installed, run all fast checks with `
 # 1. Offline tools, checkpoint anchor, Merkle verifier, npm pack, and slug/quickstart drift guards
 node --test tools/test-*.mjs
 
-# 2. Institutional Rust core & in-process TestContext harness (tests & lints)
-cargo test --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test
-cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test --all-targets -- -D warnings
+# 2. Rust muabase_core & in-process TestContext harness (tests & lints)
+cargo test --manifest-path rust/Cargo.toml -p muabase_core -p muabase_test
+cargo clippy --manifest-path rust/Cargo.toml -p muabase_core -p muabase_test --all-targets -- -D warnings
 
 # 3. Headless TypeScript SDK typecheck & tests
 cd sdk/headless-sdk && npm run typecheck && npm test

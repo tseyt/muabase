@@ -1,4 +1,4 @@
-use muabase_institutional::{
+use muabase_core::{
     FieldAbi, ScalarType, ServiceAbiSchema, TableAbi, TableVisibility, ViewContext,
 };
 use muabase_test::{ReadOnlyTableStore, TestContext, TxError};

@@ -3,7 +3,7 @@ mod event;
 mod policy;
 
 pub fn sha256(data: &[u8]) -> [u8; 32] {
-    muabase_institutional::sha256_bytes(data)
+    muabase_core::sha256_bytes(data)
 }
 
 /// A service for staged transaction proposal and execution
@@ -38,36 +38,36 @@ pub mod service {
     /// Minimum `trust_score` (bps) a witness needs to attest. Matches the documented
     /// adjudicator floor used by Guilds / ClaimCouncil evaluators (80.00%).
     pub const MIN_WITNESS_TRUST_SCORE: u32 =
-        muabase_institutional::DEFAULT_MIN_WITNESS_TRUST_BPS;
+        muabase_core::DEFAULT_MIN_WITNESS_TRUST_BPS;
 
     /// Minimum domain-scoped `precision_score` (Dabt, in bps) a witness needs to attest (80.00%).
     pub const MIN_WITNESS_PRECISION_SCORE: u32 =
-        muabase_institutional::DEFAULT_MIN_WITNESS_PRECISION_BPS;
+        muabase_core::DEFAULT_MIN_WITNESS_PRECISION_BPS;
 
     /// Canonical soulbound domain badge required to verify humanitarian / Zakat beneficiaries.
     pub const HUMANITARIAN_VERIFIER_BADGE: &str = "humanitarian-verifier";
 
     /// Minimum binary Bayyinah witness quorum required for PersonalRemittanceAttestation.
     pub const MIN_REMITTANCE_WITNESS_QUORUM: u8 =
-        muabase_institutional::MIN_EVIDENCE_WITNESS_QUORUM;
+        muabase_core::MIN_EVIDENCE_WITNESS_QUORUM;
 
     /// Strictly parses and validates a 32-byte SHA-256 hex digest string (with optional `0x` prefix).
     /// Rejects any plaintext PII, malformed hex, non-32-byte length, or all-zero digest.
     pub fn validate_32_byte_commitment_hex(digest_hex: &str) -> [u8; 32] {
-        muabase_institutional::parse_non_zero_digest_hex(digest_hex, "Commitment hash")
+        muabase_core::parse_non_zero_digest_hex(digest_hex, "Commitment hash")
             .unwrap_or_else(|e| panic!("{e}"))
     }
 
     /// Ensures a `Checksum256` digest is non-zero (preventing empty/trivial commitment records).
     pub fn validate_non_zero_digest(digest: &Checksum256, field_name: &str) {
-        muabase_institutional::validate_non_zero_digest(&digest.0, field_name)
+        muabase_core::validate_non_zero_digest(&digest.0, field_name)
             .unwrap_or_else(|e| panic!("{e}"));
     }
 
     /// Validates that `corridor_jurisdiction` is a canonical uppercase ISO-3166-1 alpha-2 country code
     /// (e.g., "TR", "AE", "UA", "UZ"), preventing free-form PII leakage in table metadata.
     pub fn validate_corridor_jurisdiction(corridor: &str) {
-        muabase_institutional::validate_iso_country_code(corridor, "corridorJurisdiction")
+        muabase_core::validate_iso_country_code(corridor, "corridorJurisdiction")
             .unwrap_or_else(|e| panic!("{e}"));
     }
 
@@ -211,7 +211,7 @@ pub mod service {
             "A party to the staged tx cannot act as its witness"
         );
 
-        muabase_institutional::validate_witness_credentials(
+        muabase_core::validate_witness_credentials(
             required_domain,
             domain_badge,
             has_active_badge,
@@ -677,7 +677,7 @@ pub mod service {
     ) -> u64 {
         let replay_table = SubjectReplayTable::new();
         let replay_key = (namespace, subject_digest.clone());
-        muabase_institutional::ensure_unique_subject_digest(
+        muabase_core::ensure_unique_subject_digest(
             replay_table.get_index_pk().get(&replay_key).is_some(),
             &namespace.to_string(),
         )
@@ -687,7 +687,7 @@ pub mod service {
         let proposer = get_sender();
         let created_at = Transact::call().currentBlock().time;
 
-        let validated = muabase_institutional::propose_evidence_attestation(
+        let validated = muabase_core::propose_evidence_attestation(
             attestation_id,
             namespace.to_string(),
             proposer.to_string(),
@@ -755,7 +755,7 @@ pub mod service {
         let (has_badge, trust_score, precision_score) =
             fetch_witness_credentials(witness, &domain_badge);
 
-        let model = muabase_institutional::EvidenceAttestation {
+        let model = muabase_core::EvidenceAttestation {
             attestation_id: existing.attestation_id,
             namespace: existing.namespace.to_string(),
             proposer: existing.proposer.to_string(),
@@ -774,7 +774,7 @@ pub mod service {
             quorum_satisfied: existing.quorum_satisfied,
         };
 
-        let (updated, receipt) = muabase_institutional::apply_evidence_witness(
+        let (updated, receipt) = muabase_core::apply_evidence_witness(
             model,
             witness.to_string(),
             &subject_digest.0,
@@ -819,7 +819,7 @@ pub mod service {
             .get(&attestation_id)
             .expect("Unknown EvidenceAttestation");
 
-        let model = muabase_institutional::EvidenceAttestation {
+        let model = muabase_core::EvidenceAttestation {
             attestation_id: existing.attestation_id,
             namespace: existing.namespace.to_string(),
             proposer: existing.proposer.to_string(),
@@ -838,7 +838,7 @@ pub mod service {
             quorum_satisfied: existing.quorum_satisfied,
         };
 
-        muabase_institutional::verify_evidence_quorum(
+        muabase_core::verify_evidence_quorum(
             &model,
             &expected_namespace.to_string(),
             &subject_digest.0,

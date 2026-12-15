@@ -63,7 +63,7 @@ pub mod service {
         let creditor = get_sender();
         assert_ne!(creditor, debtor, "Creditor and debtor cannot be identical");
         assert!(gross_amount.value > 0, "Invoice amount must be positive");
-        muabase_institutional::validate_non_zero_digest(&invoice_hash.0, "invoice_hash")
+        muabase_core::validate_non_zero_digest(&invoice_hash.0, "invoice_hash")
             .unwrap_or_else(|e| panic!("{e}"));
 
         let invoice_id = ClearIdRow::next_id();

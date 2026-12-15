@@ -108,7 +108,7 @@ pub mod tables {
             use psibase::Table;
             let table = RankingIdTable::new();
             let mut row = table.get_index_pk().get(&()).unwrap_or_default();
-            row.next_id = muabase_institutional::next_seq_id(row.next_id)
+            row.next_id = muabase_core::next_seq_id(row.next_id)
                 .unwrap_or_else(|e| panic!("{e}"));
             table.put(&row).unwrap();
             row.next_id

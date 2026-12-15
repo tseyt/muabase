@@ -12,7 +12,7 @@ postinstall = [
 ]
 
 [dependencies]
-muabase_institutional.workspace = true
+muabase_core.workspace = true
 psibase.workspace = true
 psibase_service.workspace = true
 psibase_macros.workspace = true

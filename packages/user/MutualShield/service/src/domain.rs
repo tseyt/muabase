@@ -23,12 +23,12 @@ pub fn compute_distributable_surplus(
     surplus_rebate_bps: u16,
 ) -> u64 {
     assert!(
-        (surplus_rebate_bps as u128) <= muabase_institutional::BPS_DENOMINATOR,
+        (surplus_rebate_bps as u128) <= muabase_core::BPS_DENOMINATOR,
         "surplus_rebate_bps must be within 0..=10000"
     );
     if total_in > total_out {
         let surplus = total_in - total_out;
-        (surplus as u128 * surplus_rebate_bps as u128 / muabase_institutional::BPS_DENOMINATOR)
+        (surplus as u128 * surplus_rebate_bps as u128 / muabase_core::BPS_DENOMINATOR)
             as u64
     } else {
         0

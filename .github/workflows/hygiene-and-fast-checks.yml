@@ -29,8 +29,8 @@ jobs:
       - name: Run Node tool & drift-guard tests
         run: node --test tools/test-*.mjs
 
-  muabase-institutional-rust:
-    name: Rust muabase_institutional (test & clippy)
+  muabase-core-rust:
+    name: Rust muabase_core (test & clippy)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,13 +39,13 @@ jobs:
         with:
           components: clippy, rustfmt
 
-      - name: Run muabase_institutional & muabase_test suites
+      - name: Run muabase_core & muabase_test suites
         run: |
-          cargo test --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test
+          cargo test --manifest-path rust/Cargo.toml -p muabase_core -p muabase_test
 
-      - name: Run clippy on muabase_institutional & muabase_test
+      - name: Run clippy on muabase_core & muabase_test
         run: |
-          cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test --all-targets -- -D warnings
+          cargo clippy --manifest-path rust/Cargo.toml -p muabase_core -p muabase_test --all-targets -- -D warnings
 
   headless-sdk:
     name: Headless SDK (typecheck & tests)

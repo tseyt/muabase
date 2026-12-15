@@ -4,6 +4,7 @@ pub mod domain;
 mod tables;
 #[cfg(test)]
 mod tests;
+pub mod waqf_yield;
 
 pub use tables::tables as waqf_tables;
 
@@ -302,8 +303,8 @@ pub mod service {
         executed
     }
 
-    fn endowment_to_context(e: &Endowment) -> muabase_institutional::EndowmentContext {
-        muabase_institutional::EndowmentContext {
+    fn endowment_to_context(e: &Endowment) -> crate::waqf_yield::EndowmentContext {
+        crate::waqf_yield::EndowmentContext {
             endowment_id: e.endowment_id,
             corpus_principal: e.corpus_principal,
             yield_balance: e.yield_balance,
@@ -315,8 +316,8 @@ pub mod service {
         }
     }
 
-    fn policy_to_model(p: &ShurutTranchePolicyRow) -> muabase_institutional::ShurutTranchePolicy {
-        muabase_institutional::ShurutTranchePolicy {
+    fn policy_to_model(p: &ShurutTranchePolicyRow) -> crate::waqf_yield::ShurutTranchePolicy {
+        crate::waqf_yield::ShurutTranchePolicy {
             endowment_id: p.endowment_id,
             quarterly_cap_bps: p.quarterly_cap_bps,
             max_period_yield_bps: p.max_period_yield_bps,
@@ -329,8 +330,8 @@ pub mod service {
         }
     }
 
-    fn attestation_to_model(a: &YieldAttestationRow) -> muabase_institutional::YieldAttestationState {
-        muabase_institutional::YieldAttestationState {
+    fn attestation_to_model(a: &YieldAttestationRow) -> crate::waqf_yield::YieldAttestationState {
+        crate::waqf_yield::YieldAttestationState {
             attestation_id: a.attestation_id,
             endowment_id: a.endowment_id,
             period_id: a.period_id.clone(),
@@ -382,7 +383,7 @@ pub mod service {
         );
 
         let ctx = endowment_to_context(&endowment);
-        let validated = muabase_institutional::configure_shurut_tranche_policy(
+        let validated = crate::waqf_yield::configure_shurut_tranche_policy(
             &ctx,
             quarterly_cap_bps,
             max_period_yield_bps,
@@ -443,7 +444,7 @@ pub mod service {
         let ctx = endowment_to_context(&endowment);
         let policy = policy_to_model(&policy_row);
 
-        let state = muabase_institutional::propose_yield_attestation(
+        let state = crate::waqf_yield::propose_yield_attestation(
             attestation_id,
             &ctx,
             &policy,
@@ -489,9 +490,9 @@ pub mod service {
         endowment: &mut Endowment,
         policy_row: &ShurutTranchePolicyRow,
         att_row: &mut YieldAttestationRow,
-        ctx: &muabase_institutional::EndowmentContext,
-        att_model: &muabase_institutional::YieldAttestationState,
-        ledger: &muabase_institutional::QuarterlyTrancheLedger,
+        ctx: &crate::waqf_yield::EndowmentContext,
+        att_model: &crate::waqf_yield::YieldAttestationState,
+        ledger: &crate::waqf_yield::QuarterlyTrancheLedger,
     ) {
         endowment.yield_balance = ctx.yield_balance;
         endowment.total_disbursed = ctx.total_disbursed;
@@ -538,8 +539,8 @@ pub mod service {
         endowment: &Endowment,
         policy_row: &ShurutTranchePolicyRow,
         period_id: &str,
-    ) -> muabase_institutional::QuarterlyTrancheLedger {
-        let cap = muabase_institutional::compute_shurut_bps_cap(
+    ) -> crate::waqf_yield::QuarterlyTrancheLedger {
+        let cap = crate::waqf_yield::compute_shurut_bps_cap(
             endowment.corpus_principal,
             policy_row.quarterly_cap_bps,
         )
@@ -547,7 +548,7 @@ pub mod service {
         QuarterlyTrancheTable::read()
             .get_index_pk()
             .get(&(endowment.endowment_id, period_id.to_string()))
-            .map(|r| muabase_institutional::QuarterlyTrancheLedger {
+            .map(|r| crate::waqf_yield::QuarterlyTrancheLedger {
                 endowment_id: r.endowment_id,
                 period_id: r.period_id,
                 period_cap_amount: r.period_cap_amount,
@@ -555,7 +556,7 @@ pub mod service {
                 bounty_budget_unlocked: r.bounty_budget_unlocked,
             })
             .unwrap_or_else(|| {
-                muabase_institutional::QuarterlyTrancheLedger::new(
+                crate::waqf_yield::QuarterlyTrancheLedger::new(
                     endowment.endowment_id,
                     period_id,
                     cap,
@@ -586,7 +587,7 @@ pub mod service {
         let mut att_model = attestation_to_model(&att_row);
         let mut ledger = load_or_init_ledger(&endowment, &policy_row, &att_row.period_id);
 
-        let finalized = muabase_institutional::approve_yield_attestation_board(
+        let finalized = crate::waqf_yield::approve_yield_attestation_board(
             &mut ctx,
             &policy,
             &mut att_model,
@@ -639,7 +640,7 @@ pub mod service {
         let mut att_model = attestation_to_model(&att_row);
         let mut ledger = load_or_init_ledger(&endowment, &policy_row, &att_row.period_id);
 
-        let finalized = muabase_institutional::attest_yield_as_cpa(
+        let finalized = crate::waqf_yield::attest_yield_as_cpa(
             &mut ctx,
             &policy,
             &mut att_model,
@@ -692,7 +693,7 @@ pub mod service {
         let mut ledger = load_or_init_ledger(&endowment, &policy_row, &period_id);
         let entry_id = YieldSeqRow::next_attestation();
 
-        let leaf_bytes = muabase_institutional::unlock_bounty_tranche(
+        let leaf_bytes = crate::waqf_yield::unlock_bounty_tranche(
             &mut ctx,
             &policy,
             &mut ledger,

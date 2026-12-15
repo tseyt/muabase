@@ -90,3 +90,34 @@ impl TahkimPanel {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_tahkim_panel_when_two_of_three_agree_then_ruling_resolves_and_rejects_overflow_or_post_quorum_votes() {
+        assert!(TahkimPanel::new(["arb1".into(), "arb1".into(), "arb3".into()]).is_err());
+
+        let mut panel = TahkimPanel::new(["arb1".into(), "arb2".into(), "arb3".into()]).unwrap();
+        let overflowing_split = TahkimRuling::Split {
+            funder_amount: u64::MAX,
+            counterparty_amount: 1,
+        };
+        assert!(panel.cast_vote("arb1", overflowing_split, u64::MAX).is_err());
+
+        let split = TahkimRuling::Split {
+            funder_amount: 40_000,
+            counterparty_amount: 60_000,
+        };
+        assert_eq!(panel.cast_vote("arb1", split.clone(), 100_000).unwrap(), None);
+        assert!(panel.cast_vote("arb1", split.clone(), 100_000).is_err());
+        assert!(panel.cast_vote("outsider", split.clone(), 100_000).is_err());
+        assert_eq!(
+            panel.cast_vote("arb2", split.clone(), 100_000).unwrap(),
+            Some(split.clone())
+        );
+        assert!(panel.cast_vote("arb3", split, 100_000).is_err());
+    }
+}
+

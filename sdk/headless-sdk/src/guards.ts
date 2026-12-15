@@ -142,7 +142,7 @@ export function assertZakatTamlikSplitInvariant(input: CreateZakatRemittanceSpli
 }
 
 /**
- * Integer basis-point 93% / 4% / 3% commercial split matching `muabase_institutional::compute_commercial_split`.
+ * Integer basis-point 93% / 4% / 3% commercial split matching `muabase_core::compute_commercial_split`.
  * Assigns any integer division truncation remainder to `ownerAmount` so exact conservation always holds.
  */
 export function computeCommercialSplitCents(grossAmountCents: number): {

@@ -219,7 +219,7 @@ pub mod tables {
         pub fn next_attestation() -> u64 {
             let table = YieldSeqTable::new();
             let mut row = table.get_index_pk().get(&()).unwrap_or_default();
-            row.next_attestation_id = muabase_institutional::next_seq_id(row.next_attestation_id)
+            row.next_attestation_id = muabase_core::next_seq_id(row.next_attestation_id)
                 .unwrap_or_else(|e| panic!("{e}"));
             table.put(&row).unwrap();
             row.next_attestation_id

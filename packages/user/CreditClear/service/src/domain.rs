@@ -12,7 +12,7 @@ pub fn calculate_wajahah_limit(
     waqf_reserve: u64,
 ) -> u64 {
     let alpha_bps: u128 = 2500; // alpha = 0.25 (25%)
-    let beta_bps: u128 = muabase_institutional::BPS_DENOMINATOR; // beta = 1.0 (100%)
+    let beta_bps: u128 = muabase_core::BPS_DENOMINATOR; // beta = 1.0 (100%)
 
     let v_settled = settled_volume_90d as u128;
     let v_disputed = disputed_volume as u128;
@@ -27,11 +27,11 @@ pub fn calculate_wajahah_limit(
     // (1 - D_A)^2
     let trust_decay_ppm = (trust_factor_ppm * trust_factor_ppm) / 1_000_000;
 
-    let volume_capacity = (v_settled * alpha_bps / muabase_institutional::BPS_DENOMINATOR)
+    let volume_capacity = (v_settled * alpha_bps / muabase_core::BPS_DENOMINATOR)
         * trust_decay_ppm
         / 1_000_000;
     let reserve_capacity =
-        (waqf_reserve as u128 * beta_bps) / muabase_institutional::BPS_DENOMINATOR;
+        (waqf_reserve as u128 * beta_bps) / muabase_core::BPS_DENOMINATOR;
 
     std::cmp::min(volume_capacity, reserve_capacity) as u64
 }
@@ -87,7 +87,7 @@ pub fn validate_bridge_desk_registration(
     fx_spread_bps: u32,
     max_per_tx_usdc_cents: u64,
 ) {
-    muabase_institutional::validate_iso_country_code(
+    muabase_core::validate_iso_country_code(
         corridor_jurisdiction,
         "corridor_jurisdiction",
     )
@@ -96,7 +96,7 @@ pub fn validate_bridge_desk_registration(
         !desk_label.trim().is_empty() && desk_label.len() <= 96,
         "desk_label must be between 1 and 96 characters"
     );
-    muabase_institutional::validate_non_zero_digest(
+    muabase_core::validate_non_zero_digest(
         &license_registry_hash.0,
         "license_registry_hash",
     )

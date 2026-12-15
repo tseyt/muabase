@@ -5,9 +5,11 @@
 //! yield bounds, cumulative quarterly *shurut* tranche caps, opt-in CPA co-attestation,
 //! unanimous-board statement restatements, and `dwal_merkle` receipt leaves.
 
-use crate::attestation::{DEFAULT_MIN_WITNESS_PRECISION_BPS, DEFAULT_MIN_WITNESS_TRUST_BPS};
-use crate::ledger::JournalEntry;
-use crate::validation::{validate_non_zero_digest, BPS_DENOMINATOR};
+use muabase_core::{
+    record_active_member_approval, validate_non_zero_digest, validate_witness_credentials,
+    JournalEntry, BPS_DENOMINATOR, DEFAULT_MIN_WITNESS_PRECISION_BPS,
+    DEFAULT_MIN_WITNESS_TRUST_BPS,
+};
 use serde::{Deserialize, Serialize};
 
 pub const WAQF_YIELD_RECEIPT_PREFIX: &str = "receipt/waqf/yield";
@@ -323,7 +325,7 @@ pub fn approve_yield_attestation_board(
     } else {
         endowment.quorum_threshold as usize
     };
-    let quorum_reached = crate::compliance::record_active_member_approval(
+    let quorum_reached = record_active_member_approval(
         &endowment.board_members,
         &mut att.approvals,
         approver.to_string(),
@@ -369,7 +371,7 @@ pub fn attest_yield_as_cpa(
     if endowment.board_members.iter().any(|m| m == cpa_witness) || att.proposer == cpa_witness {
         return Err("CPA witness must be independent of the endowment board and proposer".into());
     }
-    crate::attestation::validate_witness_credentials(
+    validate_witness_credentials(
         Some(&policy.cpa_badge_domain),
         domain_badge,
         has_active_badge,
@@ -439,3 +441,69 @@ pub fn unlock_bounty_tranche(
 
     Ok(leaf)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use muabase_core::sha256_bytes;
+
+    #[test]
+    fn given_waqf_yield_attestation_when_quorum_or_cpa_approves_then_enforces_conservation_caps_and_principal_lock() {
+        let mut endowment = EndowmentContext {
+            endowment_id: 1,
+            corpus_principal: 10_000_000,
+            yield_balance: 0,
+            total_disbursed: 0,
+            allowed_categories: vec!["bounties".into(), "scholarship".into()],
+            board_members: vec!["chair".into(), "treas".into(), "trustee".into()],
+            quorum_threshold: 2,
+            principal_locked: true,
+        };
+
+        assert!(configure_shurut_tranche_policy(&endowment, 200, 500, "luxury", "evals", None, false, false).is_err());
+        assert!(configure_shurut_tranche_policy(&endowment, 200, 500, "bounties", "evals", None, false, true).is_err());
+
+        let policy = configure_shurut_tranche_policy(&endowment, 200, 500, "bounties", "evals", None, true, false).unwrap();
+        let stmt = sha256_bytes(b"sukuk-statement-2026-Q4");
+
+        assert!(propose_yield_attestation(1, &endowment, &policy, "treas", "2026-Q4", stmt, 300_000, 10_000, 280_000, true, false, None, 0).is_err());
+        assert!(propose_yield_attestation(1, &endowment, &policy, "treas", "2026-Q4", stmt, 600_000, 0, 600_000, true, false, None, 0).is_err());
+        assert!(propose_yield_attestation(1, &endowment, &policy, "treas", "2026-Q4", stmt, 300_000, 20_000, 280_000, true, true, None, 1).is_err());
+
+        let mut att1 = propose_yield_attestation(1, &endowment, &policy, "treas", "2026-Q4", stmt, 300_000, 20_000, 280_000, true, false, None, 0).unwrap();
+        let cap_q4 = compute_shurut_bps_cap(endowment.corpus_principal, policy.quarterly_cap_bps).unwrap();
+        assert_eq!(cap_q4, 200_000);
+        let mut ledger_q4 = QuarterlyTrancheLedger::new(1, "2026-Q4", cap_q4);
+
+        assert!(approve_yield_attestation_board(&mut endowment, &policy, &mut att1, &mut ledger_q4, "treas").is_err());
+        assert!(approve_yield_attestation_board(&mut endowment, &policy, &mut att1, &mut ledger_q4, "chair").unwrap());
+        assert!(att1.finalized);
+        assert_eq!(endowment.corpus_principal, 10_000_000);
+        assert_eq!(att1.tranche_unlocked, 200_000);
+        assert_eq!(endowment.yield_balance, 80_000);
+        assert_eq!(ledger_q4.remaining_cap(), 0);
+        assert!(att1.yield_receipt_hash.is_some());
+        assert!(att1.tranche_receipt_hash.is_some());
+
+        assert!(unlock_bounty_tranche(&mut endowment, &policy, &mut ledger_q4, 99, 1_000, stmt).is_err());
+
+        let stmt_q1 = sha256_bytes(b"sukuk-statement-2027-Q1");
+        let mut att2 = propose_yield_attestation(2, &endowment, &policy, "treas", "2027-Q1", stmt_q1, 150_000, 0, 150_000, true, false, None, 0).unwrap();
+        let mut ledger_q1 = QuarterlyTrancheLedger::new(1, "2027-Q1", cap_q4);
+
+        assert!(attest_yield_as_cpa(&mut endowment, &policy, &mut att2, &mut ledger_q1, "chair", "cpa-auditor", true, 9000, 9000).is_err());
+        assert!(attest_yield_as_cpa(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "cpa-auditor", true, 7500, 9000).is_err());
+        assert!(attest_yield_as_cpa(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "cpa-auditor", true, 9200, 8800).unwrap());
+        assert!(att2.finalized);
+        assert_eq!(att2.tranche_unlocked, 0);
+        assert_eq!(endowment.yield_balance, 230_000);
+
+        let stmt_restated = sha256_bytes(b"sukuk-statement-2026-Q4-amended");
+        let mut att3 = propose_yield_attestation(3, &endowment, &policy, "treas", "2026-Q4", stmt_restated, 10_000, 0, 10_000, false, true, Some(1), 1).unwrap();
+        assert_eq!(att3.revision, 2);
+        assert!(!approve_yield_attestation_board(&mut endowment, &policy, &mut att3, &mut ledger_q4, "chair").unwrap());
+        assert!(approve_yield_attestation_board(&mut endowment, &policy, &mut att3, &mut ledger_q4, "trustee").unwrap());
+        assert_eq!(endowment.corpus_principal, 10_000_000);
+    }
+}
+

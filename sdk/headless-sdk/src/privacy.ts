@@ -61,7 +61,7 @@ export async function computeSha256Hex(
 }
 
 /**
- * Computes `0x` + SHA-256(salt || 0x1F || utf8(payload)) matching `muabase_institutional`.
+ * Computes `0x` + SHA-256(salt || 0x1F || utf8(payload)) matching `muabase_core`.
  */
 export async function computeSaltedCommitment(
   salt: Uint8Array,

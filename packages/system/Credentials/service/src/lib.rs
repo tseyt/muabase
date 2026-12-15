@@ -353,7 +353,7 @@ pub mod service {
     fn issueDomainBadge(account: AccountNumber, domain: String, cert_hash: Checksum256) {
         enforce_issuer_policy(get_sender(), Some(&domain));
         validate_domain_badge_issuance(get_sender(), account, &domain);
-        muabase_institutional::validate_non_zero_digest(&cert_hash.0, "cert_hash")
+        muabase_core::validate_non_zero_digest(&cert_hash.0, "cert_hash")
             .unwrap_or_else(|e| panic!("{e}"));
         let table = DomainBadgeTable::read_write();
         let record = DomainBadgeRecord {
@@ -442,7 +442,7 @@ pub mod service {
         total_budget_cpu_ns: u64,
     ) {
         let sponsor = get_sender();
-        let validated = muabase_institutional::configure_sponsor_policy(
+        let validated = muabase_core::configure_sponsor_policy(
             sponsor.to_string(),
             required_domain_badge,
             allow_voucher_onboarding,
@@ -518,7 +518,7 @@ pub mod service {
 
         let usage_table = SponsorUsageTable::read_write();
         let existing_usage = usage_table.get_index_pk().get(&(sponsor, beneficiary)).map(|u| {
-            muabase_institutional::SponsorAccountUsage {
+            muabase_core::SponsorAccountUsage {
                 sponsor: u.sponsor.to_string(),
                 beneficiary: u.beneficiary.to_string(),
                 epoch_index: u.epoch_index,
@@ -528,7 +528,7 @@ pub mod service {
             }
         });
 
-        let model = muabase_institutional::SponsorPolicy {
+        let model = muabase_core::SponsorPolicy {
             sponsor: rec.sponsor.to_string(),
             required_domain_badge: rec.required_domain_badge.clone(),
             allow_voucher_onboarding: rec.allow_voucher_onboarding,
@@ -546,7 +546,7 @@ pub mod service {
         };
 
         let action_key = format!("{service}::{method}");
-        let (updated_policy, updated_usage) = muabase_institutional::authorize_sponsored_usage(
+        let (updated_policy, updated_usage) = muabase_core::authorize_sponsored_usage(
             model,
             existing_usage,
             beneficiary.to_string(),

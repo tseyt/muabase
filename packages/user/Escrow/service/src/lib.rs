@@ -2,6 +2,7 @@
 
 pub mod domain;
 mod tables;
+pub mod tahkim;
 #[cfg(test)]
 mod tests;
 
@@ -15,7 +16,7 @@ pub mod service {
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
-    use muabase_institutional::ReviewerAttestation;
+    use muabase_core::ReviewerAttestation;
     use psibase::services::events;
     use psibase::*;
 

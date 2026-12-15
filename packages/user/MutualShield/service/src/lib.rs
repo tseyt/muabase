@@ -122,7 +122,7 @@ pub mod service {
             .get(&pool_id)
             .expect("Pool DNE");
         validate_payout(amount, pool.reserve_balance);
-        muabase_institutional::validate_non_zero_digest(&evidence_hash.0, "evidence_hash")
+        muabase_core::validate_non_zero_digest(&evidence_hash.0, "evidence_hash")
             .unwrap_or_else(|e| panic!("{e}"));
 
         pool.reserve_balance = pool.reserve_balance - amount;

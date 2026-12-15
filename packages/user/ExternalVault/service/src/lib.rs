@@ -307,7 +307,7 @@ pub mod service {
         let replay_key = (namespace, deliverable_digest.clone());
         let already_paid = replay_table.get_index_pk().get(&replay_key).is_some();
 
-        muabase_institutional::validate_bounty_payout_params(
+        muabase_core::validate_bounty_payout_params(
             bounty_id,
             &rail_type,
             &recipient_vault,

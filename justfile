@@ -18,10 +18,10 @@ test-tools:
 test-tools-live: build-db
     REQUIRE_PROOF_TOOL=1 node --test tools/test-*.mjs
 
-# Run Rust muabase_institutional & muabase_test suites and clippy
+# Run Rust muabase_core & muabase_test suites and clippy
 test-rust:
-    cargo test --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test
-    cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test --all-targets -- -D warnings
+    cargo test --manifest-path rust/Cargo.toml -p muabase_core -p muabase_test
+    cargo clippy --manifest-path rust/Cargo.toml -p muabase_core -p muabase_test --all-targets -- -D warnings
 
 # Install devDependencies if missing, typecheck, and test @muabase/headless-sdk
 test-sdk:

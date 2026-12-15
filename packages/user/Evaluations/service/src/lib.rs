@@ -399,7 +399,7 @@ pub mod service {
         let owner = get_sender();
         let round_id = RankingIdRow::next_id();
 
-        let validated = muabase_institutional::create_ranking_round(
+        let validated = muabase_core::create_ranking_round(
             round_id,
             namespace.to_string(),
             owner.to_string(),
@@ -449,7 +449,7 @@ pub mod service {
             .get(&round_id)
             .expect("RankingRound DNE");
 
-        let model = muabase_institutional::RankingRound {
+        let model = muabase_core::RankingRound {
             round_id: record.round_id,
             namespace: record.namespace.to_string(),
             owner: record.owner.to_string(),
@@ -460,7 +460,7 @@ pub mod service {
             ballots: record
                 .ballots
                 .iter()
-                .map(|b| muabase_institutional::PairwiseBallot {
+                .map(|b| muabase_core::PairwiseBallot {
                     voter: b.voter.to_string(),
                     winner_digest: b.winner_digest.0,
                     loser_digest: b.loser_digest.0,
@@ -470,7 +470,7 @@ pub mod service {
             finalized: record.finalized,
         };
 
-        let _updated = muabase_institutional::record_pairwise_ballot(
+        let _updated = muabase_core::record_pairwise_ballot(
             model,
             voter.to_string(),
             winner_digest.0,
@@ -502,7 +502,7 @@ pub mod service {
             "Only round owner or namespace may finalize RankingRound"
         );
 
-        let model = muabase_institutional::RankingRound {
+        let model = muabase_core::RankingRound {
             round_id: record.round_id,
             namespace: record.namespace.to_string(),
             owner: record.owner.to_string(),
@@ -513,7 +513,7 @@ pub mod service {
             ballots: record
                 .ballots
                 .iter()
-                .map(|b| muabase_institutional::PairwiseBallot {
+                .map(|b| muabase_core::PairwiseBallot {
                     voter: b.voter.to_string(),
                     winner_digest: b.winner_digest.0,
                     loser_digest: b.loser_digest.0,
@@ -524,7 +524,7 @@ pub mod service {
         };
 
         let (_finalized, receipt) =
-            muabase_institutional::finalize_ranking_round(model).unwrap_or_else(|e| panic!("{e}"));
+            muabase_core::finalize_ranking_round(model).unwrap_or_else(|e| panic!("{e}"));
 
         record.finalized = true;
         RankingRoundTable::new().put(&record).unwrap();
