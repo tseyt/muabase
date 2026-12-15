@@ -6,8 +6,38 @@ on:
       - main
       - muabase
       - "release/*"
+    paths-ignore:
+      - "*.md"
+      - "llms.txt"
+      - "LICENSE"
+      - "justfile"
+      - ".mcp.json"
+      - ".agents/**"
+      - ".claude-plugin/**"
+      - "skills/**"
+      - "tools/**"
+      - "sdk/**"
+      - "packages/shared-ui/headless-sdk/**"
+      - ".github/workflows/hygiene-and-fast-checks.yml"
+      - ".github/workflows/publish-npm.yml"
+      - ".github/workflows/release-psinode.yml"
   pull_request:
     types: [opened, synchronize, reopened]
+    paths-ignore:
+      - "*.md"
+      - "llms.txt"
+      - "LICENSE"
+      - "justfile"
+      - ".mcp.json"
+      - ".agents/**"
+      - ".claude-plugin/**"
+      - "skills/**"
+      - "tools/**"
+      - "sdk/**"
+      - "packages/shared-ui/headless-sdk/**"
+      - ".github/workflows/hygiene-and-fast-checks.yml"
+      - ".github/workflows/publish-npm.yml"
+      - ".github/workflows/release-psinode.yml"
 
 permissions:
   contents: read

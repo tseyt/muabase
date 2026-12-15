@@ -25,11 +25,11 @@ jobs:
       - name: Install native dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake g++ libssl-dev libsqlite3-dev
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ libssl-dev libsqlite3-dev
 
       - name: Build muabase_db native tools & run BDD suites
         run: |
-          cmake -S libraries/muabase_db -B build-native \
+          cmake -G Ninja -S libraries/muabase_db -B build-native \
             -DCMAKE_BUILD_TYPE=Release \
             -DMUABASE_DB_BUILD_BENCH=ON
           cmake --build build-native -j

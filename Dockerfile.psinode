@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     libssl-dev \
     libsqlite3-dev \
+    ninja-build \
     pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
@@ -19,7 +20,7 @@ WORKDIR /src
 COPY . .
 
 # Build standalone muabase_db native libraries, proof tool, and benchmarks
-RUN cmake -S libraries/muabase_db -B /build-db \
+RUN cmake -G Ninja -S libraries/muabase_db -B /build-db \
     -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \
     -DMUABASE_DB_BUILD_BENCH=ON \
     && cmake --build /build-db -j \
