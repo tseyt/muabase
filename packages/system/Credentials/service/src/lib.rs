@@ -427,6 +427,169 @@ pub mod service {
             .unwrap_or(false)
     }
 
+    /// Configures an anti-Sybil sponsored onboarding quota policy for the calling sponsor account.
+    #[action]
+    #[allow(non_snake_case, clippy::too_many_arguments)]
+    fn configureSponsorPolicy(
+        required_domain_badge: Option<String>,
+        allow_voucher_onboarding: bool,
+        allowed_actions: Vec<String>,
+        max_tx_per_epoch: u32,
+        max_cpu_ns_per_epoch: u64,
+        max_storage_bytes_per_account: u64,
+        epoch_duration_sec: u64,
+        epoch_budget_cpu_ns: u64,
+        total_budget_cpu_ns: u64,
+    ) {
+        let sponsor = get_sender();
+        let validated = muabase_institutional::configure_sponsor_policy(
+            sponsor.to_string(),
+            required_domain_badge,
+            allow_voucher_onboarding,
+            allowed_actions,
+            max_tx_per_epoch,
+            max_cpu_ns_per_epoch,
+            max_storage_bytes_per_account,
+            epoch_duration_sec,
+            epoch_budget_cpu_ns,
+            total_budget_cpu_ns,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+
+        SponsorPolicyTable::read_write()
+            .put(&SponsorPolicyRecord {
+                sponsor,
+                required_domain_badge: validated.required_domain_badge,
+                allow_voucher_onboarding: validated.allow_voucher_onboarding,
+                allowed_actions: validated.allowed_actions,
+                max_tx_per_epoch: validated.max_tx_per_epoch,
+                max_cpu_ns_per_epoch: validated.max_cpu_ns_per_epoch,
+                max_storage_bytes_per_account: validated.max_storage_bytes_per_account,
+                epoch_duration_sec: validated.epoch_duration_sec,
+                epoch_budget_cpu_ns: validated.epoch_budget_cpu_ns,
+                total_budget_cpu_ns: validated.total_budget_cpu_ns,
+                current_epoch: validated.current_epoch,
+                current_epoch_spent_cpu_ns: validated.current_epoch_spent_cpu_ns,
+                total_spent_cpu_ns: validated.total_spent_cpu_ns,
+                active: validated.active,
+            })
+            .unwrap();
+    }
+
+    /// Validates eligibility (`domain_badge` or active `creds::issue` voucher) and charges a
+    /// beneficiary's rolling epoch CPU/storage quota under `sponsor`.
+    #[action]
+    #[allow(non_snake_case)]
+    fn authorizeSponsoredAction(
+        sponsor: AccountNumber,
+        beneficiary: AccountNumber,
+        service: AccountNumber,
+        method: MethodNumber,
+        cpu_ns: u64,
+        storage_bytes_delta: u64,
+        voucher_credential_id: Option<u32>,
+    ) {
+        let caller = get_sender();
+        assert!(
+            caller == sponsor || caller == SERVICE,
+            "Only the sponsor or creds service may charge sponsored quota"
+        );
+
+        let policy_table = SponsorPolicyTable::read_write();
+        let rec = policy_table
+            .get_index_pk()
+            .get(&sponsor)
+            .expect("SponsorPolicy DNE");
+
+        let has_required_badge = rec
+            .required_domain_badge
+            .as_ref()
+            .map(|badge| hasDomainBadge(beneficiary, badge.clone()))
+            .unwrap_or(false);
+
+        let now_sec = now().seconds as u64;
+        let has_active_voucher = voucher_credential_id
+            .and_then(|cid| CredentialTable::read().get_index_pk().get(&cid))
+            .map(|cred| {
+                cred.issuer == sponsor
+                    && (cred.expiry_date.is_none() || cred.expiry_date.unwrap().seconds as u64 > now_sec)
+            })
+            .unwrap_or(false);
+
+        let usage_table = SponsorUsageTable::read_write();
+        let existing_usage = usage_table.get_index_pk().get(&(sponsor, beneficiary)).map(|u| {
+            muabase_institutional::SponsorAccountUsage {
+                sponsor: u.sponsor.to_string(),
+                beneficiary: u.beneficiary.to_string(),
+                epoch_index: u.epoch_index,
+                tx_count_in_epoch: u.tx_count_in_epoch,
+                cpu_ns_in_epoch: u.cpu_ns_in_epoch,
+                total_storage_bytes: u.total_storage_bytes,
+            }
+        });
+
+        let model = muabase_institutional::SponsorPolicy {
+            sponsor: rec.sponsor.to_string(),
+            required_domain_badge: rec.required_domain_badge.clone(),
+            allow_voucher_onboarding: rec.allow_voucher_onboarding,
+            allowed_actions: rec.allowed_actions.clone(),
+            max_tx_per_epoch: rec.max_tx_per_epoch,
+            max_cpu_ns_per_epoch: rec.max_cpu_ns_per_epoch,
+            max_storage_bytes_per_account: rec.max_storage_bytes_per_account,
+            epoch_duration_sec: rec.epoch_duration_sec,
+            epoch_budget_cpu_ns: rec.epoch_budget_cpu_ns,
+            total_budget_cpu_ns: rec.total_budget_cpu_ns,
+            current_epoch: rec.current_epoch,
+            current_epoch_spent_cpu_ns: rec.current_epoch_spent_cpu_ns,
+            total_spent_cpu_ns: rec.total_spent_cpu_ns,
+            active: rec.active,
+        };
+
+        let action_key = format!("{service}::{method}");
+        let (updated_policy, updated_usage) = muabase_institutional::authorize_sponsored_usage(
+            model,
+            existing_usage,
+            beneficiary.to_string(),
+            &action_key,
+            has_required_badge,
+            has_active_voucher,
+            cpu_ns,
+            storage_bytes_delta,
+            now_sec,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+
+        policy_table
+            .put(&SponsorPolicyRecord {
+                sponsor,
+                required_domain_badge: updated_policy.required_domain_badge,
+                allow_voucher_onboarding: updated_policy.allow_voucher_onboarding,
+                allowed_actions: updated_policy.allowed_actions,
+                max_tx_per_epoch: updated_policy.max_tx_per_epoch,
+                max_cpu_ns_per_epoch: updated_policy.max_cpu_ns_per_epoch,
+                max_storage_bytes_per_account: updated_policy.max_storage_bytes_per_account,
+                epoch_duration_sec: updated_policy.epoch_duration_sec,
+                epoch_budget_cpu_ns: updated_policy.epoch_budget_cpu_ns,
+                total_budget_cpu_ns: updated_policy.total_budget_cpu_ns,
+                current_epoch: updated_policy.current_epoch,
+                current_epoch_spent_cpu_ns: updated_policy.current_epoch_spent_cpu_ns,
+                total_spent_cpu_ns: updated_policy.total_spent_cpu_ns,
+                active: updated_policy.active,
+            })
+            .unwrap();
+
+        usage_table
+            .put(&SponsorUsageRecord {
+                sponsor,
+                beneficiary,
+                epoch_index: updated_usage.epoch_index,
+                tx_count_in_epoch: updated_usage.tx_count_in_epoch,
+                cpu_ns_in_epoch: updated_usage.cpu_ns_in_epoch,
+                total_storage_bytes: updated_usage.total_storage_bytes,
+            })
+            .unwrap();
+    }
+
     pub fn validate_trust_score_update(sender: AccountNumber, account: AccountNumber, score: u32) {
         // A soulbound reputation is only meaningful if it is attested by someone else
         assert!(sender != account, "Cannot report on your own trust score");

@@ -37,11 +37,21 @@ namespace SystemService
              .getIndex<0>()
              .get(account);
       }
+
+      /// Get registered zero-PII WebAuthn P-256 passkeys for the specified account
+      auto passkeys(AccountNumber account) const
+      {
+         return AuthDelegate::Tables{AuthDelegate::service}
+             .open<PasskeyTable>()
+             .getIndex<0>()
+             .subindex<AccountNumber>(account);
+      }
    };
    PSIO_REFLECT(Query,                             //
                 method(owned, account),            //
                 method(owner, account),            //
-                method(endowmentPolicy, account)   //
+                method(endowmentPolicy, account),  //
+                method(passkeys, account)          //
                                                    //
    );
 
