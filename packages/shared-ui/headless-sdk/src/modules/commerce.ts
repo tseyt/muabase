@@ -1,5 +1,21 @@
-import type { AssetPoolConfig } from "../types.js";
+import type {
+  AssetPoolConfig,
+  CreateRankingRoundInput,
+  RankingReceipt,
+  RecordPairwiseVoteInput,
+  SubmitTriageCaseInput,
+  TriageReceipt,
+  VoteTriageCaseInput,
+} from "../types.js";
 import type { MuabaseRpcTransport } from "../transport.js";
+import {
+  assertDistinctCandidateDigests,
+  assertNamespace,
+  assertNonEmptyEvidenceDigests,
+  assertPositiveInteger,
+  assertValidSha256Commitment,
+  assertWitnessQuorum,
+} from "../guards.js";
 import { MUABASE_SERVICES } from "../services.js";
 
 export function createTokensNamespace(rpc: MuabaseRpcTransport) {
@@ -55,29 +71,58 @@ export function createLeaseNamespace(rpc: MuabaseRpcTransport) {
 export function createEvalsNamespace(rpc: MuabaseRpcTransport) {
   return {
     /**
-     * Record a pairwise Condorcet tournament ballot (Ju'alah Halaqa).
-     * Wasm Service: "evals"
+     * Create a tenant-isolated Schulze Condorcet ranking round over non-zero 32-byte artifact digests.
+     * People are NEVER ranked.
+     * Wasm Service: "evals", Action: "createRankingRound"
      */
-    recordPairwiseVote: async (args: {
-      winnerId: number;
-      loserId: number;
-      category?: string;
-      voter?: string;
-      receiptHash?: string | null;
-    }) => {
-      return rpc.transact(MUABASE_SERVICES.EVALS, "recordPairwiseVote", args);
+    createRankingRound: async (input: CreateRankingRoundInput): Promise<{ roundId: number }> => {
+      const namespace = assertNamespace(input.namespace);
+      const candidateDigests = assertDistinctCandidateDigests(input.candidateDigests);
+      return rpc.transact(MUABASE_SERVICES.EVALS, "createRankingRound", {
+        namespace,
+        candidate_digests: candidateDigests,
+        conflict_set: input.conflictSet ?? [],
+        required_domain: input.requiredDomain ?? null,
+        min_trust_score: input.minTrustScore ?? 7000,
+      });
     },
-    "createJu'alahBounty": async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.EVALS, "createJu'alahBounty", args);
+    /**
+     * Record a pairwise Condorcet ballot (`winnerDigest > loserDigest`) in an open ranking round.
+     * Wasm Service: "evals", Action: "recordPairwiseVote"
+     */
+    recordPairwiseVote: async (input: RecordPairwiseVoteInput) => {
+      const winnerDigest = assertValidSha256Commitment(input.winnerDigest, "winnerDigest");
+      const loserDigest = assertValidSha256Commitment(input.loserDigest, "loserDigest");
+      if (winnerDigest === loserDigest) {
+        throw new Error("winnerDigest and loserDigest must be distinct");
+      }
+      const evidenceDigest = input.evidenceDigest
+        ? assertValidSha256Commitment(input.evidenceDigest, "evidenceDigest")
+        : null;
+      return rpc.transact(MUABASE_SERVICES.EVALS, "recordPairwiseVote", {
+        round_id: assertPositiveInteger(input.roundId, "roundId"),
+        winner_digest: winnerDigest,
+        loser_digest: loserDigest,
+        evidence_digest: evidenceDigest,
+      });
     },
-    createJualahBounty: async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.EVALS, "createJu'alahBounty", args);
+    /**
+     * Finalize a ranking round via Schulze strongest-path resolution and emit an immutable RankingReceipt.
+     * Wasm Service: "evals", Action: "finalizeRankingRound"
+     */
+    finalizeRankingRound: async (roundId: number): Promise<RankingReceipt> => {
+      return rpc.transact(MUABASE_SERVICES.EVALS, "finalizeRankingRound", {
+        round_id: assertPositiveInteger(roundId, "roundId"),
+      });
     },
-    "resolveJu'alahBounty": async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.EVALS, "resolveJu'alahBounty", args);
-    },
-    resolveJualahBounty: async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.EVALS, "resolveJu'alahBounty", args);
+    /**
+     * Fetch the immutable pull-based RankingReceipt for a finalized round.
+     * Wasm Service: "evals", Action: "getRankingReceipt"
+     */
+    getRankingReceipt: async (roundId: number): Promise<RankingReceipt | null> => {
+      return rpc.transact(MUABASE_SERVICES.EVALS, "getRankingReceipt", {
+        round_id: assertPositiveInteger(roundId, "roundId"),
+      });
     },
   };
 }
@@ -85,21 +130,45 @@ export function createEvalsNamespace(rpc: MuabaseRpcTransport) {
 export function createClaimsNamespace(rpc: MuabaseRpcTransport) {
   return {
     /**
-     * Submit a physical damage claim to 3-peer rapid triage committee.
-     * Wasm Service: "claims", Action: "submitDamageClaim"
+     * Submit a tenant-isolated k-of-n bounded triage case with non-zero SHA-256 evidence digests.
+     * Wasm Service: "claims", Action: "submitTriageCase"
      */
-    submitDamageClaim: async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.CLAIMS, "submitDamageClaim", args);
+    submitTriageCase: async (input: SubmitTriageCaseInput): Promise<{ caseId: number }> => {
+      const namespace = assertNamespace(input.namespace);
+      const evidenceDigests = assertNonEmptyEvidenceDigests(input.evidenceDigests);
+      const capValue = assertPositiveInteger(input.capAmount.value, "capAmount.value");
+      const requiredApprovals = assertWitnessQuorum(input.requiredApprovals ?? 2);
+      return rpc.transact(MUABASE_SERVICES.CLAIMS, "submitTriageCase", {
+        namespace,
+        evidence_digests: evidenceDigests,
+        conflict_set: input.conflictSet ?? [],
+        cap_amount: { value: capValue },
+        required_approvals: requiredApprovals,
+      });
     },
-    voteDamageClaim: async (args: {
-      claimId: number;
-      approve: boolean;
-      approvedPayout: { value: number };
-    }) => {
-      return rpc.transact(MUABASE_SERVICES.CLAIMS, "voteDamageClaim", {
-        claim_id: args.claimId,
-        approve: args.approve,
-        approved_payout: args.approvedPayout,
+    /**
+     * Cast an independent voter's decision on a pending TriageCase.
+     * Finalization writes an immutable pull-based TriageReceipt.
+     * Wasm Service: "claims", Action: "voteTriageCase"
+     */
+    voteTriageCase: async (input: VoteTriageCaseInput) => {
+      const caseId = assertPositiveInteger(input.caseId, "caseId");
+      const amount = input.approve
+        ? assertPositiveInteger(input.approvedAmount.value, "approvedAmount.value")
+        : 0;
+      return rpc.transact(MUABASE_SERVICES.CLAIMS, "voteTriageCase", {
+        case_id: caseId,
+        approve: input.approve,
+        approved_amount: { value: amount },
+      });
+    },
+    /**
+     * Fetch the immutable pull-based TriageReceipt for a finalized case.
+     * Wasm Service: "claims", Action: "getTriageReceipt"
+     */
+    getTriageReceipt: async (caseId: number): Promise<TriageReceipt | null> => {
+      return rpc.transact(MUABASE_SERVICES.CLAIMS, "getTriageReceipt", {
+        case_id: assertPositiveInteger(caseId, "caseId"),
       });
     },
   };
@@ -116,11 +185,11 @@ export function createYieldsNamespace(rpc: MuabaseRpcTransport) {
     allocateYieldStake: async (args: Record<string, any>) => {
       return rpc.transact(MUABASE_SERVICES.YIELDS, "allocateYieldStake", args);
     },
-    "claimJu'alahReward": async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.YIELDS, "claimJu'alahReward", args);
-    },
-    claimJualahReward: async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.YIELDS, "claimJu'alahReward", args);
+    claimYieldReward: async (args: { positionId: number; claimer?: string }) => {
+      return rpc.transact(MUABASE_SERVICES.YIELDS, "claimYieldReward", {
+        position_id: assertPositiveInteger(args.positionId, "positionId"),
+        claimer: args.claimer ?? rpc.account,
+      });
     },
   };
 }

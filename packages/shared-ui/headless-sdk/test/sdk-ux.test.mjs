@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  assertDistinctCandidateDigests,
+  assertNamespace,
+  assertNonEmptyEvidenceDigests,
   assertTangibleRatioBps,
   assertWitnessQuorum,
   computeSha256Hex,
@@ -35,11 +38,25 @@ test("GIVEN subdomain transport with a raw IP endpoint WHEN resolving GraphQL or
   );
 });
 
-test("GIVEN guards and computeSha256Hex WHEN invoked THEN enforce tangible floor, witness quorum, and 32-byte digests", async () => {
+test("GIVEN guards and computeSha256Hex WHEN invoked THEN enforce tangible floor, witness quorum, namespace, and distinct 32-byte digests", async () => {
   assert.equal(assertTangibleRatioBps(5100), 5100);
   assert.throws(() => assertTangibleRatioBps(5099), /Bay' al-Dayn/);
   assert.equal(assertWitnessQuorum(2), 2);
   assert.throws(() => assertWitnessQuorum(1), /Bayyinah/);
+
+  assert.equal(assertNamespace("halal-trace"), "halal-trace");
+  assert.throws(() => assertNamespace(""), /namespace/i);
+  assert.throws(() => assertNamespace("bad namespace!"), /namespace/i);
+
+  const digestA = "0x" + "1".repeat(64);
+  const digestB = "0x" + "2".repeat(64);
+  assert.deepEqual(assertNonEmptyEvidenceDigests([digestA]), [digestA]);
+  assert.throws(() => assertNonEmptyEvidenceDigests([]), /evidence/i);
+  assert.throws(() => assertNonEmptyEvidenceDigests(["0x" + "0".repeat(64)]), /zero/i);
+
+  assert.deepEqual(assertDistinctCandidateDigests([digestA, digestB]), [digestA, digestB]);
+  assert.throws(() => assertDistinctCandidateDigests([digestA]), /at least 2/i);
+  assert.throws(() => assertDistinctCandidateDigests([digestA, digestA]), /duplicate/i);
 
   const digest = await computeSha256Hex("muabase-receipt-1");
   assert.match(digest, /^0x[0-9a-f]{64}$/);
@@ -67,8 +84,11 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
       postConditionEvidenceHash: "0x" + "b".repeat(64),
       repairQuoteHash: "0x" + "c".repeat(64),
     });
-    assert.equal(calls[0].url, "https://node.muabase.org/api/claims/action/submitDamageClaim");
-    assert.equal(calls[0].body.claimed_amount.value, 11400);
+    assert.equal(calls[0].url, "https://node.muabase.org/api/claims/action/submitTriageCase");
+    assert.equal(calls[0].body.namespace, "fashion-guild");
+    assert.equal(calls[0].body.cap_amount.value, 11400);
+    assert.equal(calls[0].body.evidence_digests.length, 3);
+    assert.equal(calls[0].body.required_approvals, 2);
 
     await client.guild.credit.netInvoices("10", "20");
     assert.equal(calls[1].url, "https://node.muabase.org/api/netting/action/executeBilateralNetting");
@@ -78,17 +98,50 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
     assert.equal(calls[2].url, "https://node.muabase.org/api/netting/action/executeBilateralNetting");
     assert.deepEqual(calls[2].body, { invoice_1_id: 30, invoice_2_id: 40 });
 
-    await client.claims.voteDamageClaim({
-      claimId: 12,
+    await client.claims.voteTriageCase({
+      caseId: 12,
       approve: true,
-      approvedPayout: { value: 50000 },
+      approvedAmount: { value: 50000 },
     });
-    assert.equal(calls[3].url, "https://node.muabase.org/api/claims/action/voteDamageClaim");
+    assert.equal(calls[3].url, "https://node.muabase.org/api/claims/action/voteTriageCase");
     assert.deepEqual(calls[3].body, {
-      claim_id: 12,
+      case_id: 12,
       approve: true,
-      approved_payout: { value: 50000 },
+      approved_amount: { value: 50000 },
     });
+
+    const digestA = "0x" + "1".repeat(64);
+    const digestB = "0x" + "2".repeat(64);
+    await client.stagedTx.proposeEvidenceAttestation({
+      namespace: "halal-trace",
+      subjectDigest: digestA,
+      requiredDomain: "food-auditor",
+      witnessQuorum: 2,
+      conflictSet: ["distributor"],
+    });
+    assert.equal(calls[4].url, "https://node.muabase.org/api/staged-tx/action/proposeEvidenceAttestation");
+    assert.equal(calls[4].body.namespace, "halal-trace");
+    assert.equal(calls[4].body.witness_quorum, 2);
+
+    await client.evals.createRankingRound({
+      namespace: "research-grants",
+      candidateDigests: [digestA, digestB],
+      requiredDomain: "grant-reviewer",
+    });
+    assert.equal(calls[5].url, "https://node.muabase.org/api/evals/action/createRankingRound");
+    assert.deepEqual(calls[5].body.candidate_digests, [digestA, digestB]);
+
+    await client.evals.recordPairwiseVote({
+      roundId: 1,
+      winnerDigest: digestA,
+      loserDigest: digestB,
+    });
+    assert.equal(calls[6].url, "https://node.muabase.org/api/evals/action/recordPairwiseVote");
+    assert.equal(calls[6].body.winner_digest, digestA);
+
+    await client.yields.claimYieldReward({ positionId: 42 });
+    assert.equal(calls[7].url, "https://node.muabase.org/api/yields/action/claimYieldReward");
+    assert.deepEqual(calls[7].body, { position_id: 42, claimer: "alice" });
 
     const booking = await client.dining.supperClubs.book({
       clubId: 5,

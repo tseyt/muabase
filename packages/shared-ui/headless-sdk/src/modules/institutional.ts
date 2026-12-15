@@ -1,6 +1,8 @@
 import type {
   AggregateTreasury,
+  AttestationReceipt,
   AttestBeneficiaryCommitmentInput,
+  AttestEvidenceInput,
   BridgeLiquidityDesk,
   CastTahkimVoteInput,
   CorridorConservation,
@@ -10,13 +12,16 @@ import type {
   ListBridgeCorridorsFilter,
   PersonalRemittanceAttestation,
   ProposeDisbursementInput,
+  ProposeEvidenceAttestationInput,
   ProposeRemittanceAttestationInput,
   RegisterBridgeLiquidityDeskInput,
   RegisterTemplateInput,
+  VerifyEvidenceQuorumInput,
   ZakatRemittanceIntent,
 } from "../types.js";
 import type { MuabaseRpcTransport } from "../transport.js";
 import {
+  assertNamespace,
   assertPositiveInteger,
   assertValidCorridorJurisdiction,
   assertValidSha256Commitment,
@@ -28,18 +33,69 @@ import { MUABASE_SERVICES } from "../services.js";
 export function createStagedTxNamespace(rpc: MuabaseRpcTransport) {
   return {
     /**
-     * Record a Ricardian evidence attestation with dual-witness Bayyinah gate.
-     * Wasm Service: "staged-tx", Action: "recordAttestation"
+     * Propose a tenant-isolated, domain-agnostic 2-witness Bayyinah evidence attestation.
+     * Wasm Service: "staged-tx", Action: "proposeEvidenceAttestation"
      */
-    recordAttestation: async (args: {
-      service: string;
-      entityId: number;
-      evidenceHash: string;
-      attester?: string;
-      witnessQuorum?: number;
-      metadata?: any;
-    }) => {
-      return rpc.transact(MUABASE_SERVICES.STAGED_TX, "recordAttestation", args);
+    proposeEvidenceAttestation: async (
+      input: ProposeEvidenceAttestationInput,
+    ): Promise<{ attestationId: number }> => {
+      const namespace = assertNamespace(input.namespace);
+      const subjectDigest = assertValidSha256Commitment(input.subjectDigest, "subjectDigest");
+      const schemaHash = input.schemaHash
+        ? assertValidSha256Commitment(input.schemaHash, "schemaHash")
+        : null;
+      const witnessQuorum = assertWitnessQuorum(input.witnessQuorum ?? 2);
+
+      return rpc.transact(MUABASE_SERVICES.STAGED_TX, "proposeEvidenceAttestation", {
+        namespace,
+        subject_digest: subjectDigest,
+        schema_hash: schemaHash,
+        required_domain: input.requiredDomain ?? null,
+        min_trust_score: input.minTrustScore ?? 8000,
+        min_precision_score: input.minPrecisionScore ?? 8000,
+        witness_quorum: witnessQuorum,
+        conflict_set: input.conflictSet ?? [],
+      });
+    },
+
+    /**
+     * Co-sign a tenant-isolated EvidenceAttestation as an independent witness outside conflictSet.
+     * Wasm Service: "staged-tx", Action: "attestEvidence"
+     */
+    attestEvidence: async (input: AttestEvidenceInput) => {
+      const attestationId = assertPositiveInteger(input.attestationId, "attestationId");
+      const subjectDigest = assertValidSha256Commitment(input.subjectDigest, "subjectDigest");
+      return rpc.transact(MUABASE_SERVICES.STAGED_TX, "attestEvidence", {
+        attestation_id: attestationId,
+        subject_digest: subjectDigest,
+        domain_badge: input.domainBadge,
+      });
+    },
+
+    /**
+     * Verify that an EvidenceAttestation belongs to expectedNamespace, matches subjectDigest,
+     * and has satisfied witnessQuorum >= 2.
+     * Wasm Service: "staged-tx", Action: "verifyEvidenceQuorum"
+     */
+    verifyEvidenceQuorum: async (input: VerifyEvidenceQuorumInput): Promise<boolean> => {
+      const attestationId = assertPositiveInteger(input.attestationId, "attestationId");
+      const expectedNamespace = assertNamespace(input.expectedNamespace);
+      const subjectDigest = assertValidSha256Commitment(input.subjectDigest, "subjectDigest");
+      return rpc.transact(MUABASE_SERVICES.STAGED_TX, "verifyEvidenceQuorum", {
+        attestation_id: attestationId,
+        expected_namespace: expectedNamespace,
+        subject_digest: subjectDigest,
+      });
+    },
+
+    /**
+     * Fetch the immutable pull-based AttestationReceipt once quorum is satisfied.
+     * Wasm Service: "staged-tx", Action: "getAttestationReceipt"
+     */
+    getAttestationReceipt: async (attestationId: number): Promise<AttestationReceipt | null> => {
+      return rpc.transact(MUABASE_SERVICES.STAGED_TX, "getAttestationReceipt", {
+        attestation_id: assertPositiveInteger(attestationId, "attestationId"),
+      });
     },
 
     /**

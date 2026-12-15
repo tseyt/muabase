@@ -268,7 +268,7 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
       account: "member-1",
     });
 
-    await client.guild.claims.voteTriage({ claimId: "9", approve: true, payoutUsd: 25 });
+    await client.guild.claims.voteTriage({ caseId: "9", approve: true, payoutUsd: 25 });
     await client.guild.credit.netInvoices("1", "2");
     await client.coop.pools.reportRevenue({
       poolId: 7,
@@ -297,10 +297,10 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
     assert.deepEqual(
       calls.map((c) => c.url),
       [
-        "https://node.muabase.org/api/claims/action/voteDamageClaim",
+        "https://node.muabase.org/api/claims/action/voteTriageCase",
         "https://node.muabase.org/api/netting/action/executeBilateralNetting",
         "https://node.muabase.org/api/yields/action/recordGrossRevenue",
-        "https://node.muabase.org/api/evals/action/resolveJu'alahBounty",
+        "https://node.muabase.org/api/staged-tx/action/proposeEvidenceAttestation",
         "https://node.muabase.org/api/lease/action/createLease",
       ],
     );

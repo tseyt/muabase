@@ -60,6 +60,41 @@ export function assertValidSha256Commitment(
   return `0x${rawHex}`;
 }
 
+const PSIBASE_ACCOUNT_RE = /^[a-z][a-z0-9-]{0,17}$/;
+
+export function assertNamespace(namespace: string): string {
+  const trimmed = typeof namespace === "string" ? namespace.trim() : "";
+  if (!PSIBASE_ACCOUNT_RE.test(trimmed)) {
+    throw new Error(
+      `namespace '${namespace}' must be a valid Psibase account name (1-18 lowercase letters, digits, or hyphens starting with a letter)`,
+    );
+  }
+  return trimmed;
+}
+
+export function assertNonEmptyEvidenceDigests(
+  digests: string[],
+  fieldName = "evidenceDigests",
+): string[] {
+  if (!Array.isArray(digests) || digests.length === 0) {
+    throw new Error(`${fieldName} must contain at least one non-zero 32-byte SHA-256 digest`);
+  }
+  return digests.map((d, i) => assertValidSha256Commitment(d, `${fieldName}[${i}]`));
+}
+
+export function assertDistinctCandidateDigests(digests: string[]): string[] {
+  if (!Array.isArray(digests) || digests.length < 2) {
+    throw new Error("candidateDigests must contain at least 2 distinct non-zero 32-byte SHA-256 artifact digests");
+  }
+  const normalized = digests.map((d, i) =>
+    assertValidSha256Commitment(d, `candidateDigests[${i}]`),
+  );
+  if (new Set(normalized).size !== normalized.length) {
+    throw new Error("candidateDigests must not contain duplicate artifact digests");
+  }
+  return normalized;
+}
+
 /**
  * Client-side corridor code guard: enforces uppercase ISO-3166-1 alpha-2 bridge codes (e.g. `"TR"`, `"AE"`, `"UA"`, `"UZ"`).
  */

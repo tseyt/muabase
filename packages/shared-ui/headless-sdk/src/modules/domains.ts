@@ -98,22 +98,24 @@ export function createGuildDomain(rpc: MuabaseRpcTransport) {
 
     claims: {
       submitEvidence: async (input: DamageClaimInput) => {
-        return rpc.transact(MUABASE_SERVICES.CLAIMS, "submitDamageClaim", {
-          lease_id: parseInt(input.leaseId, 10),
-          respondent: "renter-account",
-          pool_id: 1,
-          claimed_amount: { value: Math.round(input.claimedAmountUsd * 10000) },
-          pre_condition_evidence_hash: input.preConditionEvidenceHash,
-          post_condition_evidence_hash: input.postConditionEvidenceHash,
-          repair_quote_hash: input.repairQuoteHash,
+        return rpc.transact(MUABASE_SERVICES.CLAIMS, "submitTriageCase", {
+          namespace: input.namespace || "fashion-guild",
+          evidence_digests: [
+            input.preConditionEvidenceHash,
+            input.postConditionEvidenceHash,
+            input.repairQuoteHash,
+          ],
+          conflict_set: [input.respondent || "renter-account"],
+          cap_amount: { value: Math.round(input.claimedAmountUsd * 10000) },
+          required_approvals: Math.max(2, input.requiredApprovals ?? 2),
         });
       },
 
-      voteTriage: async (input: { claimId: string; approve: boolean; payoutUsd: number }) => {
-        return rpc.transact(MUABASE_SERVICES.CLAIMS, "voteDamageClaim", {
-          claim_id: parseInt(input.claimId, 10),
+      voteTriage: async (input: { caseId: string; approve: boolean; payoutUsd: number }) => {
+        return rpc.transact(MUABASE_SERVICES.CLAIMS, "voteTriageCase", {
+          case_id: parseInt(input.caseId, 10),
           approve: input.approve,
-          approved_payout: { value: Math.round(input.payoutUsd * 10000) },
+          approved_amount: { value: input.approve ? Math.round(input.payoutUsd * 10000) : 0 },
         });
       },
     },
@@ -241,24 +243,29 @@ export function createForecastingDomain(rpc: MuabaseRpcTransport) {
   return {
     markets: {
       create: async (input: CreateMarketInput) => {
-        return rpc.transact(MUABASE_SERVICES.EVALS, "createJu'alahBounty", {
-          question: input.question,
-          category: input.category,
-          outcomes: input.outcomes,
-          resolutionTimestamp: input.resolutionTimestamp,
-          oracleAccount: input.oracleAccount,
-          minTrustScore: input.minTrustScore || 5000,
-          descriptionHash: input.descriptionHash,
-          charitySinkAccount: "charity",
+        const candidateDigests =
+          input.outcomeDigests && input.outcomeDigests.length >= 2
+            ? input.outcomeDigests
+            : [input.descriptionHash, "0x" + "f".repeat(64)];
+        return rpc.transact(MUABASE_SERVICES.EVALS, "createRankingRound", {
+          namespace: input.namespace || "irfan-markets",
+          candidate_digests: candidateDigests,
+          conflict_set: [input.oracleAccount],
+          required_domain: "forecast-verifier",
+          min_trust_score: input.minTrustScore || 7000,
         });
       },
 
       resolve: async (input: MarketResolutionInput) => {
-        return rpc.transact(MUABASE_SERVICES.EVALS, "resolveJu'alahBounty", {
-          marketId: input.marketId,
-          winningOutcomeIndex: input.winningOutcomeIndex,
-          evidenceHash: input.evidenceHash,
-          dualWitnessSignatures: input.dualWitnessSignatures || [],
+        return rpc.transact(MUABASE_SERVICES.STAGED_TX, "proposeEvidenceAttestation", {
+          namespace: input.namespace || "irfan-markets",
+          subject_digest: input.evidenceHash,
+          schema_hash: null,
+          required_domain: input.requiredDomain ?? "forecast-verifier",
+          min_trust_score: 8000,
+          min_precision_score: 8000,
+          witness_quorum: Math.max(2, input.witnessQuorum ?? 2),
+          conflict_set: [],
         });
       },
     },
@@ -286,8 +293,8 @@ export function createForecastingDomain(rpc: MuabaseRpcTransport) {
       },
 
       claim: async (positionId: string): Promise<ClaimRewardResult> => {
-        const res = await rpc.transact(MUABASE_SERVICES.YIELDS, "claimJu'alahReward", {
-          positionId: parseInt(positionId, 10),
+        const res = await rpc.transact(MUABASE_SERVICES.YIELDS, "claimYieldReward", {
+          position_id: parseInt(positionId, 10),
           claimer: rpc.account,
         });
 
@@ -325,17 +332,15 @@ export function createDiningDomain(rpc: MuabaseRpcTransport) {
       },
 
       submitProofOfVisit: async (input: ProofOfVisitInput) => {
-        return rpc.transact(MUABASE_SERVICES.STAGED_TX, "recordAttestation", {
-          service: MUABASE_SERVICES.EVALS,
-          entityId: input.restaurantId,
-          evidenceHash: input.receiptDigestHash,
-          attester: input.dinerAccount || rpc.account,
-          witnessQuorum: input.witnessAccounts?.length || 1,
-          metadata: {
-            overallRatingBps: input.overallRatingBps,
-            dishes: input.dishesOrdered,
-            timestamp: input.visitTimestamp,
-          },
+        return rpc.transact(MUABASE_SERVICES.STAGED_TX, "proposeEvidenceAttestation", {
+          namespace: input.namespace || "dining-guild",
+          subject_digest: input.receiptDigestHash,
+          schema_hash: null,
+          required_domain: input.requiredDomain ?? "verified-diner",
+          min_trust_score: 7000,
+          min_precision_score: 7000,
+          witness_quorum: Math.max(2, input.witnessAccounts?.length ?? 2),
+          conflict_set: [],
         });
       },
     },
@@ -343,11 +348,10 @@ export function createDiningDomain(rpc: MuabaseRpcTransport) {
     rankings: {
       recordComparison: async (input: PairwiseComparisonInput) => {
         return rpc.transact(MUABASE_SERVICES.EVALS, "recordPairwiseVote", {
-          winnerId: input.winnerRestaurantId,
-          loserId: input.loserRestaurantId,
-          category: input.category || "overall",
-          voter: rpc.account,
-          receiptHash: input.receiptDigestHash || null,
+          round_id: input.roundId,
+          winner_digest: input.winnerDigest,
+          loser_digest: input.loserDigest,
+          evidence_digest: input.receiptDigestHash || null,
         });
       },
     },

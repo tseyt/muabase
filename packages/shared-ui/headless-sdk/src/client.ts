@@ -7,6 +7,9 @@ import type {
 } from "./types.js";
 import { MUABASE_SERVICES } from "./services.js";
 import {
+  assertDistinctCandidateDigests,
+  assertNamespace,
+  assertNonEmptyEvidenceDigests,
   assertPositiveInteger,
   assertValidCorridorJurisdiction,
   assertValidSha256Commitment,
@@ -45,6 +48,9 @@ import {
 
 export {
   MUABASE_SERVICES,
+  assertDistinctCandidateDigests,
+  assertNamespace,
+  assertNonEmptyEvidenceDigests,
   assertPositiveInteger,
   assertValidCorridorJurisdiction,
   assertValidSha256Commitment,

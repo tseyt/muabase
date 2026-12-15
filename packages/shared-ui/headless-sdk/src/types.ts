@@ -113,11 +113,101 @@ export interface CheckoutLeaseInput {
 }
 
 export interface DamageClaimInput {
+  namespace?: string;
   leaseId: string;
+  respondent?: string;
   claimedAmountUsd: number;
   preConditionEvidenceHash: string;
   postConditionEvidenceHash: string;
   repairQuoteHash: string;
+  requiredApprovals?: number;
+}
+
+// Tenant-Isolated Verifiable Object Primitives (staged-tx, claims, evals)
+export interface ProposeEvidenceAttestationInput {
+  namespace: string;
+  subjectDigest: string;
+  schemaHash?: string | null;
+  requiredDomain?: string | null;
+  minTrustScore?: number;
+  minPrecisionScore?: number;
+  witnessQuorum?: number; // Enforced >= 2
+  conflictSet?: string[];
+}
+
+export interface AttestEvidenceInput {
+  attestationId: number;
+  subjectDigest: string;
+  domainBadge: string;
+}
+
+export interface VerifyEvidenceQuorumInput {
+  attestationId: number;
+  expectedNamespace: string;
+  subjectDigest: string;
+}
+
+export interface AttestationReceipt {
+  attestationId: number;
+  namespace: string;
+  subjectDigest: string;
+  verifiedWitnesses: string[];
+  receiptHash: string;
+}
+
+export interface SubmitTriageCaseInput {
+  namespace: string;
+  evidenceDigests: string[]; // >= 1 non-zero 32-byte SHA-256 digests
+  conflictSet?: string[];
+  capAmount: { value: number }; // Positive integer in 4-decimal units
+  requiredApprovals?: number; // Enforced >= 2
+}
+
+export interface VoteTriageCaseInput {
+  caseId: number;
+  approve: boolean;
+  approvedAmount: { value: number }; // 1..=capAmount when approve=true; 0 when reject
+}
+
+export interface TriageReceipt {
+  caseId: number;
+  namespace: string;
+  approved: boolean;
+  approvedAmount: { value: number };
+  evidenceDigests: string[];
+  decidingVoters: string[];
+  receiptHash: string;
+}
+
+export interface CreateRankingRoundInput {
+  namespace: string;
+  candidateDigests: string[]; // >= 2 distinct non-zero 32-byte SHA-256 artifact digests (never human accounts)
+  conflictSet?: string[];
+  requiredDomain?: string | null;
+  minTrustScore?: number;
+}
+
+export interface RecordPairwiseVoteInput {
+  roundId: number;
+  winnerDigest: string;
+  loserDigest: string;
+  evidenceDigest?: string | null;
+}
+
+export interface RankedCandidateRecord {
+  candidateDigest: string;
+  rank: number;
+  schulzeWins: number;
+  pairwiseWins: number;
+  pairwiseLosses: number;
+}
+
+export interface RankingReceipt {
+  roundId: number;
+  namespace: string;
+  totalBallots: number;
+  rankings: RankedCandidateRecord[];
+  receiptHash: string;
 }
 
 // Cooperative & Real Estate Infrastructure Types (MizanVest)
@@ -153,9 +243,11 @@ export interface DistributionResult {
 
 // Ethical Forecasting & Ju'alah Knowledge Bounty Types (Irfan.Markets)
 export interface CreateMarketInput {
+  namespace?: string;
   question: string;
   category: string;
   outcomes: string[];
+  outcomeDigests?: string[];
   resolutionTimestamp: number;
   oracleAccount: string;
   minTrustScore?: number; // Required reliability score to participate
@@ -181,10 +273,12 @@ export interface MarketPosition {
 }
 
 export interface MarketResolutionInput {
+  namespace?: string;
   marketId: number;
   winningOutcomeIndex: number;
   evidenceHash: string;
-  dualWitnessSignatures?: string[]; // Binary Bayyinah gate
+  witnessQuorum?: number; // Binary Bayyinah gate (>= 2)
+  requiredDomain?: string;
 }
 
 export interface ClaimRewardResult {
@@ -206,6 +300,7 @@ export interface RegisterRestaurantInput {
 }
 
 export interface ProofOfVisitInput {
+  namespace?: string;
   restaurantId: number;
   dinerAccount?: string;
   receiptDigestHash: string; // SHA-256 of bill / itemized POS check (Binary Bayyinah)
@@ -213,13 +308,14 @@ export interface ProofOfVisitInput {
   overallRatingBps: number; // e.g. 8850 = 8.85 / 10.0
   dishesOrdered: string[];
   notes?: string;
-  witnessAccounts?: string[]; // Optional 2-witness quorum (trust_score + domain_badge)
+  witnessAccounts?: string[]; // 2-witness quorum (trust_score + domain_badge)
+  requiredDomain?: string;
 }
 
 export interface PairwiseComparisonInput {
-  winnerRestaurantId: number;
-  loserRestaurantId: number;
-  category?: "overall" | "food" | "vibe" | "service" | "value";
+  roundId: number;
+  winnerDigest: string;
+  loserDigest: string;
   receiptDigestHash?: string;
 }
 
