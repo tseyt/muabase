@@ -2,12 +2,12 @@
 
 ## 1. Architectural Purpose & Reconfiguration
 
-In Muabase, `Guilds`, `Subgroups`, and `Evaluations` have been decoupled from subjective people-ranking mechanisms (e.g., `Fractals`) and repurposed into **objective, multi-party decision engines**.
+In Muabase, `Guilds`, `Subgroups`, `StagedTx`, `ClaimCouncil`, and `Evaluations` have been decoupled from subjective people-ranking mechanisms (e.g., `Fractals`) and refactored into **small, tenant-isolated, domain-agnostic verification primitives**.
 
-Instead of conducting popularity votes or social-credit ranking over human individuals, `Subgroups` are configured as **5-to-7 peer review committees (*Halaqat*)** that evaluate and rank-order discrete, verified digital and real-world work items:
-- **`ClaimId`:** Physical damage claims, repair invoices, and condition reports submitted to `MutualShield` (*Takaful*).
-- **`BountyId`:** Technical deliverables, legal structuring documents, or operational milestones (*Ju‘alah* contracts).
-- **`DealProposalId` / `AssetId`:** Real-world asset syndication proposals, appraisal validations, and co-ownership terms.
+Instead of hardcoding vertical-specific tables or ranking human individuals, any aligned app owns its own strongly-typed domain schema (e.g., rental damage claims, supply-chain batch certificates, research grants, RWA proposals, or technical deliverables) and composes with three pull-based receipt primitives under its own `namespace`:
+- **`staged-tx` (`EvidenceAttestation` → `AttestationReceipt`):** 2-witness *Bayyinah* gate over non-zero 32-byte `subject_digest`s.
+- **`claims` (`TriageCase` → `TriageReceipt`):** *k*-of-*n* bounded peer triage (`required_approvals >= 2`, voter recusal outside `conflict_set`, conservative `min` within `cap_amount`).
+- **`evals` (`RankingRound` → `RankingReceipt`):** Deterministic Schulze Condorcet pairwise ranking over 32-byte artifact digests.
 
 ---
 
@@ -15,15 +15,16 @@ Instead of conducting popularity votes or social-credit ranking over human indiv
 
 ```mermaid
 graph TD
-    Submission["Submission: ClaimId / BountyId / AssetId\n+ Evidence Hash + Ricardian Spec"]
-    Witnesses["2-Witness Evidentiary Gate (Bayyinah)\nQuorum >= 2 qualified trust_score witnesses"]
-    Halaqa["5-to-7 Peer Subgroup (Halaqa)\nIndependent domain_badge Evaluators"]
-    Condorcet["Condorcet (Schulze Method) Consensus"]
-    Execution["State Execution:\nMutualShield Payout / Treasury Release / RWA Listing"]
+    Submission["App Artifact Digest H(M)\n+ Namespace + Conflict Recusal Set"]
+    Witnesses["staged-tx: 2-Witness Bayyinah Gate\nAttestationReceipt (quorum >= 2)"]
+    Triage["claims: Bounded Peer Triage\nTriageReceipt (min within cap)"]
+    Condorcet["evals: Schulze Condorcet Round\nRankingReceipt (artifact digests only)"]
+    Execution["Downstream App Service Pulls Receipt:\nMutualShield / Escrow / Tokens / Custom App"]
 
     Submission --> Witnesses
-    Witnesses --> Halaqa
-    Halaqa --> Condorcet
+    Witnesses --> Triage
+    Witnesses --> Condorcet
+    Triage --> Execution
     Condorcet --> Execution
 ```
 
@@ -33,14 +34,14 @@ graph TD
 3. **Probity & Trust Score (*‘Adalah*):** Evaluators must maintain a reliability score `trust_score >= 8000` (80th percentile reliability, recorded in `Credentials` as `AdalahScore >= 8000`).
 
 ### 2.2 Objective Ranking vs. Human Ranking
-- **Strict Prohibition:** No human account may ever be submitted as a candidate in an `Evaluations` poll.
-- **Candidate Domain:** The set of candidates $C$ in any ranking instance consists exclusively of:
+- **Strict Prohibition:** No human account may ever be submitted as a candidate in an `Evaluations` (`evals`) ranking round.
+- **Candidate Domain:** Every candidate in a namespace-scoped `RankingRound` is strictly a non-zero 32-byte SHA-256 artifact digest:
 
   $$
-  C = \{ o_1, o_2, \dots, o_m \} \quad \text{where } o_i \in (\text{Claims} \cup \text{Bounties} \cup \text{AssetProposals})
+  C = \{ h_1, h_2, \dots, h_m \} \quad \text{where } h_i \in \{0,1\}^{256} \setminus \{0^{256}\}
   $$
 
-- **Rank Ordering:** Evaluators submit pairwise preferences over candidates based on objective metrics (adherence to specification, evidence completeness, cost reasonableness). The Condorcet winner is computed deterministically by `Evaluations` (`evals`).
+- **Rank Ordering:** Evaluators outside `conflict_set` submit pairwise preferences `(winner_digest > loser_digest)` based on objective metrics. Finalizing the round emits an immutable `RankingReceipt` computed via the Schulze method in `evals`.
 
 ---
 

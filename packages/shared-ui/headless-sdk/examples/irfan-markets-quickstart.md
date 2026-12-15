@@ -42,7 +42,7 @@ export const client = createMuabaseClient({
 
 ## 3. Create an Ethical Forecasting Market (Creator Flow)
 
-Market creators post objective questions with deterministic resolution parameters, linking Ricardian description digests and designating authorized oracles:
+Your forecasting app stores its own typed market metadata while delegating outcome ranking to a tenant-isolated `evals` `RankingRound` over outcome artifact digests:
 
 ```typescript
 // actions/createMarket.ts
@@ -52,16 +52,19 @@ export async function createEthicalPredictionMarket(params: {
   question: string;
   category: string;
   outcomes: string[];
+  outcomeDigests: string[]; // SHA-256 digest per discrete outcome
   resolutionTimestamp: number;
-  descriptionHash: string; // SHA-256 of resolution criteria documentation
+  descriptionHash: string;  // SHA-256 of resolution criteria documentation
 }) {
   return await client.forecasting.markets.create({
+    namespace: 'irfan-markets',
     question: params.question,
     category: params.category,
     outcomes: params.outcomes,
+    outcomeDigests: params.outcomeDigests,
     resolutionTimestamp: params.resolutionTimestamp,
     oracleAccount: 'oracle-service',
-    minTrustScore: 5000, // Minimum 50.00% trust score required to participate
+    minTrustScore: 7000, // Minimum 70.00% trust score required to participate
     descriptionHash: params.descriptionHash,
   });
 }
@@ -71,7 +74,7 @@ export async function createEthicalPredictionMarket(params: {
 
 ## 4. Real-Time Market Board Hook
 
-Use `useMuabaseTable` to subscribe to active forecasting questions, total allocated principal, and the accrued yield prize pool. Data streams reactively via Server-Sent Events (SSE) directly from memory-mapped Trie storage (`Triedent`):
+Use `useMuabaseTable` to subscribe to active namespace-scoped ranking rounds directly from memory-mapped Trie storage (`Triedent`):
 
 ```tsx
 // components/MarketBoard.tsx
@@ -82,35 +85,26 @@ import { useMuabaseTable } from '@muabase/headless-sdk';
 import { client } from '@/lib/muabase';
 
 export function MarketBoard() {
-  const { data: markets, loading, error } = useMuabaseTable({
+  const { data: rounds, loading, error } = useMuabaseTable({
     client,
     service: 'evals',
-    table: 'jualahBountyTable',
-    query: '{ jualahBountyTable { marketId question outcomes totalStakedUsd accruedYieldUsd status } }',
-    filter: (m: any) => m.status === 'Open',
+    table: 'RankingRoundTable',
+    query: '{ rankingRoundTable { roundId namespace candidateDigests finalized } }',
+    filter: (r: any) => r.namespace === 'irfan-markets' && !r.finalized,
     pollIntervalMs: 3000,
   });
 
-  if (loading) return <div>Loading active prediction markets...</div>;
-  if (error) return <div>Failed to load markets: {error.message}</div>;
+  if (loading) return <div>Loading active forecasting rounds...</div>;
+  if (error) return <div>Failed to load rounds: {error.message}</div>;
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4">
-      {markets.map((m: any) => (
-        <div key={m.marketId} className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-white shadow-md">
-          <span className="text-xs font-mono text-teal-400">Market #{m.marketId}</span>
-          <h3 className="text-lg font-bold mt-1">{m.question}</h3>
-          
-          <div className="mt-4 flex justify-between text-sm text-slate-300">
-            <div>
-              <p className="text-xs text-slate-500">Principal Locked (Safe)</p>
-              <p className="font-semibold font-mono">${m.totalStakedUsd.toLocaleString()}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-xs text-amber-400 font-medium">✨ Yield Prize Pool</p>
-              <p className="font-bold font-mono text-amber-300">${m.accruedYieldUsd.toFixed(2)}</p>
-            </div>
-          </div>
+      {rounds.map((r: any) => (
+        <div key={r.roundId} className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-white shadow-md">
+          <span className="text-xs font-mono text-teal-400">Round #{r.roundId} ({r.namespace})</span>
+          <p className="mt-2 text-sm text-slate-300">
+            Outcomes tracked: {r.candidateDigests.length} artifact digests
+          </p>
         </div>
       ))}
     </div>
@@ -172,7 +166,7 @@ export async function bridgeStakingYield(marketId: number, solAmount: number) {
 
 ## 7. Market Resolution & Zero-Risk Claim Flow
 
-When the market concludes, the outcome is verified via an authorized oracle or a 2-witness *Bayyinah* evidentiary gate (`claim_council`):
+When the market concludes, the outcome evidence digest is gated by a tenant-isolated 2-witness *Bayyinah* attestation (`staged-tx::proposeEvidenceAttestation`), emitting an immutable `AttestationReceipt` once two qualified witnesses sign:
 
 ### Market Resolution
 ```typescript
@@ -182,14 +176,15 @@ import { client } from '@/lib/muabase';
 export async function resolveMarket(params: {
   marketId: number;
   winningOutcomeIndex: number;
-  evidenceHash: string; // Cryptographic hash of official event record
-  dualWitnessSignatures: string[]; // Bayyinah: 2 verified witnesses
+  evidenceHash: string; // Cryptographic SHA-256 hash of official event record
 }) {
   return await client.forecasting.markets.resolve({
+    namespace: 'irfan-markets',
     marketId: params.marketId,
     winningOutcomeIndex: params.winningOutcomeIndex,
     evidenceHash: params.evidenceHash,
-    dualWitnessSignatures: params.dualWitnessSignatures,
+    witnessQuorum: 2, // Binary Bayyinah floor >= 2
+    requiredDomain: 'forecast-verifier',
   });
 }
 ```

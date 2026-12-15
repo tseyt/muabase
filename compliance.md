@@ -174,8 +174,8 @@ Web2 social networks rank individuals based on vanity metrics (followers, likes,
 #### The Mathematical Solution in Muabase
 Muabase completely deprecates all subjective ranking algorithms (`Fractals`, `FractalCore`, `FractalTester`). 
 - **Humans are never ranked.** 
-- Only verifiable work items, physical dishes, claims, and code deliverables (`BountyId`, `ClaimId`, `RestaurantRankBallot`) are evaluated.
-- Ranking is computed via Wasm-native **Schulze Condorcet Tournaments** in `packages/user/Evaluations`. In a pairwise Condorcet tournament, candidate $A$ defeats candidate $B$ if and only if a verifiable majority of domain-qualified voters prefer $A$ over $B$ across all pairwise combinations, mathematically neutralizing vote-brigading and sybil attacks.
+- Only verifiable 32-byte SHA-256 artifact digests (representing work items, dishes, claims, grants, or proposals owned in any app's own `namespace`) can be registered in an `evals` `RankingRound`.
+- Ranking is computed via Wasm-native **Schulze Condorcet Tournaments** in `packages/user/Evaluations`, emitting an immutable pull-based `RankingReceipt`. In a pairwise Condorcet tournament, candidate $A$ defeats candidate $B$ if and only if a verifiable majority of domain-qualified voters outside `conflict_set` prefer $A$ over $B$ across strongest pairwise paths, mathematically neutralizing vote-brigading and sybil attacks.
 
 #### Shariah Citation
 > *“Ju‘alah is a contract in which one party offers a specified compensation to whoever accomplishes a determined or undetermined service requiring an effort.”*  

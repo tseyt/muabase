@@ -103,13 +103,35 @@ graph TD
   2. *Surety Capital Reserves:* Validators post capital in locked non-custodial vaults (`ExternalVault`), subject to automatic slashing upon cryptographic equivocation.
   3. *Cross-Chain State Anchoring:* Every 3,600 blocks (1 hour), the state-root checksum is committed into the Bitcoin blockchain via `OP_RETURN` transactions and into major EVM L2s via `Producers::recordExternalAnchor`, securing immutability against long-range reorganization.
 
-### 3.3 Layer 3: *Halaqa* Object-Centric Evaluations
+### 3.3 Layer 3: *Halaqa* Composable Verifiable-Object Primitives
 - **Strict Deprecation of Social Credit / People-Ranking:** Traditional popularity-contest mechanisms (e.g. `Fractals`) are completely disabled. Human beings are never ranked.
-- **Objective Work Evaluation:** The `Evaluations` and `Subgroups` packages are exclusively configured to rank-order **discrete, auditable objects**:
-  - `DamageClaim`: Physical asset damage assessment with photo evidence hashes and quotes.
-  - `BountySubmission`: Verifiable open-source software, legal documentation, or operational milestone delivery (*Ju‘alah*).
-  - `RwaDealProposal`: Structured asset syndication terms and appraisal validations.
-- Subgroups operate as **5-to-7 peer review committees (*Halaqat*)** utilizing Condorcet (Schulze method) voting algorithms to establish consensus on claim validity and payout tiers.
+- **Tenant-Isolated, Domain-Agnostic Primitives (Zero Cross-App Coupling):** Aligned apps own their own strongly-typed domain tables (e.g., rental claims, supply-chain batch certificates, research grants, RWA proposals, or restaurant dishes) and compose with three small, namespace-isolated core primitives that emit immutable pull-based receipts:
+  - **`staged-tx` (`EvidenceAttestation` → `AttestationReceipt`):** 2-witness *Bayyinah* gate over non-zero 32-byte `subject_digest`s with universal recusal (`conflict_set`) and `creds` thresholds.
+  - **`claims` (`TriageCase` → `TriageReceipt`):** *k*-of-*n* bounded peer triage (`required_approvals >= 2`, conservative `min` within `cap_amount`) without pushing domain side effects into other services.
+  - **`evals` (`RankingRound` → `RankingReceipt`):** Schulze Condorcet pairwise ranking strictly over 32-byte artifact digests (structurally preventing human accounts from being ranked).
+- Subgroups operate as **5-to-7 peer review committees (*Halaqat*)** consuming or producing these verifiable receipts.
+
+```mermaid
+flowchart LR
+    App["Aligned App Domain Table\n(DamageClaim / BatchCert / Grant / Proposal)"]
+
+    subgraph Primitives["Shared Tenant-Isolated Primitives (namespace-scoped, SHA-256 only)"]
+        direction TB
+        Staged["staged-tx\nEvidenceAttestation -> AttestationReceipt\n(>=2 witnesses, conflict_set)"]
+        Claims["claims\nTriageCase -> TriageReceipt\n(k-of-n, min-clamped cap)"]
+        Evals["evals\nRankingRound -> RankingReceipt\n(Schulze over 32B digests)"]
+    end
+
+    Settle["Downstream Settlement\n(takaful / yields / tokens)"]
+
+    App -->|"namespace + 32B digests"| Staged
+    App -->|"namespace + 32B digests"| Claims
+    App -->|"namespace + >=2 digests"| Evals
+    Staged -.->|"pull AttestationReceipt"| App
+    Claims -.->|"pull TriageReceipt"| App
+    Evals -.->|"pull RankingReceipt"| App
+    App -->|"present verified receipt"| Settle
+```
 
 ---
 
@@ -332,7 +354,7 @@ sequenceDiagram
 
 ## 8. Summary of Service Directory Structure
 
-- `packages/system/StagedTx` (`staged-tx`): Ricardian contracts, 2-witness quorums (`witness_quorum >= 2`), multi-sig transaction pipeline.
+- `packages/system/StagedTx` (`staged-tx`): Ricardian contracts, tenant-isolated 2-witness `EvidenceAttestation` → `AttestationReceipt` (`witness_quorum >= 2`), humanitarian remittance attestations, and multi-sig transaction pipeline.
 - `packages/system/AuthDelegate` (`auth-delg`): Soulbound permissions and immutable `principal_lock` (`EndowmentGuard`) principal locks.
 - `packages/system/Credentials` (`creds`): Non-transferable `trust_score` (reliability / `AdalahScore`), `precision_score` (`Dabt`), and `domain_badge` (competence / `IkhtisasTag`).
 - `packages/system/Producers` (`producers`): Consensus parameters and hourly Bitcoin/EVM L2 state-root checkpoints.
@@ -342,15 +364,15 @@ sequenceDiagram
 - `packages/user/TokenSwap` (`token-swap`): Zero-debt-speculation trading rules, Shuf'ah (`priority_window` / `rofr_window_sec`) exclusive windows.
 - `packages/user/LeaseEngine` (`lease`): General-purpose short-term `lease` rental & progressive `equity_lease` with non-profiteering `charity_sink` penalty routing.
 - `packages/user/MutualShield` (`takaful`): `mutual_shield` protection reserve pool with annual surplus rebates.
-- `packages/user/ClaimCouncil` (`claims`): Rapid 3-peer damage triage (`claim_council`).
-- `packages/user/Evaluations` (`evals`): Objective Schulze Condorcet pairwise ranking and `evals` bounties (zero people-ranking).
+- `packages/user/ClaimCouncil` (`claims`): Tenant-isolated *k*-of-*n* bounded peer triage (`TriageCase` → pull-based `TriageReceipt`, `claim_council`).
+- `packages/user/Evaluations` (`evals`): Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests (`RankingRound` → `RankingReceipt`; zero people-ranking).
 - `packages/user/CreditClear` (`netting`): Multilateral B2B invoice clearing (`netting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
 - `packages/user/TokenStream` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults.
 - `packages/user/ExternalVault` (`ext-vault`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`external_vault`).
 - `packages/user/WaqfTreasury` (`waqf`): Programmable *Waqf* & Masjid Treasury OS (`waqf_treasury`) with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery.
 - `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
 - `packages/user/Studio/ui`: Muabase Studio console — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspection, live Wasm Action & GraphQL playground, commercial invariant simulators (`93/4/3`, `ZAKAT_TAMLIK_100`, `>= 5100 bps`, Bayyinah, Condorcet), Headless SDK generator, and Agents & MCP Hub (`/agents`).
-- `rust/muabase_institutional`: Shared double-entry ledger, `dwal_merkle` receipt leaf hasher, scholar attestation / compliance policy hooks, 2-of-3 *Tahkim* panel, and selective-privacy envelopes.
+- `rust/muabase_institutional`: Shared double-entry ledger, `dwal_merkle` receipt leaf hasher, tenant-isolated `attestation`, `triage`, and Schulze `condorcet` engines, scholar attestation / compliance policy hooks, 2-of-3 *Tahkim* panel, and selective-privacy envelopes.
 - `tools/muabase-mcp` (`@muabase/mcp`) & `tools/muabase-cli` (`@muabase/cli`): Zero-dependency MCP server (12 tools, 10 resources, 2 prompts), JSON-first CLI (`init`, `doctor`, `services`, `query`, `call`, `split`, `hash`, `mcp`, `setup`), Agent Skills (`skills/`), `.mcp.json`, `.claude-plugin/`, `AGENTS.md`, and [`doc/AGENT_SETUP.md`](AGENT_SETUP.md).
 - `tools/verify-merkle-proof.mjs` & `tools/checkpoint-anchor.mjs`: Zero-dependency offline `muabase.dwal_merkle.v1` proof verifier and federated checkpoint-anchoring CLI (`POST /native/proof/state` -> Bitcoin `OP_RETURN` / EVM / `producers::recordExternalAnchor`).
 - `packages/shared-ui/headless-sdk`: Reactive TypeScript SDK (`MuabaseClient`, `useMuabaseTable`, subdomain/gateway GraphQL transport, `/native/proof/state`, WebCrypto selective-disclosure envelopes).

@@ -34,13 +34,13 @@ Always use these exact 14 string literals (never use presentation labels like `"
 | :--- | :--- | :--- |
 | `"tokens"` | `AssetPoolTable` | `configureAssetPool`, `credit`, `debit` |
 | `"lease"` | `LeaseTable` | `createLease`, `settleLeasePayment`, `confirmCleanReturn`, `processLateReturn`, `settleCancellation` |
-| `"staged-tx"` | `EvidenceAttestationTable` | `propose`, `accept`, `reject`, `execute`, `recordAttestation`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment` |
-| `"evals"` | `CondorcetRankingTable` | `create`, `start`, `propose`, `attest`, `close`, `recordPairwiseVote`, `createJu'alahBounty`, `resolveJu'alahBounty` |
-| `"claims"` | `DamageClaimTable` | `submitDamageClaim`, `voteDamageClaim` |
+| `"staged-tx"` | `EvidenceAttestationTable`, `AttestationReceiptTable` | `propose`, `accept`, `reject`, `execute`, `proposeEvidenceAttestation`, `attestEvidence`, `verifyEvidenceQuorum`, `getAttestationReceipt`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment` |
+| `"evals"` | `RankingRoundTable`, `RankingReceiptTable` | `create`, `start`, `propose`, `attest`, `close`, `createRankingRound`, `recordPairwiseVote`, `finalizeRankingRound`, `getRankingReceipt` |
+| `"claims"` | `TriageCaseTable`, `TriageReceiptTable` | `submitTriageCase`, `voteTriageCase`, `getTriageReceipt` |
 | `"takaful"` | `TakafulTable` | `contribute`, `disburseClaim`, `rebateSurplus` |
 | `"ext-vault"` | `SplitIntentTable` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement` |
 | `"netting"` | `InvoiceNettingTable`, `BridgeCorridorTable` | `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread` |
-| `"yields"` | `StreamTable` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake` |
+| `"yields"` | `StreamTable` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake`, `claimYieldReward` |
 | `"auth-delg"` | `EndowmentPolicyTable` | `setEndowmentPolicy` |
 | `"creds"` | `CredentialTable` | `authorizeIssuer`, `issueDomainBadge`, `updateTrustScore`, `updatePrecisionScore` |
 | `"waqf"` | `EndowmentTable` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery` |

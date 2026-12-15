@@ -60,7 +60,7 @@ export const client = createMuabaseClient({
 > **You control the client stack; Muabase guarantees the invariants.**  
 > Notice that Muabase does not enforce a rigid, vertical-specific backend schema. Instead of bundling bespoke server logic, your client application maps its dining concepts directly onto Muabase's universal canonical primitives:
 > - **Restaurant Profiles:** Mapped to canonical `asset_pool` via `client.tokens.configureAssetPool`.
-> - **Proof-of-Visit Verification:** Mapped to canonical `evidence_gate` via `client.stagedTx.recordAttestation`.
+> - **Proof-of-Visit Verification:** Mapped to canonical `evidence_gate` via `client.stagedTx.proposeEvidenceAttestation` (emits immutable `AttestationReceipt`).
 > - **Pairwise Tastemaker Rankings:** Mapped to canonical `evals` via `client.evals.recordPairwiseVote`.
 > - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.lease.createLease` and `client.extVault.generateSplitIntent`.
 > - **Zero-Riba Cancellation Guard:** Mapped to canonical `charity_sink` via `client.lease.settleCancellation`.
@@ -109,39 +109,27 @@ export async function registerRestaurant(params: {
 
 ## 4. Cryptographic Proof-of-Visit (*Bayyinah* Receipt Attestation)
 
-This is your primary weapon against Beli's fake reviews. When a user logs a visit, your app hashes their itemized POS receipt or photo evidence (`receiptDigestHash`). The transaction verifies proof-of-visit and rewards the diner with soulbound reliability points (`trust_score`):
+This is your primary weapon against Beli's fake reviews. When a user logs a visit, your app hashes their itemized POS receipt (`receiptDigestHash`) and proposes a tenant-isolated 2-witness *Bayyinah* attestation in `staged-tx`. Once two qualified witnesses attest, `staged-tx` writes an immutable pull-based `AttestationReceipt`:
 
 ```typescript
 // actions/logVisit.ts
-import { client } from '@/lib/muabase';
+import { client, computeSha256Hex } from '@/lib/muabase';
 
 export async function logVerifiedDiningExperience(params: {
-  restaurantId: number;
   receiptImageBuffer: ArrayBuffer;
-  overallRatingBps: number; // e.g., 9250 = 9.25 / 10.0
-  dishesOrdered: string[];
-  notes?: string;
-  coDinerWitness?: string; // Optional dual-witness Bayyinah co-signature
+  venueAccount: string;
 }) {
-  // Compute SHA-256 digest of receipt / bill
-  const hashBuffer = await crypto.subtle.digest('SHA-256', params.receiptImageBuffer);
-  const receiptDigestHash = '0x' + Array.from(new Uint8Array(hashBuffer))
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('');
+  const receiptDigest = await computeSha256Hex(new Uint8Array(params.receiptImageBuffer));
 
-  // Submit to canonical stagedTx service (Bayyinah Dual-Witness Gate)
-  return await client.stagedTx.recordAttestation({
-    service: "evals",
-    entityId: params.restaurantId,
-    evidenceHash: receiptDigestHash,
-    attester: client.account,
-    witnessQuorum: params.coDinerWitness ? 2 : 1,
-    metadata: {
-      overallRatingBps: params.overallRatingBps,
-      dishes: params.dishesOrdered,
-      notes: params.notes,
-      timestamp: Math.floor(Date.now() / 1000),
-    },
+  // Propose a tenant-isolated 2-witness Bayyinah attestation (zero PII on-chain)
+  return await client.stagedTx.proposeEvidenceAttestation({
+    namespace: 'dining-guild',
+    subjectDigest: receiptDigest,
+    requiredDomain: 'verified-diner',
+    minTrustScore: 7000,
+    minPrecisionScore: 7000,
+    witnessQuorum: 2, // Hard protocol floor >= 2
+    conflictSet: [params.venueAccount], // Venue cannot witness its own review
   });
 }
 ```
@@ -150,25 +138,33 @@ export async function logVerifiedDiningExperience(params: {
 
 ## 5. Pairwise Condorcet Comparison Engine (Outperforming Beli's Elo)
 
-When a diner logs a spot, present them with head-to-head comparisons against places they’ve previously visited. Instead of an opaque black-box Elo, Muabase resolves rankings via **Schulze Condorcet tournaments** directly inside the `Evaluations` (`evals`) Wasm microservice:
+When a diner logs a spot, present them with head-to-head comparisons against places they’ve previously visited. Instead of an opaque black-box Elo, Muabase resolves rankings via **Schulze Condorcet rounds** directly inside `evals` over **32-byte artifact digests** (structurally preventing human ranking) and emits an immutable `RankingReceipt`:
 
 ```typescript
 // actions/rankComparison.ts
 import { client } from '@/lib/muabase';
 
+export async function openVenueRankingRound(venueDigests: string[]) {
+  return await client.evals.createRankingRound({
+    namespace: 'dining-guild',
+    candidateDigests: venueDigests, // >= 2 distinct 32-byte SHA-256 venue artifact digests
+    requiredDomain: 'verified-diner',
+    minTrustScore: 7000,
+  });
+}
+
 export async function submitHeadToHeadChoice(params: {
-  winnerRestaurantId: number;
-  loserRestaurantId: number;
-  category?: 'overall' | 'food' | 'vibe' | 'service';
+  roundId: number;
+  winnerDigest: string;
+  loserDigest: string;
   receiptDigestHash?: string;
 }) {
-  // Submits pairwise ballot to canonical Wasm evaluations service (evals / Ju'alah Halaqa)
+  // Submits pairwise ballot over artifact digests to canonical Wasm `evals` service
   return await client.evals.recordPairwiseVote({
-    winnerId: params.winnerRestaurantId,
-    loserId: params.loserRestaurantId,
-    category: params.category || 'overall',
-    voter: client.account,
-    receiptHash: params.receiptDigestHash || null,
+    roundId: params.roundId,
+    winnerDigest: params.winnerDigest,
+    loserDigest: params.loserDigest,
+    evidenceDigest: params.receiptDigestHash || null,
   });
 }
 ```
@@ -177,7 +173,7 @@ export async function submitHeadToHeadChoice(params: {
 
 ## 6. Real-Time Reactive Tastemaker Feed Hook
 
-Subscribe your mobile UI or React web app directly to live restaurant rankings and recent verified logs using `useMuabaseTable`. State changes stream via Server-Sent Events (SSE) directly from memory-mapped Trie storage (`Triedent`) with microsecond latency:
+Subscribe your mobile UI or React web app directly to live namespace-scoped attestations and finalized rankings using `useMuabaseTable`. State changes stream via Server-Sent Events (SSE) directly from memory-mapped Trie storage (`Triedent`) with microsecond latency:
 
 ```tsx
 // components/TastemakerFeed.tsx
@@ -190,9 +186,9 @@ import { client } from '@/lib/muabase';
 export function TastemakerFeed() {
   const { data: logs, loading, error } = useMuabaseTable({
     client,
-    service: 'evals',
-    table: 'AttestationRecordTable',
-    query: '{ attestationRecordTable { entityId attester metadata timestamp } }',
+    service: 'staged-tx',
+    table: 'EvidenceAttestationTable',
+    query: '{ evidenceAttestationTable { attestationId namespace proposer subjectDigest witnessQuorum quorumSatisfied } }',
     pollIntervalMs: 3000,
   });
 
@@ -202,28 +198,22 @@ export function TastemakerFeed() {
   return (
     <div className="max-w-xl mx-auto space-y-4">
       <h2 className="text-2xl font-bold tracking-tight">🍽️ Live Verified Dining Feed</h2>
-      {logs.map((log: any, idx: number) => (
-        <div key={idx} className="p-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm">
+      {logs.map((log: any) => (
+        <div key={log.attestationId} className="p-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm">
           <div className="flex justify-between items-center">
             <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-              @{log.attester}
+              @{log.proposer}
             </span>
             <span className="px-2 py-0.5 text-xs bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 rounded-full font-mono">
-              ★ {((log.metadata?.overallRatingBps || 9000) / 1000).toFixed(1)} / 10.0
+              {log.quorumSatisfied ? `Quorum Verified (${log.witnessQuorum})` : `Pending Quorum (${log.witnessQuorum})`}
             </span>
           </div>
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            Dined at Restaurant #{log.entityId} &bull; Verified via Receipt Hash
+            Namespace <code className="font-mono">{log.namespace}</code> &bull; Attestation #{log.attestationId}
           </p>
-          {log.metadata?.dishes && (
-            <div className="mt-2 flex flex-wrap gap-1">
-              {log.metadata.dishes.map((dish: string, i: number) => (
-                <span key={i} className="text-xs px-2 py-0.5 bg-zinc-100 dark:bg-zinc-800 rounded text-zinc-700 dark:text-zinc-300">
-                  {dish}
-                </span>
-              ))}
-            </div>
-          )}
+          <p className="mt-1 text-xs font-mono text-zinc-500 truncate">
+            Subject Digest: {log.subjectDigest}
+          </p>
         </div>
       ))}
     </div>

@@ -27,13 +27,13 @@ AI agents must **never hallucinate** service names or action endpoints. Use thes
 | :--- | :--- | :--- | :--- |
 | `"tokens"` | `asset_pool`, `tangible_floor`, `priority_window` | `configureAssetPool`, `credit`, `debit` | RWA asset pool creation, par-value floor (>= 51%), ROFR configuration. |
 | `"lease"` | `lease`, `equity_lease`, `charity_sink` | `createLease`, `settleLeasePayment`, `confirmCleanReturn`, `processLateReturn` | Usufruct leases (P2P rentals, supper clubs), zero-*riba* late-return settling. |
-| `"staged-tx"` | `evidence_gate`, `asnaf_gate`, `remittance` | `propose`, `accept`, `reject`, `execute`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment`, `verifyRemittanceQuorum`, `getRemittanceAttestation` | Dual-witness Ricardian evidence & zero-PII humanitarian beneficiary commitment verification (`witness_quorum >= 2`, `"humanitarian-verifier"`). |
-| `"evals"` | `evals` | `create`, `start`, `propose`, `attest`, `close`, `recordPairwiseVote`, `createJu'alahBounty`, `resolveJu'alahBounty` | Objective evaluation, Schulze Condorcet pairwise tournaments, and bounties. (People are NEVER ranked). |
-| `"claims"` | `claim_council` | `submitDamageClaim`, `voteDamageClaim` | 3-peer rapid damage triage committee for mutual protection reserves. |
+| `"staged-tx"` | `evidence_gate`, `asnaf_gate`, `remittance` | `propose`, `accept`, `reject`, `execute`, `proposeEvidenceAttestation`, `attestEvidence`, `verifyEvidenceQuorum`, `getAttestationReceipt`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment`, `verifyRemittanceQuorum`, `getRemittanceAttestation` | Tenant-isolated 2-witness Ricardian evidence attestations (`AttestationReceipt`) & zero-PII humanitarian beneficiary verification (`witness_quorum >= 2`). |
+| `"evals"` | `evals` | `create`, `start`, `propose`, `attest`, `close`, `createRankingRound`, `recordPairwiseVote`, `finalizeRankingRound`, `getRankingReceipt` | Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests emitting immutable `RankingReceipt`s. (People are NEVER ranked). |
+| `"claims"` | `claim_council` | `submitTriageCase`, `voteTriageCase`, `getTriageReceipt` | Tenant-isolated *k*-of-*n* bounded peer triage emitting immutable pull-based `TriageReceipt`s (voter recusal + conservative min within cap). |
 | `"takaful"` | `mutual_shield` | `contribute`, `disburseClaim`, `rebateSurplus` | Member-owned *Takaful* mutual protection reserve pool. |
 | `"ext-vault"` | `external_vault`, `zakat_tamlik`, `sadaqah_tip` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement` | Non-custodial 0-key multi-party payouts (`COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` 100% principal delivery). |
 | `"netting"` | `netting`, `liquidity_bridge`, `fx_bridge` | `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread`, GraphQL `listBridgeCorridors` | Zero-fee multilateral B2B invoice clearing, Wajahah credit limits & licensed non-custodial bridge corridor discovery. |
-| `"yields"` | `principal_lock` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake` | Continuous yield/stream distribution and cooperative yield stabilization vaults. |
+| `"yields"` | `principal_lock` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake`, `claimYieldReward` | Continuous yield/stream distribution and cooperative yield stabilization vaults. |
 | `"auth-delg"` | `principal_lock` | `setEndowmentPolicy`, GraphQL `endowmentPolicy` | Immutable *Hifz Asl al-Waqf* principal preservation policy lock. |
 | `"creds"` | `trust_score`, `domain_badge`, `precision_score` | `authorizeIssuer`, `issueDomainBadge`, `updateTrustScore`, `updatePrecisionScore` | Soulbound reliability (*‘Adalah*), domain competence (*Ikhtisas*), and precision (*Dabt*) credentials. |
 | `"waqf"` | `waqf_treasury` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery` | Programmable *Waqf* & Masjid Treasury OS with *shurut* caps and 2-of-3 board quorum. |
@@ -139,26 +139,47 @@ await client.tokens.configureAssetPool({
 });
 ```
 
-### Pattern 2: Binary Bayyinah Evidence Attestation
+### Pattern 2: Tenant-Isolated Binary Bayyinah Attestation & Pull-Based Triage
+Any aligned app composes with `staged-tx` (`AttestationReceipt`) and `claims` (`TriageReceipt`) under its own `namespace`, while keeping its domain schema in its own Wasm service or client:
 ```typescript
-await client.stagedTx.recordAttestation({
-  service: "evals",
-  entityId: 3001,
-  evidenceHash: "0x" + "b".repeat(64), // SHA-256 of receipt or inspection photo
-  attester: client.account,
-  witnessQuorum: 2, // Dual-witness invariant
-  metadata: { ratingBps: 9200, timestamp: Math.floor(Date.now() / 1000) },
+const subjectDigest = "0x" + "b".repeat(64); // SHA-256 of receipt, lab report, or inspection photo
+
+const { attestationId } = await client.stagedTx.proposeEvidenceAttestation({
+  namespace: "my-aligned-app",
+  subjectDigest,
+  requiredDomain: "domain-auditor",
+  witnessQuorum: 2, // Dual-witness invariant (>= 2)
+  conflictSet: ["counterparty"],
+});
+
+const { caseId } = await client.claims.submitTriageCase({
+  namespace: "my-aligned-app",
+  evidenceDigests: [subjectDigest],
+  conflictSet: ["counterparty"],
+  capAmount: { value: 500000 }, // $50.00 cap in 4-decimal units
+  requiredApprovals: 2,
 });
 ```
 
-### Pattern 3: Condorcet Pairwise Tournament Vote
+### Pattern 3: Tenant-Isolated Condorcet Pairwise Ranking (Artifact Digests Only)
 ```typescript
-await client.evals.recordPairwiseVote({
-  winnerId: 3001,
-  loserId: 2042,
-  category: "food",
-  voter: client.account,
+const candidateA = "0x" + "1".repeat(64); // SHA-256 of work item, proposal, or venue record
+const candidateB = "0x" + "2".repeat(64);
+
+const { roundId } = await client.evals.createRankingRound({
+  namespace: "my-aligned-app",
+  candidateDigests: [candidateA, candidateB], // Structurally impossible to rank human accounts
+  requiredDomain: "domain-reviewer",
 });
+
+await client.evals.recordPairwiseVote({
+  roundId,
+  winnerDigest: candidateA,
+  loserDigest: candidateB,
+  evidenceDigest: subjectDigest,
+});
+
+const receipt = await client.evals.finalizeRankingRound(roundId);
 ```
 
 ### Pattern 4: Non-Custodial Multi-Party Split (93%/4%/3%)

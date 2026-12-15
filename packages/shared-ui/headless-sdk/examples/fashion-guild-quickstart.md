@@ -177,24 +177,30 @@ export async function markReturnedClean(leaseId: string, postConditionHash: stri
 }
 ```
 
-### Disputed Return (Triggering Peer Triage Committee)
+### Disputed Return (Triggering Tenant-Isolated Peer Triage)
 ```typescript
 import { client } from '@/lib/muabase';
 
 export async function fileDamageClaim(params: {
   leaseId: string;
+  respondent: string;
   claimedAmountUsd: number;
   preConditionHash: string;
   postConditionHash: string;
   repairQuoteHash: string;
 }) {
-  // Enters Disputed status and dispatches to ClaimCouncil 3-peer eval (Bayyinah)
-  return await client.guild.claims.submitEvidence({
-    leaseId: params.leaseId,
-    claimedAmountUsd: params.claimedAmountUsd,
-    preConditionEvidenceHash: params.preConditionHash,
-    postConditionEvidenceHash: params.postConditionHash,
-    repairQuoteHash: params.repairQuoteHash,
+  // Submits a tenant-isolated TriageCase to `claims` (recusal + quorum >= 2 + cap bound).
+  // Once finalized, your app or `takaful` pulls the immutable TriageReceipt via `getTriageReceipt(caseId)`.
+  return await client.claims.submitTriageCase({
+    namespace: 'fashion-guild',
+    evidenceDigests: [
+      params.preConditionHash,
+      params.postConditionHash,
+      params.repairQuoteHash,
+    ],
+    conflictSet: [params.respondent],
+    capAmount: { value: Math.round(params.claimedAmountUsd * 10000) },
+    requiredApprovals: 2,
   });
 }
 ```

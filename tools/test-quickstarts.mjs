@@ -86,6 +86,15 @@ test('GIVEN llms.txt, SDK examples, Studio UI, and tools WHEN scanned for drifte
     'tools/lib/scaffold.mjs',
   ];
 
+  const RETIRED_ACTIONS = [
+    'submitDamageClaim',
+    'voteDamageClaim',
+    'recordAttestation',
+    "createJu'alahBounty",
+    "resolveJu'alahBounty",
+    "claimJu'alahReward",
+  ];
+
   for (const file of FILES) {
     assert.ok(existsSync(file), `Missing audited file: ${file}`);
     const content = readFileSync(file, 'utf8');
@@ -93,6 +102,12 @@ test('GIVEN llms.txt, SDK examples, Studio UI, and tools WHEN scanned for drifte
       assert.ok(
         !content.includes(stale),
         `${file} must not reference stale service slug '${stale}'`,
+      );
+    }
+    for (const retired of RETIRED_ACTIONS) {
+      assert.ok(
+        !content.includes(retired),
+        `${file} must not reference retired action '${retired}' (use tenant-isolated composable primitives)`,
       );
     }
   }
