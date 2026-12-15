@@ -80,3 +80,28 @@ jobs:
           file: Dockerfile.psinode
           push: ${{ startsWith(github.ref, 'refs/tags/v') }}
           tags: ghcr.io/${{ github.repository }}-psinode:${{ github.ref_name }}
+
+  draft-release:
+    name: Draft GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - package-native-tools
+      - build-container
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download native release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: muabase-native-linux-x86_64
+          path: dist
+
+      - name: Create draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
