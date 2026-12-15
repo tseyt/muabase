@@ -1,19 +1,39 @@
 # @muabase/cli
 
-Zero-dependency, JSON-first CLI for humans and AI agents building on **Muabase**.
+Zero-dependency, JSON-first CLI for humans and AI agents building on **Muabase** (requires Node.js 20+).
 
 ## Quick Start
 
 ```bash
-# Scaffold a zero-middleware Muabase app (rental, dining, coop, forecasting, humanitarian, waqf, escrow, blank)
+# Scaffold an app (rental, dining, coop, forecasting, humanitarian, waqf, escrow, blank)
 node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json
 
-# Check Node, psinode connectivity, MCP handshake, and agent configs
+# Check Node.js, canonical catalog, MCP server handshake, psinode RPC, and agent files
 node tools/muabase-cli/bin/muabase.mjs doctor --json
 
-# List all 14 canonical Wasm services
-node tools/muabase-cli/bin/muabase.mjs services --json
+# Preview or boot local psinode (standalone | anchor | bft) + Studio + file watcher
+node tools/muabase-cli/bin/muabase.mjs dev ./my-app --mode standalone --dry-run --json
 
-# Start the MCP stdio server
-node tools/muabase-cli/bin/muabase.mjs mcp
+# Generate strict TypeScript client from a muabase.service_abi.v1 schema
+node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/generated
 ```
+
+## Commands
+
+| Command | Purpose |
+| :--- | :--- |
+| `init <dir>` | Scaffold a project with `AGENTS.md`, `.mcp.json`, SDK client, and invariant tests |
+| `dev [dir]` | Launch or `--dry-run` validate local `psinode` (`standalone \| anchor \| bft`) + Studio |
+| `gen <abi.json>` | Emit strict TypeScript client (`public` tables, `#[view]` readers, integer unit types) |
+| `doctor` | Verify Node.js, 14-service/25-key catalog, MCP handshake, node RTT, and agent configs |
+| `services` | List the 14 canonical Wasm service slugs, tables, and actions |
+| `invariants` | Print hardcoded basis-point floors, unit scales, split formulas, and zero-PII rules |
+| `translate [query]` | Translate between `institutional`, `muamalat`, and canonical Wasm service slugs |
+| `query <svc> <gql>` | Run a GraphQL query against `psinode` Triedent tables |
+| `call <svc> <act> <json>` | Validate invariants and dispatch a Wasm action (`--dry-run` supported) |
+| `split` | Compute exact integer splits (`COMMERCIAL_93_4_3` or `ZAKAT_TAMLIK_100`) |
+| `hash <text>` | Generate 32-byte `0x`-prefixed SHA-256 Ricardian / salted zero-PII digests |
+| `mcp` | Start the `@muabase/mcp` stdio server |
+| `setup` | Configure MCP and Agent Skills for Claude, Cursor, Codex, Antigravity, VS Code, Windsurf |
+
+Pass `--json` to emit structured JSON across offline and online commands.

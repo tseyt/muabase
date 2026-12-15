@@ -1,6 +1,6 @@
 # @muabase/mcp
 
-Zero-dependency Model Context Protocol (MCP) server for **Muabase** (Triedent Wasm-in-Database OS on `psibase`).
+Zero-dependency Model Context Protocol (MCP) server for **Muabase** (`psibase` + `Triedent` / `muabase_db`).
 
 ## Quick Start
 
