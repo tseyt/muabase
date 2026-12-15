@@ -77,3 +77,34 @@ impl CompliancePolicy {
         Ok(())
     }
 }
+
+/// Records an active board member's approval and returns whether active-member quorum is met.
+///
+/// Approvals from previously rotated-out members (no longer present in `board_members`) or an
+/// `excluded_member` (e.g., the seat being rotated during key recovery) are excluded from the count.
+pub fn record_active_member_approval<T: PartialEq>(
+    board_members: &[T],
+    approvals: &mut Vec<T>,
+    approver: T,
+    excluded_member: Option<&T>,
+    required_threshold: usize,
+) -> Result<bool, String> {
+    if required_threshold == 0 {
+        return Err("Quorum threshold must be strictly positive".into());
+    }
+    let is_excluded = excluded_member.map(|ex| ex == &approver).unwrap_or(false);
+    if !board_members.contains(&approver) || is_excluded {
+        return Err("Only an eligible active board member may approve this proposal".into());
+    }
+    if approvals.contains(&approver) {
+        return Err("Board member has already approved this proposal".into());
+    }
+    approvals.push(approver);
+    let active_approvals = approvals
+        .iter()
+        .filter(|m| {
+            board_members.contains(m) && excluded_member.map(|ex| ex != *m).unwrap_or(true)
+        })
+        .count();
+    Ok(active_approvals >= required_threshold)
+}

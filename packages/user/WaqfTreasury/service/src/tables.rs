@@ -128,4 +128,101 @@ pub mod tables {
         pub total_yield_available: u64,
         pub total_disbursed: u64,
     }
+
+    /// Companion *shurut* quarterly bounty tranche policy (preserves `EndowmentTable` binary layout).
+    #[table(name = "ShurutTranchePolicyTable", index = 5)]
+    #[derive(
+        Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
+    )]
+    pub struct ShurutTranchePolicyRow {
+        pub endowment_id: u64,
+        pub quarterly_cap_bps: u16,
+        pub max_period_yield_bps: u16,
+        pub bounty_category: String,
+        pub evals_pool_account: AccountNumber,
+        pub cpa_badge_domain: String,
+        pub allow_cpa_co_attest: bool,
+        pub auto_unlock_on_cpa_attest: bool,
+        pub locked: bool,
+    }
+    impl ShurutTranchePolicyRow {
+        #[primary_key]
+        fn pk(&self) -> u64 {
+            self.endowment_id
+        }
+    }
+
+    /// Off-chain brokerage/Sukuk yield statement attestation awaiting 2-of-3 board or CPA witness quorum.
+    #[table(name = "YieldAttestationTable", index = 6)]
+    #[derive(
+        Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
+    )]
+    pub struct YieldAttestationRow {
+        pub attestation_id: u64,
+        pub endowment_id: u64,
+        pub period_id: String,
+        pub revision: u32,
+        pub supersedes_attestation_id: Option<u64>,
+        pub statement_hash: Checksum256,
+        pub gross_yield: u64,
+        pub custody_expenses: u64,
+        pub net_yield: u64,
+        pub proposer: AccountNumber,
+        pub approvals: Vec<AccountNumber>,
+        pub cpa_witness: Option<AccountNumber>,
+        pub auto_unlock_tranche: bool,
+        pub finalized: bool,
+        pub tranche_unlocked: u64,
+        pub yield_receipt_hash: Option<Checksum256>,
+        pub tranche_receipt_hash: Option<Checksum256>,
+    }
+    impl YieldAttestationRow {
+        #[primary_key]
+        fn pk(&self) -> u64 {
+            self.attestation_id
+        }
+
+        #[secondary_key(1)]
+        fn by_endowment_period(&self) -> (u64, String, u64) {
+            (self.endowment_id, self.period_id.clone(), self.attestation_id)
+        }
+    }
+
+    /// Per-period cumulative *shurut* budget ledger preventing split-draw cap bypass.
+    #[table(name = "QuarterlyTrancheTable", index = 7)]
+    #[derive(
+        Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
+    )]
+    pub struct QuarterlyTrancheRow {
+        pub endowment_id: u64,
+        pub period_id: String,
+        pub period_cap_amount: u64,
+        pub yield_attested: u64,
+        pub bounty_budget_unlocked: u64,
+    }
+    impl QuarterlyTrancheRow {
+        #[primary_key]
+        fn pk(&self) -> (u64, String) {
+            (self.endowment_id, self.period_id.clone())
+        }
+    }
+
+    #[table(name = "YieldSeqTable", index = 8)]
+    #[derive(Serialize, Deserialize, ToSchema, Pack, Unpack, Debug, Default)]
+    pub struct YieldSeqRow {
+        pub next_attestation_id: u64,
+    }
+    impl YieldSeqRow {
+        #[primary_key]
+        fn pk(&self) {}
+
+        pub fn next_attestation() -> u64 {
+            let table = YieldSeqTable::new();
+            let mut row = table.get_index_pk().get(&()).unwrap_or_default();
+            row.next_attestation_id = muabase_institutional::next_seq_id(row.next_attestation_id)
+                .unwrap_or_else(|e| panic!("{e}"));
+            table.put(&row).unwrap();
+            row.next_attestation_id
+        }
+    }
 }
