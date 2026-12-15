@@ -5,7 +5,7 @@ Zero-dependency, JSON-first CLI for humans and AI agents building on **Muabase**
 ## Quick Start
 
 ```bash
-# Scaffold a zero-middleware Muabase app (rental, dining, coop, humanitarian, waqf, blank)
+# Scaffold a zero-middleware Muabase app (rental, dining, coop, forecasting, humanitarian, waqf, escrow, blank)
 node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json
 
 # Check Node, psinode connectivity, MCP handshake, and agent configs

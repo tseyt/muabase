@@ -17,9 +17,9 @@ System apps are responsible for core consensus, authorization, and state verific
 - [staged-tx](staged-tx.md)
 - [transact](transact.md)
 - `verify-sig` *(docs pending)*
-- `auth-delg` (`AuthDelegate`), `auth-dyn` (`AuthDyn`), `auth-rcovr` (`AuthRecover`), `creds` (`Credentials`) — see [Institutional apps & spec](../institutional/README.md)
+- `auth-delg` (`AuthDelegate`), `auth-dyn` (`AuthDyn`), `auth-rcovr` (`AuthRecover`), `creds` (`Credentials`) — see [Muabase Specification](../specifications/muabase-spec.md)
 
-## Additional & institutional apps
+## Additional & Muabase protocol apps
 
 - [x-admin](x-admin.md)
 - [x-basic](x-basic.md)
@@ -32,4 +32,4 @@ System apps are responsible for core consensus, authorization, and state verific
 - [sites](sites.md)
 - `symbol` *(docs pending)*
 - `tokens` *(docs pending)*
-- Muabase institutional & commerce services (`branding`, `waqf`, `escrow`, `ext-vault`, `netting`, `lease`, `takaful`, `claims`, `evals`, `yields`) — see [Institutional apps & quickstarts](../institutional/README.md)
+- Muabase canonical protocol services (`branding`, `waqf`, `escrow`, `ext-vault`, `netting`, `lease`, `takaful`, `claims`, `evals`, `yields`) — see [Reference Apps & Blueprints](../blueprints/README.md)

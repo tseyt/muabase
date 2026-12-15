@@ -1185,6 +1185,7 @@ dependencies = [
  "average",
  "ecies",
  "evaluations-pkg",
+ "muabase_institutional",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_service",

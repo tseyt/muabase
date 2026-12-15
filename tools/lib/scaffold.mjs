@@ -1,71 +1,18 @@
-import { mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
-import { buildMcpEntry } from "./agent-targets.mjs";
+import { buildMcpEntry, REPO_ROOT } from "./agent-targets.mjs";
 import { buildWaqfPublicSquareFiles } from "./waqf-public-square.mjs";
 
-export const SCAFFOLD_TEMPLATES = {
-  rental: {
-    id: "rental",
-    title: "P2P Luxury / Equipment Rental (93%/4%/3% Split)",
-    services: ["tokens", "lease", "ext-vault", "takaful", "claims"],
-    description:
-      "Zero-middleware P2P rental app with >= 5100 bps tangible floor, 93/4/3 non-custodial splits, and charity sink late-return protection.",
-  },
-  dining: {
-    id: "dining",
-    title: "Verified Dining & Curation (Bayyinah + Condorcet)",
-    services: ["staged-tx", "evals", "lease", "creds"],
-    description:
-      "POS receipt SHA-256 dual-witness attestation + Wasm Schulze Condorcet pairwise venue ranking (zero people-ranking).",
-  },
-  coop: {
-    id: "coop",
-    title: "Real Estate & Solar Co-Op + B2B Invoice Netting",
-    services: ["tokens", "yields", "auth-delg", "netting"],
-    description:
-      "Fractional RWA cooperative with Hifz Asl al-Waqf principal preservation lock, yield smoothing, and zero-fee bilateral invoice netting.",
-  },
-  humanitarian: {
-    id: "humanitarian",
-    title: "Zero-Fee Zakat Tamlik 100% Humanitarian Corridor",
-    services: ["netting", "staged-tx", "ext-vault", "creds"],
-    description:
-      "100% principal delivery Zakat corridor (protocolFeeDeduction === 0), optional separate Sadaqah ops tip, and zero-PII salted SHA-256 beneficiary commitments.",
-  },
-  waqf: {
-    id: "waqf",
-    title: "Programmable Waqf & Public Square Treasury OS",
-    services: ["waqf", "auth-delg", "staged-tx", "evals", "ext-vault", "creds", "branding"],
-    description:
-      "Immutable endowment corpus lock, quorum-gated yield attestation, shurut-capped bounty tranches, and strict-CSP Public Square UI for sites.",
-  },
-  blank: {
-    id: "blank",
-    title: "Minimal Zero-Middleware Muabase Starter",
-    services: ["tokens", "lease", "branding"],
-    description:
-      "Clean TypeScript starter wired directly to psinode, @muabase/headless-sdk, .mcp.json, and AGENTS.md.",
-  },
-};
+export const BLUEPRINTS_MANIFEST = JSON.parse(
+  readFileSync(resolve(REPO_ROOT, "blueprints/manifest.json"), "utf8"),
+);
 
-export function generateScaffoldFiles({
-  appName = "my-muabase-app",
-  template = "rental",
-  endpoint = "http://localhost:8080",
-  transport = "gateway",
-  locale = "institutional",
-  account = "alice",
-  mcpBinPath = "tools/muabase-mcp/bin/muabase-mcp.mjs",
-} = {}) {
-  const tpl = SCAFFOLD_TEMPLATES[template];
-  if (!tpl) {
-    throw new Error(
-      `Unknown template '${template}'. Available templates: ${Object.keys(SCAFFOLD_TEMPLATES).join(", ")}`,
-    );
-  }
+export const SCAFFOLD_TEMPLATES = Object.fromEntries(
+  BLUEPRINTS_MANIFEST.blueprints.map((bp) => [bp.id, bp]),
+);
 
-  const workflowSnippet = {
-    rental: `  // 1. Register tangible RWA asset pool (>= 5100 bps floor)
+const WORKFLOW_SNIPPETS = {
+  rental: `  // 1. Register tangible RWA asset pool (>= 5100 bps floor)
   await client.tokens.configureAssetPool({
     tokenId: 1042,
     legalWrapperHash: "0x" + "a".repeat(64),
@@ -96,7 +43,7 @@ export function generateScaffoldFiles({
     grossAmountCents: 18000,
     lenderAccount: "asset-owner",
   });`,
-    dining: `  const venueA = "0x" + "a".repeat(64);
+  dining: `  const venueA = "0x" + "a".repeat(64);
   const venueB = "0x" + "b".repeat(64);
   const receiptDigest = "0x" + "c".repeat(64);
 
@@ -122,8 +69,8 @@ export function generateScaffoldFiles({
     loserDigest: venueB,
     evidenceDigest: receiptDigest,
   });`,
-    coop: `  // 1. Report verified solar PPA / cooperative revenue
-  await client.coop.pools.reportRevenue({
+  coop: `  // 1. Report verified solar PPA / cooperative revenue
+  await client.yields.recordGrossRevenue({
     poolId: 1,
     source: "commercial_solar_ppa",
     grossAmountCents: 4250000,
@@ -136,7 +83,25 @@ export function generateScaffoldFiles({
     invoice1Id: 501,
     invoice2Id: 502,
   });`,
-    humanitarian: `  // 1. Discover active non-custodial bridge corridor
+  forecasting: `  const outcomeYes = "0x" + "1".repeat(64);
+  const outcomeNo = "0x" + "2".repeat(64);
+
+  // 1. Open objective Condorcet ranking round over outcome artifact digests
+  const { roundId } = await client.evals.createRankingRound({
+    namespace: "irfan-markets",
+    candidateDigests: [outcomeYes, outcomeNo],
+    requiredDomain: "forecast-verifier",
+    minTrustScore: 7000,
+  });
+
+  // 2. Allocate principal-protected yield stake (100% principal preserved)
+  return client.yields.allocateYieldStake({
+    marketId: roundId,
+    outcomeIndex: 0,
+    principalAmountUsd: 500,
+    rail: "native_usdc",
+  });`,
+  humanitarian: `  // 1. Discover active non-custodial bridge corridor
   const [desk] = await client.netting.listBridgeCorridors({
     corridorJurisdiction: "TR",
     activeOnly: true,
@@ -163,7 +128,7 @@ export function generateScaffoldFiles({
     sadaqahTipAmount: 1_500,
     recipientCommitmentHash: "0x" + "d".repeat(64),
   });`,
-    waqf: `  // 1. Create rule-locked Waqf endowment (principal_lock + 2-of-3 board quorum)
+  waqf: `  // 1. Create rule-locked Waqf endowment (principal_lock + 2-of-3 board quorum)
   const endowment = await client.waqf.createEndowment({
     label: "Community Masjid & Open-Source Waqf",
     corpusPrincipal: 25_000_000, // $250,000.00 in integer cents
@@ -185,12 +150,50 @@ export function generateScaffoldFiles({
     allowCpaCoAttest: true,
     autoUnlockOnCpaAttest: false,
   });`,
-    blank: `  // Query live Triedent state directly with zero backend middleware
-  return client.query("tokens", "{ assetPoolTable { tokenId title tangibleRatioBps } }");`,
-  }[template];
+  escrow: `  const templateHash = "0x" + "a".repeat(64);
+  const certificateHash = "0x" + "b".repeat(64);
+  const termsCommitmentHash = "0x" + "c".repeat(64);
 
+  // 1. Register scholar-attested Istisna' milestone template
+  const tpl = await client.escrow.registerTemplate({
+    contractKind: "Istisna",
+    templateHash,
+    certificateHash,
+    standardRef: "AAOIFI-11",
+  });
+
+  // 2. Instantiate milestone escrow with 3-arbitrator Tahkim panel
+  return client.escrow.createContract({
+    templateId: tpl?.templateId ?? 1,
+    expectedTemplateHash: templateHash,
+    contractor: "builder-co",
+    arbitrators: ["arb1", "arb2", "arb3"],
+    milestoneAmounts: [250_000, 250_000],
+    termsCommitmentHash,
+  });`,
+  blank: `  // Query live Triedent state directly with zero backend middleware
+  return client.query("tokens", "{ assetPoolTable { tokenId title tangibleRatioBps } }");`,
+};
+
+export function generateScaffoldFiles({
+  appName = "my-muabase-app",
+  template = "rental",
+  endpoint = "http://localhost:8080",
+  transport = "gateway",
+  locale = "institutional",
+  account = "alice",
+  mcpBinPath = "tools/muabase-mcp/bin/muabase-mcp.mjs",
+} = {}) {
+  const tpl = SCAFFOLD_TEMPLATES[template];
+  if (!tpl) {
+    throw new Error(
+      `Unknown template '${template}'. Available templates: ${Object.keys(SCAFFOLD_TEMPLATES).join(", ")}`,
+    );
+  }
+
+  const workflowSnippet = WORKFLOW_SNIPPETS[template];
   const mcpEntry = buildMcpEntry({ endpoint, transport, account, locale, mcpBinPath });
-  const isWaqf = template === "waqf";
+  const hasPublicSquareUi = Array.isArray(tpl.features) && tpl.features.includes("sites-public-square-ui");
 
   const pkgJson = {
     name: appName,
@@ -200,7 +203,7 @@ export function generateScaffoldFiles({
     scripts: {
       start: "node --experimental-strip-types src/workflow.ts",
       "test:invariants": "node --test test/invariants.test.mjs",
-      ...(isWaqf
+      ...(hasPublicSquareUi
         ? {
             preview: "node scripts/preview.mjs",
             build: "vite build",
@@ -209,9 +212,9 @@ export function generateScaffoldFiles({
     },
     dependencies: {
       "@muabase/headless-sdk": "^1.0.0",
-      ...(isWaqf ? { react: "^19.1.0", "react-dom": "^19.1.0" } : {}),
+      ...(hasPublicSquareUi ? { react: "^19.1.0", "react-dom": "^19.1.0" } : {}),
     },
-    ...(isWaqf
+    ...(hasPublicSquareUi
       ? {
           devDependencies: {
             "@types/react": "^19.1.0",
@@ -222,7 +225,7 @@ export function generateScaffoldFiles({
       : {}),
   };
 
-  const invariantTest = isWaqf
+  const invariantTest = hasPublicSquareUi
     ? `import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -280,11 +283,13 @@ test("muabase.json preserves canonical protocol invariants", () => {
       {
         name: appName,
         template: tpl.id,
+        category: tpl.category,
         endpoint,
         transport,
         locale,
         account,
         services: tpl.services,
+        features: tpl.features,
         invariants: {
           tangibleRatioFloorBps: 5100,
           witnessQuorumMin: 2,
@@ -311,6 +316,7 @@ test("muabase.json preserves canonical protocol invariants", () => {
 This app runs directly on **Muabase** (Triedent Wasm-in-Database on \`psibase\`) with **zero intermediate backend servers**.
 
 - **Template**: \`${tpl.id}\` (${tpl.title})
+- **Category**: \`${tpl.category}\`
 - **Canonical Wasm Services**: ${tpl.services.map((s) => `\`"${s}"\``).join(", ")}
 - **MCP Server**: Pre-configured in \`.mcp.json\`. Call \`muabase_list_services\`, \`muabase_validate_action\`, and \`muabase_query_graphql\` before modifying protocol calls.
 - **Hardcoded Invariants**:
@@ -341,7 +347,7 @@ ${workflowSnippet}
 `,
 
     "test/invariants.test.mjs": invariantTest,
-    ...(isWaqf
+    ...(hasPublicSquareUi
       ? buildWaqfPublicSquareFiles({ appName, endpoint, transport, locale, account })
       : {}),
   };

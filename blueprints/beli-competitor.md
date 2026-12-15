@@ -394,5 +394,10 @@ export function LocaleToggle() {
 
 ## Next Steps
 
+<<<<<<<< HEAD:sdk/headless-sdk/examples/beli-competitor-quickstart.md
 - Clone the [Fashion Guild Quickstart](fashion-guild-quickstart.md) or [MizanVest Quickstart](mizanvest-quickstart.md) for related peer-to-peer and cooperative patterns.
 - Read the complete protocol specification in [MUABASE_SPEC.md](../../../doc/MUABASE_SPEC.md).
+========
+- Clone the [Fashion Guild Blueprint](fashion-guild.md) or [MizanVest Blueprint](mizanvest.md) for related peer-to-peer and cooperative patterns.
+- Read the complete protocol specification in [MUABASE_SPEC.md](../doc/MUABASE_SPEC.md).
+>>>>>>>> c6e0756 (refactor(blueprints): unify reference apps into capability-tagged registry):blueprints/beli-competitor.md

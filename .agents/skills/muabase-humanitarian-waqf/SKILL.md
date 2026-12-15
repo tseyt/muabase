@@ -31,6 +31,6 @@ Use this skill for high-assurance institutional & charitable workflows governed 
 
 ## Reference Quickstarts
 
-- `doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md`
-- `doc/WAQF_MASJID_TREASURY_QUICKSTART.md`
-- `doc/ESCROW_TAHKIM_QUICKSTART.md`
+- `blueprints/humanitarian-corridor.md`
+- `blueprints/waqf-masjid-treasury.md`
+- `blueprints/escrow-tahkim.md`

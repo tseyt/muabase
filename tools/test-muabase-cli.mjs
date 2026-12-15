@@ -100,7 +100,21 @@ test("GIVEN Muabase MCP server WHEN calling muabase_scaffold_app THEN returns co
     template: "coop",
   });
   const coopParsed = JSON.parse(coopRes.content[0].text);
-  assert.ok(coopParsed.files["src/workflow.ts"].includes("client.coop.pools.reportRevenue"));
+  assert.ok(coopParsed.files["src/workflow.ts"].includes("client.yields.recordGrossRevenue"));
+
+  const escrowRes = await server.callTool("muabase_scaffold_app", {
+    appName: "demo-escrow",
+    template: "escrow",
+  });
+  const escrowParsed = JSON.parse(escrowRes.content[0].text);
+  assert.ok(escrowParsed.files["src/workflow.ts"].includes("client.escrow.createContract"));
+
+  const forecastRes = await server.callTool("muabase_scaffold_app", {
+    appName: "demo-forecast",
+    template: "forecasting",
+  });
+  const forecastParsed = JSON.parse(forecastRes.content[0].text);
+  assert.ok(forecastParsed.files["src/workflow.ts"].includes("client.evals.createRankingRound"));
 });
 
 test("GIVEN muabase dev --dry-run --json WHEN invoked on a scaffolded app THEN validates mode, ports, watch targets, and rejects invalid modes", () => {

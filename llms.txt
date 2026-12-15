@@ -215,7 +215,7 @@ const { data, loading, error } = useMuabaseTable({
 ```
 
 ### Pattern 6: Zero-Fee Zakat *Tamlik* & Humanitarian Remittance Corridor
-Reference Guide: `doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md`
+Reference Guide: `blueprints/humanitarian-corridor.md`
 ```typescript
 const [desk] = await client.netting.listBridgeCorridors({
   corridorJurisdiction: "TR",

@@ -2,20 +2,18 @@
 
 - [Introduction](README.md)
 
-- [Non-Institutional Apps & Quickstarts](non-institutional/README.md)
-  - [P2P Rental Marketplace (Fashion Guild)](non-institutional/fashion-guild-quickstart.md)
-  - [Social Restaurant Ranking (Beli Competitor)](non-institutional/beli-competitor-quickstart.md)
-  - [Real Estate & Solar Cooperative (MizanVest)](non-institutional/mizanvest-quickstart.md)
-  - [Ethical Positive-Sum Forecasting (Irfan.Markets)](non-institutional/irfan-markets-quickstart.md)
-
-- [Institutional Apps & Quickstarts](institutional/README.md)
-  - [Muabase Specification](institutional/spec.md)
-  - [Humanitarian & Zakat Corridor](institutional/humanitarian-corridor.md)
-  - [Programmable Waqf & Masjid Treasury OS](institutional/waqf-masjid-treasury.md)
-  - [Commercial Muamalat + Tahkim Arbitration](institutional/escrow-tahkim.md)
+- [Reference Apps & Blueprints](blueprints/README.md)
+  - [P2P Rental Marketplace (Fashion Guild)](blueprints/fashion-guild.md)
+  - [Social Restaurant Ranking (Beli Competitor)](blueprints/beli-competitor.md)
+  - [Real Estate & Solar Cooperative (MizanVest)](blueprints/mizanvest.md)
+  - [Ethical Positive-Sum Forecasting (Irfan.Markets)](blueprints/irfan-markets.md)
+  - [Humanitarian & Zakat Corridor](blueprints/humanitarian-corridor.md)
+  - [Programmable Waqf & Masjid Treasury OS](blueprints/waqf-masjid-treasury.md)
+  - [Commercial Muamalat + Tahkim Arbitration](blueprints/escrow-tahkim.md)
 
 - [Specifications](specifications/README.md)
 
+  - [Muabase Specification](specifications/muabase-spec.md)
   - [Blockchain](specifications/blockchain/README.md)
     - [TaPoS](specifications/blockchain/tapos.md)
     - [Smart authorization](specifications/blockchain/smart-authorization.md)

@@ -1,4 +1,4 @@
-import { SCAFFOLD_TEMPLATES } from "../../lib/scaffold.mjs";
+import { BLUEPRINTS_MANIFEST, SCAFFOLD_TEMPLATES } from "../../lib/scaffold.mjs";
 
 export const SERVER_INFO = {
   name: "muabase-mcp",
@@ -7,15 +7,11 @@ export const SERVER_INFO = {
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"];
 
-export const QUICKSTART_FILES = {
-  "humanitarian-corridor": "doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md",
-  "waqfury": "doc/WAQF_MASJID_TREASURY_QUICKSTART.md",
-  "escrow-tahkim": "doc/ESCROW_TAHKIM_QUICKSTART.md",
-  "fashion-guild": "sdk/headless-sdk/examples/fashion-guild-quickstart.md",
-  "beli-competitor": "sdk/headless-sdk/examples/beli-competitor-quickstart.md",
-  "mizanvest": "sdk/headless-sdk/examples/mizanvest-quickstart.md",
-  "irfan-markets": "sdk/headless-sdk/examples/irfan-markets-quickstart.md",
-};
+export const QUICKSTART_FILES = Object.fromEntries(
+  BLUEPRINTS_MANIFEST.blueprints
+    .filter((bp) => Boolean(bp.quickstartPath))
+    .map((bp) => [bp.slug, bp.quickstartPath]),
+);
 
 export const TOOLS = [
   {
@@ -230,7 +226,7 @@ export const PROMPTS = [
       {
         name: "vertical",
         description:
-          "Application vertical (e.g. 'p2p-rental', 'dining-curation', 'solar-coop', 'humanitarian-corridor', 'waqfury', 'commercial-escrow').",
+          "Application vertical (e.g. 'fashion-guild', 'beli-competitor', 'mizanvest', 'irfan-markets', 'humanitarian-corridor', 'waqf-masjid-treasury', 'escrow-tahkim').",
         required: true,
       },
       {

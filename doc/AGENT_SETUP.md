@@ -95,11 +95,11 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_fetch_state_proof` | Fetch `muabase.dwal_merkle.v1` proof from `POST /native/proof/state` |
 | Tool | `muabase_verify_merkle_proof` | Offline cryptographic Merkle proof verification |
 | Tool | `muabase_health` | Check `psinode` connectivity, RTT latency, and active transport |
-| Tool | `muabase_scaffold_app` | Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `humanitarian`, `waqf`, `blank`) in 1 call |
+| Tool | `muabase_scaffold_app` | Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `blank`) in 1 call |
 | Resource | `muabase://llms.txt` | Full machine context reference |
 | Resource | `muabase://services` | Structured JSON manifest of all 14 services |
 | Resource | `muabase://terminology` | 25-key dual-locale dictionary JSON |
-| Resource | `muabase://quickstarts/{name}` | Institutional & SDK quickstarts |
+| Resource | `muabase://quickstarts/{name}` | Unified reference app blueprints (`blueprints/*.md`) |
 | Prompt | `build-muabase-app` | Guided zero-middleware app scaffolding |
 | Prompt | `audit-muabase-invariants` | Protocol invariant & slug compliance audit |
 

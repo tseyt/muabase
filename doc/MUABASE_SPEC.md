@@ -379,21 +379,14 @@ sequenceDiagram
 
 ---
 
-## 9. Choose Your App
+## 9. Reference Apps & Blueprints
 
-### Non-Institutional Apps (Consumer, P2P & Cooperative)
-
-| Reference Implementation | Core Services | Quickstart |
-|---|---|---|
-| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `lease`, `takaful`, `claims`, `staged-tx`, `ext-vault` | [`sdk/headless-sdk/examples/fashion-guild-quickstart.md`](../sdk/headless-sdk/examples/fashion-guild-quickstart.md) |
-| **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `evals`, `staged-tx`, `creds`, `ext-vault`, `lease` | [`sdk/headless-sdk/examples/beli-competitor-quickstart.md`](../sdk/headless-sdk/examples/beli-competitor-quickstart.md) |
-| **Real Estate & Solar Cooperative** (*MizanVest*) | `tokens`, `yields`, `auth-delg`, `token-swap` | [`sdk/headless-sdk/examples/mizanvest-quickstart.md`](../sdk/headless-sdk/examples/mizanvest-quickstart.md) |
-| **Positive-Sum Ethical Forecasting** (*Irfan.Markets*) | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`sdk/headless-sdk/examples/irfan-markets-quickstart.md`](../sdk/headless-sdk/examples/irfan-markets-quickstart.md) |
-
-### Institutional Apps (Humanitarian, Endowment & B2B Arbitration)
-
-| Reference Implementation | Core Services | Quickstart |
-|---|---|---|
-| **Verifiable Humanitarian & Zakat Corridor** (*QırımBridge / Ummah Rails*) | `creds`, `staged-tx`, `netting`, `ext-vault` | [`doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md`](HUMANITARIAN_CORRIDOR_QUICKSTART.md) |
-| **Programmable *Waqf* & Masjid Treasury OS** | `waqf`, `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx` | [`doc/WAQF_MASJID_TREASURY_QUICKSTART.md`](WAQF_MASJID_TREASURY_QUICKSTART.md) |
-| **Commercial *Muamalat* + Native *Tahkim* Arbitration** | `escrow`, `staged-tx`, `creds` | [`doc/ESCROW_TAHKIM_QUICKSTART.md`](ESCROW_TAHKIM_QUICKSTART.md) |
+| Blueprint | Category | Core Services | Guide |
+|---|---|---|---|
+| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `marketplace` | `tokens`, `lease`, `takaful`, `claims`, `staged-tx`, `ext-vault` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
+| **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `curation` | `evals`, `staged-tx`, `creds`, `ext-vault`, `lease` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
+| **Real Estate & Solar Cooperative** (*MizanVest*) | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting` | [`blueprints/mizanvest.md`](../blueprints/mizanvest.md) |
+| **Positive-Sum Ethical Forecasting** (*Irfan.Markets*) | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`blueprints/irfan-markets.md`](../blueprints/irfan-markets.md) |
+| **Verifiable Humanitarian & Zakat Corridor** (*QırımBridge / Ummah Rails*) | `humanitarian` | `creds`, `staged-tx`, `netting`, `ext-vault` | [`blueprints/humanitarian-corridor.md`](../blueprints/humanitarian-corridor.md) |
+| **Programmable *Waqf* & Masjid Treasury OS** | `endowment` | `waqf`, `auth-delg`, `staged-tx`, `evals`, `ext-vault`, `creds`, `branding` | [`blueprints/waqf-masjid-treasury.md`](../blueprints/waqf-masjid-treasury.md) |
+| **Commercial *Muamalat* + Native *Tahkim* Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds` | [`blueprints/escrow-tahkim.md`](../blueprints/escrow-tahkim.md) |

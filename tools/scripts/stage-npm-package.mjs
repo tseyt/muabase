@@ -59,6 +59,10 @@ function copyCommonAssets(distDir) {
     join(REPO_ROOT, "spec", "protocol-manifest.json"),
     join(assetsDir, "spec", "protocol-manifest.json"),
   );
+  copyStaticFile(
+    join(REPO_ROOT, "blueprints", "manifest.json"),
+    join(assetsDir, "blueprints", "manifest.json"),
+  );
 
   for (const skill of SKILL_NAMES) {
     copyStaticFile(

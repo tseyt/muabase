@@ -29,7 +29,7 @@
 
 ## Naming, Tooling & Engineering Craft
 
-- **One immutable protocol vocabulary; isolate presentation in `branding`.** Keep canonical Wasm service slugs terse, English, and permanent across SDKs, docs, and tests. Separate user-facing domain terminology (`institutional` vs `muamalat`) cleanly into the presentation layer so cultural or institutional adaptation never fractures protocol identifiers.
+- **One immutable protocol vocabulary; isolate presentation in `branding`.** Keep canonical Wasm service slugs terse, English, and permanent across SDKs, docs, and tests. Reserve `"institutional"` vs. `"muamalat"` strictly for the `branding` presentation locale—never split crates, SDK modules, or reference apps into persona silos ("institutional" vs. "non-institutional"); organize by architectural layer and capability tags instead.
 - **Agent-facing interfaces are first-class product surface.** CLI commands, MCP tools, structured `--json` outputs, offline invariant validation, and `--dry-run` preflight checks deserve the same rigor as human UIs.
 - **Zero runtime dependencies in core developer and agent tooling.** Core CLIs, MCP servers, and offline proof verifiers should run directly on standard Node.js without third-party dependency trees that rot, break offline workflows, or expand supply-chain risk.
 - **Fast deterministic verification and automated drift guards over manual checklists.** Prefer in-process rollback test harnesses (`muabase_test`), offline cryptographic proof checks, and automated tests that fail whenever docs, quickstarts, schemas, or slugs drift out of sync.

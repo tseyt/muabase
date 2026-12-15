@@ -2,50 +2,52 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { CANONICAL_SERVICE_SLUGS, CANONICAL_TERMINOLOGY } from './lib/catalog.mjs';
+import { BLUEPRINTS_MANIFEST } from './lib/scaffold.mjs';
 
-const QUICKSTARTS = [
-  'doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md',
-  'doc/WAQF_MASJID_TREASURY_QUICKSTART.md',
-  'doc/ESCROW_TAHKIM_QUICKSTART.md',
-];
-
-// Core psibase system service `producers` is used alongside Muabase's 14 canonical services in quickstarts.
+// Core psibase system service `producers` is used alongside Muabase's 14 canonical services in blueprints.
 const VALID_SERVICES = new Set([...CANONICAL_SERVICE_SLUGS, 'producers']);
-
-const EXAMPLE_QUICKSTARTS = [
-  'sdk/headless-sdk/examples/fashion-guild-quickstart.md',
-  'sdk/headless-sdk/examples/beli-competitor-quickstart.md',
-  'sdk/headless-sdk/examples/mizanvest-quickstart.md',
-  'sdk/headless-sdk/examples/irfan-markets-quickstart.md',
-];
-
+const BLUEPRINTS_WITH_GUIDES = BLUEPRINTS_MANIFEST.blueprints.filter((bp) => Boolean(bp.quickstartPath));
 const HASH_FIELD_RE = /(?:^|_)hash$/;
 
-test('GIVEN all three institutional quickstarts WHEN audited THEN zero fictional CLI flags or unresolvable IP subdomains exist, all JSON actions parse, and all 32-byte hashes are 64 hex chars', () => {
-  for (const path of QUICKSTARTS) {
-    assert.ok(existsSync(path), `Missing quickstart: ${path}`);
+test('GIVEN blueprints/manifest.json WHEN auditing all reference blueprints THEN files exist, CLI/SDK snippets use canonical slugs, and all action JSON blocks & 32-byte hashes validate', () => {
+  assert.equal(BLUEPRINTS_WITH_GUIDES.length, 7);
+
+  for (const bp of BLUEPRINTS_WITH_GUIDES) {
+    const path = bp.quickstartPath;
+    assert.ok(existsSync(path), `Missing blueprint guide: ${path}`);
+    for (const svc of bp.services) {
+      assert.ok(CANONICAL_SERVICE_SLUGS.has(svc), `Blueprint '${bp.id}' lists non-canonical service '${svc}'`);
+    }
+
     const md = readFileSync(path, 'utf8');
 
-    // Guard against known fictional CLI drift and unresolvable IP subdomains
+    // Guard against fictional CLI drift, unresolvable IP subdomains, and syntax-breaking quotes
     assert.ok(!md.includes('psinode --database'), `${path} must not use fictional --database flag`);
     assert.ok(!md.includes('psibase create-account'), `${path} must not use fictional create-account subcommand`);
     assert.ok(!md.includes('psibase boot --host'), `${path} must use psibase -a ... boot -p ...`);
     assert.ok(!md.includes('psibase push --host'), `${path} must use psibase -a ... push <file>`);
     assert.ok(!/https?:\/\/[a-z0-9-]+\.127\.0\.0\.1/.test(md), `${path} must not use unresolvable *.127.0.0.1 subdomain URLs`);
+    assert.ok(!md.includes("table: 'Ju'alahBountyTable'"), `${path} contains unescaped quote syntax error`);
+    assert.ok(
+      !/service:\s*['"](?:eval|tokenstream|claimcouncil|creditclear|lease-eng|claim-coun|mut-shield|cred-clear|tok-stream|waqf-treas|evaluation|credential)['"]/.test(md),
+      `${path} uses non-canonical service slug`,
+    );
 
-    // Parse every fenced ```json block and validate canonical service slugs & 32-byte hash lengths
-    const jsonBlocks = [...md.matchAll(/```json\n([\s\S]*?)```/g)];
-    assert.ok(jsonBlocks.length >= 2, `${path} should include runnable JSON action examples`);
-    for (const [, raw] of jsonBlocks) {
-      const parsed = JSON.parse(raw);
-      assert.ok(Array.isArray(parsed), `${path} push JSON block must be an action array`);
-      for (const action of parsed) {
-        assert.ok(action.sender && action.service && action.method && action.data, 'Incomplete action object');
-        assert.ok(VALID_SERVICES.has(action.service), `Non-canonical service '${action.service}' in ${path}`);
-        for (const [key, val] of Object.entries(action.data)) {
-          if (HASH_FIELD_RE.test(key) && typeof val === 'string' && !val.startsWith('<')) {
-            const clean = val.replace(/^0x/i, '');
-            assert.match(clean, /^[0-9a-fA-F]{64}$/, `${path} field '${key}' must be 64 hex chars, got length ${clean.length}`);
+    // Parse every fenced ```json block in blueprints declaring runnable action JSON
+    if (bp.hasActionJson) {
+      const jsonBlocks = [...md.matchAll(/```json\n([\s\S]*?)```/g)];
+      assert.ok(jsonBlocks.length >= 2, `${path} should include runnable JSON action examples`);
+      for (const [, raw] of jsonBlocks) {
+        const parsed = JSON.parse(raw);
+        assert.ok(Array.isArray(parsed), `${path} push JSON block must be an action array`);
+        for (const action of parsed) {
+          assert.ok(action.sender && action.service && action.method && action.data, 'Incomplete action object');
+          assert.ok(VALID_SERVICES.has(action.service), `Non-canonical service '${action.service}' in ${path}`);
+          for (const [key, val] of Object.entries(action.data)) {
+            if (HASH_FIELD_RE.test(key) && typeof val === 'string' && !val.startsWith('<')) {
+              const clean = val.replace(/^0x/i, '');
+              assert.match(clean, /^[0-9a-fA-F]{64}$/, `${path} field '${key}' must be 64 hex chars, got length ${clean.length}`);
+            }
           }
         }
       }
@@ -53,7 +55,7 @@ test('GIVEN all three institutional quickstarts WHEN audited THEN zero fictional
   }
 });
 
-test('GIVEN llms.txt, SDK examples, Studio UI, and tools WHEN scanned for drifted service slugs THEN only canonical Wasm service slugs appear', () => {
+test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted service slugs THEN only canonical Wasm service slugs appear', () => {
   const STALE_SLUGS = [
     'claimcouncil',
     'creditclear',
@@ -73,10 +75,7 @@ test('GIVEN llms.txt, SDK examples, Studio UI, and tools WHEN scanned for drifte
     '.agents/skills/muabase/SKILL.md',
     '.agents/skills/muabase-humanitarian-waqf/SKILL.md',
     '.agents/skills/muabase-studio/SKILL.md',
-    'sdk/headless-sdk/examples/irfan-markets-quickstart.md',
-    'sdk/headless-sdk/examples/mizanvest-quickstart.md',
-    'sdk/headless-sdk/examples/beli-competitor-quickstart.md',
-    'sdk/headless-sdk/examples/fashion-guild-quickstart.md',
+    ...BLUEPRINTS_WITH_GUIDES.map((bp) => bp.quickstartPath),
     'packages/user/Studio/ui/src/lib/studio-data.ts',
     'packages/user/Studio/ui/src/context/studio-context.tsx',
     'packages/user/Studio/ui/src/pages/overview-page.tsx',
@@ -110,15 +109,6 @@ test('GIVEN llms.txt, SDK examples, Studio UI, and tools WHEN scanned for drifte
         `${file} must not reference retired action '${retired}' (use tenant-isolated composable primitives)`,
       );
     }
-  }
-});
-
-test('GIVEN headless-sdk example quickstarts WHEN audited THEN no deprecated service slugs or syntax-breaking quotes exist', () => {
-  for (const path of EXAMPLE_QUICKSTARTS) {
-    assert.ok(existsSync(path), `Missing example quickstart: ${path}`);
-    const md = readFileSync(path, 'utf8');
-    assert.ok(!md.includes("table: 'Ju'alahBountyTable'"), `${path} contains unescaped quote syntax error`);
-    assert.ok(!/service:\s*['"](?:eval|tokenstream|claimcouncil|creditclear|lease-eng|claim-coun|mut-shield|cred-clear|tok-stream|waqf-treas|evaluation|credential)['"]/.test(md), `${path} uses non-canonical service slug`);
   }
 });
 
@@ -207,7 +197,7 @@ test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt and 
   }
 });
 
-test('GIVEN spec/protocol-manifest.json WHEN audited against SDK and Studio THEN canonical slugs and catalog stay in sync', () => {
+test('GIVEN spec/protocol-manifest.json and blueprints/manifest.json WHEN audited against SDK and Studio THEN canonical slugs and registries stay in sync', () => {
   const manifest = JSON.parse(readFileSync('spec/protocol-manifest.json', 'utf8'));
   assert.equal(manifest.services.length, 14);
   assert.equal(manifest.terminology.length, 25);
@@ -225,5 +215,14 @@ test('GIVEN spec/protocol-manifest.json WHEN audited against SDK and Studio THEN
     studioDataTs.includes('spec/protocol-manifest.json'),
     'Studio studio-data.ts must derive canonical services & terminology from spec/protocol-manifest.json',
   );
-});
 
+  // Verify every blueprint with a guide has a matching mdBook include under doc/src/blueprints/
+  for (const bp of BLUEPRINTS_WITH_GUIDES) {
+    const shimPath = `doc/src/blueprints/${bp.slug}.md`;
+    assert.ok(existsSync(shimPath), `Missing mdBook blueprint shim: ${shimPath}`);
+    assert.ok(
+      readFileSync(shimPath, 'utf8').includes(`../../../${bp.quickstartPath}`),
+      `${shimPath} must include ${bp.quickstartPath}`,
+    );
+  }
+});
