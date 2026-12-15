@@ -105,7 +105,7 @@ When generating code, always adhere to these exact data scale and validation rul
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | `"netting"` |
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | *Tabarru‘ / Sadaqah Nafilah Infrastructure Split* | `"payrails"` |
 | `remittance` | Non-Commercial P2P Personal Remittance Attestation | *Hawalah Shakhsiyyah & Iqrar Ghayr Tijari* | `"staged-tx"` |
-| `waqf` | Programmable Endowment & Masjid Treasury OS | *Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)* | `"waqf"` |
+| `waqf` | Perpetual Endowment & Corpus Lock | *Waqf Endowment (Hifz Asl al-Waqf)* | `"waqf"` |
 | `escrow` | Commercial Milestone Escrow & 2-of-3 Arbitration | *Commercial Muamalat & Native Tahkim Arbitration* | `"escrow"` |
 
 ---

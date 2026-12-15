@@ -48,7 +48,7 @@ To accommodate both traditional commercial syndicates (Manhattan family offices,
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | Licensed bridge-country exchange houses publishing non-custodial Safe/Taproot vaults and live FX spread metadata (`Netting`). |
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | *Tabarru‘ / Sadaqah Nafilah Infrastructure Split* | Voluntary donor gratuity split funding gas, node ops, and bridge FX spreads outside Zakat principal. |
 | `remittance` | Non-Commercial P2P Personal Remittance Attestation | *Hawalah Shakhsiyyah & Iqrar Ghayr Tijari* | Ricardian digest attesting non-commercial P2P personal remittance to non-SDN individuals (OFAC GL 6). |
-| `waqf` | Programmable Endowment & Masjid Treasury OS | *Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)* | Rule-locked endowment corpus preservation, donor *shurut* caps, 2-of-3 board quorum, and key recovery (`waqf`). |
+| `waqf` | Perpetual Endowment & Corpus Lock | *Waqf Endowment (Hifz Asl al-Waqf)* | Rule-locked endowment corpus preservation, donor *shurut* periodic caps, quorum/auditor yield attestation, and key recovery (`waqf`). |
 | `escrow` | Commercial Milestone Escrow & 2-of-3 Arbitration | *Commercial Muamalat & Native Tahkim Arbitration* | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitration (`escrow`). |
 
 
@@ -369,7 +369,7 @@ sequenceDiagram
 - `packages/user/Netting` (`netting`): Multilateral B2B invoice clearing (`netting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
 - `packages/user/Yields` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults.
 - `packages/user/Payrails` (`payrails`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`payrails`).
-- `packages/user/Waqf` (`waqf`): Programmable *Waqf* & Masjid Treasury OS (`waqf`) with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery.
+- `packages/user/Waqf` (`waqf`): Perpetual corpus-locked *Waqf* endowment (`waqf`) with immutable *shurut* periodic tranche caps, quorum/auditor yield attestation, public aggregate conservation, and board-quorum key recovery.
 - `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
 - `packages/user/Studio/ui`: Muabase Studio console — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspection, live Wasm Action & GraphQL playground, commercial invariant simulators (`93/4/3`, `ZAKAT_TAMLIK_100`, `>= 5100 bps`, Bayyinah, Condorcet), Headless SDK generator, and Agents & MCP Hub (`/agents`).
 - `rust/muabase_core`: Shared double-entry ledger, `dwal_merkle` receipt leaf hasher, tenant-isolated `attestation`, `triage`, and Schulze `condorcet` engines, scholar attestation / compliance policy hooks, 2-of-3 *Tahkim* panel, and selective-privacy envelopes.

@@ -167,8 +167,8 @@ Muabase equips developers with a set of universal canonical primitives implement
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | Licensed bridge-country liquidity providers publishing non-custodial Safe/Taproot settlement addresses and live FX spreads. | `"netting"` |
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | Separate voluntary donor gratuity funding node ops, gas, and FX spreads so Zakat principal stays 100% intact. | `"payrails"` |
 | `remittance` | Non-Commercial P2P Personal Remittance Attestation | Ricardian digest attesting non-commercial P2P personal remittance to verified non-SDN individuals (OFAC GL 6). | `"staged-tx"` |
-| `waqf` | Programmable *Waqf* & Masjid Treasury OS | Rule-locked endowment corpus preservation, *shurut* disbursement caps, 2-of-3 board quorum, and key recovery. | `"waqf"` |
-| `escrow` | Commercial *Muamalat* + *Tahkim* Arbitration | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 arbitrator rulings. | `"escrow"` |
+| `waqf` | Perpetual Endowment & Corpus Lock | Rule-locked endowment corpus preservation, *shurut* periodic tranche caps, quorum/auditor yield attestation, and board key recovery. | `"waqf"` |
+| `escrow` | Commercial Milestone Escrow & 2-of-3 Arbitration | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 arbitrator rulings. | `"escrow"` |
 
 ---
 
@@ -281,7 +281,7 @@ node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 │   │   ├── Netting/            # Multilateral B2B invoice netting & FX bridge desks ("netting")
 │   │   ├── Yields/             # Continuous yield streams & stabilization vaults ("yields")
 │   │   ├── Payrails/           # Non-custodial Taproot, EVM Safe, Stripe & Zakat splits ("payrails")
-│   │   ├── Waqf/               # Programmable Waqf & Masjid Treasury OS ("waqf")
+│   │   ├── Waqf/               # Perpetual corpus-locked Waqf endowment ("waqf")
 │   │   ├── Escrow/             # Scholar-attested Istisna'/Mudarabah escrow & Tahkim ("escrow")
 │   │   ├── Studio/ui/          # Muabase Studio browser console
 │   │   ├── Guilds/             # Cooperative merchant pods & investment committees ("guilds")

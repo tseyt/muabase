@@ -169,7 +169,7 @@
         "attestYieldAsAuditor",
         "releasePeriodTranche"
       ],
-      "description": "Programmable Waqf & Masjid Treasury OS with shurut caps, quorum-gated yield attestation, and 2-of-3 board quorum."
+      "description": "Perpetual corpus-locked endowment with shurut period caps, quorum/auditor yield attestation, and 2-of-3 board quorum."
     },
     {
       "slug": "escrow",
@@ -360,10 +360,10 @@
     },
     {
       "key": "waqf",
-      "institutional": "Programmable Endowment & Masjid Treasury OS",
-      "muamalat": "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)",
+      "institutional": "Perpetual Endowment & Corpus Lock",
+      "muamalat": "Waqf Endowment (Hifz Asl al-Waqf)",
       "service": "waqf",
-      "description": "Immutable endowment treasury with shurut disbursement caps and 2-of-3 board quorum."
+      "description": "Immutable locked-corpus endowment with shurut periodic tranche caps, quorum/auditor yield attestation, and board key recovery."
     },
     {
       "key": "escrow",

@@ -136,6 +136,16 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
   const docTargets = ['llms.txt', 'compliance.md', 'doc/MUABASE_SPEC.md', 'README.md'];
   const docContents = Object.fromEntries(docTargets.map((p) => [p, readFileSync(p, 'utf8')]));
   assert.equal(CANONICAL_TERMINOLOGY.length, 25);
+  const protocolManifest = JSON.parse(readFileSync('spec/protocol-manifest.json', 'utf8'));
+  const waqfTerm = protocolManifest.terminology.find((t) => t.key === 'waqf');
+  assert.ok(waqfTerm, 'spec/protocol-manifest.json missing terminology entry for waqf');
+  assert.equal(waqfTerm.institutional, 'Perpetual Endowment & Corpus Lock');
+  assert.equal(waqfTerm.muamalat, 'Waqf Endowment (Hifz Asl al-Waqf)');
+  assert.ok(
+    brandingRs.includes('"Perpetual Endowment & Corpus Lock"') &&
+      brandingRs.includes('"Waqf Endowment (Hifz Asl al-Waqf)"'),
+    'Branding/service/src/lib.rs must match decoupled waqf institutional and muamalat labels',
+  );
   for (const entry of CANONICAL_TERMINOLOGY) {
     assert.ok(
       brandingRs.includes(`"${entry.key}"`),

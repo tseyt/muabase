@@ -42,12 +42,16 @@ mod unit_tests {
             "Zero-Fee Direct Principal Vault (100% Beneficiary Delivery)"
         );
         assert_eq!(
+            resolve_term_for_locale("waqf", "institutional"),
+            "Perpetual Endowment & Corpus Lock"
+        );
+        assert_eq!(
             resolve_term_for_locale("waqf", "muamalat"),
-            "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)"
+            "Waqf Endowment (Hifz Asl al-Waqf)"
         );
         assert_eq!(
             resolve_term_for_locale("waqf_treasury", "muamalat"),
-            "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)"
+            "Waqf Endowment (Hifz Asl al-Waqf)"
         );
         assert_eq!(
             resolve_term_for_locale("muamalat_tahkim", "institutional"),

@@ -386,7 +386,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         indexes: ["endowmentId (PK)", "stewardAccount"],
         invariantNote: "2-of-3 board quorum, donor shurut disbursement caps, and immutable principal preservation.",
         description:
-            "Programmable Waqf & Masjid Treasury endowments with yield inflows, shurut caps, and multi-steward approvals.",
+            "Perpetual corpus-locked endowments with yield attestations, shurut period caps, and multi-steward board approvals.",
         graphqlQuery: `{
   endowmentTable {
     endowmentId

@@ -169,8 +169,8 @@ pub mod tables {
             },
             TerminologyMapping {
                 key: "waqf".to_string(),
-                institutional: "Programmable Endowment & Masjid Treasury OS".to_string(),
-                muamalat: "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)".to_string(),
+                institutional: "Perpetual Endowment & Corpus Lock".to_string(),
+                muamalat: "Waqf Endowment (Hifz Asl al-Waqf)".to_string(),
             },
             TerminologyMapping {
                 key: "escrow".to_string(),

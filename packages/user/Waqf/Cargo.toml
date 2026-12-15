@@ -1,6 +1,6 @@
 [package]
 name = "waqf-pkg"
-description = "Programmable Waqf & Masjid Treasury OS with immutable shurut locks and board-quorum disbursements"
+description = "Perpetual corpus-locked Waqf endowment with immutable shurut period caps and board-quorum disbursements"
 version.workspace = true
 rust-version.workspace = true
 edition.workspace = true
