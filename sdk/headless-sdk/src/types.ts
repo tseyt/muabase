@@ -207,7 +207,7 @@ export interface SupperClubBookingResult {
  */
 
 /**
- * Settlement routing mode for `ExternalVault` (`"ext-vault"`):
+ * Settlement routing mode for `Settle` (`"settle"`):
  * - `"COMMERCIAL_93_4_3"`: Standard commercial lease split (93% owner / 4% mutual_shield / 3% SaaS).
  * - `"ZAKAT_TAMLIK_100"`: 100% direct ownership transfer (*Tamlik*) of `zakatPrincipalAmount` to
  *   `recipientBridgeVault` with 0% fee deduction; optional `sadaqahTipAmount` routes separately.
@@ -280,7 +280,7 @@ export interface PersonalRemittanceAttestation {
 }
 
 /**
- * Input to generate a non-custodial Zakat *Tamlik* or Humanitarian Corridor split intent on `ExternalVault` (`"ext-vault"`).
+ * Input to generate a non-custodial Zakat *Tamlik* or Humanitarian Corridor split intent on `Settle` (`"settle"`).
  */
 export interface CreateZakatRemittanceSplitInput {
   /** Verified `PersonalRemittanceAttestation` ID with `witness_quorum >= 2` satisfied. */
@@ -306,7 +306,7 @@ export interface CreateZakatRemittanceSplitInput {
 }
 
 /**
- * On-chain `ZakatRemittanceIntent` state row in `ExternalVault` (`RemittanceIntentTable`).
+ * On-chain `ZakatRemittanceIntent` state row in `Settle` (`RemittanceIntentTable`).
  */
 export interface ZakatRemittanceIntent {
   intentId: number;

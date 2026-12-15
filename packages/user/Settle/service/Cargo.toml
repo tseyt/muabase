@@ -1,15 +1,15 @@
 [package]
-name = "external-vault"
+name = "settle"
 version.workspace = true
 rust-version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
 [package.metadata.psibase]
-server = "external-vault"
+server = "settle"
 postinstall = [
-    { sender = "ext-vault", service = "ext-vault", method = "init", data = {} },
-    { sender = "ext-vault", service = "tokens", method = "setUserConf", data = { index = 0, enabled = false } },
+    { sender = "settle", service = "settle", method = "init", data = {} },
+    { sender = "settle", service = "tokens", method = "setUserConf", data = { index = 0, enabled = false } },
 ]
 
 [dependencies]
@@ -23,4 +23,4 @@ serde_json.workspace = true
 psibase-user-workspace-hack.workspace = true
 
 [dev-dependencies]
-external-vault-pkg = { path = "..", version = "0.29.0" }
+settle-pkg = { path = "..", version = "0.29.0" }

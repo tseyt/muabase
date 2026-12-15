@@ -128,7 +128,7 @@ SCENARIO("Action gateway and realtime query parsers enforce strict route validat
    {
       WHEN("parsing /api/<service>/action/<method> and /events/sse query strings")
       {
-         auto ok_action   = parse_action_gateway_path("/api/ext-vault/action/generateSplitIntent");
+         auto ok_action   = parse_action_gateway_path("/api/settle/action/generateSplitIntent");
          auto ok_apost    = parse_action_gateway_path("/api/evals/action/createJu'alahBounty?dry=1");
          auto bad_trav    = parse_action_gateway_path("/api/../admin/action/boot");
          auto bad_extra   = parse_action_gateway_path("/api/tokens/action/credit/extra");
@@ -139,7 +139,7 @@ SCENARIO("Action gateway and realtime query parsers enforce strict route validat
          THEN("valid routes parse accurately and malformed routes are rejected")
          {
             REQUIRE(ok_action.has_value());
-            REQUIRE(ok_action->service == "ext-vault");
+            REQUIRE(ok_action->service == "settle");
             REQUIRE(ok_action->method == "generateSplitIntent");
             REQUIRE(ok_apost.has_value());
             REQUIRE(ok_apost->method == "createJu'alahBounty");

@@ -139,7 +139,7 @@ export async function stakeConviction(params: {
 
 ## 6. Cross-Chain Yield Bridge & External Vault Intent
 
-When funding stakes via external liquid staking assets (e.g. Marinade mSOL on Solana or Compound USDC on EVM), an `ExternalVault` intent is dispatched without custodial intermediary keys:
+When funding stakes via external liquid staking assets (e.g. Marinade mSOL on Solana or Compound USDC on EVM), a `Settle` intent is dispatched without custodial intermediary keys:
 
 ```typescript
 // actions/externalVaultStake.ts
@@ -147,7 +147,7 @@ import { client } from '@/lib/muabase';
 
 export async function bridgeStakingYield(marketId: number, solAmount: number) {
   // Generates non-custodial Miniscript / Solana Squads deposit instruction
-  return await client.transact('ext-vault', 'generateYieldDepositIntent', {
+  return await client.transact('settle', 'generateYieldDepositIntent', {
     marketId,
     sourceChain: 'solana_mainnet',
     yieldProvider: 'marinade_msol',

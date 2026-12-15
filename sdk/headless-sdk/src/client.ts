@@ -29,7 +29,7 @@ import {
   createCredsNamespace,
   createEscrowNamespace,
   createEvalsNamespace,
-  createExtVaultNamespace,
+  createSettleNamespace,
   createLeaseNamespace,
   createNettingNamespace,
   createStagedTxNamespace,
@@ -69,7 +69,7 @@ export class MuabaseClient implements MuabaseRpcTransport {
   public evals = createEvalsNamespace(this);
   public claims = createClaimsNamespace(this);
   public takaful = createTakafulNamespace(this);
-  public extVault = createExtVaultNamespace(this);
+  public settle = createSettleNamespace(this);
   public netting = createNettingNamespace(this);
   public yields = createYieldsNamespace(this);
   public authDelg = createAuthDelgNamespace(this);

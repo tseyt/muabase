@@ -588,8 +588,8 @@ cargo_psibase_package(
 )
 
 cargo_psibase_package(
-    OUTPUT ${SERVICE_DIR}/ExternalVault.psi
-    PATH packages/user/ExternalVault
+    OUTPUT ${SERVICE_DIR}/Settle.psi
+    PATH packages/user/Settle
     TARGET_DIR ${USER_WORKSPACE_TARGET}
 )
 
@@ -1374,7 +1374,7 @@ psibase_package(
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with development-only apps, insecure authentication, and no governance."
     PACKAGE_DEPENDS Accounts Aes AuthAny AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi Config CpuLimit CreditClear Credentials Db
-                    Docs DiffAdjust Escrow Evaluations Events ExternalVault Guilds Explorer Homepage Host HostDb HostLoginPrompt HttpServer Identity Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Docs DiffAdjust Escrow Evaluations Events Settle Guilds Explorer Homepage Host HostDb HostLoginPrompt HttpServer Identity Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Subgroups Supervisor Symbol Tokens NameMarket TokenStream TokenSwap Transact VirtualServer WaqfTreasury WebCrypto Workshop WsAuth
 )
 
@@ -1384,7 +1384,7 @@ psibase_package(
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with production-ready apps, secure authentication, and no governance."
     PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi Config CpuLimit CreditClear Credentials Db
-                    Docs DiffAdjust Escrow Evaluations Events Explorer ExternalVault Guilds Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Docs DiffAdjust Escrow Evaluations Events Explorer Settle Guilds Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Subgroups Supervisor Symbol Tokens NameMarket TokenStream TokenSwap Transact VirtualServer WaqfTreasury WebCrypto Workshop WsAuth
 )
 
@@ -1394,7 +1394,7 @@ psibase_package(
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with production-ready apps and a single-provider private system token."
     PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi Config CpuLimit CreditClear Credentials Db
-                    Docs DiffAdjust Escrow Events Explorer ExternalVault Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Docs DiffAdjust Escrow Events Explorer Settle Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Supervisor Symbol Tokens NameMarket TokenSwap Transact VirtualServer WaqfTreasury WebCrypto Workshop WsAuth SingleProd
 )
 
@@ -1449,7 +1449,7 @@ endfunction()
 
 write_package_index(package-index ${SERVICE_DIR} 1
     Accounts AccountsService Aes AuthAny AuthNone AuthDyn AuthDelegate AuthDelegateService AuthRecover AuthSig AuthSigService Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi CpuLimit CreditClear Credentials Db DevDefault ProdDefault PrivDefault
-    Docs DiffAdjust DynLd Escrow Events EventsService Evaluations ExternalVault FaucetTok Guilds Explorer Host HostDb HostLoginPrompt Identity Invite InviteService Kdf Kvtests LeaseEngine MutualShield Nft Nop Minimal Packages Permissions Producers Profiles SingleProd TestDefault HttpServer Registry
+    Docs DiffAdjust DynLd Escrow Events EventsService Evaluations Settle FaucetTok Guilds Explorer Host HostDb HostLoginPrompt Identity Invite InviteService Kdf Kvtests LeaseEngine MutualShield Nft Nop Minimal Packages Permissions Producers Profiles SingleProd TestDefault HttpServer Registry
     Sites SetCode StagedTx Studio Subgroups Supervisor Symbol TokenUsers Tokens TokenStream TokenSwap NameMarket Transact TransactService Homepage VirtualServer WaqfTreasury WebCrypto Workshop WsAuth Config
     XAdmin XBasic XCommonApi XDb XDefault XHttp XKeys XPackages XPeers XProxy XRun XSites XTimer XTransact)
 
@@ -1489,7 +1489,7 @@ install(
           ${SERVICE_DIR}/EventsService.psi
           ${SERVICE_DIR}/Evaluations.psi
           ${SERVICE_DIR}/Explorer.psi
-          ${SERVICE_DIR}/ExternalVault.psi
+          ${SERVICE_DIR}/Settle.psi
           ${SERVICE_DIR}/FaucetTok.psi
           ${SERVICE_DIR}/Guilds.psi
           ${SERVICE_DIR}/Host.psi

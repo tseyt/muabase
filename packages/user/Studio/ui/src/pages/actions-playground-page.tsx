@@ -132,8 +132,8 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.evals.recordPairwiseVote(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "ext-vault.generateSplitIntent",
-        service: "ext-vault",
+        id: "settle.generateSplitIntent",
+        service: "settle",
         action: "generateSplitIntent",
         canonicalKey: "external_vault",
         description:
@@ -147,7 +147,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             lenderAccount: "asset-owner",
         },
         sdkSnippet: (p) =>
-            `await client.extVault.generateSplitIntent(${JSON.stringify(p, null, 2)});`,
+            `await client.settle.generateSplitIntent(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "lease.settleCancellation",
@@ -229,8 +229,8 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.stagedTx.proposeRemittanceAttestation(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "ext-vault.createZakatRemittanceSplit",
-        service: "ext-vault",
+        id: "settle.createZakatRemittanceSplit",
+        service: "settle",
         action: "createZakatRemittanceSplit",
         canonicalKey: "zakat_tamlik",
         description:
@@ -251,7 +251,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
                 "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
         },
         sdkSnippet: (p) =>
-            `await client.extVault.createZakatRemittanceSplit(${JSON.stringify(p, null, 2)});`,
+            `await client.settle.createZakatRemittanceSplit(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "waqf.createEndowment",

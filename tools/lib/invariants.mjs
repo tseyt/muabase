@@ -200,7 +200,7 @@ export function validateActionPayload(service, action, payload = {}) {
     }
   }
 
-  if (service === "ext-vault" && action === "createZakatRemittanceSplit") {
+  if (service === "settle" && action === "createZakatRemittanceSplit") {
     if (Number(data.protocolFeeDeduction ?? 0) !== 0) {
       errors.push("Tamlik Violation: protocolFeeDeduction MUST be 0 for ZAKAT_TAMLIK_100.");
     }

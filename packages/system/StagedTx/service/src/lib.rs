@@ -645,7 +645,7 @@ pub mod service {
         );
     }
 
-    /// Enforces `witness_quorum >= 2` for `ExternalVault` before settlement execution or confirmation.
+    /// Enforces `witness_quorum >= 2` for `Settle` before settlement execution or confirmation.
     /// Aborts state execution if quorum is unmet or commitment hash mismatches.
     #[action]
     #[allow(non_snake_case)]

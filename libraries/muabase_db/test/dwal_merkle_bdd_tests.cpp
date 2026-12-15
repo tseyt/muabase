@@ -303,20 +303,20 @@ SCENARIO("Subtree-tagged entries verify identically in Merkle inclusion proofs")
       Checksum256 child_root = merkle.compute_root(child);
 
       ArtRoot parent;
-      parent = art.upsert_subtree(parent, bspan("service/ext-vault"), child);
+      parent = art.upsert_subtree(parent, bspan("service/settle"), child);
       parent = art.upsert(parent, bspan("service/meta"), bspan("v1"));
       Checksum256 parent_root = merkle.compute_root(parent);
 
       WHEN("inclusion proofs are generated for the embedded subtree and sibling byte key")
       {
-         auto p_sub  = merkle.prove_inclusion(parent, bspan("service/ext-vault"));
+         auto p_sub  = merkle.prove_inclusion(parent, bspan("service/settle"));
          auto p_meta = merkle.prove_inclusion(parent, bspan("service/meta"));
 
          THEN("both verify against compute_root using the child subtree root digest")
          {
             std::span<const std::byte> sub_bytes{
                 reinterpret_cast<const std::byte*>(child_root.data()), child_root.size()};
-            REQUIRE(Merkleizer::verify_inclusion(parent_root, bspan("service/ext-vault"),
+            REQUIRE(Merkleizer::verify_inclusion(parent_root, bspan("service/settle"),
                                                  sub_bytes, p_sub, ValueTag::Subtree));
             REQUIRE(Merkleizer::verify_inclusion(parent_root, bspan("service/meta"), bspan("v1"),
                                                  p_meta, ValueTag::Bytes));

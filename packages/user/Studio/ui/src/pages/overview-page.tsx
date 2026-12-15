@@ -62,7 +62,7 @@ export const OverviewPage: React.FC = () => {
                 preConditionEvidenceHash: hash,
                 charitySinkAccount: "charity",
             });
-            await executeStudioAction("ext-vault", "generateSplitIntent", {
+            await executeStudioAction("settle", "generateSplitIntent", {
                 leaseId: 104,
                 railType: "stripe_connect",
                 grossAmountCents: 18000,
@@ -137,7 +137,7 @@ export const OverviewPage: React.FC = () => {
         {
             id: "pickle" as const,
             title: "P2P Luxury Rental (Pickle Competitor)",
-            badge: "lease + ext-vault",
+            badge: "lease + settle",
             description:
                 "Execute a 4-day rental checkout with autonomous 93% owner / 4% mutual shield / 3% SaaS split and zero-penalty charity sink routing.",
             cta: "Simulate Rental Checkout",

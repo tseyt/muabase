@@ -100,7 +100,7 @@ Commercial and humanitarian constraints are enforced directly inside Wasm state 
 
 ```mermaid
 flowchart LR
-    subgraph Splits ["Non-Custodial Splits (ext-vault)"]
+    subgraph Splits ["Non-Custodial Splits (settle)"]
         Comm["COMMERCIAL_93_4_3"] -->|93%| Owner["Asset Owner / Creator"]
         Comm -->|4%| Takaful["Mutual Pool (takaful)"]
         Comm -->|3%| Ops["App Operator"]
@@ -120,7 +120,7 @@ flowchart LR
 
 | Invariant | Service Slug(s) | Hardcoded Rule (Reverts on Violation) |
 | :--- | :--- | :--- |
-| **Non-Custodial Splits (`COMMERCIAL_93_4_3` / `ZAKAT_TAMLIK_100`)** | `"ext-vault"` | 93% / 4% / 3% commercial split or 100% beneficiary delivery (`protocolFeeDeduction === 0` or panic); operators hold **0 keys** (Taproot, EVM Safe, Squads, Stripe Connect). |
+| **Non-Custodial Splits (`COMMERCIAL_93_4_3` / `ZAKAT_TAMLIK_100`)** | `"settle"` | 93% / 4% / 3% commercial split or 100% beneficiary delivery (`protocolFeeDeduction === 0` or panic); operators hold **0 keys** (Taproot, EVM Safe, Squads, Stripe Connect). |
 | **Non-Profiteering Late Deterrence (`charity_sink`)** | `"lease"`, `"yields"` | Proven direct costs reimburse the injured party; 100% of punitive surcharges route to `charitySinkAccount` (default `"charity"`). |
 | **Dual-Witness & Zero-PII Gate (`evidence_gate` / `asnaf_gate`)** | `"staged-tx"`, `"creds"` | Requires `witnessQuorum >= 2` co-signed by soulbound `trust_score` and `domain_badge` holders over 64-hex SHA-256 digests (`trust_score >= 8000` for `"humanitarian-verifier"`); zero plaintext PII on-chain. |
 | **Tangible Asset Floor (`tangible_floor`)** | `"tokens"` | `tangibleRatioBps >= 5100` (51% physical backing); secondary non-par trading halts if backing drops below floor. |
@@ -138,7 +138,7 @@ Muabase equips developers with a set of universal canonical primitives implement
 
 > [!NOTE]
 > **Developer & AI Agent Guidance:**  
-> In TypeScript and client-side code, always interact via the canonical 1:1 SDK services (`client.tokens`, `client.lease`, `client.stagedTx`, `client.evals`, `client.claims`, `client.takaful`, `client.extVault`, `client.netting`, `client.yields`, `client.creds`, `client.waqf`, `client.escrow`, `client.branding`) or the corresponding canonical Wasm service slugs (`"tokens"`, `"lease"`, `"staged-tx"`, `"evals"`, `"claims"`, `"takaful"`, `"ext-vault"`, `"netting"`, `"yields"`, `"auth-delg"`, `"creds"`, `"waqf"`, `"escrow"`, `"branding"`). Plural slugs denote countable resource collections; singular slugs denote uncountable protocols/subsystems. See [`llms.txt`](llms.txt) and [`AGENTS.md`](AGENTS.md) for machine-readable context.
+> In TypeScript and client-side code, always interact via the canonical 1:1 SDK services (`client.tokens`, `client.lease`, `client.stagedTx`, `client.evals`, `client.claims`, `client.takaful`, `client.settle`, `client.netting`, `client.yields`, `client.creds`, `client.waqf`, `client.escrow`, `client.branding`) or the corresponding canonical Wasm service slugs (`"tokens"`, `"lease"`, `"staged-tx"`, `"evals"`, `"claims"`, `"takaful"`, `"settle"`, `"netting"`, `"yields"`, `"auth-delg"`, `"creds"`, `"waqf"`, `"escrow"`, `"branding"`). Plural slugs denote countable resource collections; singular slugs denote uncountable protocols/subsystems. See [`llms.txt`](llms.txt) and [`AGENTS.md`](AGENTS.md) for machine-readable context.
 >
 > For organizations requiring classical Islamic jurisprudence compliance (*Fiqh al-Mu‘amalat*), AAOIFI standard alignment, or Arabic localized terminology (`locale: "muamalat"`), see **[compliance.md](compliance.md)**.
 
@@ -160,12 +160,12 @@ Muabase equips developers with a set of universal canonical primitives implement
 | `precision_score` | Domain Precision & Verification Score | Soulbound domain-specific verification accuracy record required alongside `trust_score` for accredited verifiers. | `"creds"` |
 | `tangible_floor` | Tangible Asset Backing Ratio (>= 51%) | Mathematical floor enforcing >= 51% tangible physical asset/lease backing to bar naked debt trading. | `"tokens"` / `"nft"` |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | 2-witness quorum verification of physical evidence digests prior to escrow release. | `"staged-tx"` |
-| `external_vault` | Non-Custodial Multi-Chain Splits | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript. | `"ext-vault"` |
+| `external_vault` | Non-Custodial Multi-Chain Splits | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript. | `"settle"` |
 | `pod` | Cooperative Pod & Review Circle | Autonomous 5-7 peer governance pods operating consensus without centralized managerial capture. | `"guilds"` / `"subgroups"` |
-| `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | 100% *tamlik* principal delivery (`ZAKAT_TAMLIK_100`) with zero protocol/FX fee deduction from Zakat principal; optional separate `sadaqah_tip`. | `"ext-vault"` |
+| `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | 100% *tamlik* principal delivery (`ZAKAT_TAMLIK_100`) with zero protocol/FX fee deduction from Zakat principal; optional separate `sadaqah_tip`. | `"settle"` |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | Salted 32-byte SHA-256 beneficiary commitments attested by `witness_quorum >= 2` `"humanitarian-verifier"` credentials (`trust_score >= 8000`). | `"staged-tx"` |
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | Licensed bridge-country liquidity providers publishing non-custodial Safe/Taproot settlement addresses and live FX spreads. | `"netting"` |
-| `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | Separate voluntary donor gratuity funding node ops, gas, and FX spreads so Zakat principal stays 100% intact. | `"ext-vault"` |
+| `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | Separate voluntary donor gratuity funding node ops, gas, and FX spreads so Zakat principal stays 100% intact. | `"settle"` |
 | `remittance` | Non-Commercial P2P Personal Remittance Attestation | Ricardian digest attesting non-commercial P2P personal remittance to verified non-SDN individuals (OFAC GL 6). | `"staged-tx"` |
 | `waqf_treasury` | Programmable *Waqf* & Masjid Treasury OS | Rule-locked endowment corpus preservation, *shurut* disbursement caps, 2-of-3 board quorum, and key recovery. | `"waqf"` |
 | `escrow` | Commercial *Muamalat* + *Tahkim* Arbitration | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 arbitrator rulings. | `"escrow"` |
@@ -217,12 +217,12 @@ Pick a reference implementation below—every app pairs a composable Wasm servic
 
 | Blueprint | Category | Primary Users | Core Services | Key Guarantees | Guide |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `marketplace` | Asset Owners, Borrowers, Peer Arbitrators | `tokens`, `lease`, `takaful`, `claims`, `staged-tx`, `ext-vault` | 93% owner / 4% mutual shield / 3% SaaS split, 3-peer triage, `>= 2` witness gate, 24h co-owner ROFR, `charity_sink` (`"charity"`) | **[P2P Rental Blueprint](blueprints/fashion-guild.md)** |
-| **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `curation` | Diners, Critics, Tastemakers, Supper Club Hosts | `evals`, `staged-tx`, `creds`, `ext-vault`, `lease` | 93% tastemaker payout, cryptographic receipt proof-of-visit, Wasm Condorcet ranking, non-custodial supper club splits, food rescue `charity_sink` | **[Restaurant Ranking Blueprint](blueprints/beli-competitor.md)** |
+| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `marketplace` | Asset Owners, Borrowers, Peer Arbitrators | `tokens`, `lease`, `takaful`, `claims`, `staged-tx`, `settle` | 93% owner / 4% mutual shield / 3% SaaS split, 3-peer triage, `>= 2` witness gate, 24h co-owner ROFR, `charity_sink` (`"charity"`) | **[P2P Rental Blueprint](blueprints/fashion-guild.md)** |
+| **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `curation` | Diners, Critics, Tastemakers, Supper Club Hosts | `evals`, `staged-tx`, `creds`, `settle`, `lease` | 93% tastemaker payout, cryptographic receipt proof-of-visit, Wasm Condorcet ranking, non-custodial supper club splits, food rescue `charity_sink` | **[Restaurant Ranking Blueprint](blueprints/beli-competitor.md)** |
 | **Real Estate & Solar Cooperative** (*MizanVest*) | `cooperative` | Co-op Members, Property Managers, Investors | `tokens`, `yields`, `auth-delg`, `netting` | 100% tangible backing (`tangible_floor >= 5100`), Yield Stabilization Reserve (8–12% smoothing), 24h ROFR, `principal_lock`, zero-fee invoice netting | **[MizanVest Blueprint](blueprints/mizanvest.md)** |
 | **Positive-Sum Ethical Forecasting** (*Irfan.Markets*) | `forecasting` | Forecasters, Analysts, Oracles | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | 100% principal protection (`principal_lock`), yield-funded *Ju‘alah* bounties, time-weighted shares, `>= 2` witness resolution, zero-house `charity_sink` | **[Irfan.Markets Blueprint](blueprints/irfan-markets.md)** |
-| **Verifiable Humanitarian & Zakat Corridor** (*QırımBridge / Ummah Rails*) | `humanitarian` | Donors, Diaspora Relief, Bridge Desks, Verifiers | `creds`, `staged-tx`, `netting`, `ext-vault` | 100% *Tamlik* zero-fee principal (`ZAKAT_TAMLIK_100`), zero-PII selective disclosure, `>= 2` accredited witnesses, offline `dwal_merkle` receipt proof | **[Humanitarian Corridor Blueprint](blueprints/humanitarian-corridor.md)** |
-| **Programmable *Waqf* & Masjid Treasury OS** | `endowment` | Endowment Founders, Masjid Boards, Treasurers, Auditors | `waqf`, `auth-delg`, `staged-tx`, `evals`, `ext-vault`, `creds`, `branding` | Immutable *Hifz Asl al-Waqf* corpus lock, *shurut* category + cap rules, 2-of-3 board quorum, public aggregate conservation, strict-CSP Public Square `sites` UI | **[Waqf & Masjid Treasury Blueprint](blueprints/waqf-masjid-treasury.md)** |
+| **Verifiable Humanitarian & Zakat Corridor** (*QırımBridge / Ummah Rails*) | `humanitarian` | Donors, Diaspora Relief, Bridge Desks, Verifiers | `creds`, `staged-tx`, `netting`, `settle` | 100% *Tamlik* zero-fee principal (`ZAKAT_TAMLIK_100`), zero-PII selective disclosure, `>= 2` accredited witnesses, offline `dwal_merkle` receipt proof | **[Humanitarian Corridor Blueprint](blueprints/humanitarian-corridor.md)** |
+| **Programmable *Waqf* & Masjid Treasury OS** | `endowment` | Endowment Founders, Masjid Boards, Treasurers, Auditors | `waqf`, `auth-delg`, `staged-tx`, `evals`, `settle`, `creds`, `branding` | Immutable *Hifz Asl al-Waqf* corpus lock, *shurut* category + cap rules, 2-of-3 board quorum, public aggregate conservation, strict-CSP Public Square `sites` UI | **[Waqf & Masjid Treasury Blueprint](blueprints/waqf-masjid-treasury.md)** |
 | **Commercial Milestone Escrow + *Tahkim* Arbitration** | `b2b-escrow` | SMEs, Suppliers, Investors, Scholars, Arbitrators | `escrow`, `staged-tx`, `creds` | Scholar-attested *Istisna'* / *Mudarabah* template pinning, milestone escrow, zero-plaintext B2B terms, dispute freeze, 2-of-3 *Tahkim* binding award | **[Escrow & Tahkim Blueprint](blueprints/escrow-tahkim.md)** |
 
 ---
@@ -280,7 +280,7 @@ node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 │   │   ├── Evaluations/        # Objective Condorcet pairwise ranking & bounties ("evals")
 │   │   ├── CreditClear/        # Multilateral B2B invoice netting & FX bridge desks ("netting")
 │   │   ├── TokenStream/        # Continuous yield streams & stabilization vaults ("yields")
-│   │   ├── ExternalVault/      # Non-custodial Taproot, EVM Safe, Stripe & Zakat splits ("ext-vault")
+│   │   ├── Settle/             # Non-custodial Taproot, EVM Safe, Stripe & Zakat splits ("settle")
 │   │   ├── WaqfTreasury/       # Programmable Waqf & Masjid Treasury OS ("waqf")
 │   │   ├── Escrow/             # Scholar-attested Istisna'/Mudarabah escrow & Tahkim ("escrow")
 │   │   ├── Studio/ui/          # Muabase Studio browser console

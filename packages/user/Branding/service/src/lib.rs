@@ -202,7 +202,7 @@ pub mod tables {
             "claims" => "claim_council",
             "eval" => "evals",
             "credit_clear" => "netting",
-            "ext_vault" => "external_vault",
+            "settle" => "external_vault",
             "rofr" => "priority_window",
             "adalah" => "trust_score",
             "ikhtisas" => "domain_badge",

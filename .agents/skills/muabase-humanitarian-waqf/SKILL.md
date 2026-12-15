@@ -9,7 +9,7 @@ Use this skill for high-assurance institutional & charitable workflows governed 
 
 ## 1. Zero-Fee Zakat Tamlik & Humanitarian Corridors
 
-- **Canonical Services**: `"netting"` (bridge corridor discovery), `"staged-tx"` (zero-PII dual-witness `asnaf_gate`), `"ext-vault"` (`ZAKAT_TAMLIK_100` split).
+- **Canonical Services**: `"netting"` (bridge corridor discovery), `"staged-tx"` (zero-PII dual-witness `asnaf_gate`), `"settle"` (`ZAKAT_TAMLIK_100` split).
 - **Mandatory Invariants**:
   - `protocolFeeDeduction` **MUST be `0`** (`Tamlik Violation` otherwise).
   - Optional `sadaqahTipAmount` routes separately to `infraOpsVault` / `"charity"` to cover gas and FX spreads.

@@ -23,7 +23,7 @@ export const WAQF_STRICT_CSP =
   "style-src 'self'; " +
   "img-src 'self' data:; " +
   "font-src 'self'; " +
-  "connect-src 'self' waqf.{{root}} evals.{{root}} ext-vault.{{root}} staged-tx.{{root}} branding.{{root}}; " +
+  "connect-src 'self' waqf.{{root}} evals.{{root}} settle.{{root}} staged-tx.{{root}} branding.{{root}}; " +
   "frame-ancestors 'self'; " +
   "base-uri 'none'; " +
   "form-action 'self'; " +

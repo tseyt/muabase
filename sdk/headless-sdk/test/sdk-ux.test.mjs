@@ -16,11 +16,11 @@ test("GIVEN subdomain transport with a raw IP endpoint WHEN resolving GraphQL or
     transport: "subdomain",
   });
   assert.throws(
-    () => client.resolveGraphqlUrl("ext-vault"),
+    () => client.resolveGraphqlUrl("settle"),
     /muabase\.localhost:8080/,
   );
   assert.throws(
-    () => client.resolveActionUrl("ext-vault", "generateSplitIntent"),
+    () => client.resolveActionUrl("settle", "generateSplitIntent"),
     /muabase\.localhost:8080/,
   );
 
@@ -29,12 +29,12 @@ test("GIVEN subdomain transport with a raw IP endpoint WHEN resolving GraphQL or
     transport: "subdomain",
   });
   assert.equal(
-    localHostClient.resolveGraphqlUrl("ext-vault"),
-    "http://ext-vault.muabase.localhost:8080/graphql",
+    localHostClient.resolveGraphqlUrl("settle"),
+    "http://settle.muabase.localhost:8080/graphql",
   );
   assert.equal(
-    localHostClient.resolveActionUrl("ext-vault", "generateSplitIntent"),
-    "http://ext-vault.muabase.localhost:8080/action/generateSplitIntent",
+    localHostClient.resolveActionUrl("settle", "generateSplitIntent"),
+    "http://settle.muabase.localhost:8080/action/generateSplitIntent",
   );
 });
 
@@ -174,7 +174,7 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     assert.equal(calls[7].url, "https://node.muabase.org/api/lease/action/createLease");
     assert.equal(calls[7].body.token_id, 5);
     assert.equal(calls[7].body.gross_payment.value, 10100);
-    assert.equal(calls[8].url, "https://node.muabase.org/api/ext-vault/action/generateSplitIntent");
+    assert.equal(calls[8].url, "https://node.muabase.org/api/settle/action/generateSplitIntent");
     assert.equal(calls[8].body.gross_amount_cents, 101);
     assert.equal(calls[8].body.lender_account, "chef-omar");
 
@@ -213,7 +213,7 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
       /Yield Conservation Violation/,
     );
 
-    await client.extVault.createBountyPayoutSplit({
+    await client.settle.createBountyPayoutSplit({
       attestationId: 1,
       namespace: "waqf",
       bountyId: 7,
@@ -222,7 +222,7 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
       payoutAmountCents: 250_000,
       deliverableDigest: digestA,
     });
-    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/ext-vault/action/createBountyPayoutSplit");
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/settle/action/createBountyPayoutSplit");
     assert.equal(calls.at(-1).body.payout_amount_cents, 250_000);
 
     // Recipes compose strictly over canonical service namespaces so client-side guards run in one place

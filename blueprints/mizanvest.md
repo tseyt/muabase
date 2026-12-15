@@ -132,7 +132,7 @@ export async function investInCooperative(poolId: number, amountUsd: number) {
   const amountCents = Math.round(amountUsd * 100);
 
   // Dispatches investment intent without intermediary key custody
-  const result = await client.extVault.generateInvestmentIntent({
+  const result = await client.settle.generateInvestmentIntent({
     poolId,
     amountCents,
     railType: 'stripe_connect',

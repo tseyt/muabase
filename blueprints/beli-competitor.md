@@ -21,7 +21,7 @@ Beli demonstrated that modern diners crave pairwise restaurant comparisons, pers
 | **Visit Verification** | **Unverified:** Anyone can log visits to restaurants they never set foot in. | **Cryptographic *Bayyinah*:** Receipt SHA-256 hashes, POS check digests, and optional dual-witness attestations. |
 | **Identity & Reputation** | Centralized follower counts & gamified badges. Highly vulnerable to Sybils. | **Soulbound Credentials:** Non-transferable reliability (`trust_score`) and domain expertise badges (`domain_badge`, e.g., "Verified Sommelier", "Michelin Inspector"). |
 | **Pairwise Ranking** | Proprietary, opaque Elo-style algorithm running in a black-box database. | **Wasm-Native Condorcet Tournaments (`evals`):** Mathematically optimal, un-gameable pairwise ranking executed on-chain. |
-| **Supper Clubs & Escrow** | None. Users must coordinate group dining and payments via Venmo/Splitwise. | **Non-Custodial Multi-Party Splits (`ExternalVault`):** Seamless Stripe Connect, EVM Safe, or Bitcoin Taproot splits. Operator holds **0 keys**. |
+| **Supper Clubs & Escrow** | None. Users must coordinate group dining and payments via Venmo/Splitwise. | **Non-Custodial Multi-Party Splits (`Settle`):** Seamless Stripe Connect, EVM Safe, or Bitcoin Taproot splits. Operator holds **0 keys**. |
 | **Cancellation Ethics** | Opaque platform cancellation fees pocketed entirely by third parties. | **Zero-*Riba* Food Rescue Sink (`charity_sink`):** Kitchens receive direct ingredient reimbursement; punitive late fees route 100% to a community food charity. |
 | **Database & API Tier** | Multi-tier AWS stack (Postgres + Redis + Node/Go + WebSockets), 100–500ms latency. | **Memory-Mapped Wasm Runtime (`Triedent`):** Server, DB & consensus in one—microsecond reads/writes, direct client GraphQL, reactive SSE streams, zero plumbing. |
 | **Regulatory Risk** | Custodial payment processing risks under state money transmission laws. | **NYC BitLicense Safe Harbor (`23 NYCRR § 200.2(q)`):** Pure software exemption; non-custodial cryptographic execution. |
@@ -62,7 +62,7 @@ export const client = createMuabaseClient({
 > - **Restaurant Profiles:** Mapped to canonical `asset_pool` via `client.tokens.configureAssetPool`.
 > - **Proof-of-Visit Verification:** Mapped to canonical `evidence_gate` via `client.stagedTx.proposeEvidenceAttestation` (emits immutable `AttestationReceipt`).
 > - **Pairwise Tastemaker Rankings:** Mapped to canonical `evals` via `client.evals.recordPairwiseVote`.
-> - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.lease.createLease` and `client.extVault.generateSplitIntent`.
+> - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.lease.createLease` and `client.settle.generateSplitIntent`.
 > - **Zero-Riba Cancellation Guard:** Mapped to canonical `charity_sink` via `client.lease.settleCancellation`.
 
 ---
@@ -291,7 +291,7 @@ export async function reserveSupperClubSeats(params: {
   });
 
   // 2. Dispatch non-custodial Stripe Connect multi-party split intent
-  const split = await client.extVault.generateSplitIntent({
+  const split = await client.settle.generateSplitIntent({
     leaseId: lease.leaseId || 401,
     railType: 'stripe_connect',
     grossAmountCents: totalAmountCents,

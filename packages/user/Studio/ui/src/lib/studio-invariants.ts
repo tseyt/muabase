@@ -90,7 +90,7 @@ export function validateStudioActionInvariants(
         }
 
         if (
-            service === MUABASE_SERVICES.EXT_VAULT &&
+            service === MUABASE_SERVICES.SETTLE &&
             action === "createZakatRemittanceSplit"
         ) {
             assertZakatTamlikSplitInvariant({

@@ -61,7 +61,7 @@ const lease = await client.lease.createLease({
 });
 
 // 3. Trigger 0-key ${term("external_vault")} (93% Owner / 4% Reserve / 3% SaaS)
-await client.extVault.generateSplitIntent({
+await client.settle.generateSplitIntent({
   leaseId: lease.leaseId,
   railType: "stripe_connect",
   grossAmountCents: 18000,
@@ -146,7 +146,7 @@ const { attestationId } = await client.stagedTx.proposeRemittanceAttestation({
 });
 
 // 3. Create 100% principal delivery split (protocolFeeDeduction MUST be 0)
-await client.extVault.createZakatRemittanceSplit({
+await client.settle.createZakatRemittanceSplit({
   attestationId,
   mode: "ZAKAT_TAMLIK_100",
   railType: "evm_safe",

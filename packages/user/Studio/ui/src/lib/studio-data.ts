@@ -256,7 +256,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
     {
         id: "SplitIntentTable",
         tableName: "SplitIntentTable",
-        service: "ext-vault",
+        service: "settle",
         canonicalKey: "external_vault",
         primaryKey: "intentId",
         indexes: ["intentId (PK)", "leaseId", "railType"],

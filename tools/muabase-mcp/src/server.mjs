@@ -397,7 +397,7 @@ export function createMuabaseMcpServer(config = {}) {
                 "Requirements:",
                 "1. Call `muabase_list_services` and `muabase_get_invariants` first so every Wasm service slug and unit convention is 100% canonical.",
                 "2. Use `@muabase/headless-sdk` (`createMuabaseClient`, `useMuabaseTable`) directly against `psinode` with no intermediate backend.",
-                "3. Enforce hardcoded invariants: `tangibleRatioBps >= 5100`, integer currency units (`{ value }` 4-decimal for tokens/lease, integer minor units for ext-vault/waqf/escrow), exact `COMMERCIAL_93_4_3` or `ZAKAT_TAMLIK_100` splits, `witnessQuorum >= 2`, and 32-byte SHA-256 hashes (zero PII on-chain).",
+                "3. Enforce hardcoded invariants: `tangibleRatioBps >= 5100`, integer currency units (`{ value }` 4-decimal for tokens/lease, integer minor units for settle/waqf/escrow), exact `COMMERCIAL_93_4_3` or `ZAKAT_TAMLIK_100` splits, `witnessQuorum >= 2`, and 32-byte SHA-256 hashes (zero PII on-chain).",
                 "4. Validate every generated action payload using `muabase_validate_action`.",
               ].join("\n"),
             },

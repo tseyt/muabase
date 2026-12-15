@@ -65,7 +65,7 @@ export const InvariantsStudioPage: React.FC = () => {
 
     const handleCommitSplit = async () => {
         const res = await executeStudioAction(
-            "ext-vault",
+            "settle",
             "generateSplitIntent",
             {
                 leaseId: 101,
@@ -156,7 +156,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 className="font-mono text-[10px] text-emerald-400"
                             >
-                                lease + ext-vault
+                                lease + settle
                             </Badge>
                         </div>
                         <CardDescription className="text-xs">
@@ -705,7 +705,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 variant="outline"
                                 className="font-mono text-[10px] text-emerald-400"
                             >
-                                ext-vault + staged-tx + netting
+                                settle + staged-tx + netting
                             </Badge>
                         </div>
                         <CardDescription className="text-xs">
@@ -818,7 +818,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 }
                                 onClick={async () => {
                                     const res = await executeStudioAction(
-                                        "ext-vault",
+                                        "settle",
                                         "createZakatRemittanceSplit",
                                         {
                                             attestationId: 501,
