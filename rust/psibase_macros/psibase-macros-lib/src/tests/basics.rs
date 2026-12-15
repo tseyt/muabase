@@ -110,4 +110,43 @@ mod tests {
             "schema emission should follow source declaration order"
         );
     }
+
+    #[test]
+    fn service_tables_emits_private_by_default_and_public_opt_in() {
+        use crate::service_tables_macro::service_tables_macro_impl;
+        use quote::quote;
+
+        let attr = quote! {};
+        let before = quote! {
+            mod tables {
+                #[table(name = "PrivateTable", index = 0)]
+                struct PrivateRow {
+                    id: u32,
+                }
+                impl PrivateRow {
+                    #[primary_key]
+                    fn pk(&self) {}
+                }
+
+                #[table(name = "PublicTable", index = 1, public)]
+                struct PublicRow {
+                    id: u32,
+                }
+                impl PublicRow {
+                    #[primary_key]
+                    fn pk(&self) {}
+                }
+            }
+        };
+
+        let expanded = service_tables_macro_impl(attr, before).to_string();
+        assert!(
+            expanded.contains("pub const IS_PUBLIC : bool = false ;"),
+            "default table should emit IS_PUBLIC = false: {expanded}"
+        );
+        assert!(
+            expanded.contains("pub const IS_PUBLIC : bool = true ;"),
+            "public table should emit IS_PUBLIC = true: {expanded}"
+        );
+    }
 }
