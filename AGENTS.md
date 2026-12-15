@@ -26,3 +26,31 @@ Welcome, AI coding agent! This repository is **Muabase**, a serverless, real-tim
   ```bash
   node --test tools/test-*.mjs
   ```
+
+## Split Changes, Then Clean Up What Was Touched
+
+Applies by default, without being asked, whenever work ends in git commits or jj changes. It shapes local changes only: it does not authorize pushing, opening or updating a PR, or rewriting commits already under review.
+
+### 1. Split on pithy descriptions
+
+- One reviewable behavior per change. If the one-line description needs "and" or "also", split the change.
+- **Description:** the title states the behavior change; the body gives the why and links the evidence. Leave out narration of mechanics the diff already shows.
+- Keep changes independent where they can be. Stack only when one change depends on another or stacking lowers review overhead.
+
+### 2. Minimal behavior-driven support, where appropriate
+
+Each change carries the smallest test, benchmark, doc, or diagram that witnesses its behavior: any of them, or none.
+
+- **Test:** observable behavior changed. Assert the behavior, not the implementation.
+- **Benchmark:** the change makes a performance claim.
+- **Doc or diagram:** a user-facing contract or the system topology changed.
+- **None:** no behavior changed (rename, move, pure refactor), or existing coverage already witnesses it.
+
+Extend an existing test, doc, or diagram when one covers the area; add a new one only when none does.
+
+### 3. Cleanup pass afterwards
+
+- Once the split is done, sweep the files and symbols this work touched for stale tech debt and redundancy: dead code, obsolete TODOs, flags, and comments, duplicated helpers, unused deps, stale docs, and departures from the recommended practices of the language and directory.
+- Cleanup is behavior-preserving and goes in its own change(s), never mixed into a behavior change.
+- Remove something only with a witness that it is unused: a repo-wide search (e.g., `rg` or symbol reference lookup) with no matches, plus a passing build and tests.
+- Anything outside the touched scope, or that would change behavior, is reported as a suggestion rather than done.
