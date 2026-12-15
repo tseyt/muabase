@@ -20,6 +20,7 @@ pub mod tahkim;
 pub mod triage;
 pub mod validation;
 pub mod views;
+pub mod webauthn;
 
 pub use attestation::{
     apply_evidence_witness, build_attestation_receipt, propose_evidence_attestation,
@@ -53,6 +54,11 @@ pub use validation::{
 pub use views::{
     AccessError, ActionAbi, FieldAbi, ScalarType, ServiceAbiSchema, TableAbi, TableAccessGate,
     TableVisibility, ViewAbi, ViewContext, SERVICE_ABI_VERSION,
+};
+pub use webauthn::{
+    encode_base64url_no_pad, register_passkey_policy, validate_p256_spki,
+    validate_webauthn_assertion, PasskeyRegistration, VerifiedWebAuthnEnvelope, WebAuthnAssertion,
+    MIN_AUTH_DATA_LEN, P256_SPKI_DER_LEN, P256_SPKI_PREFIX, WEBAUTHN_FLAG_UP, WEBAUTHN_FLAG_UV,
 };
 
 #[cfg(test)]
@@ -399,5 +405,73 @@ mod tests {
         assert_eq!(receipt.rankings[2].candidate_digest, c);
         assert_eq!(receipt.rankings[2].rank, 3);
         assert_ne!(receipt.receipt_hash, [0u8; 32]);
+    }
+
+    #[test]
+    fn given_webauthn_passkey_when_verifying_assertion_then_enforces_challenge_rpid_scope_and_sign_count() {
+        let mut spki = P256_SPKI_PREFIX.to_vec();
+        spki.push(0x04);
+        spki.extend_from_slice(&[0xab; 64]);
+        let cred_hash = sha256_bytes(b"cred-passkey-1");
+        let rp_hash = sha256_bytes(b"waqf.muabase.org");
+        let tx_hash = sha256_bytes(b"staged-tx-propose-42");
+
+        // Self-recovery, bad SPKI, or empty scope rejected
+        assert!(register_passkey_policy("alice", cred_hash, rp_hash, spki.clone(), vec!["staged-tx".into()], "alice", false).is_err());
+        assert!(register_passkey_policy("alice", cred_hash, rp_hash, vec![0u8; 10], vec!["staged-tx".into()], "board", false).is_err());
+        assert!(register_passkey_policy("alice", cred_hash, rp_hash, spki.clone(), vec![], "board", false).is_err());
+
+        let mut reg = register_passkey_policy(
+            "alice",
+            cred_hash,
+            rp_hash,
+            spki,
+            vec!["staged-tx".into(), "evals".into()],
+            "board-recover",
+            false,
+        )
+        .unwrap();
+
+        let build_assertion = |rp: [u8; 32], flags: u8, sign_count: u32, challenge_bytes: &[u8; 32], origin: &str| {
+            let mut auth_data = Vec::with_capacity(37);
+            auth_data.extend_from_slice(&rp);
+            auth_data.push(flags);
+            auth_data.extend_from_slice(&sign_count.to_be_bytes());
+            let client_data_json = format!(
+                r#"{{"type":"webauthn.get","challenge":"{}","origin":"{}"}}"#,
+                encode_base64url_no_pad(challenge_bytes),
+                origin
+            )
+            .into_bytes();
+            WebAuthnAssertion {
+                credential_id_hash: cred_hash,
+                authenticator_data: auth_data,
+                client_data_json,
+            }
+        };
+
+        // Synced passkey (signCount 0 -> 0) succeeds for allowed service
+        let synced = build_assertion(rp_hash, WEBAUTHN_FLAG_UP | WEBAUTHN_FLAG_UV, 0, &tx_hash, "https://waqf.muabase.org");
+        let v0 = validate_webauthn_assertion(&reg, &synced, "staged-tx", &tx_hash, Some("https://waqf.muabase.org")).unwrap();
+        assert_eq!(v0.new_sign_count, 0);
+        assert!(v0.user_verified);
+        assert_ne!(v0.signed_digest, [0u8; 32]);
+
+        // Hardware authenticator monotonic bump (0 -> 5) succeeds, then rollback (5 -> 5) reverts
+        let hw1 = build_assertion(rp_hash, WEBAUTHN_FLAG_UP, 5, &tx_hash, "https://waqf.muabase.org");
+        let v1 = validate_webauthn_assertion(&reg, &hw1, "evals", &tx_hash, None).unwrap();
+        reg.sign_count = v1.new_sign_count;
+        assert!(validate_webauthn_assertion(&reg, &hw1, "evals", &tx_hash, None).is_err());
+
+        // Disallowed service, wrong rpIdHash, wrong challenge, missing UP flag, wrong origin all revert
+        let hw2 = build_assertion(rp_hash, WEBAUTHN_FLAG_UP, 6, &tx_hash, "https://waqf.muabase.org");
+        assert!(validate_webauthn_assertion(&reg, &hw2, "tokens", &tx_hash, None).is_err());
+        assert!(validate_webauthn_assertion(&reg, &hw2, "staged-tx", &tx_hash, Some("https://evil.example")).is_err());
+        let bad_rp = build_assertion([0x99; 32], WEBAUTHN_FLAG_UP, 6, &tx_hash, "https://waqf.muabase.org");
+        assert!(validate_webauthn_assertion(&reg, &bad_rp, "staged-tx", &tx_hash, None).is_err());
+        let bad_up = build_assertion(rp_hash, 0x00, 6, &tx_hash, "https://waqf.muabase.org");
+        assert!(validate_webauthn_assertion(&reg, &bad_up, "staged-tx", &tx_hash, None).is_err());
+        let bad_chal = build_assertion(rp_hash, WEBAUTHN_FLAG_UP, 6, &[0x77; 32], "https://waqf.muabase.org");
+        assert!(validate_webauthn_assertion(&reg, &bad_chal, "staged-tx", &tx_hash, None).is_err());
     }
 }
