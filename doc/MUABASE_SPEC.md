@@ -159,7 +159,7 @@ $$
 $$
 
 $$
-\forall w_i \in \text{WitnessSet}(E): \quad \text{trust\_score}(w_i) \ge \tau_{\text{trust}} \quad \land \quad \text{domain}(E) \in \text{domain\_badge}(w_i)
+\forall w_i \in \text{WitnessSet}(E): \quad \text{TrustScore}(w_i) \ge \tau_{\text{trust}} \quad \land \quad \text{domain}(E) \in \text{DomainBadge}(w_i)
 $$
 
 $$
@@ -185,20 +185,20 @@ $$
 The canonical `tangible_floor` in basis points (`tangible_ratio_bps`) is defined as:
 
 $$
-\text{tangible\_ratio} = \left\lfloor \frac{V_{\text{tangible}} + V_{\text{usufruct}}}{V(S)} \times 10{,}000 \right\rfloor
+\text{TangibleRatio} = \left\lfloor \frac{V_{\text{tangible}} + V_{\text{usufruct}}}{V(S)} \times 10{,}000 \right\rfloor
 $$
 
 **Order Book Enforcement in `TokenSwap`:**
 
 $$
 \text{AllowTrade}(P_{\text{order}}, P_{\text{par}}) = \begin{cases}
-\text{true}, & \text{if } \text{tangible\_ratio} \ge 5100 \\
-\text{true}, & \text{if } \text{tangible\_ratio} < 5100 \land P_{\text{order}} = P_{\text{par}} \\
-\text{false}, & \text{if } \text{tangible\_ratio} < 5100 \land P_{\text{order}} \ne P_{\text{par}}
+\text{true}, & \text{if } \text{TangibleRatio} \ge 5100 \\
+\text{true}, & \text{if } \text{TangibleRatio} < 5100 \land P_{\text{order}} = P_{\text{par}} \\
+\text{false}, & \text{if } \text{TangibleRatio} < 5100 \land P_{\text{order}} \ne P_{\text{par}}
 \end{cases}
 $$
 
-Any limit order or market swap in `TokenSwap` that deviates from $P_{\text{par}}$ when $\text{tangible\_ratio} < 5100$ is rejected by the service transaction hook.
+Any limit order or market swap in `TokenSwap` that deviates from $P_{\text{par}}$ when $\text{TangibleRatio} < 5100$ is rejected by the service transaction hook.
 
 ### 4.4 Co-Owner Right of First Refusal (*Haqq al-Shuf‘ah*)
 
@@ -209,15 +209,15 @@ When a fractional co-owner lists $N$ units of `TokenId` in `TokenSwap` at timest
 1. An exclusive pre-emption window (`priority_window`, contract field `rofr_window_sec`) is initialized:
 
    $$
-   W_{\text{priority}} = [T_{\text{list}}, \; T_{\text{list}} + \text{priority\_window})
+   W_{\text{priority}} = [T_{\text{list}}, \; T_{\text{list}} + \text{PriorityWindow})
    $$
 
 2. For any trade fill attempt at timestamp $t$:
 
    $$
    \text{CanFill}(\text{Buyer}, t) = \begin{cases}
-   \text{true}, & \text{if } t \ge T_{\text{list}} + \text{priority\_window} \\
-   \text{true}, & \text{if } t < T_{\text{list}} + \text{priority\_window} \land \text{Balance}(\text{Buyer}, \text{TokenId}) > 0 \\
+   \text{true}, & \text{if } t \ge T_{\text{list}} + \text{PriorityWindow} \\
+   \text{true}, & \text{if } t < T_{\text{list}} + \text{PriorityWindow} \land \text{Balance}(\text{Buyer}, \text{TokenId}) > 0 \\
    \text{false}, & \text{otherwise}
    \end{cases}
    $$

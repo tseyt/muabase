@@ -152,13 +152,13 @@ Disputes in digital commerce are frequently compromised by fraudulent reviews, b
 In `packages/system/StagedTx` and `packages/user/ClaimCouncil`, escrow releases and damage claims cannot enter peer adjudication without satisfying a cryptographic 2-witness quorum:
 
 $$
-\text{Quorum Valid} \iff \sum_{i=1}^{n} \mathbb{I}\left(\text{Sign}(W_i, H(M)) \land \text{trust\_score}(W_i) \ge \theta \land \text{domain\_badge}(W_i) \in \mathcal{D}\right) \ge 2
+\text{Quorum Valid} \iff \sum_{i=1}^{n} \mathbb{I}\left(\text{Sign}(W_i, H(M)) \land \text{TrustScore}(W_i) \ge \theta \land \text{DomainBadge}(W_i) \in \mathcal{D}\right) \ge 2
 $$
 
 Where:
 - $H(M)$ is the 32-byte SHA-256 digest of the physical evidence (e.g., photo of returned item, itemized POS receipt hash).
-- $\text{trust\_score}(W_i) \ge \theta$ confirms the witness possesses verified probity (*‘Adalah* $\ge 70\%$, and $\ge 80\%$ for humanitarian beneficiary attestations).
-- $\text{domain\_badge}(W_i) \in \mathcal{D}$ confirms competence in the relevant commercial domain (*Ikhtisas*).
+- $\text{TrustScore}(W_i) \ge \theta$ confirms the witness possesses verified probity (*‘Adalah* $\ge 70\%$, and $\ge 80\%$ for humanitarian beneficiary attestations).
+- $\text{DomainBadge}(W_i) \in \mathcal{D}$ confirms competence in the relevant commercial domain (*Ikhtisas*).
 
 #### Shariah Citation
 > *“And bring to witness two witnesses from among your men. And if there are not two men, then a man and two women from those whom you accept of witnesses…”*  
@@ -192,13 +192,13 @@ The trading of debt contracts (*Bay‘ al-Dayn*) at a discount or premium is str
 In `packages/user/Tokens` and `packages/user/TokenSwap`, RWA tokens are annotated with a verifiable tangible backing ratio:
 
 $$
-\text{tangible\_ratio\_bps} = \frac{\text{Value of Physical Real Assets (A‘yān)} + \text{Usufruct (Manāfi‘)}}{\text{Total Portfolio Valuation}} \times 10{,}000
+\text{TangibleRatio}_{\text{bps}} = \frac{\text{Value of Physical Real Assets (A‘yān)} + \text{Usufruct (Manāfi‘)}}{\text{Total Portfolio Valuation}} \times 10{,}000
 $$
 
 The consensus engine enforces the strict invariant:
 
 $$
-\text{tangible\_ratio\_bps} \ge 5100 \quad (51.00\%)
+\text{TangibleRatio}_{\text{bps}} \ge 5100 \quad (51.00\%)
 $$
 
 If an asset pool's physical backing drops below 51% (e.g., due to asset liquidation or excess cash receivables), secondary market trading at a discount or premium is **automatically halted by the state machine**. The asset may only be liquidated or transferred at exact nominal par value ($P = 1.0$), eliminating speculative debt discounting.
@@ -286,11 +286,11 @@ Across all four classical Sunni *madhahib* (Hanafi, Maliki, Shafi‘i, Hanbali) 
 1. **Strict Zero-Fee Principal Conservation (`CorridorSplitMode::ZAKAT_TAMLIK_100`):** In `packages/user/ExternalVault`, commercial lease splits (`COMMERCIAL_93_4_3`) are strictly segregated from Zakat disbursements (`ZAKAT_TAMLIK_100`). Let $Z_{\text{principal}} > 0$ denote the donor's obligatory Zakat principal, $T_{\text{sadaqah}} \ge 0$ denote an optional, separate voluntary *Sadaqah Nafilah* tip (`sadaqah_tip_amount`), and $F_{\text{deducted}}$ denote any fee deducted from $Z_{\text{principal}}$:
 
    $$
-   \text{Mode} = \text{ZAKAT\_TAMLIK\_100} \implies F_{\text{deducted}} = 0 \quad \land \quad \text{Amount}(\text{recipientBridgeVault}) = Z_{\text{principal}}
+   \text{Mode} = \text{ZakatTamlik}_{100} \implies F_{\text{deducted}} = 0 \quad \land \quad \text{Amount}(\text{recipientBridgeVault}) = Z_{\text{principal}}
    $$
 
    $$
-   \text{Total Donor Debit} = Z_{\text{principal}} + T_{\text{sadaqah}}, \qquad \text{Amount}(\text{infraOpsVault} / \text{charity\_sink}) = T_{\text{sadaqah}}
+   \text{Total Donor Debit} = Z_{\text{principal}} + T_{\text{sadaqah}}, \qquad \text{Amount}(\text{infraOpsVault} / \text{CharitySink}) = T_{\text{sadaqah}}
    $$
 
    Any transaction attempting to pass $F_{\text{deducted}} > 0$ when `mode == ZAKAT_TAMLIK_100` immediately panics in WebAssembly (`Tamlik Violation`), aborting state execution.
@@ -298,7 +298,7 @@ Across all four classical Sunni *madhahib* (Hanafi, Maliki, Shafi‘i, Hanbali) 
 2. **Zero-PII Salted Beneficiary Commitments & Dual-Witness *Asnaf* Gate (`PersonalRemittanceAttestation`):** Consistent with *Satr* (protecting beneficiary dignity and safety) and *La Darar wa la Dirar* ("neither harm nor reciprocating harm"), `packages/system/StagedTx` prohibits plaintext names, IBANs, or street addresses on-chain. Instead, verifiers attest to a 32-byte salted SHA-256 commitment $C = \text{SHA256}(\text{salt} \parallel \text{encryptedBeneficiaryPacket})$ alongside an ISO-3166-1 alpha-2 bridge code (`"TR"`, `"AE"`, `"UA"`, `"UZ"`) and a Ricardian non-commercial P2P declaration digest:
 
    $$
-   \text{Release Permitted} \iff |\mathcal{W}_{\text{verified}}(C)| \ge 2, \quad \forall w \in \mathcal{W}_{\text{verified}}(C): \; \text{badge}(w) = \text{"humanitarian-verifier"} \land \text{trust\_score}(w) \ge 8000
+   \text{Release Permitted} \iff |\mathcal{W}_{\text{verified}}(C)| \ge 2, \quad \forall w \in \mathcal{W}_{\text{verified}}(C): \; \text{badge}(w) = \text{"humanitarian-verifier"} \land \text{TrustScore}(w) \ge 8000
    $$
 
    `ExternalVault::createZakatRemittanceSplit` and `ExternalVault::confirmRemittanceSettlement` invoke `StagedTx::verifyRemittanceQuorum` synchronously, blocking settlement if fewer than two independent qualified verifiers have attested.

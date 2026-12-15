@@ -69,6 +69,15 @@ function validateMathExpression(expr, label) {
   }
   assert.equal(envStack.length, 0, `${label}: unclosed environment(s): ${envStack.join(', ')}`);
 
+  // Forbid underscores (including \_) inside text-mode commands, because CommonMark unescapes \_ -> _
+  // before KaTeX/MathJax runs, triggering "'_' allowed only in math mode".
+  for (const m of expr.matchAll(/\\(text|texttt|mathrm|mathbf|textit)\{([^{}]*)\}/g)) {
+    assert.ok(
+      !m[2].includes('_'),
+      `${label}: underscore inside \\${m[1]}{${m[2]}} causes "'_' allowed only in math mode" after Markdown unescaping`,
+    );
+  }
+
   // Check non-ASCII characters and thousands commas outside \text{...}
   const mathOnly = stripTextCommands(expr);
   for (const ch of mathOnly) {

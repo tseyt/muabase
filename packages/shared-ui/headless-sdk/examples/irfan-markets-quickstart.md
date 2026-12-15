@@ -5,7 +5,7 @@ This quickstart guides you through building a principal-protected, positive-sum 
 Key architectural advantages:
 - **100% Principal Protection (Zero-*Maysir* Invariant):** Forecasters never risk their capital. Deposited funds sit in a **Unified Yield Vault** (`principal_lock`) earning native staking or RWA yield (e.g., Marinade mSOL, tokenized T-Bills, or low-risk cooperative yield). When a market resolves, 100% of principal is returned to all participants.
 - **Ju‘alah Reward Structure (*Ju‘alah al-Irfan*):** Rewards are framed legally and jurisprudentially as performance bounties (*Ju‘alah*) derived exclusively from redirected *yield*, never from other contestants' forfeited losses.
-- **Time-Weighted Conviction (Prize Shares):** Early and steadfast predictions accrue higher reward weight via $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ ($\text{stake\_seconds}$), neutralizing last-minute speculative front-running.
+- **Time-Weighted Conviction (Prize Shares):** Early and steadfast predictions accrue higher reward weight via $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ (`stake_seconds`), neutralizing last-minute speculative front-running.
 - **Zero-House Extraction & Charity Surplus Sink:** Unclaimed or unwon yield is never retained by the protocol operator; 100% of surplus is routed to a community charity sink (`charity_sink_account` / *Masraf al-Sadaqah*).
 - **Binary *Bayyinah* Resolution Gate:** Disputed or complex market outcomes require verification by an authorized oracle or a 2-witness quorum holding verified reliability (`trust_score` / `AdalahScore`) and domain expertise (`domain_badge` / `IkhtisasTag`).
 - **Soulbound Skill Points:** Accurate forecasters accumulate non-transferable reputation credentials rather than speculative governance tokens, establishing an auditable track record for institutional knowledge workers.
@@ -264,7 +264,7 @@ export function LocaleToggle() {
 | :--- | :--- | :--- | :--- |
 | **Zero-*Maysir* (No Gambling)** | `principal_lock` | 100% principal preservation lock; principal can never be forfeit | Qur'an 5:90–91; Prohibition of zero-sum wagering (*Qimar*) |
 | **Ju‘alah Reward Legality** | `evals` / `Ju'alah` | Prizes funded strictly from productive yield, never participant stakes | AAOIFI Shariah Std 15 (Ju‘alah); Performance wage validity |
-| **Time-Weighted Conviction** | `evals` | $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ ($\text{stake\_seconds}$) | Neutralizing speculative front-running & rewarding early research |
+| **Time-Weighted Conviction** | `evals` | $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ (`stake_seconds`) | Neutralizing speculative front-running & rewarding early research |
 | **Zero House Extraction** | `charity_sink` | 100% of unwon yield routed to `charity_sink_account` | Qur'an 2:278–279; Absolute bar on predatory bookmaking profit |
 | **Binary *Bayyinah* Gate** | `claim_council` / `evals` | 2-witness quorum (`trust_score` + `domain_badge`) for disputed resolutions | Qur'an 2:282; AAOIFI Shariah Std 5 (Guarantees & Testimony) |
 | **Non-Monetizable Skill** | `trust_score` / `domain_badge` | Non-transferable `AdalahScore` & `IkhtisasTag` records | Pure software exemption; NYC BitLicense `23 NYCRR § 200.2(q)` |
