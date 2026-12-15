@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { buildMcpEntry } from "./agent-targets.mjs";
+import { buildWaqfPublicSquareFiles } from "./waqf-public-square.mjs";
 
 export const SCAFFOLD_TEMPLATES = {
   rental: {
@@ -33,10 +34,10 @@ export const SCAFFOLD_TEMPLATES = {
   },
   waqf: {
     id: "waqf",
-    title: "Programmable Waqf & Masjid Treasury OS",
-    services: ["waqf", "auth-delg", "escrow", "creds"],
+    title: "Programmable Waqf & Public Square Treasury OS",
+    services: ["waqf", "auth-delg", "staged-tx", "evals", "ext-vault", "creds", "branding"],
     description:
-      "Immutable endowment corpus lock, donor shurut disbursement caps, 2-of-3 board quorum, and native Tahkim arbitration.",
+      "Immutable endowment corpus lock, quorum-gated yield attestation, shurut-capped bounty tranches, and strict-CSP Public Square UI for sites.",
   },
   blank: {
     id: "blank",
@@ -162,37 +163,118 @@ export function generateScaffoldFiles({
     sadaqahTipAmount: 1_500,
     recipientCommitmentHash: "0x" + "d".repeat(64),
   });`,
-    waqf: `  // 1. Create programmable Waqf endowment with shurut cap & 2-of-3 board quorum
-  return client.waqf.createEndowment({
-    name: "Community Masjid & Education Waqf",
-    principalCents: 25_000_000,
-    boardQuorum: 2,
-    shurutCapBps: 1500,
+    waqf: `  // 1. Create rule-locked Waqf endowment (principal_lock + 2-of-3 board quorum)
+  const endowment = await client.waqf.createEndowment({
+    label: "Community Masjid & Open-Source Waqf",
+    corpusPrincipal: 25_000_000, // $250,000.00 in integer cents
+    shurutHash: "0x" + "a".repeat(64),
+    scholarAttestationHash: "0x" + "b".repeat(64),
+    allowedCategories: ["bounties", "scholarship"],
+    maxSingleDisbursement: 250_000,
+    boardMembers: ["chair", "treas", "trustee"],
+    quorumThreshold: 2,
+  });
+
+  // 2. Lock quarterly shurut bounty tranche cap (2% quarterly cap, 5% anti-inflation bound)
+  return client.waqf.configureShurutTranchePolicy({
+    endowmentId: endowment?.endowmentId ?? 1,
+    quarterlyCapBps: 200,
+    maxPeriodYieldBps: 500,
+    bountyCategory: "bounties",
+    evalsPoolAccount: "evals",
+    allowCpaCoAttest: true,
+    autoUnlockOnCpaAttest: false,
   });`,
     blank: `  // Query live Triedent state directly with zero backend middleware
   return client.query("tokens", "{ assetPoolTable { tokenId title tangibleRatioBps } }");`,
   }[template];
 
   const mcpEntry = buildMcpEntry({ endpoint, transport, account, locale, mcpBinPath });
+  const isWaqf = template === "waqf";
+
+  const pkgJson = {
+    name: appName,
+    version: "0.1.0",
+    private: true,
+    type: "module",
+    scripts: {
+      start: "node --experimental-strip-types src/workflow.ts",
+      "test:invariants": "node --test test/invariants.test.mjs",
+      ...(isWaqf
+        ? {
+            preview: "node scripts/preview.mjs",
+            build: "vite build",
+          }
+        : {}),
+    },
+    dependencies: {
+      "@muabase/headless-sdk": "^1.0.0",
+      ...(isWaqf ? { react: "^19.1.0", "react-dom": "^19.1.0" } : {}),
+    },
+    ...(isWaqf
+      ? {
+          devDependencies: {
+            "@types/react": "^19.1.0",
+            typescript: "^5.7.3",
+            vite: "^5.4.1",
+          },
+        }
+      : {}),
+  };
+
+  const invariantTest = isWaqf
+    ? `import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { buildReceiptProof, verifyReceiptProof } from "../public/merkle.js";
+
+test("muabase.json preserves canonical protocol invariants", () => {
+  const cfg = JSON.parse(readFileSync(new URL("../muabase.json", import.meta.url), "utf8"));
+  assert.ok(cfg.invariants.tangibleRatioFloorBps >= 5100);
+  assert.ok(cfg.invariants.witnessQuorumMin >= 2);
+  assert.equal(cfg.invariants.zakatProtocolFeeDeduction, 0);
+  assert.equal(cfg.invariants.charitySinkAccount, "charity");
+});
+
+test("Public Square static bundle enforces strict CSP (script-src 'self', zero external CDNs)", () => {
+  const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /script-src 'self'/);
+  assert.doesNotMatch(html, /<script(?![^>]*src="\\.\\/app\\.js")/i);
+  assert.doesNotMatch(html, /(?:src|href)=["']https?:\\/\\//i);
+
+  const deploy = JSON.parse(readFileSync(new URL("../sites-deploy.json", import.meta.url), "utf8"));
+  const cspAction = deploy.find((a) => a.service === "sites" && a.method === "setCsp");
+  assert.ok(cspAction, "sites-deploy.json must configure strict sites::setCsp");
+  assert.match(cspAction.data.csp, /script-src 'self'/);
+  assert.doesNotMatch(cspAction.data.csp, /unsafe-inline/);
+});
+
+test("Public Square offline muabase.dwal_merkle.v1 receipt proof verifies and rejects tampering", async () => {
+  const proof = await buildReceiptProof({
+    keyUtf8: "receipt/waqf/contribution/1",
+    receiptPayload: { mode: "ZAKAT_TAMLIK_100", principalCents: 25_000, protocolFeeDeduction: 0 },
+  });
+  assert.equal((await verifyReceiptProof(proof)).valid, true);
+  const tampered = structuredClone(proof);
+  tampered.valueHex = tampered.valueHex.replace(/^.{2}/, "00");
+  assert.equal((await verifyReceiptProof(tampered)).valid, false);
+});
+`
+    : `import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+test("muabase.json preserves canonical protocol invariants", () => {
+  const cfg = JSON.parse(readFileSync(new URL("../muabase.json", import.meta.url), "utf8"));
+  assert.ok(cfg.invariants.tangibleRatioFloorBps >= 5100);
+  assert.ok(cfg.invariants.witnessQuorumMin >= 2);
+  assert.equal(cfg.invariants.zakatProtocolFeeDeduction, 0);
+  assert.equal(cfg.invariants.charitySinkAccount, "charity");
+});
+`;
 
   const files = {
-    "package.json": JSON.stringify(
-      {
-        name: appName,
-        version: "0.1.0",
-        private: true,
-        type: "module",
-        scripts: {
-          start: "node --experimental-strip-types src/workflow.ts",
-          "test:invariants": "node --test test/invariants.test.mjs",
-        },
-        dependencies: {
-          "@muabase/headless-sdk": "^1.0.0",
-        },
-      },
-      null,
-      2,
-    ) + "\n",
+    "package.json": JSON.stringify(pkgJson, null, 2) + "\n",
 
     "muabase.json": JSON.stringify(
       {
@@ -258,18 +340,10 @@ ${workflowSnippet}
 }
 `,
 
-    "test/invariants.test.mjs": `import test from "node:test";
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-
-test("muabase.json preserves canonical protocol invariants", () => {
-  const cfg = JSON.parse(readFileSync(new URL("../muabase.json", import.meta.url), "utf8"));
-  assert.ok(cfg.invariants.tangibleRatioFloorBps >= 5100);
-  assert.ok(cfg.invariants.witnessQuorumMin >= 2);
-  assert.equal(cfg.invariants.zakatProtocolFeeDeduction, 0);
-  assert.equal(cfg.invariants.charitySinkAccount, "charity");
-});
-`,
+    "test/invariants.test.mjs": invariantTest,
+    ...(isWaqf
+      ? buildWaqfPublicSquareFiles({ appName, endpoint, transport, locale, account })
+      : {}),
   };
 
   return {
