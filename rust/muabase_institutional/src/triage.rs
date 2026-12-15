@@ -126,7 +126,7 @@ pub fn apply_triage_vote(
 
     if approve {
         if approved_amount == 0 || approved_amount > case.cap_amount {
-            return Err("approved_amount must be within 1..=cap_amount".into());
+            return Err("Approved amount must be within 1..=cap_amount".into());
         }
         case.approvals.push(voter);
         if case.approved_amount == 0 || approved_amount < case.approved_amount {
