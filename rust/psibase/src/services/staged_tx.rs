@@ -244,6 +244,17 @@ mod service {
         unimplemented!()
     }
 
+    /// Verifies an EvidenceAttestation belongs to expected_namespace, matches subject_digest,
+    /// and has satisfied witness_quorum >= 2.
+    #[action]
+    fn verifyEvidenceQuorum(
+        attestation_id: u64,
+        expected_namespace: AccountNumber,
+        subject_digest: Checksum256,
+    ) -> bool {
+        unimplemented!()
+    }
+
     /// Fetches a PersonalRemittanceAttestation by ID
     #[action]
     fn getRemittanceAttestation(attestation_id: u64) -> PersonalRemittanceAttestation {
