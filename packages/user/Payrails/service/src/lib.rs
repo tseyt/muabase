@@ -12,10 +12,11 @@ pub mod service {
         build_bounty_payout_payload, build_commercial_split_payload, build_corridor_receipt,
         build_remittance_multisig_payload, compute_bounty_receipt_leaf, compute_corridor_split,
         compute_split_amounts, validate_rail_type, validate_settlement_caller,
-        validate_zakat_remittance_split, DEFAULT_CHARITY_SINK_VAULT,
+        validate_zakat_remittance_split,
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
+    use muabase_core::CANONICAL_CHARITY_SINK;
     use psibase::services::events;
     use psibase::services::staged_tx::Wrapper as StagedTxSvc;
     use psibase::*;
@@ -203,7 +204,7 @@ pub mod service {
                 infra_ops_vault
                     .clone()
                     .filter(|v| !v.trim().is_empty())
-                    .unwrap_or_else(|| DEFAULT_CHARITY_SINK_VAULT.to_string()),
+                    .unwrap_or_else(|| CANONICAL_CHARITY_SINK.to_string()),
             )
         } else {
             infra_ops_vault.filter(|v| !v.trim().is_empty())

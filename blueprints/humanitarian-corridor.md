@@ -15,7 +15,7 @@ sequenceDiagram
     autonumber
     actor Donor as Donor / Field Ops
     participant Privacy as Selective Privacy (Client)
-    participant Cred as credential
+    participant Cred as creds
     participant Staged as staged-tx
     participant Clear as netting
     participant Payrails as payrails
@@ -331,7 +331,7 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 
 ## 8. Troubleshooting
 
-- **`Unauthorized credential issuer`:** Accredit the issuing account first via `credential::authorizeIssuer` from `producers+3` (or `creds`).
+- **`Unauthorized credential issuer`:** Accredit the issuing account first via `creds::authorizeIssuer` from `producers+3` (or `creds`).
 - **`Tamlik Violation`:** Ensure `protocol_fee_deduction` is `0` under `ZAKAT_TAMLIK_100`; route voluntary FX/ops support via `sadaqah_tip_amount`.
 - **`Unauthorized settlement confirmation`:** Only the original `donor` or `payrails` governance may call `confirmRemittanceSettlement`, and each intent settles at most once.
 - **Account name errors:** Psibase `AccountNumber` names must be lowercase ASCII `a-z`, `0-9`, `-` fitting within 64-bit base-32 compression (e.g., `majlis`, `verif1`, `netting`, `payrails`).

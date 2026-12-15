@@ -26,7 +26,8 @@ pub mod tables {
         pub fn next_template() -> u64 {
             let table = SeqIdTable::new();
             let mut row = table.get_index_pk().get(&()).unwrap_or_default();
-            row.next_template_id += 1;
+            row.next_template_id = muabase_core::next_seq_id(row.next_template_id)
+                .unwrap_or_else(|e| panic!("{e}"));
             table.put(&row).unwrap();
             row.next_template_id
         }
@@ -34,7 +35,8 @@ pub mod tables {
         pub fn next_contract() -> u64 {
             let table = SeqIdTable::new();
             let mut row = table.get_index_pk().get(&()).unwrap_or_default();
-            row.next_contract_id += 1;
+            row.next_contract_id = muabase_core::next_seq_id(row.next_contract_id)
+                .unwrap_or_else(|e| panic!("{e}"));
             table.put(&row).unwrap();
             row.next_contract_id
         }

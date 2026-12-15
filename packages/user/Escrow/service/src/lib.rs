@@ -6,8 +6,6 @@ pub mod tahkim;
 #[cfg(test)]
 mod tests;
 
-pub use tables::tables as muamalat_tables;
-
 #[psibase::service(name = "escrow", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{

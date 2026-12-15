@@ -8,11 +8,6 @@ use muabase_core::{
 };
 use psibase::{AccountNumber, Checksum256};
 
-pub const COMMERCIAL_SAAS_FEE_BPS: u16 = DEFAULT_SAAS_FEE_BPS;
-pub const COMMERCIAL_SHIELD_FEE_BPS: u16 = DEFAULT_SHIELD_FEE_BPS;
-pub const CANONICAL_MUTUAL_SHIELD_ACCOUNT: &str = CANONICAL_TAKAFUL_ACCOUNT;
-pub const CANONICAL_SAAS_ACCOUNT: &str = CANONICAL_PLATFORM_ACCOUNT;
-pub const DEFAULT_CHARITY_SINK_VAULT: &str = CANONICAL_CHARITY_SINK;
 pub const RECEIPT_KEY_PREFIX: &str = "receipt/corridor";
 
 pub fn validate_settlement_caller(
@@ -38,8 +33,8 @@ pub fn validate_rail_type(rail_type: &str) {
 pub fn compute_split_amounts(gross_amount_cents: u64) -> (u64, u64, u64) {
     let split = compute_commercial_split(
         gross_amount_cents,
-        COMMERCIAL_SAAS_FEE_BPS,
-        COMMERCIAL_SHIELD_FEE_BPS,
+        DEFAULT_SAAS_FEE_BPS,
+        DEFAULT_SHIELD_FEE_BPS,
         0,
     )
     .unwrap_or_else(|e| panic!("{e}"));
@@ -89,8 +84,8 @@ pub fn build_commercial_split_payload(
             "token": "USDC_OR_PAXG",
             "transfers": [
                 { "to": lender_account.to_string(), "amount": lender_amount_cents },
-                { "to": CANONICAL_MUTUAL_SHIELD_ACCOUNT, "amount": shield_amount_cents },
-                { "to": CANONICAL_SAAS_ACCOUNT, "amount": saas_amount_cents }
+                { "to": CANONICAL_TAKAFUL_ACCOUNT, "amount": shield_amount_cents },
+                { "to": CANONICAL_PLATFORM_ACCOUNT, "amount": saas_amount_cents }
             ]
         })
         .to_string(),
@@ -190,7 +185,7 @@ pub fn build_remittance_multisig_payload(
     if sadaqah_tip_amount > 0 {
         transfers.push(serde_json::json!({
             "leg": "sadaqah_infra_tip",
-            "to": infra_ops_vault.unwrap_or(DEFAULT_CHARITY_SINK_VAULT),
+            "to": infra_ops_vault.unwrap_or(CANONICAL_CHARITY_SINK),
             "amount": sadaqah_tip_amount
         }));
     }
@@ -217,7 +212,7 @@ pub fn build_corridor_receipt(
         intent
             .infra_ops_vault
             .as_deref()
-            .unwrap_or(DEFAULT_CHARITY_SINK_VAULT)
+            .unwrap_or(CANONICAL_CHARITY_SINK)
     );
     let entry = JournalEntry::fan_out(
         intent.intent_id,
