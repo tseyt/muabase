@@ -260,10 +260,10 @@ export function LocaleToggle() {
 
 | Invariant | Canonical Key | Contract / Wasm Mechanism | Regulatory / Jurisprudential Reference |
 | :--- | :--- | :--- | :--- |
-| **Zero-*Riba*** | `charity_sink` | 100% of late fees routed to `charity_sink_account` | Qur'an 2:278–279; AAOIFI Shariah Std 8 (Ijarah) |
-| **93% Payout** | `lease` | `9300 bps` / `400 bps` / `300 bps` fixed split | Disintermediation of Web2 rent-extraction |
-| **Non-Custodial** | `Payrails` | 0-key client-side multisig (Taproot / Safe / Stripe) | NYC BitLicense `23 NYCRR § 200.2(q)` Safe Harbor |
-| **Binary *Bayyinah*** | `claim_council` / `evals` | 2-witness quorum (`trust_score` + `domain_badge`) | Qur'an 2:282; AAOIFI Shariah Std 5 (Guarantees) |
-| **Tangible Asset Floor** | `tangible_floor` | Non-par trading blocked if `tangible_ratio_bps < 5100` | AAOIFI Shariah Std 21 (Sukuk); Bay‘ al-Dayn |
+| **Zero-*Riba*** | `charity_sink` | 100% of late fees routed to `charity_sink_account` | Qur'an 2:278–279; AAOIFI Standard No. 9 (Ijarah) |
+| **93% Payout** | `lease` | `9300 bps` / `400 bps` / `300 bps` fixed split | Disintermediation of platform fee extraction |
+| **Non-Custodial** | `Payrails` | 0-key client-side multisig (Taproot / Safe / Stripe) | Non-custodial design target (NYDFS `23 NYCRR § 200.2(q)`; not legal advice) |
+| **Binary *Bayyinah*** | `claim_council` / `evals` | 2-witness quorum (`trust_score` + `domain_badge`) | Qur'an 2:282; AAOIFI Standard No. 5 (Guarantees) |
+| **Tangible Asset Floor** | `tangible_floor` | Non-par trading blocked if `tangible_ratio_bps < 5100` | AAOIFI Standard No. 17 (Investment Sukuk) & No. 21 (Financial Paper); Bay‘ al-Dayn |
 | **Co-Owner ROFR** | `priority_window` | Automated pre-emption window (`priority_window_sec`) | Classical *Haqq al-Shuf‘ah* Pre-emption |
-| **Soulbound Identity** | `trust_score` / `domain_badge` | Non-transferable `TrustScoreRecord` & `DomainBadgeRecord` | Pure software exemption; non-monetizable |
+| **Soulbound Identity** | `trust_score` / `domain_badge` | Non-transferable `TrustScoreRecord` & `DomainBadgeRecord` | Non-transferable credentials (design target; not legal advice) |

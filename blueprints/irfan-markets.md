@@ -254,6 +254,6 @@ export function LocaleToggle() {
 | **Zero-*Maysir* (No Gambling)** | `principal_lock` | 100% principal preservation lock; principal can never be forfeit | Qur'an 5:90–91; Prohibition of zero-sum wagering (*Qimar*) |
 | **Ju‘alah Reward Legality** | `evals` / `Ju'alah` | Prizes funded strictly from productive yield, never participant stakes | AAOIFI Shariah Std 15 (Ju‘alah); Performance wage validity |
 | **Time-Weighted Conviction** | `evals` | $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ (`stake_seconds`) | Neutralizing speculative front-running & rewarding early research |
-| **Zero House Extraction** | `charity_sink` | 100% of unwon yield routed to `charity_sink_account` | Qur'an 2:278–279; Absolute bar on predatory bookmaking profit |
-| **Binary *Bayyinah* Gate** | `claim_council` / `evals` | 2-witness quorum (`trust_score` + `domain_badge`) for disputed resolutions | Qur'an 2:282; AAOIFI Shariah Std 5 (Guarantees & Testimony) |
-| **Non-Monetizable Skill** | `trust_score` / `domain_badge` | Non-transferable `AdalahScore` & `IkhtisasTag` records | Pure software exemption; NYC BitLicense `23 NYCRR § 200.2(q)` |
+| **Zero House Extraction** | `charity_sink` | 100% of unwon yield routed to `charity_sink_account` | Qur'an 2:278–279; Non-profiteering surplus routing |
+| **Binary *Bayyinah* Gate** | `claim_council` / `evals` | 2-witness quorum (`trust_score` + `domain_badge`) for disputed resolutions | Qur'an 2:282; AAOIFI Standard No. 5 (Guarantees & Testimony) |
+| **Non-Monetizable Skill** | `trust_score` / `domain_badge` | Non-transferable `AdalahScore` & `IkhtisasTag` records | Non-transferable credentials (design target; not legal advice) |

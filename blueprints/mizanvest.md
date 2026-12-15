@@ -275,7 +275,7 @@ export function LocaleToggle() {
 | :--- | :--- | :--- | :--- |
 | **Yield Stabilization Range** | `risk_pool` / `Yields` | Cap at 1200 bps; Floor at 800 bps; Reserve capped at 500 bps (5%) | *Ta‘awun* (Mutual Cooperative Assistance); OIC Fiqh Academy Resolution 87 |
 | **No-Debt Guarantee** | `principal_lock` | If reserve is empty, distribution equals actual net yield | Prohibition of guaranteed equity returns (*Riba*); AAOIFI Shariah Std 12 (Sharika) |
-| **100% Tangible Asset Floor** | `tangible_floor` | Non-par trades blocked if `tangible_ratio_bps < 5100` (100% physical) | AAOIFI Shariah Std 21 (Sukuk); Bay‘ al-Dayn Prohibition |
+| **100% Tangible Asset Floor** | `tangible_floor` | Non-par trades blocked if `tangible_ratio_bps < 5100` (100% physical) | AAOIFI Standard No. 17 (Investment Sukuk) & No. 21 (Financial Paper); Bay‘ al-Dayn Prohibition |
 | **Co-Owner Pre-Emption** | `priority_window` | 24h exclusive co-owner order fill window (`rofr_window_sec: 86400`) | Classical *Haqq al-Shuf‘ah* Pre-emption Right |
-| **Glass Vault Transparency** | `Sites` | Complete frontend SPA and contract bytecode hosted on-ledger | Anti-Phishing Safe Harbor; Immutable Source of Truth |
-| **Zero Gas Friction** | `cpu_limit` / `Permissions` | Network bandwidth covered via Cooperative CPU staking | Pure Software Exemption; NYC BitLicense `23 NYCRR § 200.2(q)` |
+| **Glass Vault Transparency** | `Sites` | Complete frontend SPA and contract bytecode hosted on-ledger | Consensus-hosted static UI with strict default CSP |
+| **Zero Gas Friction** | `cpu_limit` / `Permissions` | Network bandwidth covered via account-sponsored `cpu-limit` quotas | Non-custodial design target (NYDFS `23 NYCRR § 200.2(q)`; not legal advice) |
