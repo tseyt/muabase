@@ -7,6 +7,7 @@
 #include <psibase/block.hpp>
 #include <psio/reflect.hpp>
 #include <services/system/Accounts.hpp>
+#include <services/system/PasskeyAuth.hpp>
 #include <services/system/Transact.hpp>
 #include <vector>
 
@@ -50,7 +51,7 @@ namespace SystemService
    {
      public:
       static constexpr auto service = psibase::AccountNumber("auth-delg");
-      using Tables                  = psibase::ServiceTables<AuthDelegateTable, EndowmentPolicyTable>;
+      using Tables = psibase::ServiceTables<AuthDelegateTable, EndowmentPolicyTable, PasskeyTable>;
 
       /// This is an implementation of the standard auth service interface defined in [SystemService::AuthInterface]
       ///
@@ -120,6 +121,19 @@ namespace SystemService
                               psibase::AccountNumber              yield_account,
                               std::vector<psibase::AccountNumber> approved_investments);
 
+      /// Registers a zero-PII WebAuthn P-256 passkey scoped to `allowed_services`
+      /// with a mandatory distinct `recovery_account`.
+      void registerPasskey(psibase::AccountNumber              account,
+                           psibase::Checksum256                credential_id_hash,
+                           psibase::Checksum256                rp_id_hash,
+                           std::vector<char>                   pubkey_spki,
+                           std::vector<psibase::AccountNumber> allowed_services,
+                           psibase::AccountNumber              recovery_account);
+
+      /// Revokes a registered passkey (callable by account, owner, or recovery_account).
+      void revokePasskey(psibase::AccountNumber account,
+                         psibase::Checksum256   credential_id_hash);
+
       /// Returns the owner of `account`, if any
       std::optional<psibase::AccountNumber> getOwner(psibase::AccountNumber account);
 
@@ -140,6 +154,14 @@ namespace SystemService
                 method(setOwner, owner),
                 method(newAccount, name, owner, mode),
                 method(setEndowmentPolicy, account, yield_account, approved_investments),
+                method(registerPasskey,
+                       account,
+                       credential_id_hash,
+                       rp_id_hash,
+                       pubkey_spki,
+                       allowed_services,
+                       recovery_account),
+                method(revokePasskey, account, credential_id_hash),
                 method(getOwner, owner),
                 method(checkOwner, owner)
                 //

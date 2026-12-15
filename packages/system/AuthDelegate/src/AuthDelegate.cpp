@@ -41,6 +41,16 @@ namespace SystemService
          }
       }
 
+      auto passkeyTable = open<PasskeyTable>(KvMode::read);
+      auto passkeyIdx   = passkeyTable.getIndex<0>().subindex<AccountNumber>(sender);
+      for (const auto& rec : passkeyIdx)
+      {
+         if (matchScopedPasskeyClaim(rec, action.service, claims))
+         {
+            return true;
+         }
+      }
+
       auto owner = checkOwner(sender);
 
       auto _ = recurse();
@@ -49,12 +59,23 @@ namespace SystemService
 
    void AuthDelegate::canAuthUserSys(psibase::AccountNumber user)
    {
-      checkOwner(user);
+      if (getOwner(user).has_value())
+         return;
+      auto passkeyTable = open<PasskeyTable>(KvMode::read);
+      auto passkeyIdx   = passkeyTable.getIndex<0>().subindex<AccountNumber>(user);
+      for (const auto& rec : passkeyIdx)
+      {
+         if (rec.active)
+            return;
+      }
+      abortMessage("account has neither an owning account nor an active passkey");
    }
 
    std::vector<AccountNumber> AuthDelegate::getDlgsSys(psibase::AccountNumber sender)
    {
-      return {checkOwner(sender)};
+      if (auto owner = getOwner(sender))
+         return {*owner};
+      return {};
    }
 
    bool AuthDelegate::isAuthSys(psibase::AccountNumber              sender,
@@ -148,6 +169,49 @@ namespace SystemService
          .approved_investment_targets = approved_investments,
          .is_endowment = true
       });
+   }
+
+   void AuthDelegate::registerPasskey(AccountNumber              account,
+                                      Checksum256                credential_id_hash,
+                                      Checksum256                rp_id_hash,
+                                      std::vector<char>          pubkey_spki,
+                                      std::vector<AccountNumber> allowed_services,
+                                      AccountNumber              recovery_account)
+   {
+      auto sender = getSender();
+      check(sender == account || getOwner(account) == sender, "Unauthorized to register passkey");
+      check(isNonZeroChecksum(credential_id_hash), "credential_id_hash must be non-zero");
+      check(isNonZeroChecksum(rp_id_hash), "rp_id_hash must be non-zero");
+      check(isValidP256Spki(pubkey_spki), "pubkey_spki must be a 91-byte P-256 SPKI DER key");
+      check(!allowed_services.empty(), "allowed_services must be non-empty");
+      check(recovery_account != AccountNumber{} && recovery_account != account,
+            "recovery_account must be a distinct account");
+
+      auto passkeyTable = open<PasskeyTable>();
+      passkeyTable.put(PasskeyRecord{
+          .account            = account,
+          .credential_id_hash = credential_id_hash,
+          .rp_id_hash         = rp_id_hash,
+          .pubkey_spki        = std::move(pubkey_spki),
+          .sign_count         = 0,
+          .allowed_services   = std::move(allowed_services),
+          .recovery_account   = recovery_account,
+          .active             = true,
+      });
+   }
+
+   void AuthDelegate::revokePasskey(AccountNumber account, Checksum256 credential_id_hash)
+   {
+      auto passkeyTable = open<PasskeyTable>();
+      auto existing     = passkeyTable.getIndex<0>().get(std::tuple{account, credential_id_hash});
+      check(existing.has_value(), "Passkey credential not found");
+
+      auto sender = getSender();
+      check(sender == account || getOwner(account) == sender || sender == existing->recovery_account,
+            "Unauthorized to revoke passkey");
+
+      existing->active = false;
+      passkeyTable.put(*existing);
    }
 
 }  // namespace SystemService
