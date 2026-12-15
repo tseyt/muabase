@@ -262,7 +262,7 @@ pub fn ensure_unique_subject_digest(
     Ok(())
 }
 
-/// Validates non-custodial bounty payout parameters prior to `settle` intent creation.
+/// Validates non-custodial bounty payout parameters prior to `payrails` intent creation.
 pub fn validate_bounty_payout_params(
     bounty_id: u64,
     rail_type: &str,

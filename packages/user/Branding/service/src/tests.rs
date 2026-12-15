@@ -54,6 +54,10 @@ mod unit_tests {
             "Commercial Milestone Escrow & 2-of-3 Arbitration"
         );
         assert_eq!(
+            resolve_term_for_locale("payrails", "institutional"),
+            "Non-Custodial Multi-Chain Splits"
+        );
+        assert_eq!(
             resolve_term_for_locale("settle", "institutional"),
             "Non-Custodial Multi-Chain Splits"
         );

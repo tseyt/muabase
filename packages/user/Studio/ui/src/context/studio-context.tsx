@@ -93,7 +93,7 @@ const INITIAL_EVENTS: StudioEventLog[] = [
     {
         id: "evt-init-3",
         timestamp: "Just now",
-        service: "settle",
+        service: "payrails",
         action: "generateSplitIntent",
         account: "asset-owner",
         latencyMs: 0.16,
@@ -456,7 +456,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     }));
                     summary = `Condorcet pairwise ballot recorded: ${winnerDigest.slice(0, 10)}… > ${loserDigest.slice(0, 10)}…`;
                 } else if (
-                    service === MUABASE_SERVICES.SETTLE &&
+                    service === MUABASE_SERVICES.PAYRAILS &&
                     action === "generateSplitIntent"
                 ) {
                     const grossCents = Math.max(
@@ -490,7 +490,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     ];
                     summary = `Non-custodial split #${nextId} (${newRow.railType}): 93% ($${(split.ownerAmountCents / 100).toFixed(2)}) / 4% ($${(split.mutualShieldReserveCents / 100).toFixed(2)}) / 3% ($${(split.platformFeeCents / 100).toFixed(2)})`;
                 } else if (
-                    service === MUABASE_SERVICES.SETTLE &&
+                    service === MUABASE_SERVICES.PAYRAILS &&
                     action === "createZakatRemittanceSplit"
                 ) {
                     const principal = Math.max(

@@ -127,8 +127,8 @@ pub mod tables {
                 muamalat: "Bayyinah (Dual Proof / Attestation)".to_string(),
             },
             TerminologyMapping {
-                key: "settle".to_string(),
-                institutional: "Non-Custodial Multi-Chain Vault & Splits".to_string(),
+                key: "payrails".to_string(),
+                institutional: "Non-Custodial Multi-Chain Splits".to_string(),
                 muamalat: "Amanah Ghayr Hiyaziyyah (Trustee Escrow)".to_string(),
             },
             TerminologyMapping {
@@ -202,7 +202,7 @@ pub mod tables {
             "claims" => "claim_council",
             "eval" => "evals",
             "credit_clear" => "netting",
-            "external_vault" | "ext_vault" => "settle",
+            "external_vault" | "ext_vault" | "settle" => "payrails",
             "rofr" => "priority_window",
             "adalah" => "trust_score",
             "ikhtisas" => "domain_badge",

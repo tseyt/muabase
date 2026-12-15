@@ -37,7 +37,7 @@ const WORKFLOW_SNIPPETS = {
   });
 
   // 3. Emit 0-key 93%/4%/3% non-custodial split intent
-  return client.settle.generateSplitIntent({
+  return client.payrails.generateSplitIntent({
     leaseId: lease.leaseId,
     railType: "stripe_connect",
     grossAmountCents: 18000,
@@ -117,7 +117,7 @@ const WORKFLOW_SNIPPETS = {
   });
 
   // 3. Route 100% Zakat principal intact (protocolFeeDeduction MUST be 0)
-  return client.settle.createZakatRemittanceSplit({
+  return client.payrails.createZakatRemittanceSplit({
     attestationId,
     mode: "ZAKAT_TAMLIK_100",
     railType: "evm_safe",

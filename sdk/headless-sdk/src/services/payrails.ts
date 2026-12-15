@@ -28,16 +28,16 @@ export interface GenerateInvestmentIntentInput {
   investorAccount?: string;
 }
 
-export function createSettleNamespace(rpc: MuabaseRpcTransport) {
+export function createPayrailsNamespace(rpc: MuabaseRpcTransport) {
   return {
     /**
      * Generate non-custodial multi-party split intent (93% Owner / 4% Takaful / 3% SaaS).
-     * Wasm Service: "settle", Action: "generateSplitIntent"
+     * Wasm Service: "payrails", Action: "generateSplitIntent"
      */
     generateSplitIntent: async (args: GenerateSplitIntentInput) => {
       assertPositiveInteger(args.leaseId, "leaseId");
       assertPositiveInteger(args.grossAmountCents, "grossAmountCents");
-      return rpc.transact(MUABASE_SERVICES.SETTLE, "generateSplitIntent", {
+      return rpc.transact(MUABASE_SERVICES.PAYRAILS, "generateSplitIntent", {
         lease_id: args.leaseId,
         rail_type: args.railType,
         gross_amount_cents: args.grossAmountCents,
@@ -48,7 +48,7 @@ export function createSettleNamespace(rpc: MuabaseRpcTransport) {
     generateInvestmentIntent: async (args: GenerateInvestmentIntentInput) => {
       assertPositiveInteger(args.poolId, "poolId");
       assertPositiveInteger(args.amountCents, "amountCents");
-      return rpc.transact(MUABASE_SERVICES.SETTLE, "generateInvestmentIntent", {
+      return rpc.transact(MUABASE_SERVICES.PAYRAILS, "generateInvestmentIntent", {
         pool_id: args.poolId,
         amount_cents: args.amountCents,
         rail_type: args.railType,
@@ -58,7 +58,7 @@ export function createSettleNamespace(rpc: MuabaseRpcTransport) {
 
     /**
      * Generate a non-custodial Zakat *Tamlik* (`ZAKAT_TAMLIK_100`) or Humanitarian Corridor split intent.
-     * Wasm Service: `"settle"`, Action: `"createZakatRemittanceSplit"`
+     * Wasm Service: `"payrails"`, Action: `"createZakatRemittanceSplit"`
      */
     createZakatRemittanceSplit: async (
       input: CreateZakatRemittanceSplitInput,
@@ -76,7 +76,7 @@ export function createSettleNamespace(rpc: MuabaseRpcTransport) {
       const { mode, zakatPrincipalAmount, sadaqahTipAmount, protocolFeeDeduction } =
         assertZakatTamlikSplitInvariant(input);
 
-      return rpc.transact(MUABASE_SERVICES.SETTLE, "createZakatRemittanceSplit", {
+      return rpc.transact(MUABASE_SERVICES.PAYRAILS, "createZakatRemittanceSplit", {
         attestation_id: input.attestationId,
         mode,
         rail_type: input.railType,
@@ -92,7 +92,7 @@ export function createSettleNamespace(rpc: MuabaseRpcTransport) {
 
     /**
      * Confirm external non-custodial settlement of a Zakat / Humanitarian remittance split.
-     * Wasm Service: `"settle"`, Action: `"confirmRemittanceSettlement"`
+     * Wasm Service: `"payrails"`, Action: `"confirmRemittanceSettlement"`
      */
     confirmRemittanceSettlement: async (args: {
       intentId: number;
@@ -101,7 +101,7 @@ export function createSettleNamespace(rpc: MuabaseRpcTransport) {
       if (!args.externalTxRef || args.externalTxRef.trim().length === 0) {
         throw new Error("externalTxRef settlement confirmation hash must be non-empty");
       }
-      return rpc.transact(MUABASE_SERVICES.SETTLE, "confirmRemittanceSettlement", {
+      return rpc.transact(MUABASE_SERVICES.PAYRAILS, "confirmRemittanceSettlement", {
         intent_id: args.intentId,
         external_tx_ref: args.externalTxRef,
       });
@@ -109,12 +109,12 @@ export function createSettleNamespace(rpc: MuabaseRpcTransport) {
 
     /**
      * Query aggregate conservation totals for a humanitarian corridor (zero PII).
-     * Wasm Service: `"settle"`, GraphQL Query: `corridorConservation`
+     * Wasm Service: `"payrails"`, GraphQL Query: `corridorConservation`
      */
     getCorridorConservation: async (corridorJurisdiction: string): Promise<CorridorConservation> => {
       assertValidCorridorJurisdiction(corridorJurisdiction);
       const data = await rpc.query<{ corridorConservation: CorridorConservation }>(
-        MUABASE_SERVICES.SETTLE,
+        MUABASE_SERVICES.PAYRAILS,
         `query CorridorConservation($corridorJurisdiction: String!) {
           corridorConservation(corridorJurisdiction: $corridorJurisdiction) {
             corridorJurisdiction
@@ -130,7 +130,7 @@ export function createSettleNamespace(rpc: MuabaseRpcTransport) {
     },
 
     /**
-     * Emit a quorum-gated, zero-fee non-custodial bounty payout intent (`settle::createBountyPayoutSplit`).
+     * Emit a quorum-gated, zero-fee non-custodial bounty payout intent (`payrails::createBountyPayoutSplit`).
      */
     createBountyPayoutSplit: async (input: CreateBountyPayoutSplitInput) => {
       const namespace = assertNamespace(input.namespace);
@@ -144,7 +144,7 @@ export function createSettleNamespace(rpc: MuabaseRpcTransport) {
         input.deliverableDigest,
         "deliverableDigest",
       );
-      return rpc.transact(MUABASE_SERVICES.SETTLE, "createBountyPayoutSplit", {
+      return rpc.transact(MUABASE_SERVICES.PAYRAILS, "createBountyPayoutSplit", {
         attestation_id: input.attestationId,
         namespace,
         bounty_id: input.bountyId,

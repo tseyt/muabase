@@ -41,7 +41,7 @@ To accommodate both traditional commercial syndicates (Manhattan family offices,
 | `precision_score` | Domain Precision & Verification Score | *Dabt (Verification Precision)* | Soulbound domain verification precision record required alongside *‘Adalah* for accredited verifiers. |
 | `tangible_floor` | Tangible Asset Backing Ratio | *Nisbat al-‘Ayn al-Haqiqiyyah* | Mathematical floor enforcing >= 51% tangible asset/usufruct backing to prevent naked debt trading (Wasm: `tangible_ratio_bps`). |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | *Bayyinah (Dual Proof / Attestation)* | 2-witness quorum verification of physical evidence digests (receipt hashes, condition photos) prior to escrow or claim release. |
-| `settle` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)* | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript, eliminating platform custody liability. |
+| `payrails` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)* | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript, eliminating platform custody liability. |
 | `pod` | Cooperative Pod & Review Circle | *Halaqat al-Tijarah / al-Shura* | Autonomous 5-7 peer governance pods operating consensus without centralized managerial capture. |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | *Zakat Tamlik Vault (Tamlik al-Asnaf 100%)* | 100% direct ownership transfer (*Tamlik*) of Zakat principal to verified *Asnaf* with 0% fee deduction (`CorridorSplitMode::ZAKAT_TAMLIK_100`). |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | *Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)* | Salted 32-byte SHA-256 beneficiary commitment attested by `witness_quorum >= 2` of `"humanitarian-verifier"` badge holders (`trust_score >= 8000`). |
@@ -100,7 +100,7 @@ graph TD
 ### 3.2 Layer 2: Proof-of-Amanah (*Tawatur*) & External State Anchors
 - **Sybil Resistance without Volatile Tokens:** Rather than relying on speculative Proof-of-Stake token holdings, network participation and validator weight are anchored in **Proof-of-Amanah**:
   1. *Tawatur Trust Flow:* Continuous maximum-flow computation over a web of trust formed by mutual non-interest surety endorsements (*Daman*).
-  2. *Surety Capital Reserves:* Validators post capital in locked non-custodial vaults (`Settle`), subject to automatic slashing upon cryptographic equivocation.
+  2. *Surety Capital Reserves:* Validators post capital in locked non-custodial vaults (`Payrails`), subject to automatic slashing upon cryptographic equivocation.
   3. *Cross-Chain State Anchoring:* Every 3,600 blocks (1 hour), the state-root checksum is committed into the Bitcoin blockchain via `OP_RETURN` transactions and into major EVM L2s via `Producers::recordExternalAnchor`, securing immutability against long-range reorganization.
 
 ### 3.3 Layer 3: *Halaqa* Composable Verifiable-Object Primitives
@@ -297,7 +297,7 @@ Under New York Codes, Rules and Regulations (`23 NYCRR § 200.2(q)`):
 
 Muabase achieves complete compliance under this safe harbor through four architectural guarantees:
 1. **Zero Native Speculative Utility Token:** The protocol does not mint, distribute, sell, or require a native speculative gas token. Network bandwidth is allocated through computational CPU limit staking and deterministic quotas.
-2. **100% Non-Custodial Architecture (`Settle`):** Neither the software developers, the foundation, nor node operators ever hold, custody, manage, or maintain private keys controlling customer funds. All digital asset movements require direct cryptographic signatures from the users' client devices:
+2. **100% Non-Custodial Architecture (`Payrails`):** Neither the software developers, the foundation, nor node operators ever hold, custody, manage, or maintain private keys controlling customer funds. All digital asset movements require direct cryptographic signatures from the users' client devices:
    - *Bitcoin:* Native Taproot Miniscript PSBTs (`P2TR`) signed client-side via hardware wallets or WebAuthn passkeys.
    - *Ethereum / Arbitrum / Base:* Native multi-signature transactions executed directly on user-owned `Safe` contracts.
    - *Solana:* Native `Squads` multi-party vaults.
@@ -323,7 +323,7 @@ sequenceDiagram
     actor Borrower as Borrower (Renter)
     participant Client as Frontend (@muabase/headless-sdk)
     participant Psibase as Wasm DB (Lease + Takaful)
-    participant Stripe as Stripe Connect / Settle
+    participant Stripe as Stripe Connect / Payrails
 
     Lender->>Client: List Asset (Day Rate: $45, Value: $1200)
     Client->>Psibase: guild.assets.create(AssetPoolConfig)
@@ -368,7 +368,7 @@ sequenceDiagram
 - `packages/user/Evaluations` (`evals`): Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests (`RankingRound` → `RankingReceipt`; zero people-ranking).
 - `packages/user/Netting` (`netting`): Multilateral B2B invoice clearing (`netting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
 - `packages/user/Yields` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults.
-- `packages/user/Settle` (`settle`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`settle`).
+- `packages/user/Payrails` (`payrails`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`payrails`).
 - `packages/user/Waqf` (`waqf`): Programmable *Waqf* & Masjid Treasury OS (`waqf`) with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery.
 - `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
 - `packages/user/Studio/ui`: Muabase Studio console — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspection, live Wasm Action & GraphQL playground, commercial invariant simulators (`93/4/3`, `ZAKAT_TAMLIK_100`, `>= 5100 bps`, Bayyinah, Condorcet), Headless SDK generator, and Agents & MCP Hub (`/agents`).
@@ -383,10 +383,10 @@ sequenceDiagram
 
 | Blueprint | Category | Core Services | Guide |
 |---|---|---|---|
-| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `marketplace` | `tokens`, `lease`, `takaful`, `claims`, `staged-tx`, `settle` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
-| **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `curation` | `evals`, `staged-tx`, `creds`, `settle`, `lease` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
+| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `marketplace` | `tokens`, `lease`, `takaful`, `claims`, `staged-tx`, `payrails` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
+| **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `curation` | `evals`, `staged-tx`, `creds`, `payrails`, `lease` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
 | **Real Estate & Solar Cooperative** (*MizanVest*) | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting` | [`blueprints/mizanvest.md`](../blueprints/mizanvest.md) |
 | **Positive-Sum Ethical Forecasting** (*Irfan.Markets*) | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`blueprints/irfan-markets.md`](../blueprints/irfan-markets.md) |
-| **Verifiable Humanitarian & Zakat Corridor** (*QırımBridge / Ummah Rails*) | `humanitarian` | `creds`, `staged-tx`, `netting`, `settle` | [`blueprints/humanitarian-corridor.md`](../blueprints/humanitarian-corridor.md) |
-| **Programmable *Waqf* & Masjid Treasury OS** | `endowment` | `waqf`, `auth-delg`, `staged-tx`, `evals`, `settle`, `creds`, `branding` | [`blueprints/waqf-masjid-treasury.md`](../blueprints/waqf-masjid-treasury.md) |
+| **Verifiable Humanitarian & Zakat Corridor** (*QırımBridge / Ummah Rails*) | `humanitarian` | `creds`, `staged-tx`, `netting`, `payrails` | [`blueprints/humanitarian-corridor.md`](../blueprints/humanitarian-corridor.md) |
+| **Programmable *Waqf* & Masjid Treasury OS** | `endowment` | `waqf`, `auth-delg`, `staged-tx`, `evals`, `payrails`, `creds`, `branding` | [`blueprints/waqf-masjid-treasury.md`](../blueprints/waqf-masjid-treasury.md) |
 | **Commercial *Muamalat* + Native *Tahkim* Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds` | [`blueprints/escrow-tahkim.md`](../blueprints/escrow-tahkim.md) |

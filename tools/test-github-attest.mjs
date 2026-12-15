@@ -53,7 +53,7 @@ test('GIVEN git diffs with CRLF or reordered file chunks WHEN canonicalized and 
   assert.equal(hashGitDiff(diffA), hashGitDiff(diffB));
 });
 
-test('GIVEN merged PR metadata and OIDC claims WHEN building attestation bundle THEN emits deterministic zero-PII staged-tx & settle actions and blocks replay/tampering', () => {
+test('GIVEN merged PR metadata and OIDC claims WHEN building attestation bundle THEN emits deterministic zero-PII staged-tx & payrails actions and blocks replay/tampering', () => {
   const bundle = buildDeliverableAttestationBundle({
     repo: 'tseyt/muabase',
     prNumber: 42,
@@ -92,7 +92,7 @@ test('GIVEN merged PR metadata and OIDC claims WHEN building attestation bundle 
   assert.match(bundle.eventKeyHash, /^0x[0-9a-f]{64}$/);
   assert.equal(bundle.actions.propose[0].service, 'staged-tx');
   assert.equal(bundle.actions.propose[0].method, 'proposeEvidenceAttestation');
-  assert.equal(bundle.actions.bountyPayoutTemplate[0].service, 'settle');
+  assert.equal(bundle.actions.bountyPayoutTemplate[0].service, 'payrails');
   assert.equal(bundle.actions.bountyPayoutTemplate[0].method, 'createBountyPayoutSplit');
   assert.equal(bundle.witnessPolicy.ciSelfQuorumForbidden, true);
 

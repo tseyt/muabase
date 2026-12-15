@@ -132,10 +132,10 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.evals.recordPairwiseVote(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "settle.generateSplitIntent",
-        service: "settle",
+        id: "payrails.generateSplitIntent",
+        service: "payrails",
         action: "generateSplitIntent",
-        canonicalKey: "settle",
+        canonicalKey: "payrails",
         description:
             "Generate a 0-key non-custodial multi-party payout split (93% Owner / 4% Mutual Shield / 3% SaaS).",
         invariantRule:
@@ -147,7 +147,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             lenderAccount: "asset-owner",
         },
         sdkSnippet: (p) =>
-            `await client.settle.generateSplitIntent(${JSON.stringify(p, null, 2)});`,
+            `await client.payrails.generateSplitIntent(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "lease.settleCancellation",
@@ -229,8 +229,8 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             `await client.stagedTx.proposeRemittanceAttestation(${JSON.stringify(p, null, 2)});`,
     },
     {
-        id: "settle.createZakatRemittanceSplit",
-        service: "settle",
+        id: "payrails.createZakatRemittanceSplit",
+        service: "payrails",
         action: "createZakatRemittanceSplit",
         canonicalKey: "zakat_tamlik",
         description:
@@ -251,7 +251,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
                 "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
         },
         sdkSnippet: (p) =>
-            `await client.settle.createZakatRemittanceSplit(${JSON.stringify(p, null, 2)});`,
+            `await client.payrails.createZakatRemittanceSplit(${JSON.stringify(p, null, 2)});`,
     },
     {
         id: "waqf.createEndowment",

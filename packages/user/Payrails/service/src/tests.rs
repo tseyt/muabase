@@ -1,6 +1,6 @@
 #[cfg(all(test, target_family = "wasm"))]
 mod wasm_tests {
-    #[psibase::test_case(packages("Settle"))]
+    #[psibase::test_case(packages("Payrails"))]
     fn package_installs(_chain: psibase::Chain) -> Result<(), psibase::Error> {
         Ok(())
     }
@@ -149,7 +149,7 @@ mod unit_tests {
     #[test]
     fn given_unsettled_zakat_intent_when_donor_confirms_then_deterministic_receipt_is_built() {
         let donor = account!("donor");
-        let svc = account!("settle");
+        let svc = account!("payrails");
         validate_settlement_caller(donor, donor, svc, false);
         validate_settlement_caller(svc, donor, svc, false);
 
@@ -185,7 +185,7 @@ mod unit_tests {
         validate_settlement_caller(
             account!("intruder"),
             account!("donor"),
-            account!("settle"),
+            account!("payrails"),
             false,
         );
     }
@@ -197,7 +197,7 @@ mod unit_tests {
         validate_settlement_caller(
             account!("donor"),
             account!("donor"),
-            account!("settle"),
+            account!("payrails"),
             true,
         );
     }

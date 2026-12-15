@@ -6,10 +6,10 @@ export { createEvalsNamespace } from "./evals.js";
 export { createClaimsNamespace } from "./claims.js";
 export { createTakafulNamespace } from "./takaful.js";
 export {
-  createSettleNamespace,
+  createPayrailsNamespace,
   type GenerateInvestmentIntentInput,
   type GenerateSplitIntentInput,
-} from "./settle.js";
+} from "./payrails.js";
 export { createNettingNamespace } from "./netting.js";
 export { createYieldsNamespace } from "./yields.js";
 export { createAuthDelgNamespace } from "./auth-delg.js";

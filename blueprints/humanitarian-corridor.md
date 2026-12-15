@@ -1,7 +1,7 @@
 # Humanitarian & Zakat Corridor Quickstart (App 1)
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
-**Canonical Wasm Services:** `creds`, `staged-tx`, `netting`, `settle`, `producers`  
+**Canonical Wasm Services:** `creds`, `staged-tx`, `netting`, `payrails`, `producers`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*), NYDFS `23 NYCRR § 200.2(q)` (Non-Custodial), OFAC GL 6 Personal Remittance.
 
 ---
@@ -18,7 +18,7 @@ sequenceDiagram
     participant Cred as credential
     participant Staged as staged-tx
     participant Clear as netting
-    participant Vault as settle
+    participant Payrails as payrails
     participant Proof as /native/proof/state
 
     Donor->>Privacy: Seal beneficiary PII + view keys
@@ -27,10 +27,10 @@ sequenceDiagram
     Donor->>Staged: proposeRemittanceAttestation(commitmentHash, TR, FUQARA)
     Note over Cred,Staged: 2 accredited verifiers (badge=humanitarian-verifier, trust>=8000, precision>=8000)
     Staged->>Staged: attestBeneficiaryCommitment (verif1, verif2)
-    Donor->>Vault: createZakatRemittanceSplit(ZAKAT_TAMLIK_100, fee=0)
-    Vault->>Staged: verifyRemittanceQuorum(attestationId, commitmentHash)
-    Donor->>Vault: confirmRemittanceSettlement(intentId, externalTxRef)
-    Vault-->>Vault: Store double-entry CorridorReceipt + receipt_leaf_hash
+    Donor->>Payrails: createZakatRemittanceSplit(ZAKAT_TAMLIK_100, fee=0)
+    Payrails->>Staged: verifyRemittanceQuorum(attestationId, commitmentHash)
+    Donor->>Payrails: confirmRemittanceSettlement(intentId, externalTxRef)
+    Payrails-->>Payrails: Store double-entry CorridorReceipt + receipt_leaf_hash
     Donor->>Proof: POST /native/proof/state -> AnchoredMerkleProof JSON
     Donor->>Donor: node tools/verify-merkle-proof.mjs proof.json
 ```
@@ -47,7 +47,7 @@ psinode ./qirim-db -p qirim -l 127.0.0.1:8080 --host muabase.localhost
 
 # 2. Boot core + corridor packages (in a second terminal)
 psibase -a http://127.0.0.1:8080 boot -p qirim \
-  Accounts AuthSig AuthDelegate Credentials StagedTx Events Branding Tokens Settle Netting Producers
+  Accounts AuthSig AuthDelegate Credentials StagedTx Events Branding Tokens Payrails Netting Producers
 ```
 
 Verify node readiness:
@@ -232,15 +232,15 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
    ]
    ```
 
-3. **Create 100% *Tamlik* split intent & confirm settlement (`settle`):**
+3. **Create 100% *Tamlik* split intent & confirm settlement (`payrails`):**
    - `protocol_fee_deduction` **must be `0`** under `ZAKAT_TAMLIK_100` (any non-zero fee panics with `Tamlik Violation`).
-   - `confirmRemittanceSettlement` enforces caller authorization (`donor` or `settle`), rejects double-settlement, stores a double-entry `CorridorReceipt` (`CorridorReceiptTable`), and emits `complianceReceipt(intent_id, receipt_leaf_hash)`.
+   - `confirmRemittanceSettlement` enforces caller authorization (`donor` or `payrails`), rejects double-settlement, stores a double-entry `CorridorReceipt` (`CorridorReceiptTable`), and emits `complianceReceipt(intent_id, receipt_leaf_hash)`.
 
    ```json
    [
      {
        "sender": "donor",
-       "service": "settle",
+       "service": "payrails",
        "method": "createZakatRemittanceSplit",
        "data": {
          "attestation_id": 1,
@@ -257,7 +257,7 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
      },
      {
        "sender": "donor",
-       "service": "settle",
+       "service": "payrails",
        "method": "confirmRemittanceSettlement",
        "data": {
          "intent_id": 1,
@@ -269,7 +269,7 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
 
 4. **Query public aggregate conservation via native subdomain GraphQL (zero PII exposed):**
    ```bash
-   curl -s -X POST http://settle.muabase.localhost:8080/graphql \
+   curl -s -X POST http://payrails.muabase.localhost:8080/graphql \
      -H "Content-Type: application/json" \
      -d '{"query":"{ corridorConservation(corridorJurisdiction: \"TR\") { settledCount totalPrincipalDelivered totalSadaqahTips totalFeesDeducted } corridorReceipt(intentId: 1) { intentId attestationId recipientAmount protocolFeeDeducted receiptLeafHash externalTxRef } }"}'
    ```
@@ -313,7 +313,7 @@ An external Shariah or regulatory auditor verifies all `compliance.md` Section 7
 | Artifact | Source | Invariant Verified |
 |---|---|---|
 | `attestation.json` | `staged-tx` GraphQL `remittanceAttestation(attestationId)` | `witnessQuorum >= 2`, `"humanitarian-verifier"` badge, `trustScore >= 8000`, `precisionScore >= 8000`, 32-byte non-zero commitment hash |
-| `receipt.json` | `settle` GraphQL `corridorReceipt(intentId)` + `corridorConservation("TR")` | `mode == ZAKAT_TAMLIK_100`, `protocolFeeDeducted == 0`, `recipientAmount == zakatPrincipalAmount`, double-entry `receiptLeafHash` |
+| `receipt.json` | `payrails` GraphQL `corridorReceipt(intentId)` + `corridorConservation("TR")` | `mode == ZAKAT_TAMLIK_100`, `protocolFeeDeducted == 0`, `recipientAmount == zakatPrincipalAmount`, double-entry `receiptLeafHash` |
 | `corridor-proof.json` + `corridor-anchor.json` | `POST /native/proof/state` + `tools/checkpoint-anchor.mjs` | Cryptographic `dwal_merkle` inclusion under signed block header + external checkpoint anchor |
 
 ```bash
@@ -321,7 +321,7 @@ mkdir -p evidence-pack
 curl -s -X POST http://staged-tx.muabase.localhost:8080/graphql -H "Content-Type: application/json" \
   -d '{"query":"{ remittanceAttestation(attestationId: 1) { attestationId corridorJurisdiction asnafCategory witnessQuorum verifiedWitnesses quorumSatisfied recipientCommitmentHash } }"}' \
   > evidence-pack/attestation.json
-curl -s -X POST http://settle.muabase.localhost:8080/graphql -H "Content-Type: application/json" \
+curl -s -X POST http://payrails.muabase.localhost:8080/graphql -H "Content-Type: application/json" \
   -d '{"query":"{ corridorReceipt(intentId: 1) { intentId attestationId recipientAmount sadaqahTipAmount protocolFeeDeducted externalTxRef receiptLeafHash } corridorConservation(corridorJurisdiction: \"TR\") { settledCount totalPrincipalDelivered totalFeesDeducted } }"}' \
   > evidence-pack/receipt.json
 cp corridor-proof.json corridor-anchor.json evidence-pack/
@@ -333,8 +333,8 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 
 - **`Unauthorized credential issuer`:** Accredit the issuing account first via `credential::authorizeIssuer` from `producers+3` (or `creds`).
 - **`Tamlik Violation`:** Ensure `protocol_fee_deduction` is `0` under `ZAKAT_TAMLIK_100`; route voluntary FX/ops support via `sadaqah_tip_amount`.
-- **`Unauthorized settlement confirmation`:** Only the original `donor` or `settle` governance may call `confirmRemittanceSettlement`, and each intent settles at most once.
-- **Account name errors:** Psibase `AccountNumber` names must be lowercase ASCII `a-z`, `0-9`, `-` fitting within 64-bit base-32 compression (e.g., `majlis`, `verif1`, `netting`, `settle`).
+- **`Unauthorized settlement confirmation`:** Only the original `donor` or `payrails` governance may call `confirmRemittanceSettlement`, and each intent settles at most once.
+- **Account name errors:** Psibase `AccountNumber` names must be lowercase ASCII `a-z`, `0-9`, `-` fitting within 64-bit base-32 compression (e.g., `majlis`, `verif1`, `netting`, `payrails`).
 
 ---
 

@@ -2,7 +2,7 @@
 // Zero-dependency off-chain GitHub / CI deliverable attestation bridge for Muabase.
 // Canonicalizes git diffs, immutable Git Tree OIDs, sorted CI artifact SHA-256 manifests,
 // and non-PII OIDC claim commitments into deterministic 32-byte SHA-256 digests and
-// ready-to-push `staged-tx` + `settle` action payloads (zero static private keys in CI).
+// ready-to-push `staged-tx` + `payrails` action payloads (zero static private keys in CI).
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -352,7 +352,7 @@ export function buildDeliverableAttestationBundle({
     }
     payoutAction = {
       sender: namespace.trim(),
-      service: 'settle',
+      service: 'payrails',
       method: 'createBountyPayoutSplit',
       data: {
         attestation_id: '<attestation-id-from-propose>',
@@ -501,7 +501,7 @@ Options:
   --proposer <account>       Proposer account name (default: ci-bridge)
   --required-domain <badge>  Maintainer domain_badge required for co-sign (default: bounty-verifier)
   --witness-quorum <int>     Required independent witnesses >= 2 (default: 2)
-  --payout-cents <int>       Optional integer USD cents payout for settle template
+  --payout-cents <int>       Optional integer USD cents payout for payrails template
   --rail <rail>              stripe_connect | evm_safe | bitcoin_taproot | solana_squads
   --recipient-vault <addr>   Non-custodial payout destination (Safe / Taproot / Stripe acct)
   --out <path>               Write bundle JSON to file

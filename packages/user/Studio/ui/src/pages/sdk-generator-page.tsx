@@ -60,8 +60,8 @@ const lease = await client.lease.createLease({
   charitySinkAccount: "charity",
 });
 
-// 3. Trigger 0-key ${term("settle")} (93% Owner / 4% Reserve / 3% SaaS)
-await client.settle.generateSplitIntent({
+// 3. Trigger 0-key ${term("payrails")} (93% Owner / 4% Reserve / 3% SaaS)
+await client.payrails.generateSplitIntent({
   leaseId: lease.leaseId,
   railType: "stripe_connect",
   grossAmountCents: 18000,
@@ -146,7 +146,7 @@ const { attestationId } = await client.stagedTx.proposeRemittanceAttestation({
 });
 
 // 3. Create 100% principal delivery split (protocolFeeDeduction MUST be 0)
-await client.settle.createZakatRemittanceSplit({
+await client.payrails.createZakatRemittanceSplit({
   attestationId,
   mode: "ZAKAT_TAMLIK_100",
   railType: "evm_safe",

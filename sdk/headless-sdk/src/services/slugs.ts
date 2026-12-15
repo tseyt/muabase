@@ -3,8 +3,8 @@
  * and `spec/protocol-manifest.json`.
  *
  * Naming convention:
- * - Plural for countable collections: tokens, evals, claims, yields, creds, guilds, producers
- * - Singular for uncountable protocols/subsystems: lease, escrow, takaful, waqf, netting, branding, settle, staged-tx, auth-delg
+ * - Plural for countable collections: tokens, evals, claims, payrails, yields, creds, guilds, producers
+ * - Singular for uncountable protocols/subsystems: lease, escrow, takaful, waqf, netting, branding, staged-tx, auth-delg
  */
 export const MUABASE_SERVICES = {
   TOKENS: "tokens",
@@ -13,7 +13,7 @@ export const MUABASE_SERVICES = {
   EVALS: "evals",
   CLAIMS: "claims",
   TAKAFUL: "takaful",
-  SETTLE: "settle",
+  PAYRAILS: "payrails",
   NETTING: "netting",
   YIELDS: "yields",
   AUTH_DELG: "auth-delg",

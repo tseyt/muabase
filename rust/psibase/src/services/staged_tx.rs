@@ -235,7 +235,7 @@ mod service {
         unimplemented!()
     }
 
-    /// Verifies witness_quorum >= 2 before Settle settlement execution
+    /// Verifies witness_quorum >= 2 before Payrails settlement execution
     #[action]
     fn verifyRemittanceQuorum(
         attestation_id: u64,

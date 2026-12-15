@@ -87,7 +87,7 @@ export function createRentalRecipe(client: MuabaseClient, config: RentalRecipeCo
       const leaseId = Number(result.leaseId);
       if (input.rail === "stripe_connect") {
         assertPositiveInteger(leaseId, "leaseId");
-        await client.settle.generateSplitIntent({
+        await client.payrails.generateSplitIntent({
           leaseId,
           railType: "stripe_connect",
           grossAmountCents,
@@ -181,7 +181,7 @@ export function createDiningRecipe(client: MuabaseClient, config: DiningRecipeCo
       const bookingId = Number(result.leaseId);
       if (input.rail === "stripe_connect") {
         assertPositiveInteger(bookingId, "leaseId");
-        await client.settle.generateSplitIntent({
+        await client.payrails.generateSplitIntent({
           leaseId: bookingId,
           railType: "stripe_connect",
           grossAmountCents: totalAmountCents,
@@ -374,7 +374,7 @@ export function createHumanitarianRecipe(client: MuabaseClient, config: Humanita
       sadaqahTipAmount?: number;
       recipientCommitmentHash: string;
     }) =>
-      client.settle.createZakatRemittanceSplit({
+      client.payrails.createZakatRemittanceSplit({
         attestationId: input.attestationId,
         mode: "ZAKAT_TAMLIK_100",
         railType: input.railType,

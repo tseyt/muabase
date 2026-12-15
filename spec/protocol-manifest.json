@@ -79,9 +79,9 @@
       "description": "Member-owned Takaful mutual protection reserve pool funded by the 4% commercial split."
     },
     {
-      "slug": "settle",
+      "slug": "payrails",
       "category": "Settlement",
-      "canonicalKeys": ["settle", "zakat_tamlik", "sadaqah_tip"],
+      "canonicalKeys": ["payrails", "zakat_tamlik", "sadaqah_tip"],
       "tables": ["SplitIntentTable", "BountyPayoutIntentTable"],
       "actions": [
         "generateSplitIntent",
@@ -310,10 +310,10 @@
       "description": "2-witness quorum verification of SHA-256 Ricardian photo/receipt digests (H(M))."
     },
     {
-      "key": "settle",
+      "key": "payrails",
       "institutional": "Non-Custodial Multi-Chain Splits",
       "muamalat": "Amanah Ghayr Hiyaziyyah (Trustee Escrow)",
-      "service": "settle",
+      "service": "payrails",
       "description": "0-key client-side execution via Stripe Connect, Bitcoin Taproot Miniscript, and EVM Safe."
     },
     {
@@ -327,7 +327,7 @@
       "key": "zakat_tamlik",
       "institutional": "Zero-Fee Direct Principal Vault (100% Beneficiary Delivery)",
       "muamalat": "Zakat Tamlik Vault (Tamlik al-Asnaf 100%)",
-      "service": "settle",
+      "service": "payrails",
       "description": "100% principal delivery to verified beneficiaries (protocolFeeDeduction MUST be 0)."
     },
     {
@@ -348,7 +348,7 @@
       "key": "sadaqah_tip",
       "institutional": "Optional Donor Infrastructure & FX Subsidy Split",
       "muamalat": "Tabarru‘ / Sadaqah Nafilah Infrastructure Split",
-      "service": "settle",
+      "service": "payrails",
       "description": "Separate voluntary donor tip funding gas, node ops, and corridor FX spreads without touching Zakat principal."
     },
     {
@@ -383,7 +383,7 @@
     },
     "units": {
       "tokensAndLease": "Wrapped { value: integer } with 4 decimals ($1.00 = 10000). Never pass raw floats.",
-      "settleWaqfEscrow": "Integer minor units (cents: $100.00 = 10000)."
+      "payrailsWaqfEscrow": "Integer minor units (cents: $100.00 = 10000)."
     },
     "splits": {
       "COMMERCIAL_93_4_3": {

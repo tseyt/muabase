@@ -115,7 +115,7 @@ export const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        service: { type: "string", description: "Canonical Wasm service slug (e.g. 'tokens', 'lease', 'settle')." },
+        service: { type: "string", description: "Canonical Wasm service slug (e.g. 'tokens', 'lease', 'payrails')." },
         action: { type: "string", description: "Action method name (e.g. 'configureAssetPool', 'createLease')." },
         payload: { type: "object", description: "JSON action arguments." },
       },

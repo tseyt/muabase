@@ -38,7 +38,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 | `"evals"` | `RankingRoundTable`, `RankingReceiptTable` | `create`, `start`, `propose`, `attest`, `close`, `createRankingRound`, `recordPairwiseVote`, `finalizeRankingRound`, `getRankingReceipt` |
 | `"claims"` | `TriageCaseTable`, `TriageReceiptTable` | `submitTriageCase`, `voteTriageCase`, `getTriageReceipt` |
 | `"takaful"` | `TakafulTable` | `contribute`, `disburseClaim`, `rebateSurplus` |
-| `"settle"` | `SplitIntentTable` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement` |
+| `"payrails"` | `SplitIntentTable` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement` |
 | `"netting"` | `InvoiceNettingTable`, `BridgeCorridorTable` | `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread` |
 | `"yields"` | `StreamTable` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake`, `claimYieldReward` |
 | `"auth-delg"` | `EndowmentPolicyTable` | `setEndowmentPolicy` |
@@ -52,7 +52,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 1. **Basis Points (`bps`)**: `100% = 10000 bps`, `51% = 5100 bps`. `tangibleRatioBps` MUST be `>= 5100` (otherwise reverts with `Bay' al-Dayn Violation`).
 2. **Integer Units (Zero Floats)**:
    - `"tokens"` & `"lease"`: `{ value: Math.round(amountUsd * 10000) }` (4 decimal places).
-   - `"settle"`, `"waqf"`, `"escrow"`: integer minor units (e.g. cents: `$100.00 = 10000`).
+   - `"payrails"`, `"waqf"`, `"escrow"`: integer minor units (e.g. cents: `$100.00 = 10000`).
 3. **Commercial Split (`COMMERCIAL_93_4_3`)**: `9300 bps` Owner / `400 bps` `takaful` / `300 bps` SaaS Operator using exact integer math.
 4. **Zero-Fee Zakat Split (`ZAKAT_TAMLIK_100`)**: `100%` of `zakatPrincipalAmount` to `recipientBridgeVault` (`protocolFeeDeduction === 0` or panics with `Tamlik Violation`). Optional separate `sadaqahTipAmount` funds gas/FX.
 5. **Dual-Witness & Zero-PII**: `witnessQuorum >= 2`; all `*Hash` fields are 64 hex chars (32-byte SHA-256). Never store beneficiary PII on-chain.

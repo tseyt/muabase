@@ -131,7 +131,7 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
     assert.equal(desks.length, 1);
     assert.equal(desks[0].fxSpreadBps, 75);
 
-    await client.settle.createZakatRemittanceSplit({
+    await client.payrails.createZakatRemittanceSplit({
       attestationId: 11,
       mode: "ZAKAT_TAMLIK_100",
       railType: "evm_safe",
@@ -156,7 +156,7 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
     assert.equal(calls[1].body.domain_badge, "humanitarian-verifier");
     assert.equal(
       calls[3].url,
-      "https://qirim.node.muabase.org/api/settle/action/createZakatRemittanceSplit",
+      "https://qirim.node.muabase.org/api/payrails/action/createZakatRemittanceSplit",
     );
     assert.equal(calls[3].body.mode, "ZAKAT_TAMLIK_100");
     assert.equal(calls[3].body.protocol_fee_deduction, 0);
@@ -185,8 +185,8 @@ test("SSE/WS subscription URL builders and Relay GraphQL connection row extracto
     "wss://qirim.node.muabase.org/events?service=staged-tx&table=remittanceAttestationTable",
   );
   assert.equal(
-    buildTableWsUrl("http://127.0.0.1:8080/", "settle", "remittanceIntentTable"),
-    "ws://127.0.0.1:8080/events?service=settle&table=remittanceIntentTable",
+    buildTableWsUrl("http://127.0.0.1:8080/", "payrails", "remittanceIntentTable"),
+    "ws://127.0.0.1:8080/events?service=payrails&table=remittanceIntentTable",
   );
 
   const relayRows = extractTableRows(
@@ -214,7 +214,7 @@ test("GIVEN subdomain transport and selective-disclosure privacy WHEN querying p
     endpoint: "https://node.muabase.org",
     transport: "subdomain",
   });
-  assert.equal(client.resolveGraphqlUrl("settle"), "https://settle.node.muabase.org/graphql");
+  assert.equal(client.resolveGraphqlUrl("payrails"), "https://payrails.node.muabase.org/graphql");
   assert.equal(client.resolveGraphqlUrl("waqf"), "https://waqf.node.muabase.org/graphql");
   assert.equal(client.resolveGraphqlUrl("escrow"), "https://escrow.node.muabase.org/graphql");
 
@@ -241,6 +241,7 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
   assert.equal(sdk.MUABASE_SERVICES.NETTING, "netting");
   assert.equal(sdk.MUABASE_SERVICES.YIELDS, "yields");
   assert.equal(sdk.MUABASE_SERVICES.EVALS, "evals");
+  assert.equal(sdk.MUABASE_SERVICES.PAYRAILS, "payrails");
 
   // Integer commercial split conserves every cent (remainder goes to owner, matching Rust)
   const oddSplit = sdk.computeCommercialSplitCents(101);

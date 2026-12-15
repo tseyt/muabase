@@ -32,4 +32,4 @@ System apps are responsible for core consensus, authorization, and state verific
 - [sites](sites.md)
 - `symbol` *(docs pending)*
 - `tokens` *(docs pending)*
-- Muabase canonical protocol services (`branding`, `waqf`, `escrow`, `settle`, `netting`, `lease`, `takaful`, `claims`, `evals`, `yields`) — see [Reference Apps & Blueprints](../blueprints/README.md)
+- Muabase canonical protocol services (`branding`, `waqf`, `escrow`, `payrails`, `netting`, `lease`, `takaful`, `claims`, `evals`, `yields`) — see [Reference Apps & Blueprints](../blueprints/README.md)

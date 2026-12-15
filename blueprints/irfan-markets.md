@@ -137,17 +137,17 @@ export async function stakeConviction(params: {
 
 ---
 
-## 6. Cross-Chain Yield Bridge & Settle Intent
+## 6. Cross-Chain Yield Bridge & Payrails Intent
 
-When funding stakes via external liquid staking assets (e.g. Marinade mSOL on Solana or Compound USDC on EVM), a `Settle` intent is dispatched without custodial intermediary keys:
+When funding stakes via external liquid staking assets (e.g. Marinade mSOL on Solana or Compound USDC on EVM), a `Payrails` intent is dispatched without custodial intermediary keys:
 
 ```typescript
-// actions/settleStake.ts
+// actions/payrailsStake.ts
 import { client } from '@/lib/muabase';
 
 export async function bridgeStakingYield(marketId: number, solAmount: number) {
   // Generates non-custodial Miniscript / Solana Squads deposit instruction
-  return await client.transact('settle', 'generateYieldDepositIntent', {
+  return await client.transact('payrails', 'generateYieldDepositIntent', {
     marketId,
     sourceChain: 'solana_mainnet',
     yieldProvider: 'marinade_msol',

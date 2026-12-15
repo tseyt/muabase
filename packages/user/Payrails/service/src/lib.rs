@@ -6,7 +6,7 @@ mod tables;
 mod tests;
 
 #[allow(clippy::too_many_arguments)]
-#[psibase::service(name = "settle", tables = "tables::tables")]
+#[psibase::service(name = "payrails", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
         build_bounty_payout_payload, build_commercial_split_payload, build_corridor_receipt,
@@ -49,7 +49,7 @@ pub mod service {
         InitTable::read()
             .get_index_pk()
             .get(&())
-            .expect("settle service not initialized");
+            .expect("payrails service not initialized");
     }
 
     /// Registers a user's client-side non-custodial wallet & payment credentials

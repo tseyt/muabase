@@ -256,8 +256,8 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
     {
         id: "SplitIntentTable",
         tableName: "SplitIntentTable",
-        service: "settle",
-        canonicalKey: "settle",
+        service: "payrails",
+        canonicalKey: "payrails",
         primaryKey: "intentId",
         indexes: ["intentId (PK)", "leaseId", "railType"],
         invariantNote: "0 operator keys. COMMERCIAL_93_4_3 uses exact integer cents; ZAKAT_TAMLIK_100 enforces protocolFeeDeduction === 0.",
