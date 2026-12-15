@@ -12,11 +12,11 @@ import {
     createMuabaseClient,
     MUABASE_SERVICES,
     MuabaseClient,
-} from "@shared/headless-sdk/src";
+} from "@muabase/headless-sdk";
 import type {
     MuabaseTransportMode,
     TerminologyLocale,
-} from "@shared/headless-sdk/src/types";
+} from "@muabase/headless-sdk/types";
 
 import {
     INITIAL_TABLE_ROWS,

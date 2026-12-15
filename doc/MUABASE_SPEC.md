@@ -375,7 +375,7 @@ sequenceDiagram
 - `rust/muabase_institutional`: Shared double-entry ledger, `dwal_merkle` receipt leaf hasher, tenant-isolated `attestation`, `triage`, and Schulze `condorcet` engines, scholar attestation / compliance policy hooks, 2-of-3 *Tahkim* panel, and selective-privacy envelopes.
 - `tools/muabase-mcp` (`@muabase/mcp`) & `tools/muabase-cli` (`@muabase/cli`): Zero-dependency MCP server (12 tools, 10 resources, 2 prompts), JSON-first CLI (`init`, `doctor`, `services`, `query`, `call`, `split`, `hash`, `mcp`, `setup`), Agent Skills (`.agents/skills/`), `.mcp.json`, `.claude-plugin/`, `AGENTS.md`, `OPINIONS.md`, and [`doc/AGENT_SETUP.md`](AGENT_SETUP.md).
 - `tools/verify-merkle-proof.mjs` & `tools/checkpoint-anchor.mjs`: Zero-dependency offline `muabase.dwal_merkle.v1` proof verifier and federated checkpoint-anchoring CLI (`POST /native/proof/state` -> Bitcoin `OP_RETURN` / EVM / `producers::recordExternalAnchor`).
-- `packages/shared-ui/headless-sdk`: Reactive TypeScript SDK (`MuabaseClient`, `useMuabaseTable`, subdomain/gateway GraphQL transport, `/native/proof/state`, WebCrypto selective-disclosure envelopes).
+- `sdk/headless-sdk`: Reactive TypeScript SDK (`MuabaseClient`, `useMuabaseTable`, subdomain/gateway GraphQL transport, `/native/proof/state`, WebCrypto selective-disclosure envelopes).
 
 ---
 
@@ -385,10 +385,10 @@ sequenceDiagram
 
 | Reference Implementation | Core Services | Quickstart |
 |---|---|---|
-| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `lease`, `takaful`, `claims`, `staged-tx`, `ext-vault` | [`packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md`](../packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md) |
-| **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `evals`, `staged-tx`, `creds`, `ext-vault`, `lease` | [`packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md`](../packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md) |
-| **Real Estate & Solar Cooperative** (*MizanVest*) | `tokens`, `yields`, `auth-delg`, `token-swap` | [`packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md`](../packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md) |
-| **Positive-Sum Ethical Forecasting** (*Irfan.Markets*) | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md`](../packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md) |
+| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `lease`, `takaful`, `claims`, `staged-tx`, `ext-vault` | [`sdk/headless-sdk/examples/fashion-guild-quickstart.md`](../sdk/headless-sdk/examples/fashion-guild-quickstart.md) |
+| **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `evals`, `staged-tx`, `creds`, `ext-vault`, `lease` | [`sdk/headless-sdk/examples/beli-competitor-quickstart.md`](../sdk/headless-sdk/examples/beli-competitor-quickstart.md) |
+| **Real Estate & Solar Cooperative** (*MizanVest*) | `tokens`, `yields`, `auth-delg`, `token-swap` | [`sdk/headless-sdk/examples/mizanvest-quickstart.md`](../sdk/headless-sdk/examples/mizanvest-quickstart.md) |
+| **Positive-Sum Ethical Forecasting** (*Irfan.Markets*) | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`sdk/headless-sdk/examples/irfan-markets-quickstart.md`](../sdk/headless-sdk/examples/irfan-markets-quickstart.md) |
 
 ### Institutional Apps (Humanitarian, Endowment & B2B Arbitration)
 

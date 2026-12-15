@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const CLI = "tools/muabase-cli/bin/muabase.mjs";
-const TSC_BIN = resolve("packages/shared-ui/headless-sdk/node_modules/.bin/tsc");
+const TSC_BIN = resolve("sdk/headless-sdk/node_modules/.bin/tsc");
 
 test("GIVEN a muabase.service_abi.v1 schema with private and public tables WHEN running muabase gen THEN emits strict TypeScript excluding private table reads and enforcing integer units", () => {
   const dir = mkdtempSync(join(tmpdir(), "muabase-codegen-"));

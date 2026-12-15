@@ -34,7 +34,7 @@ cargo test --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_t
 cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test --all-targets -- -D warnings
 
 # 3. Headless TypeScript SDK typecheck & tests (requires Yarn 4 / TypeScript)
-cd packages/shared-ui/headless-sdk && npm run typecheck && npm test
+cd sdk/headless-sdk && npm run typecheck && npm test
 ```
 
 ### Testing Services In-Process (`muabase_test`)

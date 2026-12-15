@@ -1,5 +1,5 @@
-import { MUABASE_SERVICES } from "@shared/headless-sdk/src";
-import type { TerminologyLocale } from "@shared/headless-sdk/src/types";
+import { MUABASE_SERVICES } from "@muabase/headless-sdk";
+import type { TerminologyLocale } from "@muabase/headless-sdk/types";
 
 export interface TerminologyMapping {
     key: string;

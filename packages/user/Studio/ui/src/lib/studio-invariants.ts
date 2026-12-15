@@ -8,7 +8,7 @@ import {
     assertWitnessQuorum,
     assertZakatTamlikSplitInvariant,
     MUABASE_SERVICES,
-} from "@shared/headless-sdk/src";
+} from "@muabase/headless-sdk";
 
 export interface StudioInvariantViolation {
     summary: string;

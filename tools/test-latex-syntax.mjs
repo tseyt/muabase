@@ -6,9 +6,9 @@ const LATEX_DOC_FILES = [
   'compliance.md',
   'doc/MUABASE_SPEC.md',
   'doc/src/specifications/blockchain/tapos.md',
-  'packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md',
-  'packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md',
-  'packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md',
+  'sdk/headless-sdk/examples/beli-competitor-quickstart.md',
+  'sdk/headless-sdk/examples/irfan-markets-quickstart.md',
+  'sdk/headless-sdk/examples/mizanvest-quickstart.md',
   'packages/user/Guilds/README.md',
 ];
 

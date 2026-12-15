@@ -74,7 +74,7 @@ psibase -a http://127.0.0.1:8080 push register-template.json -s <SCHOLAR_KEY_PEM
 
 ## 4. Step 3 — Lock Milestone Escrow (Zero-Plaintext B2B Terms)
 
-Seal the private B2B statement of work off-chain via `sealSelectiveDisclosureEnvelope` (`packages/shared-ui/headless-sdk/src/privacy.ts`) granting view keys to `buyer`, `builder`, and `arb1`/`arb2`/`arb3`. Commit only `terms_commitment_hash` on-chain (`create-and-fund.json`):
+Seal the private B2B statement of work off-chain via `sealSelectiveDisclosureEnvelope` (`sdk/headless-sdk/src/privacy.ts`) granting view keys to `buyer`, `builder`, and `arb1`/`arb2`/`arb3`. Commit only `terms_commitment_hash` on-chain (`create-and-fund.json`):
 
 ```json
 [

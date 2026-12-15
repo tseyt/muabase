@@ -1,1 +1,1 @@
-{{#include ../../../packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md}}
+{{#include ../../../sdk/headless-sdk/examples/irfan-markets-quickstart.md}}

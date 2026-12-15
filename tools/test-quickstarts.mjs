@@ -13,10 +13,10 @@ const QUICKSTARTS = [
 const VALID_SERVICES = new Set([...CANONICAL_SERVICE_SLUGS, 'producers']);
 
 const EXAMPLE_QUICKSTARTS = [
-  'packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md',
-  'packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md',
-  'packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md',
-  'packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md',
+  'sdk/headless-sdk/examples/fashion-guild-quickstart.md',
+  'sdk/headless-sdk/examples/beli-competitor-quickstart.md',
+  'sdk/headless-sdk/examples/mizanvest-quickstart.md',
+  'sdk/headless-sdk/examples/irfan-markets-quickstart.md',
 ];
 
 const HASH_FIELD_RE = /(?:^|_)hash$/;
@@ -73,10 +73,10 @@ test('GIVEN llms.txt, SDK examples, Studio UI, and tools WHEN scanned for drifte
     '.agents/skills/muabase/SKILL.md',
     '.agents/skills/muabase-humanitarian-waqf/SKILL.md',
     '.agents/skills/muabase-studio/SKILL.md',
-    'packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md',
-    'packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md',
-    'packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md',
-    'packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md',
+    'sdk/headless-sdk/examples/irfan-markets-quickstart.md',
+    'sdk/headless-sdk/examples/mizanvest-quickstart.md',
+    'sdk/headless-sdk/examples/beli-competitor-quickstart.md',
+    'sdk/headless-sdk/examples/fashion-guild-quickstart.md',
     'packages/user/Studio/ui/src/lib/studio-data.ts',
     'packages/user/Studio/ui/src/context/studio-context.tsx',
     'packages/user/Studio/ui/src/pages/overview-page.tsx',

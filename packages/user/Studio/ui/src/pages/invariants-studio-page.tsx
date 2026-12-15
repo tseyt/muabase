@@ -23,7 +23,7 @@ import {
     CardTitle,
 } from "@shared/shadcn/ui/card";
 
-import { computeCommercialSplitCents } from "@shared/headless-sdk/src";
+import { computeCommercialSplitCents } from "@muabase/headless-sdk";
 import { computeSha256Hex, useStudio } from "../context/studio-context";
 
 export const InvariantsStudioPage: React.FC = () => {

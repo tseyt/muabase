@@ -58,11 +58,11 @@ jobs:
           node-version: "22"
 
       - name: Install TypeScript for headless-sdk
-        working-directory: packages/shared-ui/headless-sdk
+        working-directory: sdk/headless-sdk
         run: npm install --no-audit --no-fund
 
       - name: Typecheck & test @muabase/headless-sdk
-        working-directory: packages/shared-ui/headless-sdk
+        working-directory: sdk/headless-sdk
         run: |
           npm run typecheck
           npm test

@@ -11,10 +11,10 @@ export const QUICKSTART_FILES = {
   "humanitarian-corridor": "doc/HUMANITARIAN_CORRIDOR_QUICKSTART.md",
   "waqfury": "doc/WAQF_MASJID_TREASURY_QUICKSTART.md",
   "escrow-tahkim": "doc/ESCROW_TAHKIM_QUICKSTART.md",
-  "fashion-guild": "packages/shared-ui/headless-sdk/examples/fashion-guild-quickstart.md",
-  "beli-competitor": "packages/shared-ui/headless-sdk/examples/beli-competitor-quickstart.md",
-  "mizanvest": "packages/shared-ui/headless-sdk/examples/mizanvest-quickstart.md",
-  "irfan-markets": "packages/shared-ui/headless-sdk/examples/irfan-markets-quickstart.md",
+  "fashion-guild": "sdk/headless-sdk/examples/fashion-guild-quickstart.md",
+  "beli-competitor": "sdk/headless-sdk/examples/beli-competitor-quickstart.md",
+  "mizanvest": "sdk/headless-sdk/examples/mizanvest-quickstart.md",
+  "irfan-markets": "sdk/headless-sdk/examples/irfan-markets-quickstart.md",
 };
 
 export const TOOLS = [
