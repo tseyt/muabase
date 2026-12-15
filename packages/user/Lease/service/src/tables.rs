@@ -7,9 +7,11 @@ pub mod tables {
     use serde::{Deserialize, Serialize};
 
     pub const STATUS_CREATED: u8 = 0;
+    #[allow(dead_code)]
     pub const STATUS_PRE_CONDITION_SIGNED: u8 = 1;
     pub const STATUS_ACTIVE: u8 = 2;
     pub const STATUS_RETURNED_CLEAN: u8 = 3;
+    #[allow(dead_code)]
     pub const STATUS_DISPUTED: u8 = 4;
     pub const STATUS_COMPLETED: u8 = 5;
 
