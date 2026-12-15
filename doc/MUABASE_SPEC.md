@@ -41,14 +41,14 @@ To accommodate both traditional commercial syndicates (Manhattan family offices,
 | `precision_score` | Domain Precision & Verification Score | *Dabt (Verification Precision)* | Soulbound domain verification precision record required alongside *‘Adalah* for accredited verifiers. |
 | `tangible_floor` | Tangible Asset Backing Ratio | *Nisbat al-‘Ayn al-Haqiqiyyah* | Mathematical floor enforcing >= 51% tangible asset/usufruct backing to prevent naked debt trading (Wasm: `tangible_ratio_bps`). |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | *Bayyinah (Dual Proof / Attestation)* | 2-witness quorum verification of physical evidence digests (receipt hashes, condition photos) prior to escrow or claim release. |
-| `external_vault` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)* | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript, eliminating platform custody liability. |
+| `settle` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)* | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript, eliminating platform custody liability. |
 | `pod` | Cooperative Pod & Review Circle | *Halaqat al-Tijarah / al-Shura* | Autonomous 5-7 peer governance pods operating consensus without centralized managerial capture. |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | *Zakat Tamlik Vault (Tamlik al-Asnaf 100%)* | 100% direct ownership transfer (*Tamlik*) of Zakat principal to verified *Asnaf* with 0% fee deduction (`CorridorSplitMode::ZAKAT_TAMLIK_100`). |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | *Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)* | Salted 32-byte SHA-256 beneficiary commitment attested by `witness_quorum >= 2` of `"humanitarian-verifier"` badge holders (`trust_score >= 8000`). |
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | Licensed bridge-country exchange houses publishing non-custodial Safe/Taproot vaults and live FX spread metadata (`Netting`). |
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | *Tabarru‘ / Sadaqah Nafilah Infrastructure Split* | Voluntary donor gratuity split funding gas, node ops, and bridge FX spreads outside Zakat principal. |
 | `remittance` | Non-Commercial P2P Personal Remittance Attestation | *Hawalah Shakhsiyyah & Iqrar Ghayr Tijari* | Ricardian digest attesting non-commercial P2P personal remittance to non-SDN individuals (OFAC GL 6). |
-| `waqf_treasury` | Programmable Endowment & Masjid Treasury OS | *Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)* | Rule-locked endowment corpus preservation, donor *shurut* caps, 2-of-3 board quorum, and key recovery (`waqf`). |
+| `waqf` | Programmable Endowment & Masjid Treasury OS | *Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)* | Rule-locked endowment corpus preservation, donor *shurut* caps, 2-of-3 board quorum, and key recovery (`waqf`). |
 | `escrow` | Commercial Milestone Escrow & 2-of-3 Arbitration | *Commercial Muamalat & Native Tahkim Arbitration* | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitration (`escrow`). |
 
 
@@ -368,8 +368,8 @@ sequenceDiagram
 - `packages/user/Evaluations` (`evals`): Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests (`RankingRound` → `RankingReceipt`; zero people-ranking).
 - `packages/user/Netting` (`netting`): Multilateral B2B invoice clearing (`netting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
 - `packages/user/Yields` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults.
-- `packages/user/Settle` (`settle`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`external_vault`).
-- `packages/user/Waqf` (`waqf`): Programmable *Waqf* & Masjid Treasury OS (`waqf_treasury`) with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery.
+- `packages/user/Settle` (`settle`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`settle`).
+- `packages/user/Waqf` (`waqf`): Programmable *Waqf* & Masjid Treasury OS (`waqf`) with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery.
 - `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
 - `packages/user/Studio/ui`: Muabase Studio console — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspection, live Wasm Action & GraphQL playground, commercial invariant simulators (`93/4/3`, `ZAKAT_TAMLIK_100`, `>= 5100 bps`, Bayyinah, Condorcet), Headless SDK generator, and Agents & MCP Hub (`/agents`).
 - `rust/muabase_core`: Shared double-entry ledger, `dwal_merkle` receipt leaf hasher, tenant-isolated `attestation`, `triage`, and Schulze `condorcet` engines, scholar attestation / compliance policy hooks, 2-of-3 *Tahkim* panel, and selective-privacy envelopes.

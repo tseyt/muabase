@@ -128,7 +128,7 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
   assert.ok(!agentsMd.includes('presentation terms (`ijarah`, `takaful`'), 'AGENTS.md must not contradict canonical slug takaful');
   const skillMd = readFileSync('.agents/skills/muabase/SKILL.md', 'utf8');
   assert.ok(!skillMd.includes('"ijarah" or "takaful"'), 'SKILL.md must not contradict canonical slug takaful');
-  assert.ok(!skillMd.includes('"ext-vault", "waqf", "muamalat"'), 'SKILL.md must use "escrow" instead of stale "muamalat"');
+  assert.ok(!skillMd.includes('"settle", "waqf", "muamalat"'), 'SKILL.md must use "escrow" instead of stale "muamalat"');
   assert.ok(!skillMd.includes('"eval" Condorcet'), 'SKILL.md must use canonical "evals" instead of "eval"');
 
   // Verify all 25 canonical terminology keys exist across Branding Rust service and all 4 canonical docs

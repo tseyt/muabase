@@ -31,12 +31,12 @@ export const WAQF_STRICT_CSP =
 
 function buildTerminologyFallbackJson() {
   const keys = new Set([
-    "waqf_treasury",
+    "waqf",
     "principal_lock",
     "evals",
     "evidence_gate",
     "zakat_tamlik",
-    "external_vault",
+    "settle",
     "sadaqah_tip",
     "domain_badge",
     "trust_score",
@@ -406,9 +406,9 @@ async function queryService(service, query) {
 }
 
 function renderLabels() {
-  document.getElementById("app-subtitle").textContent = t("waqf_treasury") + " · " + t("principal_lock");
+  document.getElementById("app-subtitle").textContent = t("waqf") + " · " + t("principal_lock");
   document.getElementById("locale-toggle").textContent = "Locale: " + activeLocale;
-  document.getElementById("endow-heading").textContent = "Endow / Donate (" + t("external_vault") + ")";
+  document.getElementById("endow-heading").textContent = "Endow / Donate (" + t("settle") + ")";
   document.getElementById("endow-explainer").textContent =
     t("zakat_tamlik") + " enforces protocolFeeDeduction === 0; optional tips route via " + t("sadaqah_tip") + ".";
   document.getElementById("bounties-heading").textContent = "Open Bounties (" + t("evals") + ")";

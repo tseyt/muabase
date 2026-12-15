@@ -135,7 +135,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
         id: "settle.generateSplitIntent",
         service: "settle",
         action: "generateSplitIntent",
-        canonicalKey: "external_vault",
+        canonicalKey: "settle",
         description:
             "Generate a 0-key non-custodial multi-party payout split (93% Owner / 4% Mutual Shield / 3% SaaS).",
         invariantRule:
@@ -257,7 +257,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
         id: "waqf.createEndowment",
         service: "waqf",
         action: "createEndowment",
-        canonicalKey: "waqf_treasury",
+        canonicalKey: "waqf",
         description:
             "Create a programmable Waqf & Masjid endowment treasury with shurut disbursement caps and 2-of-3 board quorum.",
         invariantRule:

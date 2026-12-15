@@ -127,7 +127,7 @@ pub mod tables {
                 muamalat: "Bayyinah (Dual Proof / Attestation)".to_string(),
             },
             TerminologyMapping {
-                key: "external_vault".to_string(),
+                key: "settle".to_string(),
                 institutional: "Non-Custodial Multi-Chain Vault & Splits".to_string(),
                 muamalat: "Amanah Ghayr Hiyaziyyah (Trustee Escrow)".to_string(),
             },
@@ -168,7 +168,7 @@ pub mod tables {
                 muamalat: "Hawalah Shakhsiyyah & Iqrar Ghayr Tijari".to_string(),
             },
             TerminologyMapping {
-                key: "waqf_treasury".to_string(),
+                key: "waqf".to_string(),
                 institutional: "Programmable Endowment & Masjid Treasury OS".to_string(),
                 muamalat: "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)".to_string(),
             },
@@ -202,7 +202,7 @@ pub mod tables {
             "claims" => "claim_council",
             "eval" => "evals",
             "credit_clear" => "netting",
-            "settle" => "external_vault",
+            "external_vault" | "ext_vault" => "settle",
             "rofr" => "priority_window",
             "adalah" => "trust_score",
             "ikhtisas" => "domain_badge",
@@ -215,7 +215,7 @@ pub mod tables {
             "zakat_tamlik_vault" => "zakat_tamlik",
             "bridge_liquidity_desk" => "fx_bridge",
             "personal_remittance" => "remittance",
-            "waqf" => "waqf_treasury",
+            "waqf_treasury" => "waqf",
             "muamalat_tahkim" | "tahkim" => "escrow",
             _ => term,
         };

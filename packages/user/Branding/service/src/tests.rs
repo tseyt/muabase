@@ -42,6 +42,10 @@ mod unit_tests {
             "Zero-Fee Direct Principal Vault (100% Beneficiary Delivery)"
         );
         assert_eq!(
+            resolve_term_for_locale("waqf", "muamalat"),
+            "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)"
+        );
+        assert_eq!(
             resolve_term_for_locale("waqf_treasury", "muamalat"),
             "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)"
         );
@@ -51,6 +55,10 @@ mod unit_tests {
         );
         assert_eq!(
             resolve_term_for_locale("settle", "institutional"),
+            "Non-Custodial Multi-Chain Splits"
+        );
+        assert_eq!(
+            resolve_term_for_locale("external_vault", "institutional"),
             "Non-Custodial Multi-Chain Splits"
         );
     }

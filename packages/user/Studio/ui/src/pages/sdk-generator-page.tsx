@@ -60,7 +60,7 @@ const lease = await client.lease.createLease({
   charitySinkAccount: "charity",
 });
 
-// 3. Trigger 0-key ${term("external_vault")} (93% Owner / 4% Reserve / 3% SaaS)
+// 3. Trigger 0-key ${term("settle")} (93% Owner / 4% Reserve / 3% SaaS)
 await client.settle.generateSplitIntent({
   leaseId: lease.leaseId,
   railType: "stripe_connect",

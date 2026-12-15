@@ -153,7 +153,7 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     assert.equal(calls[6].url, "https://node.muabase.org/api/yields/action/claimYieldReward");
     assert.deepEqual(calls[6].body, { position_id: 42, claimer: "alice" });
 
-    // Lease and ExtVault normalize to consistent snake_case wire params across all recipes
+    // Lease and Settle normalize to consistent snake_case wire params across all recipes
     const dining = createDiningRecipe(client, {
       namespace: "dining-guild",
       hostAccount: "chef-omar",

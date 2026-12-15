@@ -81,7 +81,7 @@
     {
       "slug": "settle",
       "category": "Settlement",
-      "canonicalKeys": ["external_vault", "zakat_tamlik", "sadaqah_tip"],
+      "canonicalKeys": ["settle", "zakat_tamlik", "sadaqah_tip"],
       "tables": ["SplitIntentTable", "BountyPayoutIntentTable"],
       "actions": [
         "generateSplitIntent",
@@ -149,7 +149,7 @@
     {
       "slug": "waqf",
       "category": "Endowment",
-      "canonicalKeys": ["waqf_treasury"],
+      "canonicalKeys": ["waqf"],
       "tables": [
         "EndowmentTable",
         "ShurutTranchePolicyTable",
@@ -310,7 +310,7 @@
       "description": "2-witness quorum verification of SHA-256 Ricardian photo/receipt digests (H(M))."
     },
     {
-      "key": "external_vault",
+      "key": "settle",
       "institutional": "Non-Custodial Multi-Chain Splits",
       "muamalat": "Amanah Ghayr Hiyaziyyah (Trustee Escrow)",
       "service": "settle",
@@ -359,7 +359,7 @@
       "description": "Zero-PII non-commercial personal remittance declaration digest."
     },
     {
-      "key": "waqf_treasury",
+      "key": "waqf",
       "institutional": "Programmable Endowment & Masjid Treasury OS",
       "muamalat": "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)",
       "service": "waqf",
