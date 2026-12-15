@@ -7,15 +7,15 @@
 
 ## 1. Executive Summary & Juridical Philosophy
 
-Muabase is a verifiable, real-time backend—fusing application server, memory-mapped DB (`Triedent`), and BFT consensus into one runtime—engineered to execute commercial exchange under the strict mathematical constraints of classical Islamic commercial jurisprudence (**Fiqh al-Mu‘amalat**).
+Muabase is a verifiable, real-time backend—fusing a deterministic Wasm runtime (`psibase`), memory-mapped persistent trie storage (`Triedent` + `libraries/muabase_db`), and optional BFT consensus—engineered to enforce commercial invariants aligned with classical Islamic commercial jurisprudence (**Fiqh al-Mu‘amalat**).
 
-Traditional financial infrastructure and smart contract platforms expose participants to systemic structural harms:
-1. **Extractive Middlemen & Unearned Penalties (*Riba*):** Modern commerce platforms extract 20%–35% take-rates and enrich themselves on borrower distress, cancellation fees, and compounding late penalties.
-2. **Contractual Ambiguity & Asymmetric Exploitation (*Gharar*):** Opaque terms of service, arbitrary platform fee adjustments, and algorithmic shadow-banning inject severe uncertainty into commercial relationships.
-3. **Speculative Casino Dynamics (*Maysir* & *Qimar*):** Smart contract networks rely on volatile, speculative gas and governance tokens, turning productive enterprise into zero-sum financial speculation.
-4. **Naked Debt Trading & Unbacked Leverage (*Bay‘ al-Dayn*):** Secondary financial markets trade disconnected debt claims at deep discounts, decoupling capital from tangible physical production.
+Many conventional payment platforms and smart contract networks expose participants to structural issues:
+1. **High Intermediary Take-Rates & Late-Fee Extraction (*Riba*):** Centralized marketplaces often charge 20%–35% platform take-rates or retain borrower late fees and cancellation penalties as revenue.
+2. **Contractual Ambiguity (*Gharar*):** Opaque terms, discretionary fee changes, and unverified dispute or ranking algorithms introduce avoidable uncertainty into commercial agreements.
+3. **Speculative Token Dynamics (*Maysir* & *Qimar*):** Networks reliant on volatile gas or governance tokens couple productive commerce with secondary-market speculation.
+4. **Unbacked Debt Discounting (*Bay‘ al-Dayn*):** Secondary trading of disconnected debt claims at steep discounts decouples financial claims from tangible economic assets.
 
-Muabase eliminates these market failures by embedding classical jurisprudence constraints **directly into state transition validation logic** inside the WebAssembly storage engine (`Triedent`). By executing contracts on bare-metal database memory without intermediary servers or custodial keys, Muabase achieves mathematical compliance where violations of commercial ethics are not merely prohibited by policy—they are rejected by consensus as invalid state transitions.
+Muabase addresses these failure modes by embedding classical jurisprudence constraints **directly into state-transition validation logic** inside WebAssembly services over memory-mapped storage. Because violations revert at state transition rather than relying on off-chain policy, invariant compliance is verifiable at the protocol layer.
 
 ```mermaid
 flowchart TD
@@ -92,12 +92,12 @@ Muabase provides a native terminology translation layer in `packages/user/Brandi
 | `equity_lease` | Progressive Lease-to-Own / Equity Lease | **Musharakah Mutanaqisah** | *Mushārakah Mutanāqiṣah* (مشاركة متناقصة) | Diminishing partnership where lessee gradually acquires fractional equity shares alongside declining rental payments. **AAOIFI Standard No. 12 (Musharakah).** | `"lease"` |
 | `risk_pool` | Mutual Risk Pool | **Takaful (Tabarru‘ & Ta‘awun)** | *Takāful, Tabarru‘, Ta‘āwun* (تكافل / تبرع) | Member-owned mutual risk pool operating on cooperative loss-sharing (*Tabarru‘* & *Ta‘awun*). Underwriting surplus (*Fā’iḍ*) returned pro-rata. **AAOIFI Standard No. 26 (Takaful).** | `"riskpool"` / `"yields"` |
 | `claim_council` | Peer Triage Committee | **Majlis al-Tahkim & Shura** | *Majlis al-Taḥkīm* (مجلس التحكيم والشورى) | Impartial arbitration by qualified, reliable peers (*Ḥakam*) evaluating verifiable physical evidence (*Bayyinah*). **AAOIFI Standard No. 5 (Guarantees & Testimony).** | `"claims"` |
-| `evals` | Objective Bounty & Claim Ranking | **Ju‘alah Halaqa** | *Ju‘ālah* (جعالة / حلقة) | Performance-based compensation for verified work items or deliverables, ranked via un-gameable Condorcet tournaments. **AAOIFI Standard No. 15 (Ju'alah).** | `"evals"` |
+| `evals` | Objective Bounty & Claim Ranking | **Ju‘alah Halaqa** | *Ju‘ālah* (جعالة / حلقة) | Performance-based compensation for verified work items or deliverables, ranked via Condorcet-consistent pairwise tournaments. **AAOIFI Standard No. 15 (Ju'alah).** | `"evals"` |
 | `principal_lock` | Trust Principal Preservation Lock | **Hifz Asl al-Waqf** | *Ḥifẓ Aṣl al-Waqf* (حفظ أصل الوقف) | Strict preservation of trust corpus (*Aṣl*); state transitions reject outward principal transfers, allowing only generated yield (*Manfa‘ah*) to flow. **AAOIFI Standard No. 33 (Waqf).** | `"auth-delg"` / `"waqf"` |
 | `priority_window` | Co-Owner Right of First Refusal | **Haqq al-Shuf‘ah** | *Ḥaqq al-Shuf‘ah* (حق الشفعة) | Mandatory exclusive pre-emption window for existing fractional co-owners (*Shurakā’*) before units can be offered to external parties. **Majallah al-Ahkam al-‘Adliyyah, Arts. 950–1044.** | `"tokens"` / `"token-swap"` |
 | `charity_sink` | Public Endowment Charity Sink | **Masraf al-Sadaqah** | *Maṣraf al-Ṣadaqah* (مصرف الصدقة) | Absolute non-profiteering rule: punitive late fees and deterrence surcharges are irrevocably routed to a public charity endowment. **AAOIFI Standard No. 3 (Default in Payment).** | `"lease"` |
 | `netting` | Multilateral Invoice Netting | **Muqassah** | *Muqāṣṣah* (مقاصة) | Algorithmic set-off between reciprocal trading partners extinguishing obligations without physical money transfers. **AAOIFI Standard No. 4 (Settlement of Debt by Barter).** | `"netting"` |
-| `liquidity_bridge` | Earned-Respect Liquidity Bridge | **Wajahah & Hawalah** | *Wajāhah wa Ḥawālah* (وجاهة وحوالة) | Debt novation and assignment backed by commercial goodwill, reputation (*Wajāhah*), and mutual trust without interest bearing. **AAOIFI Standard No. 7 (Hawalah).** | `"netting"` |
+| `liquidity_bridge` | Earned-Respect Liquidity Bridge | **Wajahah & Hawalah** | *Wajāhah wa Ḥawālah* (وجاهة وحوالة) | Debt novation and assignment backed by commercial goodwill, reputation (*Wajahah*), and mutual trust without interest bearing. **AAOIFI Standard No. 7 (Hawalah).** | `"netting"` |
 | `trust_score` | Reliability & Audit Score | **‘Adalah (Probity / Reliability)** | *‘Adālah* (عدالة) | Non-transferable, soulbound track record of uprightness, contract fulfillment, and truthful witness testimony. **Qur'an 2:282; AAOIFI Standard No. 5.** | `"creds"` |
 | `domain_badge` | Domain Competence Credential | **Ikhtisas (Domain Specialization)** | *Ikhtiṣāṣ* (اختصاص) | Soulbound domain capability verification (e.g. food inspector, master appraiser, mechanical certifier). **AAOIFI Standard No. 5.** | `"creds"` |
 | `precision_score` | Domain Precision & Verification Score | **Dabt (Verification Precision)** | *Ḍabṭ* (ضبط) | Soulbound domain-specific verification accuracy record required alongside *‘Adalah* for accredited verifiers. **AAOIFI Standard No. 5.** | `"creds"` |
@@ -107,7 +107,7 @@ Muabase provides a native terminology translation layer in `packages/user/Brandi
 | `pod` | Cooperative Pod & Review Circle | **Halaqat al-Tijarah / al-Shura** | *Ḥalaqāt al-Tijārah wa al-Shūrā* (حلقات الشورى) | Autonomous 5–7 peer governance pods operating consensus without centralized managerial capture. **Qur'an 42:38.** | `"guilds"` / `"subgroups"` |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | **Zakat Tamlik Vault (Tamlik al-Asnaf 100%)** | *Tamlīk al-Zakāh li al-Aṣnāf* (تمليك الزكاة للأصناف) | Mandatory 100% transfer of Zakat corpus ownership (*Tamlīk*) directly to eligible individual recipients (*Aṣnāf*) with zero platform, gas, or FX fee deduction from principal. **Qur'an 9:60; AAOIFI Standard No. 35 (Zakat).** | `"payrails"` |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | **Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)** | *Bayyinat Istiḥqāq al-Zakāh* (بينة استحقاق الزكاة) | Salted 32-byte SHA-256 beneficiary commitment attested by $\ge 2$ witnesses holding soulbound `"humanitarian-verifier"` (*Ikhtiṣāṣ*) and `trust_score >= 8000` (*‘Adālah*) without exposing PII on-chain. **Qur'an 2:282 & 9:60; AAOIFI Standard No. 5 & No. 35.** | `"staged-tx"` |
-| `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | **Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)** | *Maktab al-Ṣarf wa al-Ḥawālah* (مكتب الصرف والحوالة) | Non-custodial directory of licensed bridge-country exchange desks publishing Safe/Taproot multisig vaults and transparent FX spreads without platform custody. **AAOIFI Standard No. 1 (Trading in Currencies / Sarf) & No. 7 (Hawalah).** | `"netting"` |
+| `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | **Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)** | *Maktab al-Ṣarf wa al-Ḥawālah* (مكتب الصرف والحوالة) | Non-custodial directory of licensed bridge-country exchange houses publishing Safe/Taproot multisig vaults and transparent FX spreads without platform custody. **AAOIFI Standard No. 1 (Trading in Currencies / Sarf) & No. 7 (Hawalah).** | `"netting"` |
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | **Tabarru‘ / Sadaqah Nafilah Infrastructure Split** | *Ṣadaqah Nāfilah / Tabarru‘* (صدقة نافلة / تبرع) | Separate voluntary donor gratuity (*Tabarru‘*) funding node operations, gas, and corridor FX spreads so Zakat principal remains 100% intact. **AAOIFI Standard No. 35.** | `"payrails"` |
 | `remittance` | Non-Commercial P2P Personal Remittance Attestation | **Hawalah Shakhsiyyah & Iqrar Ghayr Tijari** | *Ḥawālah Shakhṣiyyah wa Iqrār* (حوالة شخصية وإقرار) | Standardized Ricardian declaration confirming non-commercial peer-to-peer family/humanitarian remittance to verified non-SDN individuals. **Majallah, Art. 1587 (Iqrar); OFAC GL 6.** | `"staged-tx"` |
 | `waqf` | Perpetual Endowment & Corpus Lock | **Waqf Endowment (Hifz Asl al-Waqf)** | *Waqf / Ḥifẓ Aṣl al-Waqf* (وقف / حفظ أصل الوقف) | Rule-locked endowment corpus preservation, donor *shurut* periodic tranche caps, quorum/auditor yield attestation, and multi-party key recovery. **AAOIFI Standard No. 33 (Waqf).** | `"waqf"` |
@@ -123,7 +123,7 @@ Muabase provides a native terminology translation layer in `packages/user/Brandi
 In traditional finance, lenders and rental platforms charge interest on overdue payments, compounding debt and profiting from the debtor’s financial distress (*Riba al-Jahiliyyah*). When a renter returns equipment late or a borrower delays repayment, charging an additional time-value fee is unanimously prohibited by classical consensus (*Ijma‘*). However, without a financial deterrent, delinquent actors may abuse the lessor's capital.
 
 #### The Mathematical Solution in Muabase
-In `packages/user/Lease` and `packages/user/Yields`, any penalty or cancellation surcharge $S_{\text{total}}$ is partitioned into two distinct components:
+In `packages/user/Lease` (paired with Stripe destination configuration in `packages/user/Payrails`), any penalty or cancellation surcharge $S_{\text{total}}$ is partitioned into two distinct components:
 1. **Actual Direct Compensatory Damage ($L_{\text{direct}}$):** Directly provable costs incurred by the injured party (e.g., dry cleaning, repair fees, documented kitchen prep costs).
 2. **Punitive Deterrence Surcharge ($P_{\text{punitive}}$):** An enforced penalty designed to deter willful negligence.
 
@@ -205,7 +205,7 @@ If an asset pool's physical backing drops below 51% (e.g., due to asset liquidat
 
 #### Shariah Citation
 > *“If the assets of a Sukuk pool represent a mixture of tangible assets, usufructs, services, and debts/cash, it is permissible to trade the Sukuk at market value provided that the tangible assets and usufructs constitute the majority of the pool (at least 51%). If they do not, the rules of debt exchange (Sarf and Bay' al-Dayn) apply.”*  
-> — **AAOIFI Shariah Standard No. 26 (Investment Sukuk), Clause 5/1/8/5**
+> — **AAOIFI Shariah Standard No. 17 (Investment Sukuk), Clause 5/1/8/5**
 
 ---
 
@@ -215,10 +215,10 @@ If an asset pool's physical backing drops below 51% (e.g., due to asset liquidat
 When an owner of a fractional property or business asset sells their share to an unknown third party, existing co-owners face operational friction, unwanted partners, and potential loss of harmony. Classical Islamic law gives existing co-owners the legal right of pre-emption (*Shuf‘ah*) to acquire the outgoing partner's share at fair market value before outside buyers.
 
 #### The Mathematical Solution in Muabase
-When a co-owner lists their digital shares (`Tokens`) for sale:
+When a co-owner lists their digital shares (`Tokens` / `TokenSwap`) for sale:
 1. An on-chain pre-emption lock (`priority_window_sec`, default $86{,}400\text{ seconds} = 24\text{ hours}$) is automatically activated.
 2. During this window, only existing shareholders of that specific `tokenId` series can purchase the offered units.
-3. External accounts attempting to execute `purchaseDigitalShares` are rejected with `Shuf'ah Pre-emption Lock Active`.
+3. External accounts attempting to fill a listing via `fillPriorityListing` or `fillRwaListing` during this window are rejected with `Haqq al-Shuf'ah Violation`.
 
 #### Shariah Citation
 > *“The Prophet (peace be upon him) decreed the right of pre-emption (Shuf‘ah) in every undivided joint property. But when the boundaries are fixed and the roads are laid out, there is no pre-emption.”*  
@@ -251,7 +251,7 @@ Commercial supply chains suffer from liquidity crunches when businesses wait 60�
 
 #### The Mathematical Solution in Muabase
 In `packages/user/Netting`:
-1. **Automated Algorithmic Netting (*Muqassah*):** Bilateral and cyclic multi-party B2B debts are continuously detected and cancelled without cash transfers. If Company A owes B \$10,000, B owes C \$10,000, and C owes A \$10,000, the system extinguishes all three obligations at zero cost ($0\%$ interest, $0\%$ factoring fee).
+1. **Algorithmic Set-Off (*Muqassah*):** On-chain, `executeBilateralNetting(invoice_1_id, invoice_2_id)` cancels reciprocal B2B obligations at zero factoring cost; multi-party cycles (e.g., if Company A owes B \$10,000, B owes C \$10,000, and C owes A \$10,000) decompose into pairwise set-offs without cash transfers, interest, or bank factoring fees ($0\%$ interest, $0\%$ factoring fee).
 2. **Reputation-Backed Novation (*Wajahah & Hawalah*):** Trade credit is assigned across verified commercial trust graphs without compounding interest, backed by mutual reputation and collateral.
 
 #### Shariah Citation
@@ -341,7 +341,7 @@ const lease = await client.lease.createLease({
   durationSec: 3 * 86400, // 3 days
   grossPayment: { value: 1500000 }, // $150.00
   paymentTokenId: 1,
-  preConditionEvidenceHash: "0x4e2d...proof_hash", // Cryptographic Bayyinah
+  preConditionEvidenceHash: "0x" + "a".repeat(64), // Cryptographic Bayyinah
   charitySinkAccount: "charity", // Zero-Riba Charity Sink
 });
 
@@ -353,14 +353,15 @@ const lease = await client.lease.createLease({
 
 ---
 
-## 6. Regulatory Harmony: Global Fintech & Shariah Governance
+## 6. Regulatory Design Targets: Global Fintech & Shariah Governance
 
-Muabase satisfies both US regulatory standards and international Islamic finance standards:
+> [!NOTE]
+> **Not Legal Advice or a Fatwa:** The items below describe architectural design properties intended to support non-custodial software operation and AAOIFI-aligned auditing. Formal regulatory classification and Shariah permissibility depend on jurisdiction, deployment configuration, and operator conduct, and must be evaluated by independent legal counsel and an organization's Shariah Supervisory Board (SSB).
 
-1. **NYDFS BitLicense Safe Harbor (`23 NYCRR § 200.2(q)`):** Because the protocol operates in a 100% non-custodial manner with zero operator keys and no volatile governance token, infrastructure operators qualify under pure software developer exemptions.
-2. **OFAC Personal Remittance General License Alignment (e.g., GL 6 / Non-Commercial P2P):** `PersonalRemittanceAttestation` embeds a mandatory 32-byte Ricardian declaration digest (`non_commercial_personal_declaration_hash`) attesting that humanitarian diaspora transfers are non-commercial, personal peer-to-peer remittances to verified non-SDN individuals routed via licensed bridge-country exchange desks (`BridgeLiquidityDesk` in `"TR"`, `"AE"`, `"UA"`, `"UZ"`).
-3. **AAOIFI Shariah Governance Standards (GSIFI):** The state machine's deterministic invariant checks provide an automated, continuous audit trail for internal Shariah review units and external Shariah Supervisory Boards (SSBs).
-4. **Absence of Speculative Gas Arbitrage:** Bandwidth and computation are bounded by CPU time budgets and bonded capacity, eliminating Front-Running, Maximal Extractable Value (MEV), and speculative gas price manipulation.
+1. **Non-Custodial Pure Software Design (e.g., NYDFS `23 NYCRR § 200.2(q)`):** Because the protocol executes non-custodially with zero operator keys and no native volatile governance token, it is designed to separate software publication from custodial money transmission or virtual currency intermediation.
+2. **Non-Commercial P2P Remittance Attestations (e.g., OFAC GL 6 Alignment):** `PersonalRemittanceAttestation` embeds a mandatory 32-byte Ricardian declaration digest (`non_commercial_personal_declaration_hash`) attesting that humanitarian diaspora transfers are non-commercial, personal peer-to-peer remittances to verified non-SDN individuals routed via licensed bridge-country exchange desks (`BridgeLiquidityDesk` in `"TR"`, `"AE"`, `"UA"`, `"UZ"`).
+3. **AAOIFI Shariah Governance Auditability (GSIFI):** Deterministic state-transition invariants and double-entry receipts provide an inspectable audit trail for internal Shariah review units and external Shariah Supervisory Boards (SSBs).
+4. **Absence of Speculative Gas Auctions:** Bandwidth and computation are bounded by `cpu-limit` resource quotas, avoiding volatile token-denominated gas bidding.
 
 ---
 
@@ -379,4 +380,4 @@ When conducting an institutional Shariah audit of a Muabase deployment, verify t
 | **Zakat Tamlik 100% Principal** | `mode == ZAKAT_TAMLIK_100 && protocol_fee_deducted == 0` | Verify `Payrails::createZakatRemittanceSplit` panics on any non-zero fee deduction from `zakat_principal_amount`. |
 | **Zero-PII Asnaf Quorum** | `witness_quorum >= 2 && badge == "humanitarian-verifier" && trust_score >= 8000` | Verify `StagedTx::verifyRemittanceQuorum` blocks settlement below 2 qualified witnesses and stores only 32-byte SHA-256 digests. |
 
-For inquiries, formal fatwas, or institutional audit certifications, refer to the documentation repository or contact the Muabase governance council.
+For institutional audit review, inspect the service source, deterministic `muabase_test` rollbacks, and `node --test tools/test-*.mjs` invariant checks with your organization's Shariah Supervisory Board and independent legal counsel.
