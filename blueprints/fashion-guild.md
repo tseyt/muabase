@@ -44,17 +44,21 @@ Lenders register physical garments, accessories, or camera kits into the guild's
 
 ```typescript
 // actions/listAsset.ts
+import { createRentalRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
 
+const rental = createRentalRecipe(client, {
+  namespace: 'fashion-guild',
+  lessor: 'asset-owner',
+});
+
 export async function listDesignerGarment(params: {
-  title: string;
-  dayRateUsd: number;
-  replacementValueUsd: number;
+  tokenId: number;
+  legalWrapperHash: string;
 }) {
-  return await client.guild.assets.create({
-    title: params.title,
-    dayRateUsd: params.dayRateUsd,
-    replacementValueUsd: params.replacementValueUsd,
+  return await rental.registerAsset({
+    tokenId: params.tokenId,
+    legalWrapperHash: params.legalWrapperHash,
     minTrustScore: 7000,       // Minimum trust_score (70.00%) to rent or hold
     tangibleRatioBps: 10000,   // 100% tangible asset backing (tangible_floor >= 5100)
     priorityWindowSec: 86400,  // 24h co-owner priority window (Haqq al-Shuf'ah)
@@ -116,16 +120,24 @@ Borrowers book an active `lease` with client-side photographic condition attesta
 
 ```typescript
 // actions/checkout.ts
+import { createRentalRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
 
+const rental = createRentalRecipe(client, {
+  namespace: 'fashion-guild',
+  lessor: 'asset-owner',
+});
+
 export async function rentLuxuryItem(params: {
-  assetId: number;
+  tokenId: number;
   durationDays: number;
+  dailyRateCents: number;
   preConditionEvidenceHash: string;
 }) {
-  const lease = await client.guild.leases.checkout({
-    assetId: params.assetId,
+  const lease = await rental.checkoutLease({
+    tokenId: params.tokenId,
     durationDays: params.durationDays,
+    dailyRateCents: params.dailyRateCents,
     preConditionEvidenceHash: params.preConditionEvidenceHash,
     rail: 'stripe_connect',
   });
@@ -147,14 +159,12 @@ import { client } from '@/lib/muabase';
 
 export async function initiateStripeSplit(leaseId: number, grossAmountCents: number) {
   // Generates split intent: 93% Lender, 4% Mutual Shield, 3% SaaS Operator
-  const intent = await client.transact('ext-vault', 'generateSplitIntent', {
+  return await client.extVault.generateSplitIntent({
     leaseId,
     railType: 'stripe_connect',
     grossAmountCents,
     lenderAccount: 'asset-owner',
   });
-
-  return intent;
 }
 ```
 
@@ -168,9 +178,9 @@ When the rental period concludes, the condition is confirmed:
 ```typescript
 import { client } from '@/lib/muabase';
 
-export async function markReturnedClean(leaseId: string, postConditionHash: string) {
+export async function markReturnedClean(leaseId: number, postConditionHash: string) {
   // Releases 100% of security deposit back to borrower and increments lender/borrower trust_score
-  return await client.guild.leases.confirmReturn({
+  return await client.lease.confirmCleanReturn({
     leaseId,
     postConditionEvidenceHash: postConditionHash,
   });

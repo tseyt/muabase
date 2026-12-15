@@ -46,21 +46,24 @@ Cooperative sponsors register real physical assets—such as workforce housing t
 
 ```typescript
 // actions/createPool.ts
+import { createCoopRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
 
+const coop = createCoopRecipe(client, {
+  custodianAccount: 'mizan-custodian',
+  targetYieldMinBps: 800,  // 8.00% annual distribution floor
+  targetYieldMaxBps: 1200, // 12.00% annual distribution cap
+});
+
 export async function createInfrastructurePool(params: {
-  name: string;
+  tokenId: number;
   legalDeedHash: string; // SHA-256 of Master Series LLC / Trust agreement
 }) {
-  return await client.coop.pools.create({
-    name: params.name,
-    targetYieldMinBps: 800,           // 8.00% annual distribution floor
-    targetYieldMaxBps: 1200,          // 12.00% annual distribution cap
-    stabilizationReserveCapBps: 500,  // Reserve capped at 5.00% of portfolio valuation
-    tangibleRatioBps: 10000,          // 100% tangible asset backing (no debt packaging)
-    priorityWindowSec: 86400,         // 24h co-owner priority window (Haqq al-Shuf'ah)
+  return await coop.createPool({
+    tokenId: params.tokenId,
+    tangibleRatioBps: 10000,   // 100% tangible asset backing (no debt packaging)
+    priorityWindowSec: 86400,  // 24h co-owner priority window (Haqq al-Shuf'ah)
     legalWrapperHash: params.legalDeedHash,
-    custodianAccount: 'mizan-custodian',
   });
 }
 ```
@@ -126,13 +129,14 @@ Members acquire fractional co-op shares via non-custodial fiat rails (Stripe Con
 import { client } from '@/lib/muabase';
 
 export async function investInCooperative(poolId: number, amountUsd: number) {
-  const amountCents = amountUsd * 100;
+  const amountCents = Math.round(amountUsd * 100);
 
   // Dispatches investment intent without intermediary key custody
-  const result = await client.coop.shares.invest({
+  const result = await client.extVault.generateInvestmentIntent({
     poolId,
     amountCents,
-    rail: 'stripe_connect',
+    railType: 'stripe_connect',
+    investorAccount: client.account,
   });
 
   console.log(`Digital Shares Issued: Pool #${poolId}, Value: $${amountUsd}`);
@@ -157,11 +161,11 @@ export async function logQuarterlyRevenue(params: {
   operatingExpensesUsd: number;
   evidenceHash: string; // SHA-256 of utility statement or rent roll
 }) {
-  return await client.coop.pools.reportRevenue({
+  return await client.yields.recordGrossRevenue({
     poolId: params.poolId,
     source: params.source,
-    grossAmountCents: params.grossAmountUsd * 100,
-    operatingExpensesCents: params.operatingExpensesUsd * 100,
+    grossAmountCents: Math.round(params.grossAmountUsd * 100),
+    operatingExpensesCents: Math.round(params.operatingExpensesUsd * 100),
     evidenceHash: params.evidenceHash,
   });
 }
@@ -187,7 +191,14 @@ $$
 
 ```typescript
 // actions/executeDistribution.ts
+import { createCoopRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
+
+const coop = createCoopRecipe(client, {
+  custodianAccount: 'mizan-custodian',
+  targetYieldMinBps: 800,
+  targetYieldMaxBps: 1200,
+});
 
 export async function runQuarterlyDistribution(params: {
   poolId: number;
@@ -196,11 +207,11 @@ export async function runQuarterlyDistribution(params: {
   portfolioValuationUsd: number;
 }) {
   // Evaluates and applies the 8-12% stabilization formula
-  const distribution = await client.coop.pools.executeStabilizedDistribution({
+  const distribution = await coop.executeStabilizedDistribution({
     poolId: params.poolId,
-    grossRevenueCents: params.grossRevenueUsd * 100,
-    operatingExpensesCents: params.operatingExpensesUsd * 100,
-    portfolioValuationCents: params.portfolioValuationUsd * 100,
+    grossRevenueCents: Math.round(params.grossRevenueUsd * 100),
+    operatingExpensesCents: Math.round(params.operatingExpensesUsd * 100),
+    portfolioValuationCents: Math.round(params.portfolioValuationUsd * 100),
   });
 
   console.log(`Quarterly Payout: ${(distribution.effectivePayoutBps / 100).toFixed(2)}%`);

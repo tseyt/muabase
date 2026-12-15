@@ -46,26 +46,20 @@ Your forecasting app stores its own typed market metadata while delegating outco
 
 ```typescript
 // actions/createMarket.ts
+import { createForecastingRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
 
+const forecasting = createForecastingRecipe(client, {
+  namespace: 'irfan-markets',
+});
+
 export async function createEthicalPredictionMarket(params: {
-  question: string;
-  category: string;
-  outcomes: string[];
   outcomeDigests: string[]; // SHA-256 digest per discrete outcome
-  resolutionTimestamp: number;
-  descriptionHash: string;  // SHA-256 of resolution criteria documentation
 }) {
-  return await client.forecasting.markets.create({
-    namespace: 'irfan-markets',
-    question: params.question,
-    category: params.category,
-    outcomes: params.outcomes,
+  return await forecasting.openMarket({
     outcomeDigests: params.outcomeDigests,
-    resolutionTimestamp: params.resolutionTimestamp,
     oracleAccount: 'oracle-service',
     minTrustScore: 7000, // Minimum 70.00% trust score required to participate
-    descriptionHash: params.descriptionHash,
   });
 }
 ```
@@ -128,10 +122,11 @@ export async function stakeConviction(params: {
   principalAmountUsd: number;
 }) {
   // Principal is locked in the Unified Yield Vault with zero risk of capital loss
-  const position = await client.forecasting.vault.allocateStake({
+  const position = await client.yields.allocateYieldStake({
     marketId: params.marketId,
     outcomeIndex: params.outcomeIndex,
     principalAmountUsd: params.principalAmountUsd,
+    staker: client.account,
     rail: 'solana_marinade', // External liquid staking yield bridge
   });
 
@@ -171,20 +166,19 @@ When the market concludes, the outcome evidence digest is gated by a tenant-isol
 ### Market Resolution
 ```typescript
 // actions/resolveMarket.ts
+import { createForecastingRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
 
+const forecasting = createForecastingRecipe(client, {
+  namespace: 'irfan-markets',
+});
+
 export async function resolveMarket(params: {
-  marketId: number;
-  winningOutcomeIndex: number;
   evidenceHash: string; // Cryptographic SHA-256 hash of official event record
 }) {
-  return await client.forecasting.markets.resolve({
-    namespace: 'irfan-markets',
-    marketId: params.marketId,
-    winningOutcomeIndex: params.winningOutcomeIndex,
+  return await forecasting.proposeResolution({
     evidenceHash: params.evidenceHash,
     witnessQuorum: 2, // Binary Bayyinah floor >= 2
-    requiredDomain: 'forecast-verifier',
   });
 }
 ```
@@ -194,9 +188,9 @@ export async function resolveMarket(params: {
 // actions/claimReward.ts
 import { client } from '@/lib/muabase';
 
-export async function claimForecastingReward(positionId: string) {
+export async function claimForecastingReward(positionId: number) {
   // Guarantees 100% principal return; adds pro-rata yield if prediction was correct
-  const result = await client.forecasting.vault.claim(positionId);
+  const result = await client.yields.claimYieldReward({ positionId });
 
   console.log(`Principal Returned (100%): $${result.principalRefundUsd}`);
   if (result.yieldPrizeRewardUsd > 0) {

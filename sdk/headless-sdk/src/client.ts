@@ -5,7 +5,6 @@ import type {
   StateProofRequest,
   TerminologyLocale,
 } from "./types.js";
-import { MUABASE_SERVICES } from "./services.js";
 import {
   assertDistinctCandidateDigests,
   assertNamespace,
@@ -18,33 +17,27 @@ import {
 } from "./guards.js";
 import {
   assertValidEndpointUrl,
-  createBrandingNamespace,
   resolveServiceActionUrl,
   resolveServiceGraphqlUrl,
   type MuabaseRpcTransport,
 } from "./transport.js";
 import {
+  MUABASE_SERVICES,
+  createAuthDelgNamespace,
+  createBrandingNamespace,
   createClaimsNamespace,
   createCredsNamespace,
-  createEvalsNamespace,
-  createLeaseNamespace,
-  createTakafulNamespace,
-  createTokensNamespace,
-  createYieldsNamespace,
-} from "./modules/commerce.js";
-import {
   createEscrowNamespace,
+  createEvalsNamespace,
   createExtVaultNamespace,
+  createLeaseNamespace,
   createNettingNamespace,
   createStagedTxNamespace,
+  createTakafulNamespace,
+  createTokensNamespace,
   createWaqfNamespace,
-} from "./modules/institutional.js";
-import {
-  createCoopDomain,
-  createDiningDomain,
-  createForecastingDomain,
-  createGuildDomain,
-} from "./modules/domains.js";
+  createYieldsNamespace,
+} from "./services/index.js";
 
 export {
   MUABASE_SERVICES,
@@ -60,30 +53,30 @@ export {
 
 export type { MuabaseRpcTransport };
 
+/**
+ * Zero-middleware Muabase client strictly 1:1 with the 14 canonical Wasm services.
+ * For vertical app workflows, compose with opt-in dependency-injected helpers from `@muabase/headless-sdk/recipes`.
+ */
 export class MuabaseClient implements MuabaseRpcTransport {
   public endpoint: string;
   public locale: TerminologyLocale;
   public account: string;
   public transport: MuabaseTransportMode;
 
-  public branding = createBrandingNamespace(this);
   public tokens = createTokensNamespace(this);
   public lease = createLeaseNamespace(this);
   public stagedTx = createStagedTxNamespace(this);
   public evals = createEvalsNamespace(this);
   public claims = createClaimsNamespace(this);
+  public takaful = createTakafulNamespace(this);
   public extVault = createExtVaultNamespace(this);
   public netting = createNettingNamespace(this);
+  public yields = createYieldsNamespace(this);
+  public authDelg = createAuthDelgNamespace(this);
+  public creds = createCredsNamespace(this);
   public waqf = createWaqfNamespace(this);
   public escrow = createEscrowNamespace(this);
-  public yields = createYieldsNamespace(this);
-  public takaful = createTakafulNamespace(this);
-  public creds = createCredsNamespace(this);
-
-  public guild = createGuildDomain(this);
-  public coop = createCoopDomain(this);
-  public forecasting = createForecastingDomain(this);
-  public dining = createDiningDomain(this);
+  public branding = createBrandingNamespace(this);
 
   constructor(config: MuabaseConfig) {
     this.endpoint = assertValidEndpointUrl(config.endpoint);

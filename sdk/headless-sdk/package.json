@@ -1,7 +1,7 @@
 {
   "name": "@muabase/headless-sdk",
   "version": "1.0.0",
-  "description": "Reactive Headless Commerce SDK for Muabase & Psibase Wasm-in-Database State Machine",
+  "description": "Reactive Headless SDK for Muabase & Psibase Wasm-in-Database State Machine",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -24,8 +24,16 @@
       "import": "./dist/react/useMuabaseTable.js"
     },
     "./services": {
-      "types": "./dist/services.d.ts",
-      "import": "./dist/services.js"
+      "types": "./dist/services/index.d.ts",
+      "import": "./dist/services/index.js"
+    },
+    "./services/*": {
+      "types": "./dist/services/*.d.ts",
+      "import": "./dist/services/*.js"
+    },
+    "./recipes": {
+      "types": "./dist/recipes/index.d.ts",
+      "import": "./dist/recipes/index.js"
     },
     "./guards": {
       "types": "./dist/guards.d.ts",
@@ -46,18 +54,6 @@
     "./transport": {
       "types": "./dist/transport.d.ts",
       "import": "./dist/transport.js"
-    },
-    "./modules/commerce": {
-      "types": "./dist/modules/commerce.d.ts",
-      "import": "./dist/modules/commerce.js"
-    },
-    "./modules/institutional": {
-      "types": "./dist/modules/institutional.d.ts",
-      "import": "./dist/modules/institutional.js"
-    },
-    "./modules/domains": {
-      "types": "./dist/modules/domains.d.ts",
-      "import": "./dist/modules/domains.js"
     }
   },
   "scripts": {
@@ -70,7 +66,7 @@
     "muabase",
     "psibase",
     "rwa",
-    "headless-commerce",
+    "headless-sdk",
     "p2p-rentals",
     "islamic-jurisprudence",
     "fiqh-al-muamalat",

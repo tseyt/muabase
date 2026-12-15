@@ -63,7 +63,10 @@ test("GIVEN guards and computeSha256Hex WHEN invoked THEN enforce tangible floor
   assert.equal(await computeSha256Hex("muabase-receipt-1", false), digest.slice(2));
 });
 
-test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, integer amounts, and cent-conserving splits are emitted", async () => {
+test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THEN canonical Wasm slugs, normalized snake_case wire params, integer amounts, and cent-conserving splits are emitted", async () => {
+  const { createRentalRecipe, createDiningRecipe, createForecastingRecipe } = await import(
+    "../dist/recipes/index.js"
+  );
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -76,13 +79,26 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
 
   try {
     const client = createMuabaseClient({ endpoint: "https://node.muabase.org", account: "alice" });
+    const digestA = "0x" + "1".repeat(64);
+    const digestB = "0x" + "2".repeat(64);
+    const digestC = "0x" + "3".repeat(64);
 
-    await client.guild.claims.submitEvidence({
-      leaseId: "9",
-      claimedAmountUsd: 1.14,
-      preConditionEvidenceHash: "0x" + "a".repeat(64),
-      postConditionEvidenceHash: "0x" + "b".repeat(64),
-      repairQuoteHash: "0x" + "c".repeat(64),
+    // Core client exposes strictly the 14 canonical services (no hardcoded demo vertical facades)
+    assert.equal("guild" in client, false);
+    assert.equal("coop" in client, false);
+    assert.equal("forecasting" in client, false);
+    assert.equal("dining" in client, false);
+    assert.equal(typeof client.authDelg.setEndowmentPolicy, "function");
+
+    const rental = createRentalRecipe(client, {
+      namespace: "fashion-guild",
+      lessor: "asset-owner",
+    });
+
+    await rental.submitDamageTriage({
+      respondent: "renter-1",
+      claimedAmountCents: 114,
+      evidenceDigests: [digestA, digestB, digestC],
     });
     assert.equal(calls[0].url, "https://node.muabase.org/api/claims/action/submitTriageCase");
     assert.equal(calls[0].body.namespace, "fashion-guild");
@@ -90,28 +106,22 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
     assert.equal(calls[0].body.evidence_digests.length, 3);
     assert.equal(calls[0].body.required_approvals, 2);
 
-    await client.guild.credit.netInvoices("10", "20");
-    assert.equal(calls[1].url, "https://node.muabase.org/api/netting/action/executeBilateralNetting");
-    assert.equal(calls[1].body.invoice_1_id, 10);
-
     await client.netting.executeBilateralNetting({ invoice1Id: 30, invoice2Id: 40 });
-    assert.equal(calls[2].url, "https://node.muabase.org/api/netting/action/executeBilateralNetting");
-    assert.deepEqual(calls[2].body, { invoice_1_id: 30, invoice_2_id: 40 });
+    assert.equal(calls[1].url, "https://node.muabase.org/api/netting/action/executeBilateralNetting");
+    assert.deepEqual(calls[1].body, { invoice_1_id: 30, invoice_2_id: 40 });
 
     await client.claims.voteTriageCase({
       caseId: 12,
       approve: true,
       approvedAmount: { value: 50000 },
     });
-    assert.equal(calls[3].url, "https://node.muabase.org/api/claims/action/voteTriageCase");
-    assert.deepEqual(calls[3].body, {
+    assert.equal(calls[2].url, "https://node.muabase.org/api/claims/action/voteTriageCase");
+    assert.deepEqual(calls[2].body, {
       case_id: 12,
       approve: true,
       approved_amount: { value: 50000 },
     });
 
-    const digestA = "0x" + "1".repeat(64);
-    const digestB = "0x" + "2".repeat(64);
     await client.stagedTx.proposeEvidenceAttestation({
       namespace: "halal-trace",
       subjectDigest: digestA,
@@ -119,34 +129,41 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
       witnessQuorum: 2,
       conflictSet: ["distributor"],
     });
-    assert.equal(calls[4].url, "https://node.muabase.org/api/staged-tx/action/proposeEvidenceAttestation");
-    assert.equal(calls[4].body.namespace, "halal-trace");
-    assert.equal(calls[4].body.witness_quorum, 2);
+    assert.equal(calls[3].url, "https://node.muabase.org/api/staged-tx/action/proposeEvidenceAttestation");
+    assert.equal(calls[3].body.namespace, "halal-trace");
+    assert.equal(calls[3].body.witness_quorum, 2);
 
     await client.evals.createRankingRound({
       namespace: "research-grants",
       candidateDigests: [digestA, digestB],
       requiredDomain: "grant-reviewer",
     });
-    assert.equal(calls[5].url, "https://node.muabase.org/api/evals/action/createRankingRound");
-    assert.deepEqual(calls[5].body.candidate_digests, [digestA, digestB]);
+    assert.equal(calls[4].url, "https://node.muabase.org/api/evals/action/createRankingRound");
+    assert.deepEqual(calls[4].body.candidate_digests, [digestA, digestB]);
 
     await client.evals.recordPairwiseVote({
       roundId: 1,
       winnerDigest: digestA,
       loserDigest: digestB,
     });
-    assert.equal(calls[6].url, "https://node.muabase.org/api/evals/action/recordPairwiseVote");
-    assert.equal(calls[6].body.winner_digest, digestA);
+    assert.equal(calls[5].url, "https://node.muabase.org/api/evals/action/recordPairwiseVote");
+    assert.equal(calls[5].body.winner_digest, digestA);
 
     await client.yields.claimYieldReward({ positionId: 42 });
-    assert.equal(calls[7].url, "https://node.muabase.org/api/yields/action/claimYieldReward");
-    assert.deepEqual(calls[7].body, { position_id: 42, claimer: "alice" });
+    assert.equal(calls[6].url, "https://node.muabase.org/api/yields/action/claimYieldReward");
+    assert.deepEqual(calls[6].body, { position_id: 42, claimer: "alice" });
 
-    const booking = await client.dining.supperClubs.book({
+    // Lease and ExtVault normalize to consistent snake_case wire params across all recipes
+    const dining = createDiningRecipe(client, {
+      namespace: "dining-guild",
+      hostAccount: "chef-omar",
+    });
+    const booking = await dining.bookSupperClub({
       clubId: 5,
       seats: 1,
       pricePerSeatCents: 101,
+      preConditionEvidenceHash: digestA,
+      rail: "stripe_connect",
     });
     assert.equal(
       booking.splits.hostTakeHomeCents +
@@ -154,6 +171,20 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
         booking.splits.platformFeeCents,
       101,
     );
+    assert.equal(calls[7].url, "https://node.muabase.org/api/lease/action/createLease");
+    assert.equal(calls[7].body.token_id, 5);
+    assert.equal(calls[7].body.gross_payment.value, 10100);
+    assert.equal(calls[8].url, "https://node.muabase.org/api/ext-vault/action/generateSplitIntent");
+    assert.equal(calls[8].body.gross_amount_cents, 101);
+    assert.equal(calls[8].body.lender_account, "chef-omar");
+
+    await client.authDelg.setEndowmentPolicy({
+      principalAccount: "waqf-corpus",
+      yieldDestination: "waqf-yield",
+      locked: true,
+    });
+    assert.equal(calls[9].url, "https://node.muabase.org/api/auth-delg/action/setEndowmentPolicy");
+    assert.equal(calls[9].body.locked, true);
 
     const locale = await client.branding.getTerminologyLocale();
     assert.equal(locale, "muamalat");
@@ -194,28 +225,27 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/ext-vault/action/createBountyPayoutSplit");
     assert.equal(calls.at(-1).body.payout_amount_cents, 250_000);
 
-    // Domain facades compose over canonical service namespaces so client-side guards run in one place
+    // Recipes compose strictly over canonical service namespaces so client-side guards run in one place
     await assert.rejects(
       () =>
-        client.guild.assets.create({
-          title: "Unbacked Paper",
-          dayRateUsd: 50,
-          replacementValueUsd: 500,
+        rental.registerAsset({
+          tokenId: 1042,
+          legalWrapperHash: digestA,
           tangibleRatioBps: 5000,
         }),
       /Bay' al-Dayn/,
     );
+    const forecasting = createForecastingRecipe(client, { namespace: "irfan-markets" });
     await assert.rejects(
       () =>
-        client.forecasting.markets.resolve({
-          marketId: 1,
+        forecasting.proposeResolution({
           evidenceHash: "plaintext-not-sha256",
         }),
       /64-hex-char|SHA-256|hex/i,
     );
     await assert.rejects(
       () =>
-        client.dining.rankings.recordComparison({
+        client.evals.recordPairwiseVote({
           roundId: 1,
           winnerDigest: digestA,
           loserDigest: digestA,

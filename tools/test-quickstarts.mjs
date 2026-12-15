@@ -202,11 +202,11 @@ test('GIVEN spec/protocol-manifest.json and blueprints/manifest.json WHEN audite
   assert.equal(manifest.services.length, 14);
   assert.equal(manifest.terminology.length, 25);
 
-  const sdkServicesTs = readFileSync('sdk/headless-sdk/src/services.ts', 'utf8');
+  const sdkServicesTs = readFileSync('sdk/headless-sdk/src/services/slugs.ts', 'utf8');
   for (const svc of manifest.services) {
     assert.ok(
       sdkServicesTs.includes(`"${svc.slug}"`),
-      `sdk/headless-sdk/src/services.ts missing canonical slug "${svc.slug}" from spec/protocol-manifest.json`,
+      `sdk/headless-sdk/src/services/slugs.ts missing canonical slug "${svc.slug}" from spec/protocol-manifest.json`,
     );
   }
 

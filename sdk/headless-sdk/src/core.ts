@@ -1,5 +1,5 @@
 export * from "./types.js";
-export * from "./services.js";
+export * from "./services/index.js";
 export * from "./guards.js";
 export * from "./client.js";
 export * from "./stream.js";

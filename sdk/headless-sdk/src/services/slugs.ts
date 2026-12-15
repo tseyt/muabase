@@ -1,6 +1,6 @@
 /**
- * Canonical Muabase Wasm service account slugs matching `#[psibase::service(name = ...)]`.
- * Single source of truth used across SDK transport, namespaces, and tests to prevent slug drift.
+ * Canonical Muabase Wasm service account slugs matching `#[psibase::service(name = ...)]`
+ * and `spec/protocol-manifest.json`.
  *
  * Naming convention:
  * - Plural for countable collections: tokens, evals, claims, yields, creds, guilds, producers

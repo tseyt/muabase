@@ -107,7 +107,7 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
   try {
     const client = createMuabaseClient({
       endpoint: "https://qirim.node.muabase.org/",
-      locale: "escrow",
+      locale: "muamalat",
       account: "donor-ali",
     });
 
@@ -263,29 +263,40 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
   };
 
   try {
+    const { createDiningRecipe, createForecastingRecipe } = await import(
+      "../dist/recipes/index.js"
+    );
     const client = sdk.createMuabaseClient({
       endpoint: "https://node.muabase.org",
       account: "member-1",
     });
 
-    await client.guild.claims.voteTriage({ caseId: "9", approve: true, payoutUsd: 25 });
-    await client.guild.credit.netInvoices("1", "2");
-    await client.coop.pools.reportRevenue({
+    await client.claims.voteTriageCase({
+      caseId: 9,
+      approve: true,
+      approvedAmount: { value: 250000 },
+    });
+    await client.netting.executeBilateralNetting({ invoice1Id: 1, invoice2Id: 2 });
+    await client.yields.recordGrossRevenue({
       poolId: 7,
       source: "rent",
       grossAmountCents: 10000,
       operatingExpensesCents: 1000,
       evidenceHash: COMMITMENT_HASH,
     });
-    await client.forecasting.markets.resolve({
-      marketId: 3,
-      winningOutcomeIndex: 0,
+    const forecasting = createForecastingRecipe(client, { namespace: "irfan-markets" });
+    await forecasting.proposeResolution({
       evidenceHash: COMMITMENT_HASH,
     });
-    const booking = await client.dining.supperClubs.book({
+    const dining = createDiningRecipe(client, {
+      namespace: "dining-guild",
+      hostAccount: "host-chef",
+    });
+    const booking = await dining.bookSupperClub({
       clubId: 5,
       seats: 1,
       pricePerSeatCents: 101,
+      preConditionEvidenceHash: COMMITMENT_HASH,
     });
     assert.equal(
       booking.splits.hostTakeHomeCents +

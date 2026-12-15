@@ -1,4 +1,3 @@
-import { MUABASE_SERVICES } from "./services.js";
 import type {
   AnchoredMerkleProof,
   MuabaseTransportMode,
@@ -70,46 +69,4 @@ export function resolveServiceActionUrl(
     return resolveSubdomainUrl(endpoint, service, `/action/${method}`);
   }
   return `${endpoint}/api/${service}/action/${method}`;
-}
-
-export function createBrandingNamespace(rpc: MuabaseRpcTransport) {
-  return {
-    getNetworkName: async (): Promise<string> => {
-      const data = await rpc.query<{ networkName: string }>(
-        MUABASE_SERVICES.BRANDING,
-        "{ networkName }",
-      );
-      return data.networkName;
-    },
-
-    getTerminologyLocale: async (): Promise<TerminologyLocale> => {
-      const data = await rpc.query<{ terminologyLocale: TerminologyLocale }>(
-        MUABASE_SERVICES.BRANDING,
-        "{ terminologyLocale }",
-      );
-      return data.terminologyLocale;
-    },
-
-    getTerminologyDictionary: async (): Promise<
-      Array<{ key: string; institutional: string; muamalat: string }>
-    > => {
-      const data = await rpc.query<{
-        terminologyDictionary: Array<{
-          key: string;
-          institutional: string;
-          muamalat: string;
-        }>;
-      }>(MUABASE_SERVICES.BRANDING, "{ terminologyDictionary { key institutional muamalat } }");
-      return data.terminologyDictionary;
-    },
-
-    translateTerm: async (term: string): Promise<string> => {
-      const data = await rpc.query<{ translateTerm: string }>(
-        MUABASE_SERVICES.BRANDING,
-        "query ($term: String!) { translateTerm(term: $term) }",
-        { term },
-      );
-      return data.translateTerm;
-    },
-  };
 }

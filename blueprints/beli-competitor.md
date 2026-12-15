@@ -231,19 +231,24 @@ Subscribers pay a monthly fee, and **93% of revenue routes directly to the taste
 
 ```typescript
 // actions/createGuild.ts
+import { createDiningRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
+
+const dining = createDiningRecipe(client, {
+  namespace: 'dining-guild',
+  hostAccount: client.account,
+});
 
 export async function launchTastemakerGuild(params: {
   guildName: string;
   monthlyFeeCents: number;
   curatorBadge: string; // e.g. "sommelier_l3", "michelin_inspector"
 }) {
-  return await client.dining.guilds.createTastemakerGuild({
+  return await dining.createTastemakerGuild({
     name: params.guildName,
     curatorAccount: client.account,
     curatorDomainBadge: params.curatorBadge,
     monthlyMembershipCents: params.monthlyFeeCents,
-    legalWrapperHash: '0x' + 'a'.repeat(64),
   });
 }
 ```
