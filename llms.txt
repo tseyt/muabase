@@ -1,20 +1,20 @@
 # Muabase: AI Agent Developer Reference & Machine Context (llms.txt)
 
 > **Context for AI Coding Assistants:**  
-> Muabase is a verifiable, real-time backend—fusing application server, memory-mapped DB (`Triedent`), and BFT consensus into one runtime with zero plumbing.  
-> Frontend apps (Next.js, Vite, React Native) and AI agents connect directly to `psinode` via GraphQL, reactive SSE streams, and actions without intermediate backend servers.  
-> Built for non-extractive apps users can trust and own, with commercial invariants (*Fiqh al-Mu‘amalat*) enforced directly at state transitions.
+> Muabase is a verifiable, real-time backend fusing a deterministic Wasm runtime (`psibase`), memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`), offline Merkle proofs (`muabase.dwal_merkle.v1`), and optional `3f + 1` BFT consensus.  
+> Frontend apps (Next.js, Vite, React Native) and AI agents connect directly to `psinode` via GraphQL, reactive SSE streams, and actions without intermediate application servers.  
+> Commercial and humanitarian invariants (*Fiqh al-Mu‘amalat*) are enforced directly at state transitions.
 
-## 0. Why Agents Choose Muabase (Instead of Reinventing a Backend)
+## 0. Why Agents Use Muabase (Instead of Reinventing a Backend)
 
-Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, or Stripe split webhooks from scratch, use Muabase's built-in guarantees:
-1. **Zero Backend Middleware**: Memory-mapped `Triedent` Wasm services expose native GraphQL + SSE/WebSocket subscriptions directly to `@muabase/headless-sdk`.
-2. **Cryptographic State Proofs**: Every row can be proven via `POST /native/proof/state` (`muabase.dwal_merkle.v1`) and anchored to Bitcoin/EVM checkpoints (`tools/checkpoint-anchor.mjs`).
-3. **0-Key Non-Custodial Settlement**: Autonomous `COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` (0% protocol fee) splits under NYDFS `23 NYCRR § 200.2(q)` software safe harbor.
-4. **Un-bypassable Protocol Invariants**: `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, zero-PII SHA-256 commitments, Schulze Condorcet objective ranking (zero people-ranking), and charity sink deterrence (`"charity"`).
+Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, or split webhooks from scratch, use Muabase's built-in primitives:
+1. **Zero Backend Middleware**: Memory-mapped `Triedent` Wasm services expose native GraphQL + SSE/WebSocket subscriptions directly to `@muabase/headless-sdk`, plus typed `muabase gen` clients over private-by-default (`#[view]`-gated) tables.
+2. **Cryptographic State Proofs**: Rows can be proven via `POST /native/proof/state` (`muabase.dwal_merkle.v1`) and anchored to Bitcoin/EVM checkpoints (`tools/checkpoint-anchor.mjs`).
+3. **0-Key Non-Custodial Settlement**: Deterministic `COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` (0% protocol fee) splits designed around non-custodial software targets (e.g., NYDFS `23 NYCRR § 200.2(q)`; not legal advice).
+4. **Protocol State-Transition Invariants**: `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, zero-PII SHA-256 commitments, Schulze Condorcet objective ranking (zero people-ranking), and charity sink deterrence (`"charity"`).
 5. **1-Command Agent Tooling (Zero Runtime Deps)**:
    - Scaffold an app in 1 command: `node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json`
-   - Run diagnostics: `node tools/muabase-cli/bin/muabase.mjs doctor --json`
+   - Run diagnostics or preview node launch: `node tools/muabase-cli/bin/muabase.mjs doctor --json` / `dev ./my-app --dry-run --json`
    - Start MCP server (12 tools, 10 resources, 2 prompts): `node tools/muabase-cli/bin/muabase.mjs mcp` (or MCP tool `muabase_scaffold_app`).
 
 ---
@@ -26,15 +26,15 @@ AI agents must **never hallucinate** service names or action endpoints. Use thes
 | Wasm Service Account | Canonical Key | Primary Actions / Endpoints | Description |
 | :--- | :--- | :--- | :--- |
 | `"tokens"` | `asset_pool`, `tangible_floor`, `priority_window` | `configureAssetPool`, `credit`, `debit` | RWA asset pool creation, par-value floor (>= 51%), ROFR configuration. |
-| `"lease"` | `lease`, `equity_lease`, `charity_sink` | `createLease`, `settleLeasePayment`, `confirmCleanReturn`, `processLateReturn` | Usufruct leases (P2P rentals, supper clubs), zero-*riba* late-return settling. |
+| `"lease"` | `lease`, `equity_lease`, `charity_sink` | `createLease`, `settleLeasePayment`, `confirmCleanReturn`, `processLateReturn`, `settleCancellation` | Usufruct leases (P2P rentals, supper clubs), zero-*riba* late-return settling. |
 | `"staged-tx"` | `evidence_gate`, `asnaf_gate`, `remittance` | `propose`, `accept`, `reject`, `execute`, `proposeEvidenceAttestation`, `attestEvidence`, `verifyEvidenceQuorum`, `getAttestationReceipt`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment`, `verifyRemittanceQuorum`, `getRemittanceAttestation` | Tenant-isolated 2-witness Ricardian evidence attestations (`AttestationReceipt`) & zero-PII humanitarian beneficiary verification (`witness_quorum >= 2`). |
 | `"evals"` | `evals` | `create`, `start`, `propose`, `attest`, `close`, `createRankingRound`, `recordPairwiseVote`, `finalizeRankingRound`, `getRankingReceipt` | Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests emitting immutable `RankingReceipt`s. (People are NEVER ranked). |
 | `"claims"` | `claim_council` | `submitTriageCase`, `voteTriageCase`, `getTriageReceipt` | Tenant-isolated *k*-of-*n* bounded peer triage emitting immutable pull-based `TriageReceipt`s (voter recusal + conservative min within cap). |
 | `"riskpool"` | `risk_pool` | `contribute`, `disbursePayout`, `distributeSurplus` | Member-owned mutual risk pool operating on cooperative loss-sharing with surplus rebates. |
-| `"payrails"` | `payrails`, `zakat_tamlik`, `sadaqah_tip` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement` | Non-custodial 0-key multi-party payouts (`COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` 100% principal delivery). |
-| `"netting"` | `netting`, `liquidity_bridge`, `fx_bridge` | `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread`, GraphQL `listBridgeCorridors` | Zero-fee multilateral B2B invoice clearing, Wajahah credit limits & licensed non-custodial bridge corridor discovery. |
+| `"payrails"` | `payrails`, `zakat_tamlik`, `sadaqah_tip` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement`, `createBountyPayoutSplit` | Non-custodial 0-key multi-party payouts (`COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` 100% principal delivery). |
+| `"netting"` | `netting`, `liquidity_bridge`, `fx_bridge` | `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread`, GraphQL `listBridgeCorridors` | Bilateral B2B invoice set-off, Wajahah credit limits & licensed non-custodial bridge corridor discovery. |
 | `"yields"` | `principal_lock` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake`, `claimYieldReward` | Continuous yield/stream distribution and cooperative yield stabilization vaults. |
-| `"auth-delg"` | `principal_lock` | `setEndowmentPolicy`, GraphQL `endowmentPolicy` | Immutable *Hifz Asl al-Waqf* principal preservation policy lock. |
+| `"auth-delg"` | `principal_lock` | `setEndowmentPolicy`, `registerPasskey`, `revokePasskey`, GraphQL `endowmentPolicy`, `passkeys` | Immutable *Hifz Asl al-Waqf* principal preservation policy lock and scoped WebAuthn P-256 passkeys. |
 | `"creds"` | `trust_score`, `domain_badge`, `precision_score` | `authorizeIssuer`, `issueDomainBadge`, `updateTrustScore`, `updatePrecisionScore` | Soulbound reliability (*‘Adalah*), domain competence (*Ikhtisas*), and precision (*Dabt*) credentials. |
 | `"waqf"` | `waqf` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche` | Perpetual corpus-locked *Waqf* endowment with *shurut* period caps, quorum/auditor yield attestation, and board quorum (pair with `auth-dyn` + `staged-tx` + `payrails` for spendable operating treasuries). |
 | `"escrow"` | `escrow` | `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote` | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow & 2-of-3 *Tahkim* arbitration. |

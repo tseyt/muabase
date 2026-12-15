@@ -1,13 +1,13 @@
 # AGENTS.md — Muabase AI Agent Instructions
 
-Welcome, AI coding agent! This repository is **Muabase**, a serverless, real-time Wasm-in-Database operating system built on `psibase` and memory-mapped `Triedent` storage.
+Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-time backend built on `psibase` and memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`).
 
 ## Quick Orientation
 
 1. **Canonical Machine Context**: Read [`llms.txt`](./llms.txt), [`spec/protocol-manifest.json`](./spec/protocol-manifest.json) (single source of truth for the 14 Wasm service slugs, 25 locale keys, and invariants), and [`blueprints/manifest.json`](./blueprints/manifest.json) (unified capability-tagged reference apps).
 2. **Design Convictions & Trade-offs**: Before making architecture, API, product, or trade-off decisions, read [`OPINIONS.md`](./OPINIONS.md) to align with Muabase's durable beliefs (do not silently rewrite it during unrelated feature work; flag tensions instead).
 3. **Muabase MCP Server (12 Tools)**: Zero-dependency Model Context Protocol server at [`tools/muabase-mcp/bin/muabase-mcp.mjs`](./tools/muabase-mcp/bin/muabase-mcp.mjs) (pre-configured in [`.mcp.json`](./.mcp.json)). Use `muabase_list_services`, `muabase_get_invariants`, `muabase_scaffold_app`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_call_action`, `muabase_compute_split`, `muabase_hash_evidence`, and `muabase_verify_merkle_proof`.
-4. **Unified JSON-First CLI**: [`tools/muabase-cli/bin/muabase.mjs`](./tools/muabase-cli/bin/muabase.mjs) supports `init`, `doctor --json`, `services --json`, `query`, `call --dry-run`, `split`, `hash`, `mcp`, and `setup` with zero external dependencies.
+4. **Unified JSON-First CLI**: [`tools/muabase-cli/bin/muabase.mjs`](./tools/muabase-cli/bin/muabase.mjs) supports `init`, `dev`, `gen`, `doctor --json`, `services --json`, `invariants`, `translate`, `query`, `call --dry-run`, `split`, `hash`, `mcp`, and `setup` with zero external dependencies.
 5. **Agent Skills**: Reusable skills live under [`.agents/skills/`](./.agents/skills/):
    - `.agents/skills/muabase/SKILL.md` — Core Muabase architecture, slugs, invariants, and SDK.
    - `.agents/skills/muabase-studio/SKILL.md` — Muabase Studio (`packages/user/Studio/ui`) development & debugging.

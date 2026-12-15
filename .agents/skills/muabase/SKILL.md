@@ -5,12 +5,12 @@ description: Build, query, and audit zero-middleware applications on Muabase (Tr
 
 # Muabase Core Agent Skill
 
-Muabase is a serverless, real-time Wasm-in-Database operating system built on `psibase` and memory-mapped `Triedent` storage. Frontends connect directly to `psinode` via GraphQL and Wasm actions with **zero intermediate backend servers**.
+Muabase is a verifiable, real-time backend built on `psibase` and memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`). Frontends connect directly to `psinode` via GraphQL, reactive SSE, and Wasm actions without intermediate application servers.
 
 ## 1. Use the Muabase MCP Server or Unified CLI First
 
 Never reinvent escrow ledgers, split math, Merkle proofs, or real-time sync from scratch. If the `muabase` MCP server is connected, prefer its tools:
-- `muabase_scaffold_app` — Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `humanitarian`, `waqf`, `blank`) in 1 call.
+- `muabase_scaffold_app` — Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `blank`) in 1 call.
 - `muabase_list_services` — Confirm exact canonical Wasm service slugs, tables, and actions.
 - `muabase_get_invariants` — Confirm unit scales (`bps`, 4-decimal `{ value }`, integer cents) and invariants.
 - `muabase_translate_term` — Map institutional or *Fiqh al-Mu‘amalat* labels back to canonical Wasm slugs.

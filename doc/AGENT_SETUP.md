@@ -1,6 +1,6 @@
 # Muabase Agent Setup Guide (MCP, Skills, Plugins & Connectors)
 
-This guide makes it effortless for **any AI coding agent** — Claude Code, Cursor, OpenAI Codex, Antigravity, Windsurf, VS Code Copilot, or any generic MCP client — to connect to Muabase with zero external runtime dependencies.
+This guide enables AI coding agents—Claude Code, Cursor, OpenAI Codex, Antigravity, Windsurf, VS Code Copilot, or any generic MCP client—to connect to Muabase with zero external runtime dependencies.
 
 ## 1. Prerequisites
 
@@ -15,23 +15,23 @@ node --test tools/test-muabase-mcp.mjs
 
 ## 2. One-Command Installer (Recommended)
 
-Preview what will be configured on your machine:
+Preview what will be configured on your machine (`setup` invokes `tools/muabase-agent-setup.mjs` under the hood):
 ```bash
-node tools/muabase-agent-setup.mjs --target all --dry-run
+node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 ```
 
 Apply configuration for one or all supported agents:
 ```bash
 # Install MCP + Skills for detected coding agents
-node tools/muabase-agent-setup.mjs --target all
+node tools/muabase-cli/bin/muabase.mjs setup --target all
 
 # Or target a specific agent:
-node tools/muabase-agent-setup.mjs --target claude
-node tools/muabase-agent-setup.mjs --target cursor
-node tools/muabase-agent-setup.mjs --target codex
-node tools/muabase-agent-setup.mjs --target antigravity
-node tools/muabase-agent-setup.mjs --target vscode
-node tools/muabase-agent-setup.mjs --target windsurf
+node tools/muabase-cli/bin/muabase.mjs setup --target claude
+node tools/muabase-cli/bin/muabase.mjs setup --target cursor
+node tools/muabase-cli/bin/muabase.mjs setup --target codex
+node tools/muabase-cli/bin/muabase.mjs setup --target antigravity
+node tools/muabase-cli/bin/muabase.mjs setup --target vscode
+node tools/muabase-cli/bin/muabase.mjs setup --target windsurf
 ```
 
 You can also customize `--endpoint`, `--transport (gateway|subdomain)`, `--account`, and `--locale (institutional|muamalat)`.
@@ -105,6 +105,6 @@ MUABASE_LOCALE = "institutional"
 
 ## 5. Verification Checklist
 
-1. Run `node tools/muabase-agent-setup.mjs --verify` to confirm the MCP server responds to `initialize` and `tools/list`.
+1. Run `node tools/muabase-cli/bin/muabase.mjs setup --verify` and `node tools/muabase-cli/bin/muabase.mjs doctor --json` to confirm the MCP server responds to `initialize` and `tools/list`.
 2. In your agent, call `muabase_health` and `muabase_list_services`.
 3. Open **Muabase Studio → Agents & MCP Hub (`/agents`)** for interactive MCP tool testing and live config snippets bound to your active endpoint and locale.
