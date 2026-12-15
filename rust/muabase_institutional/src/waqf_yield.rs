@@ -369,22 +369,16 @@ pub fn attest_yield_as_cpa(
     if endowment.board_members.iter().any(|m| m == cpa_witness) || att.proposer == cpa_witness {
         return Err("CPA witness must be independent of the endowment board and proposer".into());
     }
-    if domain_badge != policy.cpa_badge_domain || !has_active_badge {
-        return Err(format!(
-            "CPA witness must hold active domain_badge '{}'",
-            policy.cpa_badge_domain
-        ));
-    }
-    if trust_score < DEFAULT_MIN_WITNESS_TRUST_BPS {
-        return Err(format!(
-            "CPA witness trust_score ({trust_score}) is below required {DEFAULT_MIN_WITNESS_TRUST_BPS}"
-        ));
-    }
-    if precision_score < DEFAULT_MIN_WITNESS_PRECISION_BPS {
-        return Err(format!(
-            "CPA witness precision_score ({precision_score}) is below required {DEFAULT_MIN_WITNESS_PRECISION_BPS}"
-        ));
-    }
+    crate::attestation::validate_witness_credentials(
+        Some(&policy.cpa_badge_domain),
+        domain_badge,
+        has_active_badge,
+        true,
+        trust_score,
+        DEFAULT_MIN_WITNESS_TRUST_BPS,
+        precision_score,
+        DEFAULT_MIN_WITNESS_PRECISION_BPS,
+    )?;
 
     att.cpa_witness = Some(cpa_witness.to_string());
     let perform_unlock = att.auto_unlock_tranche && policy.auto_unlock_on_cpa_attest;
