@@ -395,4 +395,4 @@ export function LocaleToggle() {
 ## Next Steps
 
 - Clone the [Fashion Guild Quickstart](fashion-guild-quickstart.md) or [MizanVest Quickstart](mizanvest-quickstart.md) for related peer-to-peer and cooperative patterns.
-- Read the complete protocol specification in [MUABASE_SPEC.md](../../../../doc/MUABASE_SPEC.md).
+- Read the complete protocol specification in [MUABASE_SPEC.md](../../../doc/MUABASE_SPEC.md).

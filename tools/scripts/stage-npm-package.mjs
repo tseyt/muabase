@@ -89,19 +89,11 @@ function assertSelfContained(distDir) {
   walk(distDir);
 }
 
-const MCP_LIB_FILES = [
-  "agent-targets.mjs",
-  "catalog.mjs",
-  "http.mjs",
-  "invariants.mjs",
-  "scaffold.mjs",
-];
-
-const CLI_LIB_FILES = [
-  ...MCP_LIB_FILES,
-  "codegen.mjs",
-  "dev-runner.mjs",
-];
+function listLibModules() {
+  return readdirSync(join(TOOLS_DIR, "lib"))
+    .filter((file) => file.endsWith(".mjs"))
+    .sort();
+}
 
 const MCP_SRC_FILES = [
   "catalog.mjs",
@@ -145,7 +137,7 @@ export function stageMcp() {
   ensureDir(distDir);
 
   stageMcpSources(distDir);
-  for (const file of MCP_LIB_FILES) {
+  for (const file of listLibModules()) {
     copyStaticFile(join(TOOLS_DIR, "lib", file), join(distDir, "lib", file));
   }
   copyCommonAssets(distDir);
@@ -178,7 +170,7 @@ export function stageCli() {
 
   stageMcpSources(distDir);
 
-  for (const file of CLI_LIB_FILES) {
+  for (const file of listLibModules()) {
     copyStaticFile(join(TOOLS_DIR, "lib", file), join(distDir, "lib", file));
   }
 
