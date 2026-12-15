@@ -14,6 +14,7 @@ pub mod attestation;
 pub mod codec;
 pub mod compliance;
 pub mod condorcet;
+pub mod groups;
 pub mod ledger;
 pub mod privacy;
 pub mod sponsorship;
@@ -36,6 +37,14 @@ pub use compliance::{record_active_member_approval, CompliancePolicy, ReviewerAt
 pub use condorcet::{
     create_ranking_round, finalize_ranking_round, record_pairwise_ballot, PairwiseBallot,
     RankedCandidate, RankingReceipt, RankingRound,
+};
+pub use groups::{
+    apply_delegate_vote, apply_recall_vote, gmp_partition, normalize_circle_bounds,
+    partition_default_circles, resolve_scoped_policy_circle, validate_circle_call,
+    validate_circle_params, validate_delegate_opt_in, validate_group_params,
+    validate_recall_proposal, CircleLifecycle, CircleStatus, DEFAULT_MAX_CIRCLE_SIZE,
+    DEFAULT_MIN_CIRCLE_SIZE, DEFAULT_VIDEO_PARTITION_SIZES, MAX_CIRCLE_SIZE_HARD_CAP,
+    MAX_CONCENTRIC_DEPTH, MIN_RECALL_QUORUM,
 };
 pub use ledger::{JournalEntry, JournalLine};
 pub use privacy::{
