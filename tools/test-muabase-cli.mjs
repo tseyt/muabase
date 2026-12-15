@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMuabaseMcpServer } from "./muabase-mcp/src/server.mjs";
@@ -187,7 +187,6 @@ test("GIVEN muabase init --template waqf WHEN scaffolded THEN ships strict-CSP P
       receiptPayload: { mode: "ZAKAT_TAMLIK_100", principalCents: 100_000, protocolFeeDeduction: 0 },
     });
     const proofPath = join(dir, "receipt.dwal_merkle.v1.json");
-    const { writeFileSync } = await import("node:fs");
     writeFileSync(proofPath, JSON.stringify(proof), "utf8");
     const verifyOut = JSON.parse(
       execFileSync(process.execPath, ["tools/verify-merkle-proof.mjs", proofPath], {

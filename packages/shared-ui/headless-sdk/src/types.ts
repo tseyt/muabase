@@ -624,6 +624,3 @@ export interface UnlockQuarterlyBountyTrancheInput {
   amount: number;
   evidenceHash: string;
 }
-
-
-

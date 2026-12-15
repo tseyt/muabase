@@ -926,7 +926,7 @@ export default defineConfig({
 // Zero-dependency strict-CSP local preview server for the Waqf Public Square static bundle.
 import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
+import { extname, resolve } from "node:path";
 
 const PUBLIC_DIR = resolve(new URL("../public", import.meta.url).pathname);
 const PORT = Number(process.env.PORT || 4173);
