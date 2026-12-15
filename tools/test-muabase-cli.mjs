@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMuabaseMcpServer } from "./muabase-mcp/src/server.mjs";
-import { getAgentConfigPaths } from "./lib/agent-targets.mjs";
+import { getAgentConfigPaths, SKILL_NAMES } from "./lib/agent-targets.mjs";
 
 const CLI = "tools/muabase-cli/bin/muabase.mjs";
 
@@ -153,3 +153,12 @@ test("GIVEN muabase setup --target antigravity --dry-run WHEN executed THEN targ
   assert.doesNotMatch(out, /\.gemini[\\/]antigravity[\\/]/);
 });
 
+test("GIVEN .agents/skills.json WHEN parsed THEN registers repo skills directory with all SKILL.md entries", () => {
+  const manifest = JSON.parse(readFileSync(".agents/skills.json", "utf8"));
+  assert.ok(Array.isArray(manifest.entries));
+  const skillsEntry = manifest.entries.find((e) => e.path === "skills");
+  assert.ok(skillsEntry, ".agents/skills.json must register the repo skills directory");
+  for (const skill of SKILL_NAMES) {
+    assert.ok(existsSync(join(skillsEntry.path, skill, "SKILL.md")), `Missing ${skill}/SKILL.md`);
+  }
+});
