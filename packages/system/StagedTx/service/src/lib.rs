@@ -121,6 +121,30 @@ pub mod service {
         }
     }
 
+    fn remittance_to_evidence_model(
+        att: &PersonalRemittanceAttestation,
+        required_domain: &str,
+    ) -> muabase_core::EvidenceAttestation {
+        muabase_core::EvidenceAttestation {
+            attestation_id: att.attestation_id,
+            namespace: "remittance".to_string(),
+            proposer: att.proposer.to_string(),
+            subject_digest: att.recipient_commitment_hash.0,
+            schema_hash: Some(att.non_commercial_personal_declaration_hash.0),
+            required_domain: Some(required_domain.to_string()),
+            min_trust_score: MIN_WITNESS_TRUST_SCORE,
+            min_precision_score: MIN_WITNESS_PRECISION_SCORE,
+            witness_quorum: att.witness_quorum,
+            conflict_set: vec![att.proposer.to_string()],
+            verified_witnesses: att
+                .verified_witnesses
+                .iter()
+                .map(|a| a.to_string())
+                .collect(),
+            quorum_satisfied: att.quorum_satisfied,
+        }
+    }
+
     pub fn apply_remittance_witness_attestation(
         mut attestation: PersonalRemittanceAttestation,
         witness: AccountNumber,
@@ -130,11 +154,6 @@ pub mod service {
         trust_score: u32,
         precision_score: u32,
     ) -> PersonalRemittanceAttestation {
-        validate_non_zero_digest(expected_commitment, "recipientCommitmentHash");
-        assert!(
-            attestation.recipient_commitment_hash == *expected_commitment,
-            "Commitment hash mismatch: witness attested to a different recipientCommitmentHash"
-        );
         assert!(
             is_humanitarian_verifier_badge(domain_badge),
             "Witness must attest with the required domain badge: {}",
@@ -147,25 +166,20 @@ pub mod service {
             HUMANITARIAN_VERIFIER_BADGE
         };
 
-        validate_witness_eligibility(
-            witness,
-            attestation.proposer,
-            &[],
-            Some(normalized_required),
+        let model = remittance_to_evidence_model(&attestation, normalized_required);
+        let (updated, _) = muabase_core::apply_evidence_witness(
+            model,
+            witness.to_string(),
+            &expected_commitment.0,
             domain_badge,
             has_active_badge,
             trust_score,
             precision_score,
-        );
-
-        assert!(
-            !attestation.verified_witnesses.contains(&witness),
-            "Witness has already attested to this beneficiary commitment"
-        );
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
 
         attestation.verified_witnesses.push(witness);
-        attestation.quorum_satisfied =
-            attestation.verified_witnesses.len() >= attestation.witness_quorum as usize;
+        attestation.quorum_satisfied = updated.quorum_satisfied;
         attestation
     }
 
@@ -173,23 +187,19 @@ pub mod service {
         attestation: &PersonalRemittanceAttestation,
         expected_commitment: &Checksum256,
     ) {
-        assert!(
-            attestation.witness_quorum >= MIN_REMITTANCE_WITNESS_QUORUM,
-            "Bayyinah Violation: witness_quorum {} is below minimum {}",
-            attestation.witness_quorum,
-            MIN_REMITTANCE_WITNESS_QUORUM
-        );
-        assert!(
-            attestation.recipient_commitment_hash == *expected_commitment,
-            "Recipient commitment hash mismatch against verified PersonalRemittanceAttestation"
-        );
-        assert!(
-            attestation.verified_witnesses.len() >= attestation.witness_quorum as usize
-                && attestation.quorum_satisfied,
-            "Remittance escrow release blocked: witness quorum not met ({} of {} verified humanitarian-verifier witnesses)",
-            attestation.verified_witnesses.len(),
-            attestation.witness_quorum
-        );
+        let model = remittance_to_evidence_model(attestation, HUMANITARIAN_VERIFIER_BADGE);
+        muabase_core::verify_evidence_quorum(&model, "remittance", &expected_commitment.0)
+            .unwrap_or_else(|e| {
+                if e.starts_with("Evidence quorum not met") {
+                    panic!(
+                        "Remittance escrow release blocked: witness quorum not met ({} of {} verified {} witnesses)",
+                        attestation.verified_witnesses.len(),
+                        attestation.witness_quorum,
+                        HUMANITARIAN_VERIFIER_BADGE
+                    );
+                }
+                panic!("{e}");
+            });
     }
 
     pub fn validate_witness_eligibility(
@@ -737,6 +747,27 @@ pub mod service {
         attestation_id
     }
 
+    fn evidence_to_model(existing: &EvidenceAttestation) -> muabase_core::EvidenceAttestation {
+        muabase_core::EvidenceAttestation {
+            attestation_id: existing.attestation_id,
+            namespace: existing.namespace.to_string(),
+            proposer: existing.proposer.to_string(),
+            subject_digest: existing.subject_digest.0,
+            schema_hash: existing.schema_hash.as_ref().map(|h| h.0),
+            required_domain: existing.required_domain.clone(),
+            min_trust_score: existing.min_trust_score,
+            min_precision_score: existing.min_precision_score,
+            witness_quorum: existing.witness_quorum,
+            conflict_set: existing.conflict_set.iter().map(|a| a.to_string()).collect(),
+            verified_witnesses: existing
+                .verified_witnesses
+                .iter()
+                .map(|a| a.to_string())
+                .collect(),
+            quorum_satisfied: existing.quorum_satisfied,
+        }
+    }
+
     /// Co-signs a tenant-isolated `EvidenceAttestation` as an independent witness outside `conflict_set`.
     /// When `witness_quorum` is met, writes an immutable pull-based `AttestationReceipt`.
     #[action]
@@ -755,24 +786,7 @@ pub mod service {
         let (has_badge, trust_score, precision_score) =
             fetch_witness_credentials(witness, &domain_badge);
 
-        let model = muabase_core::EvidenceAttestation {
-            attestation_id: existing.attestation_id,
-            namespace: existing.namespace.to_string(),
-            proposer: existing.proposer.to_string(),
-            subject_digest: existing.subject_digest.0,
-            schema_hash: existing.schema_hash.as_ref().map(|h| h.0),
-            required_domain: existing.required_domain.clone(),
-            min_trust_score: existing.min_trust_score,
-            min_precision_score: existing.min_precision_score,
-            witness_quorum: existing.witness_quorum,
-            conflict_set: existing.conflict_set.iter().map(|a| a.to_string()).collect(),
-            verified_witnesses: existing
-                .verified_witnesses
-                .iter()
-                .map(|a| a.to_string())
-                .collect(),
-            quorum_satisfied: existing.quorum_satisfied,
-        };
+        let model = evidence_to_model(&existing);
 
         let (updated, receipt) = muabase_core::apply_evidence_witness(
             model,
@@ -819,24 +833,7 @@ pub mod service {
             .get(&attestation_id)
             .expect("Unknown EvidenceAttestation");
 
-        let model = muabase_core::EvidenceAttestation {
-            attestation_id: existing.attestation_id,
-            namespace: existing.namespace.to_string(),
-            proposer: existing.proposer.to_string(),
-            subject_digest: existing.subject_digest.0,
-            schema_hash: existing.schema_hash.as_ref().map(|h| h.0),
-            required_domain: existing.required_domain.clone(),
-            min_trust_score: existing.min_trust_score,
-            min_precision_score: existing.min_precision_score,
-            witness_quorum: existing.witness_quorum,
-            conflict_set: existing.conflict_set.iter().map(|a| a.to_string()).collect(),
-            verified_witnesses: existing
-                .verified_witnesses
-                .iter()
-                .map(|a| a.to_string())
-                .collect(),
-            quorum_satisfied: existing.quorum_satisfied,
-        };
+        let model = evidence_to_model(&existing);
 
         muabase_core::verify_evidence_quorum(
             &model,

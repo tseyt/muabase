@@ -130,22 +130,35 @@ pub mod service {
         intent_id
     }
 
-    /// Confirms that external non-custodial transaction has settled on-chain or via Stripe
-    #[action]
-    pub fn confirmSettlement(intent_id: u64, external_tx_ref: String) {
+    fn record_external_settlement(
+        external_tx_ref: &str,
+        owner: AccountNumber,
+        settled: &mut bool,
+        tx_ref_slot: &mut Option<String>,
+    ) {
         assert!(
             !external_tx_ref.trim().is_empty(),
             "external_tx_ref settlement confirmation hash must be non-empty"
         );
+        validate_settlement_caller(get_sender(), owner, SERVICE, *settled);
+        *tx_ref_slot = Some(external_tx_ref.to_string());
+        *settled = true;
+    }
+
+    /// Confirms that external non-custodial transaction has settled on-chain or via Stripe
+    #[action]
+    pub fn confirmSettlement(intent_id: u64, external_tx_ref: String) {
         let mut intent = SplitIntentTable::read()
             .get_index_pk()
             .get(&intent_id)
             .expect("Intent DNE");
 
-        validate_settlement_caller(get_sender(), intent.payer, SERVICE, intent.settled);
-
-        intent.external_tx_ref = Some(external_tx_ref.clone());
-        intent.settled = true;
+        record_external_settlement(
+            &external_tx_ref,
+            intent.payer,
+            &mut intent.settled,
+            &mut intent.external_tx_ref,
+        );
 
         SplitIntentTable::new().put(&intent).unwrap();
         Wrapper::emit()
@@ -246,17 +259,17 @@ pub mod service {
     /// Confirms external non-custodial execution of a Zakat / Humanitarian remittance split.
     #[action]
     pub fn confirmRemittanceSettlement(intent_id: u64, external_tx_ref: String) {
-        assert!(
-            !external_tx_ref.trim().is_empty(),
-            "external_tx_ref settlement confirmation hash must be non-empty"
-        );
-
         let mut intent = RemittanceIntentTable::read()
             .get_index_pk()
             .get(&intent_id)
             .expect("ZakatRemittanceIntent DNE");
 
-        validate_settlement_caller(get_sender(), intent.donor, SERVICE, intent.settled);
+        record_external_settlement(
+            &external_tx_ref,
+            intent.donor,
+            &mut intent.settled,
+            &mut intent.external_tx_ref,
+        );
 
         if intent.mode == CorridorSplitMode::ZAKAT_TAMLIK_100 {
             assert!(
@@ -276,9 +289,6 @@ pub mod service {
         );
 
         let receipt = build_corridor_receipt(&intent, &external_tx_ref);
-
-        intent.external_tx_ref = Some(external_tx_ref.clone());
-        intent.settled = true;
 
         RemittanceIntentTable::new().put(&intent).unwrap();
         CorridorReceiptTable::new().put(&receipt).unwrap();
