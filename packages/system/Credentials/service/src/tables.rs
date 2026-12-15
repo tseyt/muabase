@@ -187,4 +187,48 @@ pub mod tables {
             (self.domain.clone(), self.issuer)
         }
     }
+
+    /// Institutional sponsor quota policy gating CPU/storage onboarding against Sybil drain.
+    #[table(name = "SponsorPolicyTable", index = 100)]
+    #[derive(Pack, Unpack, ToSchema, Serialize, Deserialize, Debug, Clone)]
+    pub struct SponsorPolicyRecord {
+        pub sponsor: AccountNumber,
+        pub required_domain_badge: Option<String>,
+        pub allow_voucher_onboarding: bool,
+        pub allowed_actions: Vec<String>,
+        pub max_tx_per_epoch: u32,
+        pub max_cpu_ns_per_epoch: u64,
+        pub max_storage_bytes_per_account: u64,
+        pub epoch_duration_sec: u64,
+        pub epoch_budget_cpu_ns: u64,
+        pub total_budget_cpu_ns: u64,
+        pub current_epoch: u64,
+        pub current_epoch_spent_cpu_ns: u64,
+        pub total_spent_cpu_ns: u64,
+        pub active: bool,
+    }
+    impl SponsorPolicyRecord {
+        #[primary_key]
+        fn pk(&self) -> AccountNumber {
+            self.sponsor
+        }
+    }
+
+    /// Per-beneficiary rolling epoch usage tracker enforcing sponsored quota caps.
+    #[table(name = "SponsorUsageTable", index = 101)]
+    #[derive(Pack, Unpack, ToSchema, Serialize, Deserialize, Debug, Clone)]
+    pub struct SponsorUsageRecord {
+        pub sponsor: AccountNumber,
+        pub beneficiary: AccountNumber,
+        pub epoch_index: u64,
+        pub tx_count_in_epoch: u32,
+        pub cpu_ns_in_epoch: u64,
+        pub total_storage_bytes: u64,
+    }
+    impl SponsorUsageRecord {
+        #[primary_key]
+        fn pk(&self) -> (AccountNumber, AccountNumber) {
+            (self.sponsor, self.beneficiary)
+        }
+    }
 }

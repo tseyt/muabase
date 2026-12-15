@@ -16,6 +16,7 @@ pub mod compliance;
 pub mod condorcet;
 pub mod ledger;
 pub mod privacy;
+pub mod sponsorship;
 pub mod tahkim;
 pub mod triage;
 pub mod validation;
@@ -39,6 +40,9 @@ pub use condorcet::{
 pub use ledger::{JournalEntry, JournalLine};
 pub use privacy::{
     compute_salted_commitment, SelectiveDisclosureEnvelope, ViewKeyGrant, PRIVACY_ENVELOPE_VERSION,
+};
+pub use sponsorship::{
+    authorize_sponsored_usage, configure_sponsor_policy, SponsorAccountUsage, SponsorPolicy,
 };
 pub use tahkim::{TahkimPanel, TahkimRuling, TahkimVote};
 pub use triage::{
@@ -473,5 +477,162 @@ mod tests {
         assert!(validate_webauthn_assertion(&reg, &bad_up, "staged-tx", &tx_hash, None).is_err());
         let bad_chal = build_assertion(rp_hash, WEBAUTHN_FLAG_UP, 6, &[0x77; 32], "https://waqf.muabase.org");
         assert!(validate_webauthn_assertion(&reg, &bad_chal, "staged-tx", &tx_hash, None).is_err());
+    }
+
+    #[test]
+    fn given_sponsor_policy_when_enforcing_quotas_then_allows_badged_or_voucher_members_and_blocks_sybil_drain() {
+        // Open anonymous faucet (neither badge nor voucher) rejected
+        assert!(configure_sponsor_policy(
+            "waqf",
+            None,
+            false,
+            vec!["staged-tx::attestEvidence".into()],
+            5,
+            1_000_000,
+            16_384,
+            3600,
+            5_000_000,
+            20_000_000,
+        )
+        .is_err());
+
+        let policy = configure_sponsor_policy(
+            "waqf",
+            Some("contributor".into()),
+            true,
+            vec![
+                "staged-tx::proposeEvidenceAttestation".into(),
+                "evals::recordPairwiseVote".into(),
+            ],
+            2,
+            1_000_000,
+            8_192,
+            3_600,
+            2_500_000,
+            3_000_000,
+        )
+        .unwrap();
+
+        // Unbadged account without voucher rejected
+        assert!(authorize_sponsored_usage(
+            policy.clone(),
+            None,
+            "sybil",
+            "evals::recordPairwiseVote",
+            false,
+            false,
+            400_000,
+            1024,
+            7_200,
+        )
+        .is_err());
+
+        // Disallowed action rejected even with badge
+        assert!(authorize_sponsored_usage(
+            policy.clone(),
+            None,
+            "alice",
+            "tokens::credit",
+            true,
+            false,
+            400_000,
+            1024,
+            7_200,
+        )
+        .is_err());
+
+        // Walk-up voucher user succeeds within caps, hits per-account tx cap on 3rd tx, then resets on next epoch
+        let (p1, u1) = authorize_sponsored_usage(
+            policy,
+            None,
+            "newcomer",
+            "evals::recordPairwiseVote",
+            false,
+            true,
+            400_000,
+            4_096,
+            7_200,
+        )
+        .unwrap();
+        let (p2, u2) = authorize_sponsored_usage(
+            p1,
+            Some(u1),
+            "newcomer",
+            "evals::recordPairwiseVote",
+            false,
+            true,
+            400_000,
+            4_096,
+            7_250,
+        )
+        .unwrap();
+        assert_eq!(u2.tx_count_in_epoch, 2);
+        // 3rd tx in same epoch blocked by max_tx_per_epoch == 2
+        assert!(authorize_sponsored_usage(
+            p2.clone(),
+            Some(u2.clone()),
+            "newcomer",
+            "evals::recordPairwiseVote",
+            false,
+            true,
+            100_000,
+            0,
+            7_300,
+        )
+        .is_err());
+        // Storage cap blocks extra byte allocation even on next epoch
+        assert!(authorize_sponsored_usage(
+            p2.clone(),
+            Some(u2.clone()),
+            "newcomer",
+            "evals::recordPairwiseVote",
+            false,
+            true,
+            400_000,
+            1,
+            10_800,
+        )
+        .is_err());
+        // Next epoch resets tx/CPU counter when storage delta is 0
+        let (p3, u3) = authorize_sponsored_usage(
+            p2,
+            Some(u2),
+            "newcomer",
+            "evals::recordPairwiseVote",
+            false,
+            true,
+            900_000,
+            0,
+            10_800,
+        )
+        .unwrap();
+        assert_eq!(u3.tx_count_in_epoch, 1);
+        assert_eq!(p3.total_spent_cpu_ns, 1_700_000);
+
+        // Lifetime sponsor budget ceiling protects against multi-account Sybil drain
+        let (p4, _) = authorize_sponsored_usage(
+            p3,
+            None,
+            "member2",
+            "staged-tx::proposeEvidenceAttestation",
+            true,
+            false,
+            1_000_000,
+            1024,
+            10_800,
+        )
+        .unwrap();
+        assert!(authorize_sponsored_usage(
+            p4,
+            None,
+            "member3",
+            "staged-tx::proposeEvidenceAttestation",
+            true,
+            false,
+            500_000,
+            1024,
+            10_800,
+        )
+        .is_err());
     }
 }
