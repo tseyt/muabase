@@ -134,7 +134,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         indexes: ["leaseId (PK)", "lessor", "lessee", "status"],
         invariantNote: "Currency values use 4-decimal integer units ($1.00 = 10000). Late deterrences route 100% to charity sink.",
         description:
-            "Active and completed P2P rentals, supper club bookings, and progressive equity leases (93% Owner / 4% Mutual Shield / 3% SaaS).",
+            "Active and completed P2P rentals, supper club bookings, and progressive equity leases (93% Owner / 4% Mutual Risk Pool / 3% SaaS).",
         graphqlQuery: `{
   leaseTable {
     leaseId
@@ -271,7 +271,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
     railType
     grossAmountCents
     owner93Cents
-    mutualShield4Cents
+    riskPool4Cents
     saasOperator3Cents
     lenderAccount
   }
@@ -282,7 +282,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
             { key: "railType", label: "Settlement Rail", type: "badge" },
             { key: "grossAmountCents", label: "Gross Total", type: "cents" },
             { key: "owner93Cents", label: "Primary Recipient", type: "cents" },
-            { key: "mutualShield4Cents", label: "Reserve / Tip", type: "cents" },
+            { key: "riskPool4Cents", label: "Reserve / Tip", type: "cents" },
             { key: "saasOperator3Cents", label: "Protocol Fee", type: "cents" },
         ],
     },
@@ -624,7 +624,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             railType: "stripe_connect",
             grossAmountCents: 18000,
             owner93Cents: 16740,
-            mutualShield4Cents: 720,
+            riskPool4Cents: 720,
             saasOperator3Cents: 540,
             lenderAccount: "asset-owner",
         },
@@ -635,7 +635,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             railType: "bitcoin_taproot",
             grossAmountCents: 24000,
             owner93Cents: 22320,
-            mutualShield4Cents: 960,
+            riskPool4Cents: 960,
             saasOperator3Cents: 720,
             lenderAccount: "chef-omar",
         },
@@ -646,7 +646,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             railType: "evm_safe",
             grossAmountCents: 100000,
             owner93Cents: 100000,
-            mutualShield4Cents: 1500,
+            riskPool4Cents: 1500,
             saasOperator3Cents: 0,
             lenderAccount: "corridor-tr-safe",
         },

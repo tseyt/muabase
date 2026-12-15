@@ -67,8 +67,8 @@ pub mod tables {
                 muamalat: "Musharakah Mutanaqisah".to_string(),
             },
             TerminologyMapping {
-                key: "mutual_shield".to_string(),
-                institutional: "Mutual Protection Reserve Pool".to_string(),
+                key: "risk_pool".to_string(),
+                institutional: "Mutual Risk Pool".to_string(),
                 muamalat: "Takaful (Tabarru‘ & Ta‘awun)".to_string(),
             },
             TerminologyMapping {
@@ -198,7 +198,7 @@ pub mod tables {
             "rwa" => "asset_pool",
             "rental" => "lease",
             "lease_to_own" => "equity_lease",
-            "takaful" => "mutual_shield",
+            "riskpool" | "takaful" | "mutual_shield" => "risk_pool",
             "claims" => "claim_council",
             "eval" => "evals",
             "credit_clear" => "netting",

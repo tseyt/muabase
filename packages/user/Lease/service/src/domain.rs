@@ -3,12 +3,12 @@
 use crate::tables::tables::{UsufructLease, STATUS_ACTIVE, STATUS_CREATED};
 use muabase_core::{
     compute_commercial_split, validate_custodian_fee, validate_non_zero_digest, CommercialSplit,
-    DEFAULT_SAAS_FEE_BPS, DEFAULT_SHIELD_FEE_BPS,
+    DEFAULT_RISK_POOL_FEE_BPS as CORE_DEFAULT_RISK_POOL_FEE_BPS, DEFAULT_SAAS_FEE_BPS,
 };
 use psibase::{AccountNumber, Checksum256};
 
 pub const DEFAULT_PROTOCOL_SAAS_FEE_BPS: u16 = DEFAULT_SAAS_FEE_BPS;
-pub const DEFAULT_MUTUAL_SHIELD_FEE_BPS: u16 = DEFAULT_SHIELD_FEE_BPS;
+pub const DEFAULT_RISK_POOL_FEE_BPS: u16 = CORE_DEFAULT_RISK_POOL_FEE_BPS;
 
 #[allow(clippy::too_many_arguments)]
 pub fn validate_lease_creation(
@@ -35,7 +35,7 @@ pub fn validate_lease_creation(
     compute_commercial_split(
         gross_payment,
         DEFAULT_PROTOCOL_SAAS_FEE_BPS,
-        DEFAULT_MUTUAL_SHIELD_FEE_BPS,
+        DEFAULT_RISK_POOL_FEE_BPS,
         custodian_fee_bps,
     )
     .unwrap_or_else(|e| panic!("{e}"))
@@ -59,7 +59,7 @@ pub fn validate_settlement_and_compute_split(
     compute_commercial_split(
         lease.gross_payment.value,
         lease.protocol_saas_fee_bps,
-        lease.mutual_shield_fee_bps,
+        lease.risk_pool_fee_bps,
         lease.custodian_fee_bps,
     )
     .unwrap_or_else(|e| panic!("{e}"))

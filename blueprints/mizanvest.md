@@ -273,7 +273,7 @@ export function LocaleToggle() {
 
 | Invariant | Canonical Key | Contract / Wasm Mechanism | Regulatory / Jurisprudential Reference |
 | :--- | :--- | :--- | :--- |
-| **Yield Stabilization Range** | `mutual_shield` / `Yields` | Cap at 1200 bps; Floor at 800 bps; Reserve capped at 500 bps (5%) | *Ta‘awun* (Mutual Cooperative Assistance); OIC Fiqh Academy Resolution 87 |
+| **Yield Stabilization Range** | `risk_pool` / `Yields` | Cap at 1200 bps; Floor at 800 bps; Reserve capped at 500 bps (5%) | *Ta‘awun* (Mutual Cooperative Assistance); OIC Fiqh Academy Resolution 87 |
 | **No-Debt Guarantee** | `principal_lock` | If reserve is empty, distribution equals actual net yield | Prohibition of guaranteed equity returns (*Riba*); AAOIFI Shariah Std 12 (Sharika) |
 | **100% Tangible Asset Floor** | `tangible_floor` | Non-par trades blocked if `tangible_ratio_bps < 5100` (100% physical) | AAOIFI Shariah Std 21 (Sukuk); Bay‘ al-Dayn Prohibition |
 | **Co-Owner Pre-Emption** | `priority_window` | 24h exclusive co-owner order fill window (`rofr_window_sec: 86400`) | Classical *Haqq al-Shuf‘ah* Pre-emption Right |

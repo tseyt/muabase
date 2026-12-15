@@ -33,7 +33,7 @@ pub struct TriageCase {
     pub rejections: Vec<String>,
 }
 
-/// Immutable pull-based resolution receipt consumed by downstream app services (`takaful`, `escrow`, etc.).
+/// Immutable pull-based resolution receipt consumed by downstream app services (`riskpool`, `escrow`, etc.).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TriageReceipt {
     pub case_id: u64,

@@ -5,7 +5,7 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-#[psibase::service(name = "takaful", tables = "tables::tables")]
+#[psibase::service(name = "riskpool", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
         compute_distributable_surplus, validate_contribution, validate_payout,
@@ -27,8 +27,8 @@ pub mod service {
             table.put(&InitRow {}).unwrap();
 
             // Default pool 1
-            TakafulTable::new()
-                .put(&ShieldPool {
+            RiskPoolTable::new()
+                .put(&RiskPool {
                     pool_id: 1,
                     token_id: 1,
                     total_contributions: 0.into(),
@@ -58,21 +58,21 @@ pub mod service {
         InitTable::read()
             .get_index_pk()
             .get(&())
-            .expect("takaful service not initialized");
+            .expect("riskpool service not initialized");
     }
 
-    /// Receives Tabarru' protection contribution from Lease or guild members
+    /// Receives member risk pool contribution from Lease or guild members
     #[action]
     pub fn contribute(pool_id: u32, amount: Quantity, from: AccountNumber) {
         validate_contribution(amount);
-        let mut pool = TakafulTable::read()
+        let mut pool = RiskPoolTable::read()
             .get_index_pk()
             .get(&pool_id)
             .expect("Pool DNE");
 
         pool.total_contributions = pool.total_contributions + amount;
         pool.reserve_balance = pool.reserve_balance + amount;
-        TakafulTable::new().put(&pool).unwrap();
+        RiskPoolTable::new().put(&pool).unwrap();
 
         let contrib_table = ContributionRecordTable::new();
         let mut record = contrib_table
@@ -105,7 +105,7 @@ pub mod service {
         let sender = get_sender();
         assert!(
             sender == CLAIM_COUNCIL || sender == SERVICE,
-            "Only Claims is authorized to disburse Takaful claims"
+            "Only Claims is authorized to disburse risk pool claims"
         );
         assert!(
             PayoutRecordTable::read()
@@ -115,7 +115,7 @@ pub mod service {
             "Payout already disbursed for claim_id"
         );
 
-        let mut pool = TakafulTable::read()
+        let mut pool = RiskPoolTable::read()
             .get_index_pk()
             .get(&pool_id)
             .expect("Pool DNE");
@@ -125,7 +125,7 @@ pub mod service {
 
         pool.reserve_balance = pool.reserve_balance - amount;
         pool.total_claims_paid = pool.total_claims_paid + amount;
-        TakafulTable::new().put(&pool).unwrap();
+        RiskPoolTable::new().put(&pool).unwrap();
 
         let payout = PayoutRecord {
             claim_id,
@@ -138,12 +138,12 @@ pub mod service {
         };
         PayoutRecordTable::new().put(&payout).unwrap();
 
-        // Credit recipient from shield reserve
+        // Credit recipient from risk pool reserve
         Tokens::call().credit(
             pool.token_id,
             recipient,
             amount,
-            "Takaful Payout".into(),
+            "Risk Pool Payout".into(),
         );
 
         Wrapper::emit()
@@ -157,9 +157,9 @@ pub mod service {
         assert_eq!(
             get_sender(),
             SERVICE,
-            "Only takaful governance may settle epoch surplus"
+            "Only riskpool governance may settle epoch surplus"
         );
-        let mut pool = TakafulTable::read()
+        let mut pool = RiskPoolTable::read()
             .get_index_pk()
             .get(&pool_id)
             .expect("Pool DNE");
@@ -182,7 +182,7 @@ pub mod service {
         pool.current_epoch += 1;
         pool.total_contributions = 0.into();
         pool.total_claims_paid = 0.into();
-        TakafulTable::new().put(&pool).unwrap();
+        RiskPoolTable::new().put(&pool).unwrap();
     }
 
     #[event(history)]
@@ -198,8 +198,8 @@ pub mod service {
 
     #[Object]
     impl Query {
-        async fn get_pool(&self, pool_id: u32) -> Option<ShieldPool> {
-            TakafulTable::read().get_index_pk().get(&pool_id)
+        async fn get_pool(&self, pool_id: u32) -> Option<RiskPool> {
+            RiskPoolTable::read().get_index_pk().get(&pool_id)
         }
 
         async fn get_payout(&self, claim_id: u64) -> Option<PayoutRecord> {
@@ -220,7 +220,7 @@ pub mod service {
 
 #[cfg(all(test, target_family = "wasm"))]
 mod wasm_tests {
-    #[psibase::test_case(packages("Takaful"))]
+    #[psibase::test_case(packages("RiskPool"))]
     fn package_installs(_chain: psibase::Chain) -> Result<(), psibase::Error> {
         Ok(())
     }

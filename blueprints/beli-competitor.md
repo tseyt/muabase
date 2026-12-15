@@ -17,7 +17,7 @@ Beli demonstrated that modern diners crave pairwise restaurant comparisons, pers
 
 | Feature / Dimension | Beli (Web2 Incumbent) | Your Challenger App on Muabase |
 | :--- | :--- | :--- |
-| **Creator Monetization** | **0%:** Curators and foodies work as unpaid data generators for the platform. | **93% Curator Take-Home:** Curators monetize private dining guides and supper clubs with transparent 93% splits (4% mutual shield, 3% SaaS operator). |
+| **Creator Monetization** | **0%:** Curators and foodies work as unpaid data generators for the platform. | **93% Curator Take-Home:** Curators monetize private dining guides and supper clubs with transparent 93% splits (4% mutual risk pool, 3% SaaS operator). |
 | **Visit Verification** | **Unverified:** Anyone can log visits to restaurants they never set foot in. | **Cryptographic *Bayyinah*:** Receipt SHA-256 hashes, POS check digests, and optional dual-witness attestations. |
 | **Identity & Reputation** | Centralized follower counts & gamified badges. Highly vulnerable to Sybils. | **Soulbound Credentials:** Non-transferable reliability (`trust_score`) and domain expertise badges (`domain_badge`, e.g., "Verified Sommelier", "Michelin Inspector"). |
 | **Pairwise Ranking** | Proprietary, opaque Elo-style algorithm running in a black-box database. | **Wasm-Native Condorcet Tournaments (`evals`):** Mathematically optimal, un-gameable pairwise ranking executed on-chain. |
@@ -260,7 +260,7 @@ $$
 $$
 
 - **93% $\rightarrow$ Tastemaker / Curator:** Autonomous instant payout.
-- **4% $\rightarrow$ Mutual Dining Shield (*Takaful* Pool):** Underwrites chef cancellations, bad reservation experiences, or fraudulent claims.
+- **4% $\rightarrow$ Mutual Risk Pool (*Takaful*):** Underwrites chef cancellations, bad reservation experiences, or fraudulent claims.
 - **3% $\rightarrow$ Your App Platform:** Sustainable SaaS fee without advertising extraction.
 
 ---
@@ -300,7 +300,7 @@ export async function reserveSupperClubSeats(params: {
 
   console.log(`Booking confirmed: #${lease.leaseId}`);
   console.log(`Chef Payout (93%): $${((totalAmountCents * 0.93) / 100).toFixed(2)}`);
-  console.log(`Mutual Shield Reserve (4%): $${((totalAmountCents * 0.04) / 100).toFixed(2)}`);
+  console.log(`Mutual Risk Pool (4%): $${((totalAmountCents * 0.04) / 100).toFixed(2)}`);
   console.log(`Platform Fee (3%): $${((totalAmountCents * 0.03) / 100).toFixed(2)}`);
 
   return { lease, split };
@@ -378,7 +378,7 @@ export function LocaleToggle() {
 | :--- | :--- | :--- |
 | `asset_pool` | Restaurant Registry & Dining Guild | *Sukuk al-Qirad / Musharakah* |
 | `lease` | Table Booking / Supper Club Lease | *Ijarah al-Manafi‘* |
-| `mutual_shield` | Dining Protection Reserve Pool | *Takaful (Tabarru‘ & Ta‘awun)* |
+| `risk_pool` | Mutual Risk Pool | *Takaful (Tabarru‘ & Ta‘awun)* |
 | `claim_council` | Dining Dispute & Review Committee | *Majlis al-Tahkim & Shura* |
 | `evals` | Pairwise Condorcet Restaurant Ranking | *Ju‘alah Halaqa* |
 | `trust_score` | Diner Reliability Score | *‘Adalah (Probity / Reliability)* |

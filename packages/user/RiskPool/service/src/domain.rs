@@ -2,7 +2,7 @@ use psibase::services::tokens::Quantity;
 
 pub const DEFAULT_SURPLUS_REBATE_BPS: u16 = 5000;
 
-/// Validates a Tabarru' contribution amount.
+/// Validates a member risk pool contribution amount.
 pub fn validate_contribution(amount: Quantity) {
     assert!(amount.value > 0, "Contribution must be positive");
 }
@@ -12,7 +12,7 @@ pub fn validate_payout(amount: Quantity, reserve_balance: Quantity) {
     assert!(amount.value > 0, "Payout amount must be positive");
     assert!(
         reserve_balance >= amount,
-        "Insufficient shield pool reserves"
+        "Insufficient risk pool reserves"
     );
 }
 

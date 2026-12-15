@@ -10,8 +10,8 @@ mod tests;
 pub mod service {
     pub use crate::domain::{
         validate_late_return, validate_lease_creation, validate_return_finalization,
-        validate_settlement_and_compute_split, DEFAULT_MUTUAL_SHIELD_FEE_BPS,
-        DEFAULT_PROTOCOL_SAAS_FEE_BPS,
+        validate_settlement_and_compute_split, DEFAULT_PROTOCOL_SAAS_FEE_BPS,
+        DEFAULT_RISK_POOL_FEE_BPS,
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
@@ -98,7 +98,7 @@ pub mod service {
             is_progressive_buyout,
             buyout_equity_units,
             protocol_saas_fee_bps: DEFAULT_PROTOCOL_SAAS_FEE_BPS,
-            mutual_shield_fee_bps: DEFAULT_MUTUAL_SHIELD_FEE_BPS,
+            risk_pool_fee_bps: DEFAULT_RISK_POOL_FEE_BPS,
             custodian_fee_bps,
             custodian_account,
             charity_sink_account,
@@ -115,7 +115,7 @@ pub mod service {
         lease_id
     }
 
-    /// Deterministic Multi-Party Revenue Splitter (3% SaaS / 4% Takaful / Custodian / 93%+ Owner)
+    /// Deterministic Multi-Party Revenue Splitter (3% SaaS / 4% Risk Pool / Custodian / 93%+ Owner)
     #[action]
     pub fn settleLeasePayment(lease_id: u64) {
         let mut lease = LeaseTable::read()
@@ -143,12 +143,12 @@ pub mod service {
             );
         }
 
-        if split.shield_amount > 0 {
+        if split.risk_pool_amount > 0 {
             tokens.credit(
                 lease.payment_token_id,
-                account!("takaful"),
-                split.shield_amount.into(),
-                "Takaful contribution".into(),
+                account!("riskpool"),
+                split.risk_pool_amount.into(),
+                "Risk pool contribution".into(),
             );
         }
 
@@ -189,7 +189,7 @@ pub mod service {
         Wrapper::emit().history().leaseSettled(
             lease_id,
             split.net_owner_amount.into(),
-            split.shield_amount.into(),
+            split.risk_pool_amount.into(),
             split.saas_amount.into(),
         );
     }
@@ -286,7 +286,7 @@ pub mod service {
     pub fn leaseSettled(
         lease_id: u64,
         net_owner_yield: Quantity,
-        shield_fee: Quantity,
+        risk_pool_fee: Quantity,
         saas_fee: Quantity,
     ) {
     }

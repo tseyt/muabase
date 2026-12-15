@@ -147,12 +147,12 @@ export function assertZakatTamlikSplitInvariant(input: CreateZakatRemittanceSpli
  */
 export function computeCommercialSplitCents(grossAmountCents: number): {
   ownerAmountCents: number;
-  mutualShieldReserveCents: number;
+  riskPoolReserveCents: number;
   platformFeeCents: number;
 } {
   assertPositiveInteger(grossAmountCents, "grossAmountCents");
   const platformFeeCents = Math.floor((grossAmountCents * 300) / BPS_DENOMINATOR);
-  const mutualShieldReserveCents = Math.floor((grossAmountCents * 400) / BPS_DENOMINATOR);
-  const ownerAmountCents = grossAmountCents - platformFeeCents - mutualShieldReserveCents;
-  return { ownerAmountCents, mutualShieldReserveCents, platformFeeCents };
+  const riskPoolReserveCents = Math.floor((grossAmountCents * 400) / BPS_DENOMINATOR);
+  const ownerAmountCents = grossAmountCents - platformFeeCents - riskPoolReserveCents;
+  return { ownerAmountCents, riskPoolReserveCents, platformFeeCents };
 }

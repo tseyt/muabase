@@ -43,7 +43,7 @@ test("GIVEN @muabase/cli packed via npm pack WHEN extracted outside the repo THE
       }),
     );
     assert.equal(split.ownerAmountCents, 9300);
-    assert.equal(split.mutualShieldReserveCents, 400);
+    assert.equal(split.riskPoolReserveCents, 400);
     assert.equal(split.platformFeeCents, 300);
 
     const scaffoldDir = join(workDir, "sample-app");
@@ -147,7 +147,7 @@ test("GIVEN @muabase/headless-sdk built and packed via npm pack WHEN imported ou
     assert.equal(typeof mod.createMuabaseClient, "function");
     const split = mod.computeCommercialSplitCents(10000);
     assert.equal(split.ownerAmountCents, 9300);
-    assert.equal(split.mutualShieldReserveCents, 400);
+    assert.equal(split.riskPoolReserveCents, 400);
     assert.equal(split.platformFeeCents, 300);
   } finally {
     rmSync(workDir, { recursive: true, force: true });

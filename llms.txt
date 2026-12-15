@@ -30,7 +30,7 @@ AI agents must **never hallucinate** service names or action endpoints. Use thes
 | `"staged-tx"` | `evidence_gate`, `asnaf_gate`, `remittance` | `propose`, `accept`, `reject`, `execute`, `proposeEvidenceAttestation`, `attestEvidence`, `verifyEvidenceQuorum`, `getAttestationReceipt`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment`, `verifyRemittanceQuorum`, `getRemittanceAttestation` | Tenant-isolated 2-witness Ricardian evidence attestations (`AttestationReceipt`) & zero-PII humanitarian beneficiary verification (`witness_quorum >= 2`). |
 | `"evals"` | `evals` | `create`, `start`, `propose`, `attest`, `close`, `createRankingRound`, `recordPairwiseVote`, `finalizeRankingRound`, `getRankingReceipt` | Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests emitting immutable `RankingReceipt`s. (People are NEVER ranked). |
 | `"claims"` | `claim_council` | `submitTriageCase`, `voteTriageCase`, `getTriageReceipt` | Tenant-isolated *k*-of-*n* bounded peer triage emitting immutable pull-based `TriageReceipt`s (voter recusal + conservative min within cap). |
-| `"takaful"` | `mutual_shield` | `contribute`, `disburseClaim`, `rebateSurplus` | Member-owned *Takaful* mutual protection reserve pool. |
+| `"riskpool"` | `risk_pool` | `contribute`, `disburseClaim`, `rebateSurplus` | Member-owned mutual risk pool operating on cooperative loss-sharing with surplus rebates. |
 | `"payrails"` | `payrails`, `zakat_tamlik`, `sadaqah_tip` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement` | Non-custodial 0-key multi-party payouts (`COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` 100% principal delivery). |
 | `"netting"` | `netting`, `liquidity_bridge`, `fx_bridge` | `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread`, GraphQL `listBridgeCorridors` | Zero-fee multilateral B2B invoice clearing, Wajahah credit limits & licensed non-custodial bridge corridor discovery. |
 | `"yields"` | `principal_lock` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake`, `claimYieldReward` | Continuous yield/stream distribution and cooperative yield stabilization vaults. |
@@ -58,7 +58,7 @@ When generating code, always adhere to these exact data scale and validation rul
 3. **Fee Split Proportions (`CorridorSplitMode`):**
    - `COMMERCIAL_93_4_3` (Standard rental / curation split is **93% / 4% / 3%**):
      - `9300 bps` $\rightarrow$ Asset Owner / Tastemaker
-     - `400 bps` $\rightarrow$ Mutual Protection Pool (`takaful` / *Takaful*)
+     - `400 bps` $\rightarrow$ Mutual Risk Pool (`riskpool`)
      - `300 bps` $\rightarrow$ App SaaS Operator
    - `ZAKAT_TAMLIK_100` (Zero-fee Zakat *Tamlik* & Humanitarian Remittance split):
      - `10000 bps` ($100\%$) of `zakatPrincipalAmount` $\rightarrow$ `recipientBridgeVault` (`protocolFeeDeduction` **MUST be `0`**, or state transition panics with `Tamlik Violation`).
@@ -85,7 +85,7 @@ When generating code, always adhere to these exact data scale and validation rul
 | `asset_pool` | RWA Asset Series / Series LLC | *Sukuk al-Qirad / Musharakah* | `"tokens"` |
 | `lease` | Fixed Lease / P2P Rental | *Ijarah al-A‘yan wa al-Manafi‘* | `"lease"` |
 | `equity_lease` | Progressive Lease-to-Own / Equity Lease | *Musharakah Mutanaqisah* | `"lease"` |
-| `mutual_shield` | Mutual Protection Reserve Pool | *Takaful (Tabarru‘ & Ta‘awun)* | `"takaful"` |
+| `risk_pool` | Mutual Risk Pool | *Takaful (Tabarru‘ & Ta‘awun)* | `"riskpool"` |
 | `claim_council` | Peer Triage Committee | *Majlis al-Tahkim & Shura* | `"claims"` |
 | `evals` | Objective Bounty & Claim Ranking | *Ju‘alah Halaqa* | `"evals"` |
 | `principal_lock`| Trust Principal Preservation Lock | *Hifz Asl al-Waqf* | `"auth-delg"` / `"waqf"` |

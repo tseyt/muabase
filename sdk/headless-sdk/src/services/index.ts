@@ -4,7 +4,7 @@ export { createLeaseNamespace, type CreateLeaseInput, type ProcessLateReturnInpu
 export { createStagedTxNamespace } from "./staged-tx.js";
 export { createEvalsNamespace } from "./evals.js";
 export { createClaimsNamespace } from "./claims.js";
-export { createTakafulNamespace } from "./takaful.js";
+export { createRiskPoolNamespace } from "./riskpool.js";
 export {
   createPayrailsNamespace,
   type GenerateInvestmentIntentInput,

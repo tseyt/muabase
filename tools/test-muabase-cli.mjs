@@ -27,7 +27,7 @@ test("GIVEN muabase CLI WHEN running doctor, services, split, hash, and call --d
     runCli(["split", "--mode", "COMMERCIAL_93_4_3", "--amount", "18000", "--json"]),
   );
   assert.equal(split.ownerAmountCents, 16740);
-  assert.equal(split.mutualShieldReserveCents, 720);
+  assert.equal(split.riskPoolReserveCents, 720);
   assert.equal(split.platformFeeCents, 540);
 
   const hashed = JSON.parse(runCli(["hash", "receipt-42", "--salt", "s1", "--json"]));

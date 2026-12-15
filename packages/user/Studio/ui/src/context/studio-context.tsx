@@ -100,7 +100,7 @@ const INITIAL_EVENTS: StudioEventLog[] = [
         status: "success",
         mode: "sandbox",
         summary:
-            "0-Key split routed: 93% ($167.40) owner, 4% ($7.20) mutual_shield, 3% ($5.40) SaaS",
+            "0-Key split routed: 93% ($167.40) owner, 4% ($7.20) risk_pool, 3% ($5.40) SaaS",
         payload: {
             leaseId: 101,
             railType: "stripe_connect",
@@ -478,7 +478,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                         railType: String(payload.railType || "stripe_connect"),
                         grossAmountCents: grossCents,
                         owner93Cents: split.ownerAmountCents,
-                        mutualShield4Cents: split.mutualShieldReserveCents,
+                        riskPool4Cents: split.riskPoolReserveCents,
                         saasOperator3Cents: split.platformFeeCents,
                         lenderAccount: String(
                             payload.lenderAccount || "asset-owner",
@@ -488,7 +488,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                         newRow,
                         ...(prev.SplitIntentTable || []),
                     ];
-                    summary = `Non-custodial split #${nextId} (${newRow.railType}): 93% ($${(split.ownerAmountCents / 100).toFixed(2)}) / 4% ($${(split.mutualShieldReserveCents / 100).toFixed(2)}) / 3% ($${(split.platformFeeCents / 100).toFixed(2)})`;
+                    summary = `Non-custodial split #${nextId} (${newRow.railType}): 93% ($${(split.ownerAmountCents / 100).toFixed(2)}) / 4% ($${(split.riskPoolReserveCents / 100).toFixed(2)}) / 3% ($${(split.platformFeeCents / 100).toFixed(2)})`;
                 } else if (
                     service === MUABASE_SERVICES.PAYRAILS &&
                     action === "createZakatRemittanceSplit"
@@ -515,7 +515,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                         railType: String(payload.railType || "evm_safe"),
                         grossAmountCents: principal,
                         owner93Cents: principal,
-                        mutualShield4Cents: tip,
+                        riskPool4Cents: tip,
                         saasOperator3Cents: 0,
                         lenderAccount: `corridor-${String(payload.corridorJurisdiction || "TR").toLowerCase()}`,
                     };

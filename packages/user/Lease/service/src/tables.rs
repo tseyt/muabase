@@ -61,7 +61,7 @@ pub mod tables {
         pub is_progressive_buyout: bool,
         pub buyout_equity_units: Quantity,
         pub protocol_saas_fee_bps: u16,
-        pub mutual_shield_fee_bps: u16,
+        pub risk_pool_fee_bps: u16,
         pub custodian_fee_bps: u16,
         pub custodian_account: AccountNumber,
         pub charity_sink_account: AccountNumber,

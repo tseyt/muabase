@@ -86,7 +86,7 @@ pub mod service {
         let payer = get_sender();
         validate_rail_type(&rail_type);
 
-        let (lender_amount_cents, shield_amount_cents, saas_amount_cents) =
+        let (lender_amount_cents, risk_pool_amount_cents, saas_amount_cents) =
             compute_split_amounts(gross_amount_cents);
 
         let lender_config = VaultConfigTable::read().get_index_pk().get(&lender_account);
@@ -102,7 +102,7 @@ pub mod service {
             lender_account,
             stripe_acct,
             lender_amount_cents,
-            shield_amount_cents,
+            risk_pool_amount_cents,
             saas_amount_cents,
         );
 
@@ -114,7 +114,7 @@ pub mod service {
             rail_type,
             gross_amount_cents,
             lender_amount_cents,
-            shield_amount_cents,
+            risk_pool_amount_cents,
             saas_amount_cents,
             payload_json,
             external_tx_ref: None,

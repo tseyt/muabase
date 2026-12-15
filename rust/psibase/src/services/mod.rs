@@ -22,7 +22,7 @@ pub mod guilds;
 pub mod http_server;
 #[allow(non_snake_case)]
 pub mod invite;
-pub mod takaful;
+pub mod riskpool;
 #[allow(non_snake_case)]
 pub mod nft;
 pub mod packages;

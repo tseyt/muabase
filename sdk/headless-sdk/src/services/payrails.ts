@@ -31,7 +31,7 @@ export interface GenerateInvestmentIntentInput {
 export function createPayrailsNamespace(rpc: MuabaseRpcTransport) {
   return {
     /**
-     * Generate non-custodial multi-party split intent (93% Owner / 4% Takaful / 3% SaaS).
+     * Generate non-custodial multi-party split intent (93% Owner / 4% Risk Pool / 3% SaaS).
      * Wasm Service: "payrails", Action: "generateSplitIntent"
      */
     generateSplitIntent: async (args: GenerateSplitIntentInput) => {

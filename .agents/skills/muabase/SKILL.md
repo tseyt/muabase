@@ -37,7 +37,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 | `"staged-tx"` | `EvidenceAttestationTable`, `AttestationReceiptTable` | `propose`, `accept`, `reject`, `execute`, `proposeEvidenceAttestation`, `attestEvidence`, `verifyEvidenceQuorum`, `getAttestationReceipt`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment` |
 | `"evals"` | `RankingRoundTable`, `RankingReceiptTable` | `create`, `start`, `propose`, `attest`, `close`, `createRankingRound`, `recordPairwiseVote`, `finalizeRankingRound`, `getRankingReceipt` |
 | `"claims"` | `TriageCaseTable`, `TriageReceiptTable` | `submitTriageCase`, `voteTriageCase`, `getTriageReceipt` |
-| `"takaful"` | `TakafulTable` | `contribute`, `disburseClaim`, `rebateSurplus` |
+| `"riskpool"` | `RiskPoolTable` | `contribute`, `disburseClaim`, `rebateSurplus` |
 | `"payrails"` | `SplitIntentTable` | `generateSplitIntent`, `generateInvestmentIntent`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement` |
 | `"netting"` | `InvoiceNettingTable`, `BridgeCorridorTable` | `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread` |
 | `"yields"` | `StreamTable` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake`, `claimYieldReward` |
@@ -53,7 +53,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 2. **Integer Units (Zero Floats)**:
    - `"tokens"` & `"lease"`: `{ value: Math.round(amountUsd * 10000) }` (4 decimal places).
    - `"payrails"`, `"waqf"`, `"escrow"`: integer minor units (e.g. cents: `$100.00 = 10000`).
-3. **Commercial Split (`COMMERCIAL_93_4_3`)**: `9300 bps` Owner / `400 bps` `takaful` / `300 bps` SaaS Operator using exact integer math.
+3. **Commercial Split (`COMMERCIAL_93_4_3`)**: `9300 bps` Owner / `400 bps` `riskpool` / `300 bps` SaaS Operator using exact integer math.
 4. **Zero-Fee Zakat Split (`ZAKAT_TAMLIK_100`)**: `100%` of `zakatPrincipalAmount` to `recipientBridgeVault` (`protocolFeeDeduction === 0` or panics with `Tamlik Violation`). Optional separate `sadaqahTipAmount` funds gas/FX.
 5. **Dual-Witness & Zero-PII**: `witnessQuorum >= 2`; all `*Hash` fields are 64 hex chars (32-byte SHA-256). Never store beneficiary PII on-chain.
 6. **Charity Sink Default**: `charitySinkAccount` defaults to `"charity"`. Creditors never profit from punitive late fees.

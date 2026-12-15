@@ -137,7 +137,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
         action: "generateSplitIntent",
         canonicalKey: "payrails",
         description:
-            "Generate a 0-key non-custodial multi-party payout split (93% Owner / 4% Mutual Shield / 3% SaaS).",
+            "Generate a 0-key non-custodial multi-party payout split (93% Owner / 4% Mutual Risk Pool / 3% SaaS).",
         invariantRule:
             "Protocol operators hold 0 keys. Qualifies under NYDFS 23 NYCRR § 200.2(q) software exemption.",
         defaultPayload: {

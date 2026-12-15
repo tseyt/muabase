@@ -600,8 +600,8 @@ cargo_psibase_package(
 )
 
 cargo_psibase_package(
-    OUTPUT ${SERVICE_DIR}/Takaful.psi
-    PATH packages/user/Takaful
+    OUTPUT ${SERVICE_DIR}/RiskPool.psi
+    PATH packages/user/RiskPool
     TARGET_DIR ${USER_WORKSPACE_TARGET}
 )
 
@@ -1374,7 +1374,7 @@ psibase_package(
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with development-only apps, insecure authentication, and no governance."
     PACKAGE_DEPENDS Accounts Aes AuthAny AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Db
-                    Docs DiffAdjust Escrow Evaluations Events Payrails Guilds Explorer Homepage Host HostDb HostLoginPrompt HttpServer Identity Invite Kdf Lease Takaful Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Docs DiffAdjust Escrow Evaluations Events Payrails Guilds Explorer Homepage Host HostDb HostLoginPrompt HttpServer Identity Invite Kdf Lease RiskPool Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Subgroups Supervisor Symbol Tokens NameMarket Yields TokenSwap Transact VirtualServer Waqf WebCrypto Workshop WsAuth
 )
 
@@ -1384,7 +1384,7 @@ psibase_package(
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with production-ready apps, secure authentication, and no governance."
     PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Db
-                    Docs DiffAdjust Escrow Evaluations Events Explorer Payrails Guilds Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf Lease Takaful Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Docs DiffAdjust Escrow Evaluations Events Explorer Payrails Guilds Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf Lease RiskPool Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Subgroups Supervisor Symbol Tokens NameMarket Yields TokenSwap Transact VirtualServer Waqf WebCrypto Workshop WsAuth
 )
 
@@ -1394,7 +1394,7 @@ psibase_package(
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with production-ready apps and a single-provider private system token."
     PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Db
-                    Docs DiffAdjust Escrow Events Explorer Payrails Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf Lease Takaful Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Docs DiffAdjust Escrow Events Explorer Payrails Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf Lease RiskPool Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Supervisor Symbol Tokens NameMarket TokenSwap Transact VirtualServer Waqf WebCrypto Workshop WsAuth SingleProd
 )
 
@@ -1449,7 +1449,7 @@ endfunction()
 
 write_package_index(package-index ${SERVICE_DIR} 1
     Accounts AccountsService Aes AuthAny AuthNone AuthDyn AuthDelegate AuthDelegateService AuthRecover AuthSig AuthSigService Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi CpuLimit Netting Credentials Db DevDefault ProdDefault PrivDefault
-    Docs DiffAdjust DynLd Escrow Events EventsService Evaluations Payrails FaucetTok Guilds Explorer Host HostDb HostLoginPrompt Identity Invite InviteService Kdf Kvtests Lease Takaful Nft Nop Minimal Packages Permissions Producers Profiles SingleProd TestDefault HttpServer Registry
+    Docs DiffAdjust DynLd Escrow Events EventsService Evaluations Payrails FaucetTok Guilds Explorer Host HostDb HostLoginPrompt Identity Invite InviteService Kdf Kvtests Lease RiskPool Nft Nop Minimal Packages Permissions Producers Profiles SingleProd TestDefault HttpServer Registry
     Sites SetCode StagedTx Studio Subgroups Supervisor Symbol TokenUsers Tokens Yields TokenSwap NameMarket Transact TransactService Homepage VirtualServer Waqf WebCrypto Workshop WsAuth Config
     XAdmin XBasic XCommonApi XDb XDefault XHttp XKeys XPackages XPeers XProxy XRun XSites XTimer XTransact)
 
@@ -1504,7 +1504,7 @@ install(
           ${SERVICE_DIR}/Kvtests.psi
           ${SERVICE_DIR}/Lease.psi
           ${SERVICE_DIR}/Minimal.psi
-          ${SERVICE_DIR}/Takaful.psi
+          ${SERVICE_DIR}/RiskPool.psi
           ${SERVICE_DIR}/Nft.psi
           ${SERVICE_DIR}/Nop.psi
           ${SERVICE_DIR}/Packages.psi

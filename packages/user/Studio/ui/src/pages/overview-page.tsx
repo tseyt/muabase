@@ -139,7 +139,7 @@ export const OverviewPage: React.FC = () => {
             title: "P2P Luxury Rental (Pickle Competitor)",
             badge: "lease + payrails",
             description:
-                "Execute a 4-day rental checkout with autonomous 93% owner / 4% mutual shield / 3% SaaS split and zero-penalty charity sink routing.",
+                "Execute a 4-day rental checkout with autonomous 93% owner / 4% mutual risk pool / 3% SaaS split and zero-penalty charity sink routing.",
             cta: "Simulate Rental Checkout",
         },
         {
@@ -255,7 +255,7 @@ export const OverviewPage: React.FC = () => {
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="text-muted-foreground text-xs">
-                        93% Creator/Owner, 4% {term("mutual_shield")}, 3% SaaS
+                        93% Creator/Owner, 4% {term("risk_pool")}, 3% SaaS
                         (0% fee on Zakat Tamlik).
                     </CardContent>
                 </Card>

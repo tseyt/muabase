@@ -246,10 +246,10 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
   // Integer commercial split conserves every cent (remainder goes to owner, matching Rust)
   const oddSplit = sdk.computeCommercialSplitCents(101);
   assert.equal(
-    oddSplit.ownerAmountCents + oddSplit.mutualShieldReserveCents + oddSplit.platformFeeCents,
+    oddSplit.ownerAmountCents + oddSplit.riskPoolReserveCents + oddSplit.platformFeeCents,
     101,
   );
-  assert.equal(oddSplit.mutualShieldReserveCents, 4);
+  assert.equal(oddSplit.riskPoolReserveCents, 4);
   assert.equal(oddSplit.platformFeeCents, 3);
   assert.equal(oddSplit.ownerAmountCents, 94);
 
@@ -301,7 +301,7 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
     });
     assert.equal(
       booking.splits.hostTakeHomeCents +
-        booking.splits.mutualShieldReserveCents +
+        booking.splits.riskPoolReserveCents +
         booking.splits.platformFeeCents,
       101,
     );

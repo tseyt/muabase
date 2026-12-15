@@ -32,8 +32,8 @@ import {
   createPayrailsNamespace,
   createLeaseNamespace,
   createNettingNamespace,
+  createRiskPoolNamespace,
   createStagedTxNamespace,
-  createTakafulNamespace,
   createTokensNamespace,
   createWaqfNamespace,
   createYieldsNamespace,
@@ -68,7 +68,7 @@ export class MuabaseClient implements MuabaseRpcTransport {
   public stagedTx = createStagedTxNamespace(this);
   public evals = createEvalsNamespace(this);
   public claims = createClaimsNamespace(this);
-  public takaful = createTakafulNamespace(this);
+  public riskpool = createRiskPoolNamespace(this);
   public payrails = createPayrailsNamespace(this);
   public netting = createNettingNamespace(this);
   public yields = createYieldsNamespace(this);

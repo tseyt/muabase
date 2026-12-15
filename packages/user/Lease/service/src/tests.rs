@@ -10,8 +10,8 @@ mod wasm_tests {
 mod unit_tests {
     use crate::domain::{
         validate_late_return, validate_lease_creation, validate_return_finalization,
-        validate_settlement_and_compute_split, DEFAULT_MUTUAL_SHIELD_FEE_BPS,
-        DEFAULT_PROTOCOL_SAAS_FEE_BPS,
+        validate_settlement_and_compute_split, DEFAULT_PROTOCOL_SAAS_FEE_BPS,
+        DEFAULT_RISK_POOL_FEE_BPS,
     };
     use crate::tables::tables::{UsufructLease, STATUS_ACTIVE, STATUS_COMPLETED, STATUS_CREATED};
     use psibase::{account, AccountNumber, Checksum256};
@@ -35,7 +35,7 @@ mod unit_tests {
             is_progressive_buyout: false,
             buyout_equity_units: 0.into(),
             protocol_saas_fee_bps: DEFAULT_PROTOCOL_SAAS_FEE_BPS,
-            mutual_shield_fee_bps: DEFAULT_MUTUAL_SHIELD_FEE_BPS,
+            risk_pool_fee_bps: DEFAULT_RISK_POOL_FEE_BPS,
             custodian_fee_bps: 200,
             custodian_account: account!("custodian"),
             charity_sink_account: account!("waqf-sink"),
@@ -56,11 +56,11 @@ mod unit_tests {
             account!("waqf-sink"),
         );
         assert_eq!(split.saas_amount, 3_0000);
-        assert_eq!(split.shield_amount, 4_0000);
+        assert_eq!(split.risk_pool_amount, 4_0000);
         assert_eq!(split.custodian_amount, 2_0000);
         assert_eq!(split.net_owner_amount, 91_0000);
         assert_eq!(
-            split.saas_amount + split.shield_amount + split.custodian_amount + split.net_owner_amount,
+            split.saas_amount + split.risk_pool_amount + split.custodian_amount + split.net_owner_amount,
             100_0000
         );
 

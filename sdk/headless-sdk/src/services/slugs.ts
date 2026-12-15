@@ -4,7 +4,7 @@
  *
  * Naming convention:
  * - Plural for countable collections: tokens, evals, claims, payrails, yields, creds, guilds, producers
- * - Singular for uncountable protocols/subsystems: lease, escrow, takaful, waqf, netting, branding, staged-tx, auth-delg
+ * - Singular for uncountable protocols/subsystems: lease, escrow, riskpool, waqf, netting, branding, staged-tx, auth-delg
  */
 export const MUABASE_SERVICES = {
   TOKENS: "tokens",
@@ -12,7 +12,7 @@ export const MUABASE_SERVICES = {
   STAGED_TX: "staged-tx",
   EVALS: "evals",
   CLAIMS: "claims",
-  TAKAFUL: "takaful",
+  RISKPOOL: "riskpool",
   PAYRAILS: "payrails",
   NETTING: "netting",
   YIELDS: "yields",

@@ -194,7 +194,7 @@ export interface SupperClubBookingResult {
   status: "Confirmed" | "Cancelled";
   splits: {
     hostTakeHomeCents: number;        // 93% to chef/host
-    mutualShieldReserveCents: number; // 4% to mutual protection reserve
+    riskPoolReserveCents: number;     // 4% to mutual risk pool
     platformFeeCents: number;         // 3% SaaS operator fee
   };
 }
@@ -208,7 +208,7 @@ export interface SupperClubBookingResult {
 
 /**
  * Settlement routing mode for `Payrails` (`"payrails"`):
- * - `"COMMERCIAL_93_4_3"`: Standard commercial lease split (93% owner / 4% mutual_shield / 3% SaaS).
+ * - `"COMMERCIAL_93_4_3"`: Standard commercial lease split (93% owner / 4% risk_pool / 3% SaaS).
  * - `"ZAKAT_TAMLIK_100"`: 100% direct ownership transfer (*Tamlik*) of `zakatPrincipalAmount` to
  *   `recipientBridgeVault` with 0% fee deduction; optional `sadaqahTipAmount` routes separately.
  */

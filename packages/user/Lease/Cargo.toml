@@ -15,7 +15,7 @@ services = ["lease"]
 [package.metadata.psibase.dependencies]
 Events = "0.29.0"
 HttpServer = "0.29.0"
-Takaful = "0.29.0"
+RiskPool = "0.29.0"
 Tokens = "0.29.0"
 Transact = "0.29.0"
 

@@ -60,7 +60,7 @@ export const TOOLS = [
   {
     name: "muabase_compute_split",
     description:
-      "Compute exact integer payout splits with zero floating-point drift for COMMERCIAL_93_4_3 (93% owner / 4% mutual_shield / 3% SaaS) or ZAKAT_TAMLIK_100 (100% beneficiary principal + optional separate Sadaqah tip).",
+      "Compute exact integer payout splits with zero floating-point drift for COMMERCIAL_93_4_3 (93% owner / 4% risk_pool / 3% SaaS) or ZAKAT_TAMLIK_100 (100% beneficiary principal + optional separate Sadaqah tip).",
     inputSchema: {
       type: "object",
       properties: {

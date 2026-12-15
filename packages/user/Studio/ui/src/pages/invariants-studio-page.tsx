@@ -38,7 +38,7 @@ export const InvariantsStudioPage: React.FC = () => {
     const grossCents = Math.max(1, Math.round(grossUsd * 100));
     const commercialSplit = computeCommercialSplitCents(grossCents);
     const owner93Usd = commercialSplit.ownerAmountCents / 100;
-    const shield4Usd = commercialSplit.mutualShieldReserveCents / 100;
+    const riskPool4Usd = commercialSplit.riskPoolReserveCents / 100;
     const saas3Usd = commercialSplit.platformFeeCents / 100;
 
     // 2. Tangible Asset Floor state
@@ -161,7 +161,7 @@ export const InvariantsStudioPage: React.FC = () => {
                         </div>
                         <CardDescription className="text-xs">
                             Replaces 25%–35% Web2 marketplace take-rates with a
-                            3% SaaS fee, 4% {term("mutual_shield")}, and 93%
+                            3% SaaS fee, 4% {term("risk_pool")}, and 93%
                             creator/owner payout.
                         </CardDescription>
                     </CardHeader>
@@ -201,7 +201,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                 <div
                                     style={{ width: "4%" }}
                                     className="bg-blue-500"
-                                    title="4% Mutual Shield Reserve"
+                                    title="4% Mutual Risk Pool"
                                 />
                                 <div
                                     style={{ width: "3%" }}
@@ -223,7 +223,7 @@ export const InvariantsStudioPage: React.FC = () => {
                                         4% Reserve (400 bps)
                                     </div>
                                     <div className="font-bold">
-                                        ${shield4Usd.toFixed(2)}
+                                        ${riskPool4Usd.toFixed(2)}
                                     </div>
                                 </div>
                                 <div className="rounded border border-amber-500/30 bg-amber-500/10 p-2">

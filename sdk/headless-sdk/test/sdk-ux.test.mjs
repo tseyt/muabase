@@ -88,6 +88,8 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     assert.equal("coop" in client, false);
     assert.equal("forecasting" in client, false);
     assert.equal("dining" in client, false);
+    assert.equal("takaful" in client, false);
+    assert.equal(typeof client.riskpool.contribute, "function");
     assert.equal(typeof client.authDelg.setEndowmentPolicy, "function");
 
     const rental = createRentalRecipe(client, {
@@ -167,7 +169,7 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     });
     assert.equal(
       booking.splits.hostTakeHomeCents +
-        booking.splits.mutualShieldReserveCents +
+        booking.splits.riskPoolReserveCents +
         booking.splits.platformFeeCents,
       101,
     );

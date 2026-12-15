@@ -7,7 +7,7 @@
       "category": "marketplace",
       "title": "P2P Luxury / Equipment Rental (93%/4%/3% Split)",
       "users": "Asset Owners, Borrowers, Peer Arbitrators",
-      "services": ["tokens", "lease", "payrails", "takaful", "claims", "staged-tx"],
+      "services": ["tokens", "lease", "payrails", "riskpool", "claims", "staged-tx"],
       "invariants": ["COMMERCIAL_93_4_3", "tangible-floor-5100", "witness-quorum-2", "charity-sink"],
       "features": [],
       "quickstartPath": "blueprints/fashion-guild.md",

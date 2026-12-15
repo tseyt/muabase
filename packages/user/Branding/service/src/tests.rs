@@ -69,5 +69,25 @@ mod unit_tests {
             resolve_term_for_locale("external_vault", "institutional"),
             "Non-Custodial Multi-Chain Splits"
         );
+        assert_eq!(
+            resolve_term_for_locale("risk_pool", "institutional"),
+            "Mutual Risk Pool"
+        );
+        assert_eq!(
+            resolve_term_for_locale("riskpool", "institutional"),
+            "Mutual Risk Pool"
+        );
+        assert_eq!(
+            resolve_term_for_locale("takaful", "institutional"),
+            "Mutual Risk Pool"
+        );
+        assert_eq!(
+            resolve_term_for_locale("mutual_shield", "institutional"),
+            "Mutual Risk Pool"
+        );
+        assert_eq!(
+            resolve_term_for_locale("risk_pool", "muamalat"),
+            "Takaful (Tabarru‘ & Ta‘awun)"
+        );
     }
 }

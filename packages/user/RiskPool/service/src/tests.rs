@@ -27,7 +27,7 @@ fn test_validate_contribution_and_payout_guards() {
 
 #[test]
 #[cfg(not(target_family = "wasm"))]
-#[should_panic(expected = "Insufficient shield pool reserves")]
+#[should_panic(expected = "Insufficient risk pool reserves")]
 fn given_payout_exceeding_reserve_when_validated_then_rejected() {
     validate_payout(501.into(), 500.into());
 }

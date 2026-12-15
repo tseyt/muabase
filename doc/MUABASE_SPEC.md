@@ -28,7 +28,7 @@ To accommodate both traditional commercial syndicates (Manhattan family offices,
 | `asset_pool` | Asset Token Series / Private LLC | *Sukuk al-Qirad / Musharakah* | Fractional co-ownership of real physical assets (*A'yan*) with shared profit and liability. |
 | `lease` | Fixed Lease / P2P Rental | *Ijarah al-A‘yan wa al-Manafi‘* | Separation of asset ownership from temporary right-of-use (*Manfa‘ah*). |
 | `equity_lease` | Progressive Lease-to-Own / Equity Lease | *Musharakah Mutanaqisah* | Gradual transfer of fractional asset equity alongside decreasing rental installments. |
-| `mutual_shield` | Mutual Protection Reserve Pool | *Takaful (Tabarru‘ & Ta‘awun)* | Non-profit risk pooling based on gratuitous contribution (*Tabarru‘*) with pro-rata surplus return. |
+| `risk_pool` | Mutual Risk Pool | *Takaful (Tabarru‘ & Ta‘awun)* | Non-profit risk pooling based on cooperative loss-sharing (*Tabarru‘*) with pro-rata surplus return. |
 | `claim_council` | Peer Triage Committee | *Majlis al-Tahkim & Shura* | Impartial arbitration by qualified, reliable peers (*Hakam*) based on tangible evidence (*Bayyinah*). |
 | `evals` | Objective Bounty / Proposal Ranking | *Ju‘alah & Halaqa* | Performance-based compensation for verified work items, ranked via objective Condorcet criteria. |
 | `principal_lock` | Trust Principal Preservation Lock | *Hifz Asl al-Waqf* | Strict preservation of principal corpus (*Asl*) while allowing only productive yield (*Manfa‘ah*) to flow. |
@@ -122,7 +122,7 @@ flowchart LR
         Evals["evals\nRankingRound -> RankingReceipt\n(Schulze over 32B digests)"]
     end
 
-    Settle["Downstream Settlement\n(takaful / yields / tokens)"]
+    Settle["Downstream Settlement\n(riskpool / yields / tokens)"]
 
     App -->|"namespace + 32B digests"| Staged
     App -->|"namespace + 32B digests"| Claims
@@ -303,7 +303,7 @@ Muabase achieves complete compliance under this safe harbor through four archite
    - *Solana:* Native `Squads` multi-party vaults.
 3. **Mainstream Fiat Direct Splits (Stripe Connect):** For fiat-denominated marketplaces (such as P2P clothing rentals), payments settle directly via **Stripe Connect Custom/Express accounts**. The client generates deterministic payment intents with split recipients:
    - 93% transferred directly to the lender's bank account via Stripe destination charges.
-   - 4% transferred directly to the guild's segregated mutual shield account.
+   - 4% transferred directly to the guild's segregated mutual risk pool account.
    - 3% transferred to the SaaS node host.
    At no point do funds enter an intermediate custody wallet managed by the software vendor.
 4. **Soulbound, Non-Tradable Reputation:** Reputation and trust metrics (`trust_score` / `domain_badge`, recorded in contracts via `AdalahScore` and `IkhtisasTag`) are stored as non-fungible, non-transferable data attributes tied immutably to user public keys. They cannot be traded, transferred, encumbered, or monetized, completely eliminating classification as an investment contract or virtual currency under the Howey and Martin Act tests.
@@ -322,7 +322,7 @@ sequenceDiagram
     actor Lender as Lender (Asset Owner)
     actor Borrower as Borrower (Renter)
     participant Client as Frontend (@muabase/headless-sdk)
-    participant Psibase as Wasm DB (Lease + Takaful)
+    participant Psibase as Wasm DB (Lease + RiskPool)
     participant Stripe as Stripe Connect / Payrails
 
     Lender->>Client: List Asset (Day Rate: $45, Value: $1200)
@@ -332,7 +332,7 @@ sequenceDiagram
     Borrower->>Client: Book Rental (4 Days, $180 Gross)
     Borrower->>Client: Capture Pre-Condition Photos
     Client->>Psibase: guild.leases.checkout(pre_condition_hash)
-    Psibase->>Stripe: Deterministic Split (93% Owner / 4% Shield / 3% SaaS)
+    Psibase->>Stripe: Deterministic Split (93% Owner / 4% Risk Pool / 3% SaaS)
     Stripe-->>Borrower: Apple Pay / Card Confirmation
     Psibase-->>Client: Lease Status: Active
 
@@ -345,7 +345,7 @@ sequenceDiagram
         Lender->>Client: File Damage Claim ($250 repair)
         Client->>Psibase: guild.claims.submitEvidence(hashes, quotes)
         Note over Psibase: 3-Peer Claims Triage (Bayyinah)
-        Psibase->>Takaful: Instant Takaful Repair Payout
+        Psibase->>RiskPool: Instant Risk Pool Repair Payout
         Psibase-->>Lender: $250 Repair Disbursed
     end
 ```
@@ -363,7 +363,7 @@ sequenceDiagram
 - `packages/user/Nft` (`nft`): Physical item tokenization, custody tracking, condition hashes.
 - `packages/user/TokenSwap` (`token-swap`): Zero-debt-speculation trading rules, Shuf'ah (`priority_window` / `rofr_window_sec`) exclusive windows.
 - `packages/user/Lease` (`lease`): General-purpose short-term `lease` rental & progressive `equity_lease` with non-profiteering `charity_sink` penalty routing.
-- `packages/user/Takaful` (`takaful`): `mutual_shield` protection reserve pool with annual surplus rebates.
+- `packages/user/RiskPool` (`riskpool`): `risk_pool` mutual risk pool with annual surplus rebates.
 - `packages/user/Claims` (`claims`): Tenant-isolated *k*-of-*n* bounded peer triage (`TriageCase` → pull-based `TriageReceipt`, `claim_council`).
 - `packages/user/Evaluations` (`evals`): Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests (`RankingRound` → `RankingReceipt`; zero people-ranking).
 - `packages/user/Netting` (`netting`): Multilateral B2B invoice clearing (`netting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
@@ -383,7 +383,7 @@ sequenceDiagram
 
 | Blueprint | Category | Core Services | Guide |
 |---|---|---|---|
-| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `marketplace` | `tokens`, `lease`, `takaful`, `claims`, `staged-tx`, `payrails` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
+| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `marketplace` | `tokens`, `lease`, `riskpool`, `claims`, `staged-tx`, `payrails` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
 | **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `curation` | `evals`, `staged-tx`, `creds`, `payrails`, `lease` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
 | **Real Estate & Solar Cooperative** (*MizanVest*) | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting` | [`blueprints/mizanvest.md`](../blueprints/mizanvest.md) |
 | **Positive-Sum Ethical Forecasting** (*Irfan.Markets*) | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`blueprints/irfan-markets.md`](../blueprints/irfan-markets.md) |

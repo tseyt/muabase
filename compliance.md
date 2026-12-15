@@ -35,7 +35,7 @@ flowchart TD
 
     subgraph Affirmative_Institutions ["Affirmative Ethical Institutions"]
         Ijarah["lease (Ijarah al-Manafi')\n93% Direct Owner Yield"]
-        Takaful["mutual_shield (Takaful Pool)\nMember-Owned Reserve Pool"]
+        RiskPool["risk_pool (Takaful Pool)\nMember-Owned Mutual Risk Pool"]
         Waqf["principal_lock (Hifz Asl al-Waqf)\nImmutable Corpus Preservation"]
         Muqassah["netting (Muqassah)\nAutomated Debt Clearance"]
     end
@@ -90,7 +90,7 @@ Muabase provides a native terminology translation layer in `packages/user/Brandi
 | `asset_pool` | RWA Asset Series / Series LLC | **Sukuk al-Qirad / Musharakah** | *Ṣukūk al-Qirāḍ / Mushārakah* (شراكة / صكوك) | Fractional co-ownership of real physical assets (*A‘yān*) with shared equity, risk, and liability. **AAOIFI Standard No. 12 (Sharika) & No. 17 (Investment Sukuk).** | `"tokens"` |
 | `lease` | Fixed Lease / P2P Rental | **Ijarah al-A‘yan wa al-Manafi‘** | *Ijārah al-A‘yān wa al-Manāfi‘* (إجارة المنافع) | Legal separation of permanent asset corpus (*‘Ayn*) from temporary right-of-use (*Manfa‘ah*). **AAOIFI Standard No. 9 (Ijarah).** | `"lease"` |
 | `equity_lease` | Progressive Lease-to-Own / Equity Lease | **Musharakah Mutanaqisah** | *Mushārakah Mutanāqiṣah* (مشاركة متناقصة) | Diminishing partnership where lessee gradually acquires fractional equity shares alongside declining rental payments. **AAOIFI Standard No. 12 (Musharakah).** | `"lease"` |
-| `mutual_shield` | Mutual Protection Reserve Pool | **Takaful (Tabarru‘ & Ta‘awun)** | *Takāful, Tabarru‘, Ta‘āwun* (تكافل / تبرع) | Member-owned solidarity reserve based on mutual guarantee and unilateral donation (*Tabarru‘*). Underwriting surplus (*Fā’iḍ*) returned pro-rata. **AAOIFI Standard No. 26 (Takaful).** | `"takaful"` / `"yields"` |
+| `risk_pool` | Mutual Risk Pool | **Takaful (Tabarru‘ & Ta‘awun)** | *Takāful, Tabarru‘, Ta‘āwun* (تكافل / تبرع) | Member-owned mutual risk pool operating on cooperative loss-sharing (*Tabarru‘* & *Ta‘awun*). Underwriting surplus (*Fā’iḍ*) returned pro-rata. **AAOIFI Standard No. 26 (Takaful).** | `"riskpool"` / `"yields"` |
 | `claim_council` | Peer Triage Committee | **Majlis al-Tahkim & Shura** | *Majlis al-Taḥkīm* (مجلس التحكيم والشورى) | Impartial arbitration by qualified, reliable peers (*Ḥakam*) evaluating verifiable physical evidence (*Bayyinah*). **AAOIFI Standard No. 5 (Guarantees & Testimony).** | `"claims"` |
 | `evals` | Objective Bounty & Claim Ranking | **Ju‘alah Halaqa** | *Ju‘ālah* (جعالة / حلقة) | Performance-based compensation for verified work items or deliverables, ranked via un-gameable Condorcet tournaments. **AAOIFI Standard No. 15 (Ju'alah).** | `"evals"` |
 | `principal_lock` | Trust Principal Preservation Lock | **Hifz Asl al-Waqf** | *Ḥifẓ Aṣl al-Waqf* (حفظ أصل الوقف) | Strict preservation of trust corpus (*Aṣl*); state transitions reject outward principal transfers, allowing only generated yield (*Manfa‘ah*) to flow. **AAOIFI Standard No. 33 (Waqf).** | `"auth-delg"` / `"waqf"` |
@@ -347,7 +347,7 @@ const lease = await client.lease.createLease({
 
 // Distribution executed by Wasm state machine:
 // - 9300 bps (93%) -> Asset Owner (Ujrah / Rental yield)
-// - 400 bps  (4%)  -> Mutual Protection Pool (Tabarru' to Takaful)
+// - 400 bps  (4%)  -> Mutual Risk Pool (Tabarru' / riskpool)
 // - 300 bps  (3%)  -> Node Infrastructure Operator (SaaS fee)
 ```
 

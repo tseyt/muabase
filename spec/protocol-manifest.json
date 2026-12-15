@@ -71,12 +71,12 @@
       "description": "Tenant-isolated k-of-n bounded peer triage emitting immutable pull-based TriageReceipts (voter recusal + conservative min within cap)."
     },
     {
-      "slug": "takaful",
+      "slug": "riskpool",
       "category": "Protection",
-      "canonicalKeys": ["mutual_shield"],
-      "tables": ["TakafulTable"],
+      "canonicalKeys": ["risk_pool"],
+      "tables": ["RiskPoolTable"],
       "actions": ["contribute", "disburseClaim", "rebateSurplus"],
-      "description": "Member-owned Takaful mutual protection reserve pool funded by the 4% commercial split."
+      "description": "Member-owned mutual risk pool operating on cooperative loss-sharing funded by the 4% commercial split with epoch surplus rebates."
     },
     {
       "slug": "payrails",
@@ -219,11 +219,11 @@
       "description": "Gradual transfer of fractional asset equity alongside decreasing rental installments."
     },
     {
-      "key": "mutual_shield",
-      "institutional": "Mutual Protection Reserve Pool",
+      "key": "risk_pool",
+      "institutional": "Mutual Risk Pool",
       "muamalat": "Takaful (Tabarru‘ & Ta‘awun)",
-      "service": "takaful",
-      "description": "Member-owned protection reserve (4% split) based on mutual risk sharing with surplus rebates."
+      "service": "riskpool",
+      "description": "Member-owned mutual risk pool (4% split) operating on cooperative loss-sharing with pro-rata underwriting surplus rebates."
     },
     {
       "key": "claim_council",
@@ -388,9 +388,9 @@
     "splits": {
       "COMMERCIAL_93_4_3": {
         "ownerBps": 9300,
-        "mutualShieldBps": 400,
+        "riskPoolBps": 400,
         "saasOperatorBps": 300,
-        "remainderPolicy": "Exact integer arithmetic: shield = floor(gross*400/10000), saas = floor(gross*300/10000), owner = gross - shield - saas."
+        "remainderPolicy": "Exact integer arithmetic: riskPool = floor(gross*400/10000), saas = floor(gross*300/10000), owner = gross - riskPool - saas."
       },
       "ZAKAT_TAMLIK_100": {
         "beneficiaryPrincipalBps": 10000,

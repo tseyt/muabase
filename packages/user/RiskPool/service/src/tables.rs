@@ -14,10 +14,10 @@ pub mod tables {
         fn pk(&self) {}
     }
 
-    /// Mutual Protection Reserve Pool (Takaful Tabarru' Pool)
-    #[table(name = "TakafulTable", index = 1)]
+    /// Member-owned Mutual Risk Pool (cooperative loss-sharing with epoch surplus rebates)
+    #[table(name = "RiskPoolTable", index = 1)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
-    pub struct ShieldPool {
+    pub struct RiskPool {
         pub pool_id: u32,
         pub token_id: TID,
         pub total_contributions: Quantity,
@@ -26,14 +26,14 @@ pub mod tables {
         pub current_epoch: u32,
         pub surplus_rebate_bps: u16, // e.g. 5000 = 50% surplus returned to lenders/renters
     }
-    impl ShieldPool {
+    impl RiskPool {
         #[primary_key]
         fn pk(&self) -> u32 {
             self.pool_id
         }
     }
 
-    /// User Tabarru' contribution record per epoch
+    /// Member risk pool contribution record per epoch
     #[table(name = "ContributionRecordTable", index = 2)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
     pub struct ContributionRecord {

@@ -29,7 +29,7 @@ test('GIVEN blueprints/manifest.json WHEN auditing all reference blueprints THEN
     assert.ok(!/https?:\/\/[a-z0-9-]+\.127\.0\.0\.1/.test(md), `${path} must not use unresolvable *.127.0.0.1 subdomain URLs`);
     assert.ok(!md.includes("table: 'Ju'alahBountyTable'"), `${path} contains unescaped quote syntax error`);
     assert.ok(
-      !/service:\s*['"](?:eval|tokenstream|claimcouncil|creditclear|lease-eng|claim-coun|mut-shield|cred-clear|tok-stream|waqf-treas|ext-vault|settle|evaluation|credential)['"]/.test(md),
+      !/service:\s*['"](?:eval|tokenstream|claimcouncil|creditclear|lease-eng|claim-coun|mut-shield|cred-clear|tok-stream|waqf-treas|ext-vault|settle|takaful|evaluation|credential)['"]/.test(md),
       `${path} uses non-canonical service slug`,
     );
 
@@ -70,6 +70,7 @@ test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted 
     'tok-stream',
     'waqf-treas',
     'ext-vault',
+    'takaful',
   ];
   const FILES = [
     'llms.txt',
@@ -115,7 +116,7 @@ test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted 
 });
 
 test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN all documented slugs and all 25 terminology keys stay in sync', () => {
-  const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"', '"lease-eng"', '"claim-coun"', '"mut-shield"', '"cred-clear"', '"tok-stream"', '"waqf-treas"', '"ext-vault"', '"settle"', '"evaluation"', '"credential"'];
+  const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"', '"lease-eng"', '"claim-coun"', '"mut-shield"', '"cred-clear"', '"tok-stream"', '"waqf-treas"', '"ext-vault"', '"settle"', '"takaful"', '"evaluation"', '"credential"'];
   for (const path of ['llms.txt', 'compliance.md', '.agents/skills/muabase/SKILL.md']) {
     const md = readFileSync(path, 'utf8');
     for (const bad of forbidden) {
@@ -125,9 +126,10 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
 
   // Guard against known AGENTS.md / SKILL.md contradictions & stale slugs
   const agentsMd = readFileSync('AGENTS.md', 'utf8');
-  assert.ok(!agentsMd.includes('presentation terms (`ijarah`, `takaful`'), 'AGENTS.md must not contradict canonical slug takaful');
+  assert.ok(agentsMd.includes('`riskpool`'), 'AGENTS.md must list canonical slug riskpool');
+  assert.ok(!agentsMd.includes('`claims`, `takaful`,'), 'AGENTS.md must not list legacy slug takaful as canonical');
   const skillMd = readFileSync('.agents/skills/muabase/SKILL.md', 'utf8');
-  assert.ok(!skillMd.includes('"ijarah" or "takaful"'), 'SKILL.md must not contradict canonical slug takaful');
+  assert.ok(skillMd.includes('| `"riskpool"` |'), 'SKILL.md must list canonical slug riskpool');
   assert.ok(!skillMd.includes('"payrails", "waqf", "muamalat"'), 'SKILL.md must use "escrow" instead of stale "muamalat"');
   assert.ok(!skillMd.includes('"eval" Condorcet'), 'SKILL.md must use canonical "evals" instead of "eval"');
   assert.ok(
@@ -181,7 +183,7 @@ test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt, Car
     { pkg: 'Lease', slug: 'lease', inPrivDefault: true },
     { pkg: 'Netting', slug: 'netting', inPrivDefault: true },
     { pkg: 'Payrails', slug: 'payrails', inPrivDefault: true },
-    { pkg: 'Takaful', slug: 'takaful', inPrivDefault: true },
+    { pkg: 'RiskPool', slug: 'riskpool', inPrivDefault: true },
     { pkg: 'Waqf', slug: 'waqf', inPrivDefault: true },
     { pkg: 'Yields', slug: 'yields', inPrivDefault: false },
   ];

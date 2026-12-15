@@ -12,8 +12,8 @@ pub const MIN_TANGIBLE_RATIO_BPS: u16 = 5_100;
 /// Default SaaS operator fee in commercial 93/4/3 splits (`300` bps = 3.00%).
 pub const DEFAULT_SAAS_FEE_BPS: u16 = 300;
 
-/// Default Takaful mutual protection reserve fee in commercial 93/4/3 splits (`400` bps = 4.00%).
-pub const DEFAULT_SHIELD_FEE_BPS: u16 = 400;
+/// Default mutual risk pool contribution in commercial 93/4/3 splits (`400` bps = 4.00%).
+pub const DEFAULT_RISK_POOL_FEE_BPS: u16 = 400;
 
 /// Canonical default charity sink account name.
 pub const CANONICAL_CHARITY_SINK: &str = "charity";
@@ -21,8 +21,8 @@ pub const CANONICAL_CHARITY_SINK: &str = "charity";
 /// Canonical SaaS operator account name.
 pub const CANONICAL_PLATFORM_ACCOUNT: &str = "platform";
 
-/// Canonical Takaful mutual shield account name.
-pub const CANONICAL_TAKAFUL_ACCOUNT: &str = "takaful";
+/// Canonical mutual risk pool service account name.
+pub const CANONICAL_RISK_POOL_ACCOUNT: &str = "riskpool";
 
 /// Rejects uninitialized all-zero 32-byte SHA-256 digests (zero-PII commitment guard).
 pub fn validate_non_zero_digest(digest: &[u8; 32], field_name: &str) -> Result<(), String> {
@@ -75,23 +75,23 @@ pub fn validate_iso_country_code(code: &str, field_name: &str) -> Result<(), Str
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommercialSplit {
     pub net_owner_amount: u64,
-    pub shield_amount: u64,
+    pub risk_pool_amount: u64,
     pub saas_amount: u64,
     pub custodian_amount: u64,
 }
 
-/// Computes an overflow-safe `u128` multi-party commercial split (e.g. 93% owner / 4% shield / 3% SaaS).
+/// Computes an overflow-safe `u128` multi-party commercial split (e.g. 93% owner / 4% risk pool / 3% SaaS).
 /// Any integer division truncation remainder accrues to `net_owner_amount`, guaranteeing exact conservation.
 pub fn compute_commercial_split(
     gross_amount: u64,
     saas_bps: u16,
-    shield_bps: u16,
+    risk_pool_bps: u16,
     custodian_bps: u16,
 ) -> Result<CommercialSplit, String> {
     if gross_amount == 0 {
         return Err("Gross amount must be positive".into());
     }
-    let total_fee_bps = saas_bps as u128 + shield_bps as u128 + custodian_bps as u128;
+    let total_fee_bps = saas_bps as u128 + risk_pool_bps as u128 + custodian_bps as u128;
     if total_fee_bps >= BPS_DENOMINATOR {
         return Err(format!(
             "Total fee basis points ({total_fee_bps}) must be strictly less than {BPS_DENOMINATOR}"
@@ -99,10 +99,10 @@ pub fn compute_commercial_split(
     }
     let gross = gross_amount as u128;
     let saas_amount = (gross * saas_bps as u128 / BPS_DENOMINATOR) as u64;
-    let shield_amount = (gross * shield_bps as u128 / BPS_DENOMINATOR) as u64;
+    let risk_pool_amount = (gross * risk_pool_bps as u128 / BPS_DENOMINATOR) as u64;
     let custodian_amount = (gross * custodian_bps as u128 / BPS_DENOMINATOR) as u64;
     let total_deductions = saas_amount
-        .checked_add(shield_amount)
+        .checked_add(risk_pool_amount)
         .and_then(|v| v.checked_add(custodian_amount))
         .ok_or_else(|| "Commercial split deduction overflow".to_string())?;
     let net_owner_amount = gross_amount
@@ -111,7 +111,7 @@ pub fn compute_commercial_split(
 
     Ok(CommercialSplit {
         net_owner_amount,
-        shield_amount,
+        risk_pool_amount,
         saas_amount,
         custodian_amount,
     })

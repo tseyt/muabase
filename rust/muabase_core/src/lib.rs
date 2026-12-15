@@ -51,8 +51,8 @@ pub use triage::{
 pub use validation::{
     compute_commercial_split, next_seq_id, parse_non_zero_digest_hex, validate_custodian_fee,
     validate_iso_country_code, validate_non_zero_digest, CommercialSplit, BPS_DENOMINATOR,
-    CANONICAL_CHARITY_SINK, CANONICAL_PLATFORM_ACCOUNT, CANONICAL_TAKAFUL_ACCOUNT,
-    DEFAULT_SAAS_FEE_BPS, DEFAULT_SHIELD_FEE_BPS, MIN_TANGIBLE_RATIO_BPS,
+    CANONICAL_CHARITY_SINK, CANONICAL_PLATFORM_ACCOUNT, CANONICAL_RISK_POOL_ACCOUNT,
+    DEFAULT_RISK_POOL_FEE_BPS, DEFAULT_SAAS_FEE_BPS, MIN_TANGIBLE_RATIO_BPS,
 };
 pub use views::{
     AccessError, ActionAbi, FieldAbi, ScalarType, ServiceAbiSchema, TableAbi, TableAccessGate,
@@ -104,11 +104,14 @@ mod tests {
     fn given_commercial_gross_amount_when_split_computed_then_conserves_exact_total_without_u64_overflow() {
         let split = compute_commercial_split(1_001, 300, 400, 0).unwrap();
         assert_eq!(split.saas_amount, 30);
-        assert_eq!(split.shield_amount, 40);
+        assert_eq!(split.risk_pool_amount, 40);
         assert_eq!(split.custodian_amount, 0);
         assert_eq!(split.net_owner_amount, 931);
         assert_eq!(
-            split.net_owner_amount + split.shield_amount + split.saas_amount + split.custodian_amount,
+            split.net_owner_amount
+                + split.risk_pool_amount
+                + split.saas_amount
+                + split.custodian_amount,
             1_001
         );
 
@@ -116,7 +119,7 @@ mod tests {
         let huge = compute_commercial_split(u64::MAX, 300, 400, 100).unwrap();
         assert_eq!(
             (huge.net_owner_amount as u128)
-                + (huge.shield_amount as u128)
+                + (huge.risk_pool_amount as u128)
                 + (huge.saas_amount as u128)
                 + (huge.custodian_amount as u128),
             u64::MAX as u128

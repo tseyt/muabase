@@ -198,7 +198,7 @@ export function createDiningRecipe(client: MuabaseClient, config: DiningRecipeCo
         status: "Confirmed",
         splits: {
           hostTakeHomeCents: split.ownerAmountCents,
-          mutualShieldReserveCents: split.mutualShieldReserveCents,
+          riskPoolReserveCents: split.riskPoolReserveCents,
           platformFeeCents: split.platformFeeCents,
         },
       };
@@ -215,7 +215,7 @@ export function createDiningRecipe(client: MuabaseClient, config: DiningRecipeCo
         curator: input.curatorAccount,
         requiredDomainBadge: input.curatorDomainBadge,
         membershipFeeCents: input.monthlyMembershipCents,
-        splits: { curatorBps: 9300, mutualShieldBps: 400, platformBps: 300 },
+        splits: { curatorBps: 9300, riskPoolBps: 400, platformBps: 300 },
       }),
   };
 }

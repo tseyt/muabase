@@ -19,7 +19,7 @@ graph TD
     Witnesses["staged-tx: 2-Witness Bayyinah Gate\nAttestationReceipt (quorum >= 2)"]
     Triage["claims: Bounded Peer Triage\nTriageReceipt (min within cap)"]
     Condorcet["evals: Schulze Condorcet Round\nRankingReceipt (artifact digests only)"]
-    Execution["Downstream App Service Pulls Receipt:\nTakaful / Escrow / Tokens / Custom App"]
+    Execution["Downstream App Service Pulls Receipt:\nRiskPool / Escrow / Tokens / Custom App"]
 
     Submission --> Witnesses
     Witnesses --> Triage
@@ -52,7 +52,7 @@ graph TD
 2. The lender files a claim with before/after photo hashes and a certified repair quote.
 3. Once 2 independent witnesses confirm the evidentiary integrity (`Bayyinah`), the claim is dispatched to a 5-member `DamageTriagePod` (`claim_council`).
 4. The pod votes on the payout tier (100% repair cost, 50% shared wear-and-tear, or claim dismissed).
-5. Upon quorum, `Takaful` (`mutual_shield`) instantly disburses the funds from the guild's protection pool.
+5. Upon quorum, `RiskPool` (`risk_pool`) instantly disburses the funds from the guild's mutual risk pool.
 
 ### 3.2 RWA Syndication & Family Office Due Diligence
 1. A sponsor proposes fractionalizing a \$500,000 commercial equipment fleet.

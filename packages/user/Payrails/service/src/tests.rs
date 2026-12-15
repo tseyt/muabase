@@ -19,20 +19,20 @@ mod unit_tests {
 
     #[test]
     fn given_commercial_gross_amounts_when_split_computed_then_conserves_exact_total_without_overflow() {
-        let (lender, shield, saas) = compute_split_amounts(10_000);
-        assert_eq!((lender, shield, saas), (9_300, 400, 300));
-        assert_eq!(lender + shield + saas, 10_000);
+        let (lender, risk_pool, saas) = compute_split_amounts(10_000);
+        assert_eq!((lender, risk_pool, saas), (9_300, 400, 300));
+        assert_eq!(lender + risk_pool + saas, 10_000);
 
         // Unaligned amount assigns rounding remainder to owner (consistent with Lease)
-        let (l, sh, s) = compute_split_amounts(1_001);
-        assert_eq!((l, sh, s), (931, 40, 30));
-        assert_eq!(l + sh + s, 1_001);
+        let (l, rp, s) = compute_split_amounts(1_001);
+        assert_eq!((l, rp, s), (931, 40, 30));
+        assert_eq!(l + rp + s, 1_001);
 
         // Huge amount near u64::MAX must not overflow u64 multiplication
-        let (hl, hsh, hs) = compute_split_amounts(u64::MAX);
-        assert_eq!((hl as u128) + (hsh as u128) + (hs as u128), u64::MAX as u128);
+        let (hl, hrp, hs) = compute_split_amounts(u64::MAX);
+        assert_eq!((hl as u128) + (hrp as u128) + (hs as u128), u64::MAX as u128);
 
-        // EVM Safe payload uses canonical takaful and platform slugs
+        // EVM Safe payload uses canonical riskpool and platform slugs
         let payload = build_commercial_split_payload(
             1,
             "evm_safe",
@@ -40,10 +40,10 @@ mod unit_tests {
             account!("owner"),
             "acct_1",
             lender,
-            shield,
+            risk_pool,
             saas,
         );
-        assert!(payload.contains("\"to\":\"takaful\""));
+        assert!(payload.contains("\"to\":\"riskpool\""));
         assert!(payload.contains("\"to\":\"platform\""));
     }
 

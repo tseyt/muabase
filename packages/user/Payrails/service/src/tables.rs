@@ -60,7 +60,7 @@ pub mod tables {
         pub rail_type: String,
         pub gross_amount_cents: u64,
         pub lender_amount_cents: u64,
-        pub shield_amount_cents: u64,
+        pub risk_pool_amount_cents: u64,
         pub saas_amount_cents: u64,
         pub payload_json: String,
         pub external_tx_ref: Option<String>,
@@ -79,7 +79,7 @@ pub mod tables {
     }
 
     /// Corridor split routing mode:
-    /// - `COMMERCIAL_93_4_3`: Standard commercial lease split (93% owner / 4% mutual_shield / 3% SaaS).
+    /// - `COMMERCIAL_93_4_3`: Standard commercial lease split (93% owner / 4% risk_pool / 3% SaaS).
     /// - `ZAKAT_TAMLIK_100`: Shariah-compliant Zakat *Tamlik* routing (100% principal to `recipientBridgeVault`,
     ///   0% protocol fee deduction from `zakatPrincipalAmount`, plus optional separate `sadaqahTipAmount`).
     #[allow(non_camel_case_types)]

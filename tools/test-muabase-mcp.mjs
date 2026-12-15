@@ -56,7 +56,7 @@ test("GIVEN Muabase MCP tools WHEN computing splits, hashing evidence, translati
   });
   const cJson = JSON.parse(commercial.content[0].text);
   assert.equal(cJson.ownerAmountCents, 16740);
-  assert.equal(cJson.mutualShieldReserveCents, 720);
+  assert.equal(cJson.riskPoolReserveCents, 720);
   assert.equal(cJson.platformFeeCents, 540);
   assert.equal(cJson.sumCheck, true);
 

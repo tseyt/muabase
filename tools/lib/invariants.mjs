@@ -22,16 +22,16 @@ export function computeCommercialSplitCents(grossAmountCents) {
   if (!Number.isSafeInteger(gross) || gross <= 0) {
     throw new Error(`grossAmountCents must be a positive safe integer, got ${grossAmountCents}`);
   }
-  const mutualShieldReserveCents = Math.floor((gross * 400) / 10000);
+  const riskPoolReserveCents = Math.floor((gross * 400) / 10000);
   const platformFeeCents = Math.floor((gross * 300) / 10000);
-  const ownerAmountCents = gross - mutualShieldReserveCents - platformFeeCents;
+  const ownerAmountCents = gross - riskPoolReserveCents - platformFeeCents;
   return {
     mode: "COMMERCIAL_93_4_3",
     grossAmountCents: gross,
     ownerAmountCents,
-    mutualShieldReserveCents,
+    riskPoolReserveCents,
     platformFeeCents,
-    sumCheck: ownerAmountCents + mutualShieldReserveCents + platformFeeCents === gross,
+    sumCheck: ownerAmountCents + riskPoolReserveCents + platformFeeCents === gross,
   };
 }
 

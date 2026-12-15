@@ -416,7 +416,7 @@ export function createMuabaseMcpServer(config = {}) {
               type: "text",
               text: [
                 `Audit '${target}' for Muabase protocol compliance:`,
-                "1. Verify all Wasm service slugs match `muabase_list_services` (no stale slugs like 'claimcouncil', 'creditclear', 'tokenstream', 'mutualshield', 'auth-delegate').",
+                "1. Verify all Wasm service slugs match `muabase_list_services` (no stale slugs like 'claimcouncil', 'creditclear', 'tokenstream', 'mutualshield', 'takaful', 'settle', 'auth-delegate').",
                 "2. Verify no raw floats are passed to `{ value }` or minor-unit fields.",
                 "3. Verify `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, `protocolFeeDeduction === 0` for `ZAKAT_TAMLIK_100`, and 64-hex-char SHA-256 digests with zero PII.",
                 "4. Verify institutional/muamalat presentation terms are never used as Wasm service slugs.",

@@ -3,8 +3,8 @@
 use crate::tables::tables::{CorridorReceipt, CorridorSplitMode, ZakatRemittanceIntent};
 use muabase_core::{
     compute_commercial_split, validate_iso_country_code, validate_non_zero_digest, JournalEntry,
-    CANONICAL_CHARITY_SINK, CANONICAL_PLATFORM_ACCOUNT, CANONICAL_TAKAFUL_ACCOUNT,
-    DEFAULT_SAAS_FEE_BPS, DEFAULT_SHIELD_FEE_BPS,
+    CANONICAL_CHARITY_SINK, CANONICAL_PLATFORM_ACCOUNT, CANONICAL_RISK_POOL_ACCOUNT,
+    DEFAULT_RISK_POOL_FEE_BPS, DEFAULT_SAAS_FEE_BPS,
 };
 use psibase::{AccountNumber, Checksum256};
 
@@ -34,11 +34,11 @@ pub fn compute_split_amounts(gross_amount_cents: u64) -> (u64, u64, u64) {
     let split = compute_commercial_split(
         gross_amount_cents,
         DEFAULT_SAAS_FEE_BPS,
-        DEFAULT_SHIELD_FEE_BPS,
+        DEFAULT_RISK_POOL_FEE_BPS,
         0,
     )
     .unwrap_or_else(|e| panic!("{e}"));
-    (split.net_owner_amount, split.shield_amount, split.saas_amount)
+    (split.net_owner_amount, split.risk_pool_amount, split.saas_amount)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -49,7 +49,7 @@ pub fn build_commercial_split_payload(
     lender_account: AccountNumber,
     stripe_acct: &str,
     lender_amount_cents: u64,
-    shield_amount_cents: u64,
+    risk_pool_amount_cents: u64,
     saas_amount_cents: u64,
 ) -> String {
     match rail_type {
@@ -61,10 +61,10 @@ pub fn build_commercial_split_payload(
                 "destination": stripe_acct,
                 "amount": lender_amount_cents
             },
-            "application_fee_amount": saas_amount_cents + shield_amount_cents,
+            "application_fee_amount": saas_amount_cents + risk_pool_amount_cents,
             "metadata": {
                 "lease_id": lease_id,
-                "shield_allocation_cents": shield_amount_cents,
+                "risk_pool_allocation_cents": risk_pool_amount_cents,
                 "protocol_saas_cents": saas_amount_cents
             }
         })
@@ -74,7 +74,7 @@ pub fn build_commercial_split_payload(
             "total_sats": gross_amount_cents,
             "outputs": [
                 { "recipient": "lender_p2tr", "amount_sats": lender_amount_cents },
-                { "recipient": "mutual_shield_p2tr", "amount_sats": shield_amount_cents },
+                { "recipient": "risk_pool_p2tr", "amount_sats": risk_pool_amount_cents },
                 { "recipient": "saas_host_p2tr", "amount_sats": saas_amount_cents }
             ]
         })
@@ -84,7 +84,7 @@ pub fn build_commercial_split_payload(
             "token": "USDC_OR_PAXG",
             "transfers": [
                 { "to": lender_account.to_string(), "amount": lender_amount_cents },
-                { "to": CANONICAL_TAKAFUL_ACCOUNT, "amount": shield_amount_cents },
+                { "to": CANONICAL_RISK_POOL_ACCOUNT, "amount": risk_pool_amount_cents },
                 { "to": CANONICAL_PLATFORM_ACCOUNT, "amount": saas_amount_cents }
             ]
         })
@@ -94,7 +94,7 @@ pub fn build_commercial_split_payload(
             "gross": gross_amount_cents,
             "splits": {
                 "lender": lender_amount_cents,
-                "shield": shield_amount_cents,
+                "risk_pool": risk_pool_amount_cents,
                 "saas": saas_amount_cents
             }
         })
@@ -124,8 +124,8 @@ pub fn compute_corridor_split(
             (zakat_principal_amount, sadaqah_tip_amount, 0)
         }
         CorridorSplitMode::COMMERCIAL_93_4_3 => {
-            let (owner_93, shield_4, saas_3) = compute_split_amounts(zakat_principal_amount);
-            let total_protocol_fee = shield_4 + saas_3;
+            let (owner_93, risk_pool_4, saas_3) = compute_split_amounts(zakat_principal_amount);
+            let total_protocol_fee = risk_pool_4 + saas_3;
             (owner_93, sadaqah_tip_amount, total_protocol_fee)
         }
     }

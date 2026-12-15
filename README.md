@@ -40,7 +40,7 @@ Muabase executes application logic directly inside `psinode` over memory-mapped 
 
 Instead of single-vertical templates, Muabase ships **composable canonical primitives** enforced at state transitions:
 - **Verifiable On-Chain Frontends (`sites`):** Host static UI bundles (`HTML`/`JS`/`CSS`/`.wasm`) directly in consensus state on per-account subdomains (`<account>.<root>`) with content-hashed `ETag`s, a strict default Content-Security-Policy (`script-src 'self'`, blocking inline scripts, `eval`, and third-party CDNs), and a `supervisor.{{root}}` signing isolation boundary. This removes centralized CDN/Vercel frontend supply-chain tampering. *(Trust boundary: browsers hitting a remote public gateway still rely on TLS/DNS to that gateway unless running a local `psinode` or verifying served asset hashes against an anchored `muabase.dwal_merkle.v1` state root.)*
-- **93% Creator & Owner Take-Home (`lease`, `mutual_shield`):** Deterministic 93% owner / 4% mutual protection reserve / 3% SaaS operator split enforced on-chain.
+- **93% Creator & Owner Take-Home (`lease`, `risk_pool`):** Deterministic 93% owner / 4% mutual risk pool / 3% SaaS operator split enforced on-chain.
 - **Dual-Witness Attestations & Disputes (`evidence_gate`):** Requires 2-witness quorums—co-signed by soulbound domain credentials (`domain_badge`) and reliability scores (`trust_score`)—to verify cryptographic photo or receipt hashes before attestations or payouts clear.
 - **Deterministic Rankings (`evals`):** Ranks restaurants, bounties, and claims with deterministic Schulze Condorcet pairwise tournaments executed in WebAssembly (people are never ranked).
 - **Non-Custodial Splits (`payrails`):** Operators hold **0 keys** to user funds. Settlement intents execute via client-side multisig (Bitcoin Taproot Miniscript, EVM Safe, Solana Squads) or Stripe Connect destination splits.
@@ -80,8 +80,8 @@ Start single-node with zero cluster ceremony and upgrade durability/verifiabilit
 | :--- | :--- | :--- | :--- | :--- |
 | **Execution & Verifiability** | `psinode` / `muabase_db` | **Verifiable, Real-Time Backend (Wasm-on-Trie)** | Multi-tier API + DB + indexer plumbing, or opaque centralized state | **Embedded Wasm-on-Trie execution** with built-in GraphQL, reactive SSE streams, and offline `muabase.dwal_merkle.v1` state proofs ([benchmarks](bench/README.md)). |
 | **Verifiable Frontends** | `sites` | **Consensus-Hosted Subdomain UIs & Strict CSP** | Centralized Vercel/S3/CDN hosting (common Web3 frontend-hijack vector) | **On-chain static hosting (`sites`):** Per-account subdomains, content-hashed `ETag`s, strict baseline CSP (`script-src 'self'`), and `supervisor.{{root}}` signing isolation ([docs](doc/src/default-apps/sites.md)). |
-| **P2P Rental Economics** | `lease` | **Fixed Lease / P2P Rental** | Platforms extract 20%–35% take-rate with opaque dispute processes | **93%+ Lender Payout:** Transparent on-chain fee split (93% asset owner, 4% mutual shield pool, 3% SaaS operator). |
-| **Damage Protection** | `mutual_shield` | **Mutual Protection Reserve Pool** | High insurance markups, slow claim denials by centralized adjusters | **Member-Owned Mutual Pool:** User-contributed reserve pool with fast 3-peer evidence triage and annual underwriting surplus rebates. |
+| **P2P Rental Economics** | `lease` | **Fixed Lease / P2P Rental** | Platforms extract 20%–35% take-rate with opaque dispute processes | **93%+ Lender Payout:** Transparent on-chain fee split (93% asset owner, 4% mutual risk pool, 3% SaaS operator). |
+| **Damage Protection** | `risk_pool` | **Mutual Risk Pool** | High insurance markups, slow claim denials by centralized adjusters | **Member-Owned Mutual Risk Pool:** User-contributed loss-sharing pool with fast 3-peer evidence triage and annual underwriting surplus rebates. |
 | **Dispute Resolution** | `claim_council` & `evidence_gate` | **Peer Triage Committee & Dual-Witness Gate** | Centralized claim adjusters, slow black-box ticket systems | **3-Peer Rapid Triage:** 2-witness quorum verifies cryptographic photo/receipt hashes before instant reserve disbursement. |
 | **Asset Co-Ownership** | `asset_pool` & `priority_window` | **RWA Series LLC & Co-Owner Pre-emption** | Expensive legal SPVs, fragmented entities, investor dilution | **Fractional Co-Buying (`Tokens` + `Nft`):** Automated pro-rata rental yield distribution and 24h Right of First Refusal window. |
 | **Secondary Parity Floor** | `tangible_floor` | **Tangible Asset Backing Ratio (>= 51%)** | Naked debt speculation, unbacked tokens, discounted debt dumping | **Par-Value Trading Floor:** Secondary market trading halted if tangible physical backing drops below 51%, barring predatory debt trading. |
@@ -102,7 +102,7 @@ Commercial and humanitarian constraints are enforced directly inside Wasm state 
 flowchart LR
     subgraph Splits ["Non-Custodial Splits (payrails)"]
         Comm["COMMERCIAL_93_4_3"] -->|93%| Owner["Asset Owner / Creator"]
-        Comm -->|4%| Takaful["Mutual Pool (takaful)"]
+        Comm -->|4%| RiskPool["Mutual Risk Pool (riskpool)"]
         Comm -->|3%| Ops["App Operator"]
         Zakat["ZAKAT_TAMLIK_100 (fee == 0)"] -->|100% Principal| Benef["Beneficiary Bridge Vault"]
     end
@@ -138,7 +138,7 @@ Muabase equips developers with a set of universal canonical primitives implement
 
 > [!NOTE]
 > **Developer & AI Agent Guidance:**  
-> In TypeScript and client-side code, always interact via the canonical 1:1 SDK services (`client.tokens`, `client.lease`, `client.stagedTx`, `client.evals`, `client.claims`, `client.takaful`, `client.payrails`, `client.netting`, `client.yields`, `client.creds`, `client.waqf`, `client.escrow`, `client.branding`) or the corresponding canonical Wasm service slugs (`"tokens"`, `"lease"`, `"staged-tx"`, `"evals"`, `"claims"`, `"takaful"`, `"payrails"`, `"netting"`, `"yields"`, `"auth-delg"`, `"creds"`, `"waqf"`, `"escrow"`, `"branding"`). Plural slugs denote countable resource collections; singular slugs denote uncountable protocols/subsystems. See [`llms.txt`](llms.txt) and [`AGENTS.md`](AGENTS.md) for machine-readable context.
+> In TypeScript and client-side code, always interact via the canonical 1:1 SDK services (`client.tokens`, `client.lease`, `client.stagedTx`, `client.evals`, `client.claims`, `client.riskpool`, `client.payrails`, `client.netting`, `client.yields`, `client.creds`, `client.waqf`, `client.escrow`, `client.branding`) or the corresponding canonical Wasm service slugs (`"tokens"`, `"lease"`, `"staged-tx"`, `"evals"`, `"claims"`, `"riskpool"`, `"payrails"`, `"netting"`, `"yields"`, `"auth-delg"`, `"creds"`, `"waqf"`, `"escrow"`, `"branding"`). Plural slugs denote countable resource collections; singular slugs denote uncountable protocols/subsystems. See [`llms.txt`](llms.txt) and [`AGENTS.md`](AGENTS.md) for machine-readable context.
 >
 > For organizations requiring classical Islamic jurisprudence compliance (*Fiqh al-Mu‘amalat*), AAOIFI standard alignment, or Arabic localized terminology (`locale: "muamalat"`), see **[compliance.md](compliance.md)**.
 
@@ -147,7 +147,7 @@ Muabase equips developers with a set of universal canonical primitives implement
 | `asset_pool` | RWA Asset Series / Series LLC | Fractional co-ownership of real physical assets with shared revenue and liability. | `"tokens"` |
 | `lease` | Fixed Lease / P2P Rental | Separation of permanent asset ownership from temporary right-of-use. | `"lease"` |
 | `equity_lease` | Progressive Lease-to-Own / Equity Lease | Gradual transfer of fractional asset equity alongside decreasing rental installments. | `"lease"` |
-| `mutual_shield` | Mutual Protection Reserve Pool | Member-owned protection reserve based on mutual risk sharing with pro-rata surplus returns. | `"takaful"` / `"yields"` |
+| `risk_pool` | Mutual Risk Pool | Member-owned mutual risk pool operating on cooperative loss-sharing with pro-rata surplus rebates. | `"riskpool"` / `"yields"` |
 | `claim_council` | Peer Triage Committee | Impartial dispute arbitration by qualified, reliable peers based on verifiable evidence. | `"claims"` |
 | `evals` | Objective Bounty & Claim Ranking | Performance-based compensation for verified deliverables, ranked via Condorcet criteria. | `"evals"` |
 | `principal_lock` | Trust Principal Preservation Lock | Strict preservation of principal corpus while allowing only productive yield to flow. | `"auth-delg"` / `"waqf"` |
@@ -217,7 +217,7 @@ Pick a reference implementation below—every app pairs a composable Wasm servic
 
 | Blueprint | Category | Primary Users | Core Services | Key Guarantees | Guide |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `marketplace` | Asset Owners, Borrowers, Peer Arbitrators | `tokens`, `lease`, `takaful`, `claims`, `staged-tx`, `payrails` | 93% owner / 4% mutual shield / 3% SaaS split, 3-peer triage, `>= 2` witness gate, 24h co-owner ROFR, `charity_sink` (`"charity"`) | **[P2P Rental Blueprint](blueprints/fashion-guild.md)** |
+| **P2P Rental Marketplace** (*Fashion Guild / Pickle Competitor*) | `marketplace` | Asset Owners, Borrowers, Peer Arbitrators | `tokens`, `lease`, `riskpool`, `claims`, `staged-tx`, `payrails` | 93% owner / 4% mutual risk pool / 3% SaaS split, 3-peer triage, `>= 2` witness gate, 24h co-owner ROFR, `charity_sink` (`"charity"`) | **[P2P Rental Blueprint](blueprints/fashion-guild.md)** |
 | **Social Restaurant Ranking & Tastemaker App** (*Beli Competitor*) | `curation` | Diners, Critics, Tastemakers, Supper Club Hosts | `evals`, `staged-tx`, `creds`, `payrails`, `lease` | 93% tastemaker payout, cryptographic receipt proof-of-visit, Wasm Condorcet ranking, non-custodial supper club splits, food rescue `charity_sink` | **[Restaurant Ranking Blueprint](blueprints/beli-competitor.md)** |
 | **Real Estate & Solar Cooperative** (*MizanVest*) | `cooperative` | Co-op Members, Property Managers, Investors | `tokens`, `yields`, `auth-delg`, `netting` | 100% tangible backing (`tangible_floor >= 5100`), Yield Stabilization Reserve (8–12% smoothing), 24h ROFR, `principal_lock`, zero-fee invoice netting | **[MizanVest Blueprint](blueprints/mizanvest.md)** |
 | **Positive-Sum Ethical Forecasting** (*Irfan.Markets*) | `forecasting` | Forecasters, Analysts, Oracles | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | 100% principal protection (`principal_lock`), yield-funded *Ju‘alah* bounties, time-weighted shares, `>= 2` witness resolution, zero-house `charity_sink` | **[Irfan.Markets Blueprint](blueprints/irfan-markets.md)** |
@@ -275,7 +275,7 @@ node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 │   │   ├── Nft/                # Physical item tokenization & custody tracking ("nft")
 │   │   ├── TokenSwap/          # Par-value debt protection & priority window order books ("token-swap")
 │   │   ├── Lease/              # P2P rentals, progressive buyouts & charity sink ("lease")
-│   │   ├── Takaful/            # Mutual protection reserve pool with surplus rebates ("takaful")
+│   │   ├── RiskPool/           # Mutual risk pool with epoch surplus rebates ("riskpool")
 │   │   ├── Claims/             # 3-peer rapid damage triage ("claims")
 │   │   ├── Evaluations/        # Objective Condorcet pairwise ranking & bounties ("evals")
 │   │   ├── Netting/            # Multilateral B2B invoice netting & FX bridge desks ("netting")
