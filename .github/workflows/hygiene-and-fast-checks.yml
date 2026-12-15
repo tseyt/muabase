@@ -58,14 +58,17 @@ jobs:
           node-version: "22"
 
       - name: Install TypeScript for headless-sdk
-        working-directory: packages/shared-ui/headless-sdk
+        working-directory: sdk/headless-sdk
         run: npm install --no-audit --no-fund
 
       - name: Typecheck & test @muabase/headless-sdk
-        working-directory: packages/shared-ui/headless-sdk
+        working-directory: sdk/headless-sdk
         run: |
           npm run typecheck
           npm test
+
+      - name: Verify packed npm tarballs (SDK, CLI, MCP)
+        run: node --test tools/test-npm-pack.mjs
 
   muabase-db-cpp:
     name: C++ muabase_db (BDD suites, C++->JS proof vectors & bench smoke)
@@ -79,7 +82,9 @@ jobs:
 
       - name: Build muabase_db, BDD tests, proof tool, and benchmark via CMake
         run: |
-          cmake -S libraries/muabase_db -B build-native \
+          CMAKE_GEN=""
+          command -v ninja >/dev/null 2>&1 && CMAKE_GEN="-G Ninja"
+          cmake ${CMAKE_GEN} -S libraries/muabase_db -B build-native \
             -DCMAKE_BUILD_TYPE=Release \
             -DMUABASE_DB_BUILD_BENCH=ON
           cmake --build build-native -j

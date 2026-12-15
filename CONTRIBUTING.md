@@ -23,18 +23,18 @@ git submodule update --init --recursive
 
 ## Fast Local Checks
 
-Before opening a pull request, run the lightweight checks relevant to your changes:
+If you have [`just`](https://just.systems) installed, run all fast checks with `just check` (or individual recipes: `just test-tools`, `just test-rust`, `just test-sdk`, `just test-db`, `just pack-npm`). Otherwise, run the lightweight checks directly:
 
 ```bash
-# 1. Offline tools, checkpoint anchor, Merkle verifier, and slug/quickstart drift guards
+# 1. Offline tools, checkpoint anchor, Merkle verifier, npm pack, and slug/quickstart drift guards
 node --test tools/test-*.mjs
 
 # 2. Institutional Rust core & in-process TestContext harness (tests & lints)
 cargo test --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test
 cargo clippy --manifest-path rust/Cargo.toml -p muabase_institutional -p muabase_test --all-targets -- -D warnings
 
-# 3. Headless TypeScript SDK typecheck & tests (requires Yarn 4 / TypeScript)
-cd packages/shared-ui/headless-sdk && npm run typecheck && npm test
+# 3. Headless TypeScript SDK typecheck & tests
+cd sdk/headless-sdk && npm run typecheck && npm test
 ```
 
 ### Testing Services In-Process (`muabase_test`)
@@ -61,13 +61,12 @@ If you built the native C++ proof tool (`build-native/muabase-proof-tool`), enfo
 REQUIRE_PROOF_TOOL=1 node --test tools/test-verify-merkle-proof.mjs
 ```
 
-For full C++/Wasm builds:
+For full C++/Wasm builds (uses Ninja when installed; omit `-G Ninja` for Unix Makefiles):
 
 ```bash
-mkdir -p build && cd build
-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=psidk ..
-make -j "$(nproc)"
-ctest -j "$(nproc)"
+cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=build/psidk
+cmake --build build -j "$(nproc)"
+ctest --test-dir build -j "$(nproc)" --output-on-failure
 ```
 
 ## Code Style & Conventions

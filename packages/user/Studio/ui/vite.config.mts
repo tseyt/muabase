@@ -9,6 +9,7 @@ import {
 } from "../../../vite.shared";
 
 const appDirectory = path.resolve(__dirname);
+const headlessSdkSrc = path.resolve(appDirectory, "../../../../sdk/headless-sdk/src");
 verifyViteCache(appDirectory);
 
 export default defineConfig((config) => ({
@@ -18,7 +19,15 @@ export default defineConfig((config) => ({
                 vendor: ["react", "react-dom", "react-router-dom"],
             },
         }),
-        createPsibaseConfig(config, { appDirectory }),
+        createPsibaseConfig(config, {
+            appDirectory,
+            additionalAliases: [
+                {
+                    find: "@muabase/headless-sdk",
+                    replacement: headlessSdkSrc,
+                },
+            ],
+        }),
         ...getSharedUIPlugins(),
     ],
     build: {

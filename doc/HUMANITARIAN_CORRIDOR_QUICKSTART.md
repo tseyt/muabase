@@ -8,7 +8,7 @@
 
 ## 1. Architecture & Data Flow
 
-Plaintext beneficiary PII **never** enters `psinode`. The donor or field coordinator seals PII off-chain inside a selective-disclosure envelope (`packages/shared-ui/headless-sdk/src/privacy.ts` or `rust/muabase_institutional`), commits only the 32-byte salted SHA-256 hash on-chain, gathers `>= 2` accredited verifier signatures, executes a zero-fee `ZAKAT_TAMLIK_100` settlement split, and exports an offline-verifiable `dwal_merkle` inclusion proof + `compliance.md` evidence pack.
+Plaintext beneficiary PII **never** enters `psinode`. The donor or field coordinator seals PII off-chain inside a selective-disclosure envelope (`sdk/headless-sdk/src/privacy.ts` or `rust/muabase_institutional`), commits only the 32-byte salted SHA-256 hash on-chain, gathers `>= 2` accredited verifier signatures, executes a zero-fee `ZAKAT_TAMLIK_100` settlement split, and exports an offline-verifiable `dwal_merkle` inclusion proof + `compliance.md` evidence pack.
 
 ```mermaid
 sequenceDiagram
@@ -138,7 +138,7 @@ psibase -a http://127.0.0.1:8080 push corridor-setup.json -s <PRODUCER_KEY_PEM> 
 
 ## 4. Step 3 — Protect Beneficiary PII via Selective Disclosure
 
-Seal beneficiary PII off-chain with `@muabase/headless-sdk` (`packages/shared-ui/headless-sdk/src/privacy.ts`). Only `envelope.commitmentHex` (a 32-byte salted SHA-256 digest) is written on-chain; auditors or field partners with a `ViewKeyGrant` open the encrypted envelope locally:
+Seal beneficiary PII off-chain with `@muabase/headless-sdk` (`sdk/headless-sdk/src/privacy.ts`). Only `envelope.commitmentHex` (a 32-byte salted SHA-256 digest) is written on-chain; auditors or field partners with a `ViewKeyGrant` open the encrypted envelope locally:
 
 ```ts
 import {

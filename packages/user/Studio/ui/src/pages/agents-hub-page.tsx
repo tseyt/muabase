@@ -16,7 +16,7 @@ import {
 import {
     assertZakatTamlikSplitInvariant,
     computeCommercialSplitCents,
-} from "@shared/headless-sdk/src";
+} from "@muabase/headless-sdk";
 import { Badge } from "@shared/shadcn/ui/badge";
 import { Button } from "@shared/shadcn/ui/button";
 import {

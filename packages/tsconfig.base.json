@@ -28,6 +28,8 @@
         "paths": {
             "@/*": ["./src/*"],
             "@shared/*": ["../../../shared-ui/*"],
+            "@muabase/headless-sdk": ["../../../../sdk/headless-sdk/src"],
+            "@muabase/headless-sdk/*": ["../../../../sdk/headless-sdk/src/*"],
             "@psibase/common-lib": [
                 "../../../user/CommonApi/common/packages/common-lib/src"
             ],

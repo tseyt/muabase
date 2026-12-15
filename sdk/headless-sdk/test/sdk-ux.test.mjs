@@ -229,7 +229,7 @@ test("GIVEN domain helper actions WHEN invoked THEN canonical Wasm slugs, intege
 
 test("GIVEN buildSingleEntryReceiptProof WHEN verified by SDK and tools/verify-merkle-proof.mjs THEN both pass and reject tampering", async () => {
   const { buildSingleEntryReceiptProof, verifySingleEntryReceiptProof } = await import("../dist/merkle.js");
-  const { verifyAnchoredProof } = await import("../../../../tools/verify-merkle-proof.mjs");
+  const { verifyAnchoredProof } = await import("../../../tools/verify-merkle-proof.mjs");
 
   const bundle = await buildSingleEntryReceiptProof({
     keyUtf8: "receipt/waqf/donation/42",

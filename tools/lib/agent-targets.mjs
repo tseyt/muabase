@@ -1,12 +1,29 @@
+import { existsSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-export const REPO_ROOT = resolve(__dirname, "../..");
-export const MCP_BIN = resolve(REPO_ROOT, "tools/muabase-mcp/bin/muabase-mcp.mjs");
-export const SKILLS_DIR = resolve(REPO_ROOT, ".agents/skills");
+const repoCandidate = resolve(__dirname, "../..");
+const bundledAssetsDir = resolve(__dirname, "../assets");
+const bundledMcpBin = resolve(__dirname, "../bin/muabase-mcp.mjs");
+
+export const REPO_ROOT = existsSync(resolve(repoCandidate, "llms.txt"))
+  ? repoCandidate
+  : existsSync(resolve(bundledAssetsDir, "llms.txt"))
+    ? bundledAssetsDir
+    : repoCandidate;
+
+export const MCP_BIN = existsSync(resolve(repoCandidate, "tools/muabase-mcp/bin/muabase-mcp.mjs"))
+  ? resolve(repoCandidate, "tools/muabase-mcp/bin/muabase-mcp.mjs")
+  : existsSync(bundledMcpBin)
+    ? bundledMcpBin
+    : resolve(repoCandidate, "tools/muabase-mcp/bin/muabase-mcp.mjs");
+
+export const SKILLS_DIR = existsSync(resolve(REPO_ROOT, ".agents/skills"))
+  ? resolve(REPO_ROOT, ".agents/skills")
+  : resolve(REPO_ROOT, "skills");
 
 export const SKILL_NAMES = ["muabase", "muabase-studio", "muabase-humanitarian-waqf"];
 export const AGENT_TARGET_NAMES = ["claude", "cursor", "codex", "antigravity", "vscode", "windsurf"];
