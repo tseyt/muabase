@@ -409,7 +409,7 @@ pub mod tables {
 
     /// Per-namespace replay-protection registry ensuring a `(namespace, subject_digest)`
     /// deliverable cannot be proposed or unlocked more than once.
-    #[table(name = "SubjectReplayTable", index = 100)]
+    #[table(name = "SubjectReplayTable", index = 12)]
     #[derive(
         Pack, Unpack, Serialize, Deserialize, ToSchema, SimpleObject, Clone, Debug, PartialEq, Eq,
     )]
