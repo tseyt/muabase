@@ -35,6 +35,10 @@
       "types": "./dist/privacy.d.ts",
       "import": "./dist/privacy.js"
     },
+    "./merkle": {
+      "types": "./dist/merkle.d.ts",
+      "import": "./dist/merkle.js"
+    },
     "./stream": {
       "types": "./dist/stream.d.ts",
       "import": "./dist/stream.js"

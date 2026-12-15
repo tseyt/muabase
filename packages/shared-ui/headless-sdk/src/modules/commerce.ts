@@ -13,6 +13,7 @@ import {
   assertNamespace,
   assertNonEmptyEvidenceDigests,
   assertPositiveInteger,
+  assertTangibleRatioBps,
   assertValidSha256Commitment,
   assertWitnessQuorum,
 } from "../guards.js";
@@ -29,7 +30,21 @@ export function createTokensNamespace(rpc: MuabaseRpcTransport) {
      * @param config.charitySinkAccount Designated public charity sink vault (defaults to "charity").
      */
     configureAssetPool: async (config: AssetPoolConfig) => {
+      assertTangibleRatioBps(config.tangibleRatioBps);
       return rpc.transact(MUABASE_SERVICES.TOKENS, "configureAssetPool", { config });
+    },
+    purchaseDigitalShares: async (args: {
+      poolId: number;
+      amountCents: number;
+      buyer?: string;
+    }) => {
+      assertPositiveInteger(args.poolId, "poolId");
+      assertPositiveInteger(args.amountCents, "amountCents");
+      return rpc.transact(MUABASE_SERVICES.TOKENS, "purchaseDigitalShares", {
+        poolId: args.poolId,
+        amountCents: args.amountCents,
+        buyer: args.buyer ?? rpc.account,
+      });
     },
   };
 }
@@ -52,6 +67,13 @@ export function createLeaseNamespace(rpc: MuabaseRpcTransport) {
      */
     confirmCleanReturn: async (args: { leaseId: number; postConditionEvidenceHash: string }) => {
       return rpc.transact(MUABASE_SERVICES.LEASE, "confirmCleanReturn", args);
+    },
+    /**
+     * Process late return or cancellation with direct restitution and charity-routed deterrence.
+     * Wasm Service: "lease", Action: "processLateReturn"
+     */
+    processLateReturn: async (args: Record<string, any>) => {
+      return rpc.transact(MUABASE_SERVICES.LEASE, "processLateReturn", args);
     },
     /**
      * Settle late return or cancellation: direct damage to host, punitive deterrence to charity sink.

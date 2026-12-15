@@ -5,7 +5,9 @@ import type {
   AttestEvidenceInput,
   BridgeLiquidityDesk,
   CastTahkimVoteInput,
+  ConfigureShurutTranchePolicyInput,
   CorridorConservation,
+  CreateBountyPayoutSplitInput,
   CreateContractInput,
   CreateEndowmentInput,
   CreateZakatRemittanceSplitInput,
@@ -14,8 +16,10 @@ import type {
   ProposeDisbursementInput,
   ProposeEvidenceAttestationInput,
   ProposeRemittanceAttestationInput,
+  ProposeYieldAttestationInput,
   RegisterBridgeLiquidityDeskInput,
   RegisterTemplateInput,
+  UnlockQuarterlyBountyTrancheInput,
   VerifyEvidenceQuorumInput,
   ZakatRemittanceIntent,
 } from "../types.js";
@@ -264,6 +268,32 @@ export function createExtVaultNamespace(rpc: MuabaseRpcTransport) {
       );
       return data.corridorConservation;
     },
+
+    /**
+     * Emit a quorum-gated, zero-fee non-custodial bounty payout intent (`ext-vault::createBountyPayoutSplit`).
+     */
+    createBountyPayoutSplit: async (input: CreateBountyPayoutSplitInput) => {
+      const namespace = assertNamespace(input.namespace);
+      assertPositiveInteger(input.attestationId, "attestationId");
+      assertPositiveInteger(input.bountyId, "bountyId");
+      assertPositiveInteger(input.payoutAmountCents, "payoutAmountCents");
+      if (!input.recipientVault || input.recipientVault.trim().length === 0) {
+        throw new Error("recipientVault must be a non-empty non-custodial destination");
+      }
+      const deliverableDigest = assertValidSha256Commitment(
+        input.deliverableDigest,
+        "deliverableDigest",
+      );
+      return rpc.transact(MUABASE_SERVICES.EXT_VAULT, "createBountyPayoutSplit", {
+        attestation_id: input.attestationId,
+        namespace,
+        bounty_id: input.bountyId,
+        rail_type: input.railType,
+        recipient_vault: input.recipientVault.trim(),
+        payout_amount_cents: input.payoutAmountCents,
+        deliverable_digest: deliverableDigest,
+      });
+    },
   };
 }
 
@@ -419,6 +449,77 @@ export function createWaqfNamespace(rpc: MuabaseRpcTransport) {
         `{ aggregateTreasury { endowmentCount totalCorpusLocked totalYieldAvailable totalDisbursed } }`,
       );
       return data.aggregateTreasury;
+    },
+    configureShurutTranchePolicy: async (args: ConfigureShurutTranchePolicyInput) => {
+      assertPositiveInteger(args.endowmentId, "endowmentId");
+      if (
+        !Number.isInteger(args.quarterlyCapBps) ||
+        args.quarterlyCapBps < 1 ||
+        args.quarterlyCapBps > 10000
+      ) {
+        throw new Error("quarterlyCapBps must be an integer in 1..=10000");
+      }
+      if (
+        !Number.isInteger(args.maxPeriodYieldBps) ||
+        args.maxPeriodYieldBps < 1 ||
+        args.maxPeriodYieldBps > 10000
+      ) {
+        throw new Error("maxPeriodYieldBps must be an integer in 1..=10000");
+      }
+      return rpc.transact(MUABASE_SERVICES.WAQF, "configureShurutTranchePolicy", {
+        endowment_id: args.endowmentId,
+        quarterly_cap_bps: args.quarterlyCapBps,
+        max_period_yield_bps: args.maxPeriodYieldBps,
+        bounty_category: args.bountyCategory,
+        evals_pool_account: args.evalsPoolAccount ?? MUABASE_SERVICES.EVALS,
+        cpa_badge_domain: args.cpaBadgeDomain ?? null,
+        allow_cpa_co_attest: args.allowCpaCoAttest ?? false,
+        auto_unlock_on_cpa_attest: args.autoUnlockOnCpaAttest ?? false,
+      });
+    },
+    proposeYieldAttestation: async (args: ProposeYieldAttestationInput) => {
+      assertPositiveInteger(args.endowmentId, "endowmentId");
+      assertPositiveInteger(args.grossYield, "grossYield");
+      assertPositiveInteger(args.netYield, "netYield");
+      if (!Number.isInteger(args.custodyExpenses) || args.custodyExpenses < 0) {
+        throw new Error("custodyExpenses must be a non-negative integer");
+      }
+      if (args.netYield + args.custodyExpenses !== args.grossYield) {
+        throw new Error("Yield Conservation Violation: grossYield must equal netYield + custodyExpenses");
+      }
+      return rpc.transact(MUABASE_SERVICES.WAQF, "proposeYieldAttestation", {
+        endowment_id: args.endowmentId,
+        period_id: args.periodId,
+        statement_hash: assertValidSha256Commitment(args.statementHash, "statementHash"),
+        gross_yield: args.grossYield,
+        custody_expenses: args.custodyExpenses,
+        net_yield: args.netYield,
+        auto_unlock_tranche: args.autoUnlockTranche ?? true,
+        supersedes_attestation_id: args.supersedesAttestationId ?? null,
+      });
+    },
+    approveYieldAttestation: async (attestationId: number) => {
+      assertPositiveInteger(attestationId, "attestationId");
+      return rpc.transact(MUABASE_SERVICES.WAQF, "approveYieldAttestation", {
+        attestation_id: attestationId,
+      });
+    },
+    attestYieldAsCpa: async (attestationId: number, domainBadge = "cpa-auditor") => {
+      assertPositiveInteger(attestationId, "attestationId");
+      return rpc.transact(MUABASE_SERVICES.WAQF, "attestYieldAsCpa", {
+        attestation_id: attestationId,
+        domain_badge: domainBadge,
+      });
+    },
+    unlockQuarterlyBountyTranche: async (args: UnlockQuarterlyBountyTrancheInput) => {
+      assertPositiveInteger(args.endowmentId, "endowmentId");
+      assertPositiveInteger(args.amount, "amount");
+      return rpc.transact(MUABASE_SERVICES.WAQF, "unlockQuarterlyBountyTranche", {
+        endowment_id: args.endowmentId,
+        period_id: args.periodId,
+        amount: args.amount,
+        evidence_hash: assertValidSha256Commitment(args.evidenceHash, "evidenceHash"),
+      });
     },
   };
 }
