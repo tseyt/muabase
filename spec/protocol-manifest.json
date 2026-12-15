@@ -1,0 +1,416 @@
+{
+  "version": "muabase.protocol_manifest.v1",
+  "services": [
+    {
+      "slug": "tokens",
+      "category": "Assets",
+      "canonicalKeys": ["asset_pool", "tangible_floor", "priority_window"],
+      "tables": ["AssetPoolTable"],
+      "actions": ["configureAssetPool", "credit", "debit"],
+      "description": "RWA asset pool creation, par-value floor (>= 5100 bps tangible backing), and 24h co-owner ROFR configuration."
+    },
+    {
+      "slug": "lease",
+      "category": "Commerce",
+      "canonicalKeys": ["lease", "equity_lease", "charity_sink"],
+      "tables": ["LeaseTable"],
+      "actions": [
+        "createLease",
+        "settleLeasePayment",
+        "confirmCleanReturn",
+        "processLateReturn",
+        "settleCancellation"
+      ],
+      "description": "Usufruct leases (P2P rentals, supper clubs, progressive equity buyouts) with zero-riba late-return charity sink routing."
+    },
+    {
+      "slug": "staged-tx",
+      "category": "Verification",
+      "canonicalKeys": ["evidence_gate", "asnaf_gate", "remittance"],
+      "tables": ["EvidenceAttestationTable", "AttestationReceiptTable"],
+      "actions": [
+        "propose",
+        "accept",
+        "reject",
+        "execute",
+        "proposeEvidenceAttestation",
+        "attestEvidence",
+        "verifyEvidenceQuorum",
+        "getAttestationReceipt",
+        "proposeRemittanceAttestation",
+        "attestBeneficiaryCommitment",
+        "verifyRemittanceQuorum",
+        "getRemittanceAttestation"
+      ],
+      "description": "Tenant-isolated 2-witness Bayyinah evidence attestations (AttestationReceipt) and zero-PII humanitarian beneficiary commitment verification (witness_quorum >= 2)."
+    },
+    {
+      "slug": "evals",
+      "category": "Governance",
+      "canonicalKeys": ["evals"],
+      "tables": ["RankingRoundTable", "RankingReceiptTable"],
+      "actions": [
+        "create",
+        "start",
+        "propose",
+        "attest",
+        "close",
+        "createRankingRound",
+        "recordPairwiseVote",
+        "finalizeRankingRound",
+        "getRankingReceipt"
+      ],
+      "description": "Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests emitting immutable RankingReceipts. People are NEVER ranked."
+    },
+    {
+      "slug": "claims",
+      "category": "Protection",
+      "canonicalKeys": ["claim_council"],
+      "tables": ["TriageCaseTable", "TriageReceiptTable"],
+      "actions": ["submitTriageCase", "voteTriageCase", "getTriageReceipt"],
+      "description": "Tenant-isolated k-of-n bounded peer triage emitting immutable pull-based TriageReceipts (voter recusal + conservative min within cap)."
+    },
+    {
+      "slug": "takaful",
+      "category": "Protection",
+      "canonicalKeys": ["mutual_shield"],
+      "tables": ["TakafulTable"],
+      "actions": ["contribute", "disburseClaim", "rebateSurplus"],
+      "description": "Member-owned Takaful mutual protection reserve pool funded by the 4% commercial split."
+    },
+    {
+      "slug": "ext-vault",
+      "category": "Settlement",
+      "canonicalKeys": ["external_vault", "zakat_tamlik", "sadaqah_tip"],
+      "tables": ["SplitIntentTable", "BountyPayoutIntentTable"],
+      "actions": [
+        "generateSplitIntent",
+        "generateInvestmentIntent",
+        "createZakatRemittanceSplit",
+        "confirmRemittanceSettlement",
+        "createBountyPayoutSplit"
+      ],
+      "description": "Non-custodial 0-key multi-party payouts (COMMERCIAL_93_4_3, ZAKAT_TAMLIK_100, and quorum-gated bounty payouts)."
+    },
+    {
+      "slug": "netting",
+      "category": "Clearing",
+      "canonicalKeys": ["netting", "liquidity_bridge", "fx_bridge"],
+      "tables": ["InvoiceNettingTable", "BridgeCorridorTable"],
+      "actions": [
+        "executeBilateralNetting",
+        "registerBridgeLiquidityDesk",
+        "updateBridgeCorridorSpread"
+      ],
+      "graphqlQueries": ["listBridgeCorridors", "invoiceNettingTable"],
+      "description": "Zero-fee multilateral B2B invoice clearing, Wajahah credit limits, and licensed non-custodial bridge corridor discovery."
+    },
+    {
+      "slug": "yields",
+      "category": "Yield",
+      "canonicalKeys": ["principal_lock"],
+      "tables": ["StreamTable"],
+      "actions": [
+        "create",
+        "deposit",
+        "claim",
+        "delete",
+        "recordGrossRevenue",
+        "distributeCoopYield",
+        "allocateYieldStake",
+        "claimYieldReward"
+      ],
+      "description": "Continuous yield/stream distribution and cooperative yield stabilization vaults."
+    },
+    {
+      "slug": "auth-delg",
+      "category": "Endowment",
+      "canonicalKeys": ["principal_lock"],
+      "tables": ["EndowmentPolicyTable", "PasskeyTable"],
+      "actions": ["setEndowmentPolicy", "registerPasskey", "revokePasskey"],
+      "graphqlQueries": ["endowmentPolicy", "passkeys"],
+      "description": "Immutable Hifz Asl al-Waqf principal preservation policy lock and scoped WebAuthn P-256 passkey registry."
+    },
+    {
+      "slug": "creds",
+      "category": "Identity",
+      "canonicalKeys": ["trust_score", "domain_badge", "precision_score"],
+      "tables": ["CredentialTable", "SponsorPolicyTable", "SponsorUsageTable"],
+      "actions": [
+        "authorizeIssuer",
+        "issueDomainBadge",
+        "updateTrustScore",
+        "updatePrecisionScore",
+        "configureSponsorPolicy",
+        "authorizeSponsoredAction"
+      ],
+      "description": "Soulbound reliability ('Adalah), domain competence (Ikhtisas), precision (Dabt) credentials, and anti-Sybil sponsored onboarding quotas."
+    },
+    {
+      "slug": "waqf",
+      "category": "Endowment",
+      "canonicalKeys": ["waqf_treasury"],
+      "tables": [
+        "EndowmentTable",
+        "ShurutTranchePolicyTable",
+        "YieldAttestationTable",
+        "QuarterlyTrancheTable"
+      ],
+      "actions": [
+        "createEndowment",
+        "recordYieldInflow",
+        "proposeDisbursement",
+        "approveDisbursement",
+        "proposeKeyRecovery",
+        "approveKeyRecovery",
+        "configureShurutTranchePolicy",
+        "proposeYieldAttestation",
+        "approveYieldAttestation",
+        "attestYieldAsCpa",
+        "unlockQuarterlyBountyTranche"
+      ],
+      "description": "Programmable Waqf & Masjid Treasury OS with shurut caps, quorum-gated yield attestation, and 2-of-3 board quorum."
+    },
+    {
+      "slug": "escrow",
+      "category": "Escrow",
+      "canonicalKeys": ["escrow"],
+      "tables": ["ContractTable"],
+      "actions": [
+        "registerTemplate",
+        "createContract",
+        "fundEscrow",
+        "releaseMilestone",
+        "raiseDispute",
+        "castTahkimVote"
+      ],
+      "description": "Scholar-attested Istisna' / Mudarabah milestone escrow and 2-of-3 Tahkim arbitration."
+    },
+    {
+      "slug": "branding",
+      "category": "Locale",
+      "canonicalKeys": [],
+      "tables": ["TerminologyDictionaryTable"],
+      "actions": ["setNetworkName", "setTerminologyLocale"],
+      "graphqlQueries": ["terminologyDictionary", "translateTerm"],
+      "description": "Dynamic dual-locale presentation engine switching between 'institutional' and 'muamalat' terminology."
+    }
+  ],
+  "terminology": [
+    {
+      "key": "asset_pool",
+      "institutional": "RWA Asset Series / Series LLC",
+      "muamalat": "Sukuk al-Qirad / Musharakah",
+      "service": "tokens",
+      "description": "Fractional co-ownership of real physical assets with shared revenue and par-value floor (>= 51%)."
+    },
+    {
+      "key": "lease",
+      "institutional": "Fixed Lease / P2P Rental",
+      "muamalat": "Ijarah al-A‘yan wa al-Manafi‘",
+      "service": "lease",
+      "description": "Separation of permanent asset ownership from temporary right-of-use with 93%/4%/3% splits."
+    },
+    {
+      "key": "equity_lease",
+      "institutional": "Progressive Lease-to-Own / Equity Lease",
+      "muamalat": "Musharakah Mutanaqisah",
+      "service": "lease",
+      "description": "Gradual transfer of fractional asset equity alongside decreasing rental installments."
+    },
+    {
+      "key": "mutual_shield",
+      "institutional": "Mutual Protection Reserve Pool",
+      "muamalat": "Takaful (Tabarru‘ & Ta‘awun)",
+      "service": "takaful",
+      "description": "Member-owned protection reserve (4% split) based on mutual risk sharing with surplus rebates."
+    },
+    {
+      "key": "claim_council",
+      "institutional": "Peer Triage Committee",
+      "muamalat": "Majlis al-Tahkim & Shura",
+      "service": "claims",
+      "description": "3-peer rapid damage arbitration committee verifying cryptographic evidence digests."
+    },
+    {
+      "key": "evals",
+      "institutional": "Objective Bounty & Claim Ranking",
+      "muamalat": "Ju‘alah Halaqa",
+      "service": "evals",
+      "description": "Wasm Schulze Condorcet pairwise tournaments for verified work, restaurants, and claims (never people)."
+    },
+    {
+      "key": "principal_lock",
+      "institutional": "Trust Principal Preservation Lock",
+      "muamalat": "Hifz Asl al-Waqf",
+      "service": "auth-delg",
+      "description": "Strict mathematical lock preventing outward capital consumption transfers from principal accounts."
+    },
+    {
+      "key": "priority_window",
+      "institutional": "Co-Owner Right of First Refusal",
+      "muamalat": "Haqq al-Shuf‘ah",
+      "service": "tokens",
+      "description": "Mandatory 24-hour exclusive pre-emption window for existing fractional co-owners."
+    },
+    {
+      "key": "charity_sink",
+      "institutional": "Public Endowment Charity Sink",
+      "muamalat": "Masraf al-Sadaqah",
+      "service": "lease",
+      "description": "100% of punitive late penalties and cancellation surcharges route to 'charity'."
+    },
+    {
+      "key": "netting",
+      "institutional": "Multilateral Invoice Netting",
+      "muamalat": "Muqassah",
+      "service": "netting",
+      "description": "Zero-fee algorithmic B2B debt set-off between reciprocal trading partners."
+    },
+    {
+      "key": "liquidity_bridge",
+      "institutional": "Earned-Respect Liquidity Bridge",
+      "muamalat": "Wajahah & Hawalah",
+      "service": "netting",
+      "description": "Debt novation and liquidity routing backed by verified commercial reputation."
+    },
+    {
+      "key": "trust_score",
+      "institutional": "Reliability & Audit Score",
+      "muamalat": "‘Adalah (Probity / Reliability)",
+      "service": "creds",
+      "description": "Soulbound, non-transferable track record in basis points (0–10,000 bps)."
+    },
+    {
+      "key": "domain_badge",
+      "institutional": "Domain Competence Credential",
+      "muamalat": "Ikhtisas (Domain Specialization)",
+      "service": "creds",
+      "description": "Soulbound specialization credential (e.g., humanitarian-verifier, rwa_appraiser, sommelier_l3)."
+    },
+    {
+      "key": "precision_score",
+      "institutional": "Domain Precision & Verification Score",
+      "muamalat": "Dabt (Verification Precision)",
+      "service": "creds",
+      "description": "Domain-scoped technical exactness and defect-free execution score in basis points (0–10,000 bps)."
+    },
+    {
+      "key": "tangible_floor",
+      "institutional": "Tangible Asset Backing Floor (>= 51%)",
+      "muamalat": "Nisbat al-‘Ayn al-Haqiqiyyah",
+      "service": "tokens",
+      "description": "Hardcoded >= 5100 bps tangible physical asset backing floor barring naked debt speculation."
+    },
+    {
+      "key": "evidence_gate",
+      "institutional": "Dual-Witness Evidentiary Gate",
+      "muamalat": "Bayyinah (Dual Proof / Attestation)",
+      "service": "staged-tx",
+      "description": "2-witness quorum verification of SHA-256 Ricardian photo/receipt digests (H(M))."
+    },
+    {
+      "key": "external_vault",
+      "institutional": "Non-Custodial Multi-Chain Splits",
+      "muamalat": "Amanah Ghayr Hiyaziyyah (Trustee Escrow)",
+      "service": "ext-vault",
+      "description": "0-key client-side execution via Stripe Connect, Bitcoin Taproot Miniscript, and EVM Safe."
+    },
+    {
+      "key": "pod",
+      "institutional": "Cooperative Pod & Review Circle",
+      "muamalat": "Halaqat al-Tijarah / al-Shura",
+      "service": "guilds",
+      "description": "Autonomous 5–7 peer governance pods operating consensus without managerial capture."
+    },
+    {
+      "key": "zakat_tamlik",
+      "institutional": "Zero-Fee Direct Principal Vault (100% Beneficiary Delivery)",
+      "muamalat": "Zakat Tamlik Vault (Tamlik al-Asnaf 100%)",
+      "service": "ext-vault",
+      "description": "100% principal delivery to verified beneficiaries (protocolFeeDeduction MUST be 0)."
+    },
+    {
+      "key": "asnaf_gate",
+      "institutional": "Zero-PII Dual-Witness Beneficiary Eligibility Gate",
+      "muamalat": "Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)",
+      "service": "staged-tx",
+      "description": "Salted SHA-256 beneficiary commitment verified by >= 2 humanitarian-verifier witnesses."
+    },
+    {
+      "key": "fx_bridge",
+      "institutional": "Licensed Non-Custodial Bridge Liquidity Desk",
+      "muamalat": "Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)",
+      "service": "netting",
+      "description": "Transparent ISO-3166-1 alpha-2 bridge corridor discovery with capped FX spreads."
+    },
+    {
+      "key": "sadaqah_tip",
+      "institutional": "Optional Donor Infrastructure & FX Subsidy Split",
+      "muamalat": "Tabarru‘ / Sadaqah Nafilah Infrastructure Split",
+      "service": "ext-vault",
+      "description": "Separate voluntary donor tip funding gas, node ops, and corridor FX spreads without touching Zakat principal."
+    },
+    {
+      "key": "remittance",
+      "institutional": "Non-Commercial P2P Personal Remittance Attestation",
+      "muamalat": "Hawalah Shakhsiyyah & Iqrar Ghayr Tijari",
+      "service": "staged-tx",
+      "description": "Zero-PII non-commercial personal remittance declaration digest."
+    },
+    {
+      "key": "waqf_treasury",
+      "institutional": "Programmable Endowment & Masjid Treasury OS",
+      "muamalat": "Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)",
+      "service": "waqf",
+      "description": "Immutable endowment treasury with shurut disbursement caps and 2-of-3 board quorum."
+    },
+    {
+      "key": "escrow",
+      "institutional": "Commercial Milestone Escrow & 2-of-3 Arbitration",
+      "muamalat": "Commercial Muamalat & Native Tahkim Arbitration",
+      "service": "escrow",
+      "description": "Scholar-attested Istisna' / Mudarabah milestone escrow with 2-of-3 Tahkim dispute resolution."
+    }
+  ],
+  "invariants": {
+    "basisPoints": {
+      "scale": 10000,
+      "tangibleRatioFloorBps": 5100,
+      "humanitarianWitnessMinTrustBps": 8000,
+      "humanitarianWitnessMinPrecisionBps": 8000,
+      "humanitarianWitnessBadge": "humanitarian-verifier"
+    },
+    "units": {
+      "tokensAndLeaseEngine": "Wrapped { value: integer } with 4 decimals ($1.00 = 10000). Never pass raw floats.",
+      "externalVaultWaqfEscrow": "Integer minor units (cents: $100.00 = 10000)."
+    },
+    "splits": {
+      "COMMERCIAL_93_4_3": {
+        "ownerBps": 9300,
+        "mutualShieldBps": 400,
+        "saasOperatorBps": 300,
+        "remainderPolicy": "Exact integer arithmetic: shield = floor(gross*400/10000), saas = floor(gross*300/10000), owner = gross - shield - saas."
+      },
+      "ZAKAT_TAMLIK_100": {
+        "beneficiaryPrincipalBps": 10000,
+        "protocolFeeDeduction": 0,
+        "optionalSadaqahTip": "Funded separately to infraOpsVault / 'charity'."
+      }
+    },
+    "hashesAndPrivacy": {
+      "sha256Format": "Non-zero 32-byte hex string (64 hex chars, optionally 0x-prefixed).",
+      "zeroPiiRule": "Never store beneficiary names, addresses, or plaintext off-ramp IBANs on-chain.",
+      "corridorJurisdiction": "Uppercase 2-letter ISO-3166-1 alpha-2 code (e.g. 'TR', 'AE', 'UA', 'UZ').",
+      "asnafCategories": [
+        "FUQARA",
+        "MASAKIN",
+        "GHARIMIN",
+        "IBN_AL_SABIL",
+        "GENERAL_SADAQAH"
+      ]
+    },
+    "charitySinkDefault": "charity",
+    "regulatorySafeHarbor": "0 operator keys; NYDFS BitLicense 23 NYCRR § 200.2(q) pure software safe harbor."
+  }
+}

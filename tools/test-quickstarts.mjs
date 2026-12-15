@@ -207,3 +207,23 @@ test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt and 
   }
 });
 
+test('GIVEN spec/protocol-manifest.json WHEN audited against SDK and Studio THEN canonical slugs and catalog stay in sync', () => {
+  const manifest = JSON.parse(readFileSync('spec/protocol-manifest.json', 'utf8'));
+  assert.equal(manifest.services.length, 14);
+  assert.equal(manifest.terminology.length, 25);
+
+  const sdkServicesTs = readFileSync('sdk/headless-sdk/src/services.ts', 'utf8');
+  for (const svc of manifest.services) {
+    assert.ok(
+      sdkServicesTs.includes(`"${svc.slug}"`),
+      `sdk/headless-sdk/src/services.ts missing canonical slug "${svc.slug}" from spec/protocol-manifest.json`,
+    );
+  }
+
+  const studioDataTs = readFileSync('packages/user/Studio/ui/src/lib/studio-data.ts', 'utf8');
+  assert.ok(
+    studioDataTs.includes('spec/protocol-manifest.json'),
+    'Studio studio-data.ts must derive canonical services & terminology from spec/protocol-manifest.json',
+  );
+});
+

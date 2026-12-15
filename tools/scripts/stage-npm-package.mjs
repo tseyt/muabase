@@ -55,6 +55,10 @@ function copyStaticFile(srcPath, destPath) {
 function copyCommonAssets(distDir) {
   const assetsDir = join(distDir, "assets");
   copyStaticFile(join(REPO_ROOT, "llms.txt"), join(assetsDir, "llms.txt"));
+  copyStaticFile(
+    join(REPO_ROOT, "spec", "protocol-manifest.json"),
+    join(assetsDir, "spec", "protocol-manifest.json"),
+  );
 
   for (const skill of SKILL_NAMES) {
     copyStaticFile(
