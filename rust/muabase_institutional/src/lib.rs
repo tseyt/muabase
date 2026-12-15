@@ -23,9 +23,9 @@ pub mod views;
 
 pub use attestation::{
     apply_evidence_witness, build_attestation_receipt, ensure_unique_subject_digest,
-    propose_evidence_attestation, validate_bounty_payout_params, verify_evidence_quorum,
-    AttestationReceipt, EvidenceAttestation, DEFAULT_MIN_WITNESS_PRECISION_BPS,
-    DEFAULT_MIN_WITNESS_TRUST_BPS, MIN_EVIDENCE_WITNESS_QUORUM,
+    propose_evidence_attestation, validate_bounty_payout_params, validate_witness_credentials,
+    verify_evidence_quorum, AttestationReceipt, EvidenceAttestation,
+    DEFAULT_MIN_WITNESS_PRECISION_BPS, DEFAULT_MIN_WITNESS_TRUST_BPS, MIN_EVIDENCE_WITNESS_QUORUM,
 };
 pub use codec::{
     dwal_merkle_leaf_hash, from_hex, from_hex_fixed, sha256_bytes, to_hex, DWAL_LEAF_DOMAIN_TAG,
@@ -360,6 +360,24 @@ mod tests {
         assert!(validate_bounty_payout_params(7, "evm_safe", "   ", 250_000, &digest, false).is_err());
         assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 0, &digest, false).is_err());
         assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 250_000, &[0u8; 32], false).is_err());
+        // Direct validate_witness_credentials checks (covering staged-tx require_active_badge_always)
+        assert!(validate_witness_credentials(None, "master_appraiser", false, false, 9000, 8000, 9000, 8000).is_ok());
+        assert_eq!(
+            validate_witness_credentials(None, "master_appraiser", false, true, 9000, 8000, 9000, 8000).unwrap_err(),
+            "Witness does not hold an active domain badge: master_appraiser"
+        );
+        assert_eq!(
+            validate_witness_credentials(Some("master_appraiser"), "wrong", true, true, 9000, 8000, 9000, 8000).unwrap_err(),
+            "Witness must attest with the required domain badge: master_appraiser"
+        );
+        assert_eq!(
+            validate_witness_credentials(None, "master_appraiser", true, true, 7999, 8000, 9000, 8000).unwrap_err(),
+            "Witness trust_score 7999 is below the required 8000"
+        );
+        assert_eq!(
+            validate_witness_credentials(Some("master_appraiser"), "master_appraiser", true, true, 9500, 8000, 7999, 8000).unwrap_err(),
+            "Witness precision_score 7999 is below the required 8000"
+        );
     }
 
     #[test]

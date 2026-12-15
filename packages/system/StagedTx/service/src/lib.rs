@@ -37,16 +37,19 @@ pub mod service {
 
     /// Minimum `trust_score` (bps) a witness needs to attest. Matches the documented
     /// adjudicator floor used by Guilds / ClaimCouncil evaluators (80.00%).
-    pub const MIN_WITNESS_TRUST_SCORE: u32 = 8000;
+    pub const MIN_WITNESS_TRUST_SCORE: u32 =
+        muabase_institutional::DEFAULT_MIN_WITNESS_TRUST_BPS;
 
     /// Minimum domain-scoped `precision_score` (Dabt, in bps) a witness needs to attest (80.00%).
-    pub const MIN_WITNESS_PRECISION_SCORE: u32 = 8000;
+    pub const MIN_WITNESS_PRECISION_SCORE: u32 =
+        muabase_institutional::DEFAULT_MIN_WITNESS_PRECISION_BPS;
 
     /// Canonical soulbound domain badge required to verify humanitarian / Zakat beneficiaries.
     pub const HUMANITARIAN_VERIFIER_BADGE: &str = "humanitarian-verifier";
 
     /// Minimum binary Bayyinah witness quorum required for PersonalRemittanceAttestation.
-    pub const MIN_REMITTANCE_WITNESS_QUORUM: u8 = 2;
+    pub const MIN_REMITTANCE_WITNESS_QUORUM: u8 =
+        muabase_institutional::MIN_EVIDENCE_WITNESS_QUORUM;
 
     /// Strictly parses and validates a 32-byte SHA-256 hex digest string (with optional `0x` prefix).
     /// Rejects any plaintext PII, malformed hex, non-32-byte length, or all-zero digest.
@@ -208,31 +211,17 @@ pub mod service {
             "A party to the staged tx cannot act as its witness"
         );
 
-        if let Some(required) = required_domain {
-            assert!(
-                domain_badge == required,
-                "Witness must attest with the required domain badge: {}",
-                required
-            );
-        }
-
-        assert!(
+        muabase_institutional::validate_witness_credentials(
+            required_domain,
+            domain_badge,
             has_active_badge,
-            "Witness does not hold an active domain badge: {}",
-            domain_badge
-        );
-        assert!(
-            trust_score >= MIN_WITNESS_TRUST_SCORE,
-            "Witness trust_score {} is below the required {}",
+            true,
             trust_score,
-            MIN_WITNESS_TRUST_SCORE
-        );
-        assert!(
-            precision_score >= MIN_WITNESS_PRECISION_SCORE,
-            "Witness precision_score {} is below the required {}",
+            MIN_WITNESS_TRUST_SCORE,
             precision_score,
-            MIN_WITNESS_PRECISION_SCORE
-        );
+            MIN_WITNESS_PRECISION_SCORE,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
     }
 
     fn debug_print(msg: &str) {

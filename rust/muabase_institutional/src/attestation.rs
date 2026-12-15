@@ -110,6 +110,51 @@ pub fn propose_evidence_attestation(
     })
 }
 
+/// Validates that a witness holds the required active domain badge and meets
+/// minimum `trust_score` and `precision_score` thresholds.
+///
+/// When `require_active_badge_always` is `true`, `has_active_badge` is enforced
+/// even when `required_domain` is `None`.
+#[allow(clippy::too_many_arguments)]
+pub fn validate_witness_credentials(
+    required_domain: Option<&str>,
+    domain_badge: &str,
+    has_active_badge: bool,
+    require_active_badge_always: bool,
+    trust_score: u32,
+    min_trust_score: u32,
+    precision_score: u32,
+    min_precision_score: u32,
+) -> Result<(), String> {
+    if let Some(required) = required_domain {
+        if domain_badge != required {
+            return Err(format!(
+                "Witness must attest with the required domain badge: {required}"
+            ));
+        }
+        if !has_active_badge {
+            return Err(format!(
+                "Witness does not hold an active domain badge: {required}"
+            ));
+        }
+    } else if require_active_badge_always && !has_active_badge {
+        return Err(format!(
+            "Witness does not hold an active domain badge: {domain_badge}"
+        ));
+    }
+    if trust_score < min_trust_score {
+        return Err(format!(
+            "Witness trust_score {trust_score} is below the required {min_trust_score}"
+        ));
+    }
+    if precision_score < min_precision_score {
+        return Err(format!(
+            "Witness precision_score {precision_score} is below the required {min_precision_score}"
+        ));
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn apply_evidence_witness(
     mut attestation: EvidenceAttestation,
@@ -131,30 +176,16 @@ pub fn apply_evidence_witness(
     if attestation.verified_witnesses.contains(&witness) {
         return Err("Witness has already attested to this evidence record".into());
     }
-    if let Some(required) = &attestation.required_domain {
-        if domain_badge != required {
-            return Err(format!(
-                "Witness must attest with required domain badge '{required}'"
-            ));
-        }
-        if !has_active_badge {
-            return Err(format!(
-                "Witness does not hold an active domain badge '{required}'"
-            ));
-        }
-    }
-    if trust_score < attestation.min_trust_score {
-        return Err(format!(
-            "Witness trust_score ({trust_score}) is below required {}",
-            attestation.min_trust_score
-        ));
-    }
-    if precision_score < attestation.min_precision_score {
-        return Err(format!(
-            "Witness precision_score ({precision_score}) is below required {}",
-            attestation.min_precision_score
-        ));
-    }
+    validate_witness_credentials(
+        attestation.required_domain.as_deref(),
+        domain_badge,
+        has_active_badge,
+        false,
+        trust_score,
+        attestation.min_trust_score,
+        precision_score,
+        attestation.min_precision_score,
+    )?;
 
     let was_satisfied = attestation.quorum_satisfied;
     attestation.verified_witnesses.push(witness);
