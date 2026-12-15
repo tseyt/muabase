@@ -47,7 +47,7 @@ psinode ./qirim-db -p qirim -l 127.0.0.1:8080 --host muabase.localhost
 
 # 2. Boot core + corridor packages (in a second terminal)
 psibase -a http://127.0.0.1:8080 boot -p qirim \
-  Accounts AuthSig AuthDelegate Credentials StagedTx Events Branding Tokens Settle CreditClear Producers
+  Accounts AuthSig AuthDelegate Credentials StagedTx Events Branding Tokens Settle Netting Producers
 ```
 
 Verify node readiness:

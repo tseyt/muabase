@@ -71,8 +71,8 @@ const RAW_RUNTIME_STATE =
       "reference": "workspace:user/Supervisor/ui"\
     },\
     {\
-      "name": "token-stream",\
-      "reference": "workspace:user/TokenStream/ui"\
+      "name": "yields",\
+      "reference": "workspace:user/Yields/ui"\
     },\
     {\
       "name": "@psibase/workshop-ui",\
@@ -98,7 +98,7 @@ const RAW_RUNTIME_STATE =
     ["@psibase/xadmin-ui", ["workspace:local/XAdmin/ui"]],\
     ["@psibase/xproxy-ui", ["workspace:local/XProxy/ui"]],\
     ["root-workspace-0b6124", ["workspace:."]],\
-    ["token-stream", ["workspace:user/TokenStream/ui"]],\
+    ["yields", ["workspace:user/Yields/ui"]],\
     ["wasm-transpiled", ["workspace:local/XAdmin/ui/wasm"]]\
   ],\
   "fallbackPool": [\
@@ -16620,9 +16620,9 @@ const RAW_RUNTIME_STATE =
         "linkType": "HARD"\
       }]\
     ]],\
-    ["token-stream", [\
-      ["workspace:user/TokenStream/ui", {\
-        "packageLocation": "./user/TokenStream/ui/",\
+    ["yields", [\
+      ["workspace:user/Yields/ui", {\
+        "packageLocation": "./user/Yields/ui/",\
         "packageDependencies": [\
           ["@number-flow/react", "virtual:d218e5f3d4216aaa908fc8ceaaa5f455662c2db910e961bfbbbccb1dcd7b297cbc7d6b31d892745238221b5bb12af089d96b5a575a1067cb2994183d9e125ea9#npm:0.5.14"],\
           ["@psibase/common-lib", "workspace:user/CommonApi/common/packages/common-lib"],\
@@ -16636,7 +16636,7 @@ const RAW_RUNTIME_STATE =
           ["react", "npm:19.2.7"],\
           ["react-dom", "virtual:dc3fc578bfa5e06182a4d2be39ede0bc5b74940b1ffe0d70c26892ab140a4699787750fba175dc306292e80b4aa2c8c5f68c2a821e69b2c37e360c0dff36ff66#npm:19.2.7"],\
           ["react-router-dom", "virtual:dc3fc578bfa5e06182a4d2be39ede0bc5b74940b1ffe0d70c26892ab140a4699787750fba175dc306292e80b4aa2c8c5f68c2a821e69b2c37e360c0dff36ff66#npm:6.30.4"],\
-          ["token-stream", "workspace:user/TokenStream/ui"],\
+          ["yields", "workspace:user/Yields/ui"],\
           ["typescript", "patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"],\
           ["vite", "virtual:dc3fc578bfa5e06182a4d2be39ede0bc5b74940b1ffe0d70c26892ab140a4699787750fba175dc306292e80b4aa2c8c5f68c2a821e69b2c37e360c0dff36ff66#npm:5.4.21"],\
           ["zod", "npm:3.25.76"]\

@@ -36,7 +36,7 @@ ExternalProject_Add(CommonApiCommonLib_js
 set(UI_PROJECTS
     user/Host/LoginPrompt/ui:HostLoginPrompt_js
     user/Evaluations/ui:Evaluations_js
-    user/TokenStream/ui:TokenStream_js
+    user/Yields/ui:Yields_js
     user/CommonApi/common/packages/plugin-tester/ui:PluginTester_js
     user/Explorer/ui:Explorer_js
     user/Homepage/ui:Homepage_js

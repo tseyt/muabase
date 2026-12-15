@@ -160,7 +160,7 @@ export const OverviewPage: React.FC = () => {
         },
         {
             id: "irfan" as const,
-            title: "B2B Trade Clearinghouse (CreditClear)",
+            title: "B2B Trade Clearinghouse (Netting)",
             badge: "netting",
             description:
                 "Extinguish reciprocal B2B trade invoices algorithmically with $0 bank wire fees or interest-bearing factoring.",

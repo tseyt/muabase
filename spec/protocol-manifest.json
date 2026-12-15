@@ -382,7 +382,7 @@
       "humanitarianWitnessBadge": "humanitarian-verifier"
     },
     "units": {
-      "tokensAndLeaseEngine": "Wrapped { value: integer } with 4 decimals ($1.00 = 10000). Never pass raw floats.",
+      "tokensAndLease": "Wrapped { value: integer } with 4 decimals ($1.00 = 10000). Never pass raw floats.",
       "settleWaqfEscrow": "Integer minor units (cents: $100.00 = 10000)."
     },
     "splits": {

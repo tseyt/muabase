@@ -525,10 +525,10 @@ cargo_psibase_package(
 )
 
 cargo_psibase_package(
-    OUTPUT ${SERVICE_DIR}/TokenStream.psi
-    PATH packages/user/TokenStream
+    OUTPUT ${SERVICE_DIR}/Yields.psi
+    PATH packages/user/Yields
     TARGET_DIR ${USER_WORKSPACE_TARGET}
-    DEPENDS ${TokenStream_js_DEP}
+    DEPENDS ${Yields_js_DEP}
 )
 
 cargo_psibase_package(
@@ -570,14 +570,14 @@ cargo_psibase_package(
 
 
 cargo_psibase_package(
-    OUTPUT ${SERVICE_DIR}/ClaimCouncil.psi
-    PATH packages/user/ClaimCouncil
+    OUTPUT ${SERVICE_DIR}/Claims.psi
+    PATH packages/user/Claims
     TARGET_DIR ${USER_WORKSPACE_TARGET}
 )
 
 cargo_psibase_package(
-    OUTPUT ${SERVICE_DIR}/CreditClear.psi
-    PATH packages/user/CreditClear
+    OUTPUT ${SERVICE_DIR}/Netting.psi
+    PATH packages/user/Netting
     TARGET_DIR ${USER_WORKSPACE_TARGET}
 )
 
@@ -594,20 +594,20 @@ cargo_psibase_package(
 )
 
 cargo_psibase_package(
-    OUTPUT ${SERVICE_DIR}/LeaseEngine.psi
-    PATH packages/user/LeaseEngine
+    OUTPUT ${SERVICE_DIR}/Lease.psi
+    PATH packages/user/Lease
     TARGET_DIR ${USER_WORKSPACE_TARGET}
 )
 
 cargo_psibase_package(
-    OUTPUT ${SERVICE_DIR}/MutualShield.psi
-    PATH packages/user/MutualShield
+    OUTPUT ${SERVICE_DIR}/Takaful.psi
+    PATH packages/user/Takaful
     TARGET_DIR ${USER_WORKSPACE_TARGET}
 )
 
 cargo_psibase_package(
-    OUTPUT ${SERVICE_DIR}/WaqfTreasury.psi
-    PATH packages/user/WaqfTreasury
+    OUTPUT ${SERVICE_DIR}/Waqf.psi
+    PATH packages/user/Waqf
     TARGET_DIR ${USER_WORKSPACE_TARGET}
 )
 
@@ -1373,9 +1373,9 @@ psibase_package(
     NAME DevDefault
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with development-only apps, insecure authentication, and no governance."
-    PACKAGE_DEPENDS Accounts Aes AuthAny AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi Config CpuLimit CreditClear Credentials Db
-                    Docs DiffAdjust Escrow Evaluations Events Settle Guilds Explorer Homepage Host HostDb HostLoginPrompt HttpServer Identity Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
-                    Sites SetCode StagedTx Studio Subgroups Supervisor Symbol Tokens NameMarket TokenStream TokenSwap Transact VirtualServer WaqfTreasury WebCrypto Workshop WsAuth
+    PACKAGE_DEPENDS Accounts Aes AuthAny AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Db
+                    Docs DiffAdjust Escrow Evaluations Events Settle Guilds Explorer Homepage Host HostDb HostLoginPrompt HttpServer Identity Invite Kdf Lease Takaful Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Sites SetCode StagedTx Studio Subgroups Supervisor Symbol Tokens NameMarket Yields TokenSwap Transact VirtualServer Waqf WebCrypto Workshop WsAuth
 )
 
 psibase_package(
@@ -1383,9 +1383,9 @@ psibase_package(
     NAME ProdDefault
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with production-ready apps, secure authentication, and no governance."
-    PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi Config CpuLimit CreditClear Credentials Db
-                    Docs DiffAdjust Escrow Evaluations Events Explorer Settle Guilds Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
-                    Sites SetCode StagedTx Studio Subgroups Supervisor Symbol Tokens NameMarket TokenStream TokenSwap Transact VirtualServer WaqfTreasury WebCrypto Workshop WsAuth
+    PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Db
+                    Docs DiffAdjust Escrow Evaluations Events Explorer Settle Guilds Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf Lease Takaful Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Sites SetCode StagedTx Studio Subgroups Supervisor Symbol Tokens NameMarket Yields TokenSwap Transact VirtualServer Waqf WebCrypto Workshop WsAuth
 )
 
 psibase_package(
@@ -1393,9 +1393,9 @@ psibase_package(
     NAME PrivDefault
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with production-ready apps and a single-provider private system token."
-    PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi Config CpuLimit CreditClear Credentials Db
-                    Docs DiffAdjust Escrow Events Explorer Settle Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf LeaseEngine MutualShield Nft Packages Permissions Producers Profiles Registry ReservedNames
-                    Sites SetCode StagedTx Studio Supervisor Symbol Tokens NameMarket TokenSwap Transact VirtualServer WaqfTreasury WebCrypto Workshop WsAuth SingleProd
+    PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Db
+                    Docs DiffAdjust Escrow Events Explorer Settle Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf Lease Takaful Nft Packages Permissions Producers Profiles Registry ReservedNames
+                    Sites SetCode StagedTx Studio Supervisor Symbol Tokens NameMarket TokenSwap Transact VirtualServer Waqf WebCrypto Workshop WsAuth SingleProd
 )
 
 psibase_package(
@@ -1448,9 +1448,9 @@ function(write_package_index target dir reserve)
 endfunction()
 
 write_package_index(package-index ${SERVICE_DIR} 1
-    Accounts AccountsService Aes AuthAny AuthNone AuthDyn AuthDelegate AuthDelegateService AuthRecover AuthSig AuthSigService Base64 Branding BrotliCodec BrotliSvc Chainmail ClaimCouncil ClientData CommonApi CpuLimit CreditClear Credentials Db DevDefault ProdDefault PrivDefault
-    Docs DiffAdjust DynLd Escrow Events EventsService Evaluations Settle FaucetTok Guilds Explorer Host HostDb HostLoginPrompt Identity Invite InviteService Kdf Kvtests LeaseEngine MutualShield Nft Nop Minimal Packages Permissions Producers Profiles SingleProd TestDefault HttpServer Registry
-    Sites SetCode StagedTx Studio Subgroups Supervisor Symbol TokenUsers Tokens TokenStream TokenSwap NameMarket Transact TransactService Homepage VirtualServer WaqfTreasury WebCrypto Workshop WsAuth Config
+    Accounts AccountsService Aes AuthAny AuthNone AuthDyn AuthDelegate AuthDelegateService AuthRecover AuthSig AuthSigService Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi CpuLimit Netting Credentials Db DevDefault ProdDefault PrivDefault
+    Docs DiffAdjust DynLd Escrow Events EventsService Evaluations Settle FaucetTok Guilds Explorer Host HostDb HostLoginPrompt Identity Invite InviteService Kdf Kvtests Lease Takaful Nft Nop Minimal Packages Permissions Producers Profiles SingleProd TestDefault HttpServer Registry
+    Sites SetCode StagedTx Studio Subgroups Supervisor Symbol TokenUsers Tokens Yields TokenSwap NameMarket Transact TransactService Homepage VirtualServer Waqf WebCrypto Workshop WsAuth Config
     XAdmin XBasic XCommonApi XDb XDefault XHttp XKeys XPackages XPeers XProxy XRun XSites XTimer XTransact)
 
 install(
@@ -1471,10 +1471,10 @@ install(
           ${SERVICE_DIR}/BrotliCodec.psi
           ${SERVICE_DIR}/BrotliSvc.psi
           ${SERVICE_DIR}/Chainmail.psi
-          ${SERVICE_DIR}/ClaimCouncil.psi
+          ${SERVICE_DIR}/Claims.psi
           ${SERVICE_DIR}/ClientData.psi
           ${SERVICE_DIR}/CommonApi.psi
-          ${SERVICE_DIR}/CreditClear.psi
+          ${SERVICE_DIR}/Netting.psi
           ${SERVICE_DIR}/Credentials.psi
           ${SERVICE_DIR}/DevDefault.psi
           ${SERVICE_DIR}/DiffAdjust.psi
@@ -1502,9 +1502,9 @@ install(
           ${SERVICE_DIR}/InviteService.psi
           ${SERVICE_DIR}/Kdf.psi
           ${SERVICE_DIR}/Kvtests.psi
-          ${SERVICE_DIR}/LeaseEngine.psi
+          ${SERVICE_DIR}/Lease.psi
           ${SERVICE_DIR}/Minimal.psi
-          ${SERVICE_DIR}/MutualShield.psi
+          ${SERVICE_DIR}/Takaful.psi
           ${SERVICE_DIR}/Nft.psi
           ${SERVICE_DIR}/Nop.psi
           ${SERVICE_DIR}/Packages.psi
@@ -1525,13 +1525,13 @@ install(
           ${SERVICE_DIR}/Symbol.psi
           ${SERVICE_DIR}/TestDefault.psi
           ${SERVICE_DIR}/Tokens.psi
-          ${SERVICE_DIR}/TokenStream.psi
+          ${SERVICE_DIR}/Yields.psi
           ${SERVICE_DIR}/TokenSwap.psi
           ${SERVICE_DIR}/TokenUsers.psi
           ${SERVICE_DIR}/Transact.psi
           ${SERVICE_DIR}/TransactService.psi
           ${SERVICE_DIR}/VirtualServer.psi
-          ${SERVICE_DIR}/WaqfTreasury.psi
+          ${SERVICE_DIR}/Waqf.psi
           ${SERVICE_DIR}/WebCrypto.psi
           ${SERVICE_DIR}/Workshop.psi
           ${SERVICE_DIR}/WsAuth.psi

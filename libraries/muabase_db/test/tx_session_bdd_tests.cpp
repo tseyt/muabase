@@ -19,7 +19,7 @@ namespace
 
 SCENARIO("TxSession tracks multi-service subtrees across nested savepoint frames without detached loss")
 {
-   GIVEN("an initial world state with LeaseEngine and MutualShield service subtrees")
+   GIVEN("an initial world state with Lease and Takaful service subtrees")
    {
       ScopedDir        dir{"tx_subtree_frames"};
       SegmentAllocator sal{dir.path, SalConfig{.segment_bytes = 64 * 1024}};
@@ -28,8 +28,8 @@ SCENARIO("TxSession tracks multi-service subtrees across nested savepoint frames
       ArtRoot base_world;
       {
          TxSession init{art, base_world};
-         auto      leases = init.open_subtree(bspan("svc/lease-engine"));
-         auto      shield = init.open_subtree(bspan("svc/mutual-shield"));
+         auto      leases = init.open_subtree(bspan("svc/lease"));
+         auto      shield = init.open_subtree(bspan("svc/takaful"));
          leases.upsert(bspan("lease/001"), bspan("active_cnc"));
          shield.upsert(bspan("pool/reserve"), bspan("10000_MUA"));
          base_world = init.commit().post_root;
@@ -38,8 +38,8 @@ SCENARIO("TxSession tracks multi-service subtrees across nested savepoint frames
       WHEN("outer and nested frames mutate multiple subtrees, one nested frame aborts, and another commits")
       {
          TxSession tx{art, base_world};
-         auto      leases = tx.open_subtree(bspan("svc/lease-engine"));
-         auto      shield = tx.open_subtree(bspan("svc/mutual-shield"));
+         auto      leases = tx.open_subtree(bspan("svc/lease"));
+         auto      shield = tx.open_subtree(bspan("svc/takaful"));
 
          // Outer frame mutation
          leases.upsert(bspan("lease/002"), bspan("active_forklift"));
@@ -52,16 +52,16 @@ SCENARIO("TxSession tracks multi-service subtrees across nested savepoint frames
          tx.abort_frame();
          REQUIRE(tx.frame_depth() == 0);
 
-         // Nested frame #2: valid ClaimCouncil payout -> committed!
+         // Nested frame #2: valid Claims payout -> committed!
          tx.push_frame();
          shield.upsert(bspan("pool/reserve"), bspan("9500_MUA"));
-         auto council = tx.open_subtree(bspan("svc/claim-council"));
+         auto council = tx.open_subtree(bspan("svc/claims"));
          council.upsert(bspan("claim/101"), bspan("paid_500_MUA"));
          tx.commit_frame();
          REQUIRE(tx.frame_depth() == 0);
 
          // Re-opening subtree before commit sees live uncommitted frame state
-         auto shield_reopened = tx.open_subtree(bspan("svc/mutual-shield"));
+         auto shield_reopened = tx.open_subtree(bspan("svc/takaful"));
          auto live_reserve    = shield_reopened.get(bspan("pool/reserve"));
          REQUIRE(live_reserve.has_value() && sview(*live_reserve) == "9500_MUA");
 
@@ -69,9 +69,9 @@ SCENARIO("TxSession tracks multi-service subtrees across nested savepoint frames
 
          THEN("committed world atomically persists outer + committed inner subtrees and drops aborted edits")
          {
-            auto post_leases  = art.get_subtree(committed.post_root, bspan("svc/lease-engine"));
-            auto post_shield  = art.get_subtree(committed.post_root, bspan("svc/mutual-shield"));
-            auto post_council = art.get_subtree(committed.post_root, bspan("svc/claim-council"));
+            auto post_leases  = art.get_subtree(committed.post_root, bspan("svc/lease"));
+            auto post_shield  = art.get_subtree(committed.post_root, bspan("svc/takaful"));
+            auto post_council = art.get_subtree(committed.post_root, bspan("svc/claims"));
             REQUIRE(post_leases.has_value());
             REQUIRE(post_shield.has_value());
             REQUIRE(post_council.has_value());
@@ -89,7 +89,7 @@ SCENARIO("TxSession tracks multi-service subtrees across nested savepoint frames
             REQUIRE(clm.has_value() && sview(*clm) == "paid_500_MUA");
 
             // Base world snapshot remains untouched
-            auto base_shield = art.get_subtree(base_world, bspan("svc/mutual-shield"));
+            auto base_shield = art.get_subtree(base_world, bspan("svc/takaful"));
             REQUIRE(base_shield.has_value());
             auto base_rsv = art.get(*base_shield, bspan("pool/reserve"));
             REQUIRE(base_rsv.has_value() && sview(*base_rsv) == "10000_MUA");
@@ -111,7 +111,7 @@ SCENARIO("Commutative 3-way merge yields identical state and Merkle roots regard
       {
          TxSession setup{art, base};
          setup.upsert(bspan("cfg/guild_fee_bps"), bspan("25"));
-         auto leases = setup.open_subtree(bspan("svc/lease-engine"));
+         auto leases = setup.open_subtree(bspan("svc/lease"));
          for (int i = 0; i < 20; ++i)
          {
             leases.upsert(bspan("lease/seed_" + std::to_string(i)), bspan("seed"));
@@ -121,11 +121,11 @@ SCENARIO("Commutative 3-way merge yields identical state and Merkle roots regard
          base = setup.commit().post_root;
       }
 
-      // Parallel Transaction A: reads shared cfg, mutates disjoint keys in svc/lease-engine + svc/staged-tx
+      // Parallel Transaction A: reads shared cfg, mutates disjoint keys in svc/lease + svc/staged-tx
       TxSession s_a{art, base};
       REQUIRE(s_a.get(bspan("cfg/guild_fee_bps")).has_value());
       {
-         auto leases = s_a.open_subtree(bspan("svc/lease-engine"));
+         auto leases = s_a.open_subtree(bspan("svc/lease"));
          leases.upsert(bspan("lease/agent_A_1"), bspan("proposal_A1"));
          leases.upsert(bspan("lease/agent_A_2"), bspan("proposal_A2"));
          REQUIRE(leases.remove(bspan("lease/stale_a")));
@@ -134,11 +134,11 @@ SCENARIO("Commutative 3-way merge yields identical state and Merkle roots regard
       }
       CommittedTx tx_a = s_a.commit();
 
-      // Parallel Transaction B: ALSO reads shared cfg, mutates disjoint keys in svc/lease-engine + svc/evals
+      // Parallel Transaction B: ALSO reads shared cfg, mutates disjoint keys in svc/lease + svc/evals
       TxSession s_b{art, base};
       REQUIRE(s_b.get(bspan("cfg/guild_fee_bps")).has_value());
       {
-         auto leases = s_b.open_subtree(bspan("svc/lease-engine"));
+         auto leases = s_b.open_subtree(bspan("svc/lease"));
          leases.upsert(bspan("lease/agent_B_1"), bspan("proposal_B1"));
          REQUIRE(leases.remove(bspan("lease/stale_b")));
          auto evals = s_b.open_subtree(bspan("svc/evaluations"));
@@ -161,8 +161,8 @@ SCENARIO("Commutative 3-way merge yields identical state and Merkle roots regard
             REQUIRE(ab.merkle_root == ba.merkle_root);
             REQUIRE(ab.merged.changes == ba.merged.changes);
 
-            // Verify both A's and B's edits inside the shared svc/lease-engine subtree survived!
-            auto leases_ab = art.get_subtree(ab.merged.post_root, bspan("svc/lease-engine"));
+            // Verify both A's and B's edits inside the shared svc/lease subtree survived!
+            auto leases_ab = art.get_subtree(ab.merged.post_root, bspan("svc/lease"));
             REQUIRE(leases_ab.has_value());
             REQUIRE(art.get(*leases_ab, bspan("lease/agent_A_1")).has_value());
             REQUIRE(art.get(*leases_ab, bspan("lease/agent_B_1")).has_value());
@@ -170,7 +170,7 @@ SCENARIO("Commutative 3-way merge yields identical state and Merkle roots regard
             REQUIRE(!art.get(*leases_ab, bspan("lease/stale_b")).has_value());
 
             // Verify top-level subtree digests ALSO match between ab and ba
-            auto leases_ba = art.get_subtree(ba.merged.post_root, bspan("svc/lease-engine"));
+            auto leases_ba = art.get_subtree(ba.merged.post_root, bspan("svc/lease"));
             REQUIRE(leases_ba.has_value());
             REQUIRE(merkle.compute_root(*leases_ab) == merkle.compute_root(*leases_ba));
          }

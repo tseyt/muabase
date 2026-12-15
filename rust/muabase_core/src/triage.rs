@@ -1,6 +1,6 @@
 //! Tenant-isolated k-of-n bounded triage (`TriageCase` -> immutable `TriageReceipt`).
 //!
-//! Domain-agnostic primitive for `claims` (`ClaimCouncil`): enforces non-empty non-zero SHA-256
+//! Domain-agnostic primitive for `claims` (`Claims`): enforces non-empty non-zero SHA-256
 //! evidence digests, universal recusal (`voter ∉ conflict_set`), quorum floor (`>= 2`),
 //! and conservative-minimum payout clamping within `1..=cap_amount`.
 

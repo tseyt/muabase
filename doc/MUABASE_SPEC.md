@@ -45,7 +45,7 @@ To accommodate both traditional commercial syndicates (Manhattan family offices,
 | `pod` | Cooperative Pod & Review Circle | *Halaqat al-Tijarah / al-Shura* | Autonomous 5-7 peer governance pods operating consensus without centralized managerial capture. |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | *Zakat Tamlik Vault (Tamlik al-Asnaf 100%)* | 100% direct ownership transfer (*Tamlik*) of Zakat principal to verified *Asnaf* with 0% fee deduction (`CorridorSplitMode::ZAKAT_TAMLIK_100`). |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | *Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)* | Salted 32-byte SHA-256 beneficiary commitment attested by `witness_quorum >= 2` of `"humanitarian-verifier"` badge holders (`trust_score >= 8000`). |
-| `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | Licensed bridge-country exchange houses publishing non-custodial Safe/Taproot vaults and live FX spread metadata (`CreditClear`). |
+| `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | Licensed bridge-country exchange houses publishing non-custodial Safe/Taproot vaults and live FX spread metadata (`Netting`). |
 | `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | *Tabarru‘ / Sadaqah Nafilah Infrastructure Split* | Voluntary donor gratuity split funding gas, node ops, and bridge FX spreads outside Zakat principal. |
 | `remittance` | Non-Commercial P2P Personal Remittance Attestation | *Hawalah Shakhsiyyah & Iqrar Ghayr Tijari* | Ricardian digest attesting non-commercial P2P personal remittance to non-SDN individuals (OFAC GL 6). |
 | `waqf_treasury` | Programmable Endowment & Masjid Treasury OS | *Waqf & Masjid Treasury OS (Hifz Asl al-Waqf)* | Rule-locked endowment corpus preservation, donor *shurut* caps, 2-of-3 board quorum, and key recovery (`waqf`). |
@@ -166,7 +166,7 @@ $$
 \forall \text{ transaction } t, \quad \frac{\partial \text{Balance}(\text{Lessor})}{\partial S_{\text{deterrent}}} = 0
 $$
 
-Inside `packages/user/LeaseEngine` and `packages/user/TokenStream`, this invariant is enforced at the WebAssembly level: any transaction that attempts to route $S_{\text{deterrent}}$ to any account other than the designated `charity_sink` vault (Wasm state field: `charity_sink_account`) immediately asserts failure and aborts state execution.
+Inside `packages/user/Lease` and `packages/user/Yields`, this invariant is enforced at the WebAssembly level: any transaction that attempts to route $S_{\text{deterrent}}$ to any account other than the designated `charity_sink` vault (Wasm state field: `charity_sink_account`) immediately asserts failure and aborts state execution.
 
 ### 4.2 Binary *Bayyinah* (Dual-Witness Evidentiary Gate)
 
@@ -174,7 +174,7 @@ Inside `packages/user/LeaseEngine` and `packages/user/TokenStream`, this invaria
 
 **Mathematical Definition:**
 Let an evidentiary submission $E$ consist of a cryptographic digest $H(M)$ where $M$ is the canonical Ricardian metadata (e.g. condition photos, repair invoices, bill of lading).
-For $E$ to unlock state execution in `StagedTx` or `ClaimCouncil`:
+For $E$ to unlock state execution in `StagedTx` or `Claims`:
 
 $$
 \text{WitnessSet}(E) = \{ w_i \in \text{Accounts} \mid \text{VerifySig}(w_i, H(M)) = \text{true} \}
@@ -273,7 +273,7 @@ Where:
 
 ### 5.2 Multilateral Clearing (*Muqassah*) Engine
 
-At scheduled clearing epochs (e.g. daily at 00:00 UTC), `CreditClear` runs a deterministic maximum-flow debt cancellation algorithm across the directed graph of accounts:
+At scheduled clearing epochs (e.g. daily at 00:00 UTC), `Netting` runs a deterministic maximum-flow debt cancellation algorithm across the directed graph of accounts:
 1. Let $G = (V, E)$ be the directed credit graph where directed edge $(u, v)$ represents an unpaid net balance $B_{uv}$.
 2. The engine identifies all directed cycles $C = (v_1, v_2, \dots, v_n, v_1)$.
 3. For each cycle, the net clearing amount is:
@@ -322,7 +322,7 @@ sequenceDiagram
     actor Lender as Lender (Asset Owner)
     actor Borrower as Borrower (Renter)
     participant Client as Frontend (@muabase/headless-sdk)
-    participant Psibase as Wasm DB (LeaseEngine + MutualShield)
+    participant Psibase as Wasm DB (Lease + Takaful)
     participant Stripe as Stripe Connect / Settle
 
     Lender->>Client: List Asset (Day Rate: $45, Value: $1200)
@@ -344,8 +344,8 @@ sequenceDiagram
     else Damaged Asset
         Lender->>Client: File Damage Claim ($250 repair)
         Client->>Psibase: guild.claims.submitEvidence(hashes, quotes)
-        Note over Psibase: 3-Peer ClaimCouncil Triage (Bayyinah)
-        Psibase->>MutualShield: Instant Takaful Repair Payout
+        Note over Psibase: 3-Peer Claims Triage (Bayyinah)
+        Psibase->>Takaful: Instant Takaful Repair Payout
         Psibase-->>Lender: $250 Repair Disbursed
     end
 ```
@@ -362,14 +362,14 @@ sequenceDiagram
 - `packages/user/Tokens` (`tokens`): `asset_pool` (`RwaSeriesConfig`) metadata, investor count limits, 51% `tangible_floor` (`tangible_ratio_bps >= 5100`) enforcement.
 - `packages/user/Nft` (`nft`): Physical item tokenization, custody tracking, condition hashes.
 - `packages/user/TokenSwap` (`token-swap`): Zero-debt-speculation trading rules, Shuf'ah (`priority_window` / `rofr_window_sec`) exclusive windows.
-- `packages/user/LeaseEngine` (`lease`): General-purpose short-term `lease` rental & progressive `equity_lease` with non-profiteering `charity_sink` penalty routing.
-- `packages/user/MutualShield` (`takaful`): `mutual_shield` protection reserve pool with annual surplus rebates.
-- `packages/user/ClaimCouncil` (`claims`): Tenant-isolated *k*-of-*n* bounded peer triage (`TriageCase` → pull-based `TriageReceipt`, `claim_council`).
+- `packages/user/Lease` (`lease`): General-purpose short-term `lease` rental & progressive `equity_lease` with non-profiteering `charity_sink` penalty routing.
+- `packages/user/Takaful` (`takaful`): `mutual_shield` protection reserve pool with annual surplus rebates.
+- `packages/user/Claims` (`claims`): Tenant-isolated *k*-of-*n* bounded peer triage (`TriageCase` → pull-based `TriageReceipt`, `claim_council`).
 - `packages/user/Evaluations` (`evals`): Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests (`RankingRound` → `RankingReceipt`; zero people-ranking).
-- `packages/user/CreditClear` (`netting`): Multilateral B2B invoice clearing (`netting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
-- `packages/user/TokenStream` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults.
+- `packages/user/Netting` (`netting`): Multilateral B2B invoice clearing (`netting`), `liquidity_bridge` trust limits, and `fx_bridge` corridor discovery.
+- `packages/user/Yields` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults.
 - `packages/user/Settle` (`settle`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, and zero-fee `ZAKAT_TAMLIK_100` split payloads with double-entry compliance receipts (`external_vault`).
-- `packages/user/WaqfTreasury` (`waqf`): Programmable *Waqf* & Masjid Treasury OS (`waqf_treasury`) with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery.
+- `packages/user/Waqf` (`waqf`): Programmable *Waqf* & Masjid Treasury OS (`waqf_treasury`) with immutable *shurut* locks, 2-of-3 board quorum disbursements, public aggregate conservation, and board-quorum key recovery.
 - `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine with dispute freeze and 2-of-3 *Tahkim* arbitration.
 - `packages/user/Studio/ui`: Muabase Studio console — `⌘K` Command Palette, 12-table Triedent explorer with sorting/schema/CSV-JSON/Merkle proof inspection, live Wasm Action & GraphQL playground, commercial invariant simulators (`93/4/3`, `ZAKAT_TAMLIK_100`, `>= 5100 bps`, Bayyinah, Condorcet), Headless SDK generator, and Agents & MCP Hub (`/agents`).
 - `rust/muabase_core`: Shared double-entry ledger, `dwal_merkle` receipt leaf hasher, tenant-isolated `attestation`, `triage`, and Schulze `condorcet` engines, scholar attestation / compliance policy hooks, 2-of-3 *Tahkim* panel, and selective-privacy envelopes.

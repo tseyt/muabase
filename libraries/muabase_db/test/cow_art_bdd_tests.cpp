@@ -193,8 +193,8 @@ SCENARIO("COW-ART embeds reference-counted child subtrees and zero-copy leaf vie
       credit_tree = art.upsert(credit_tree, bspan("edge/A->B"), bspan("500_MUA"));
 
       ArtRoot world;
-      world = art.upsert_subtree(world, bspan("svc/lease-engine"), lease_tree);
-      world = art.upsert_subtree(world, bspan("svc/credit-clear"), credit_tree);
+      world = art.upsert_subtree(world, bspan("svc/lease"), lease_tree);
+      world = art.upsert_subtree(world, bspan("svc/netting"), credit_tree);
 
       // Drop local handles; world alone keeps both subtrees alive via ValueTag::Subtree
       lease_tree.reset();
@@ -203,7 +203,7 @@ SCENARIO("COW-ART embeds reference-counted child subtrees and zero-copy leaf vie
 
       WHEN("a service subtree is retrieved and inspected via zero-copy view")
       {
-         auto reopened_lease = art.get_subtree(world, bspan("svc/lease-engine"));
+         auto reopened_lease = art.get_subtree(world, bspan("svc/lease"));
          REQUIRE(reopened_lease.has_value());
 
          std::string viewed_payload;

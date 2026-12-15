@@ -1,7 +1,7 @@
 # Programmable *Waqf* & Masjid Treasury OS Quickstart (App 2)
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
-**Canonical Wasm Services:** `waqf` (`packages/user/WaqfTreasury`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `invite`  
+**Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `invite`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 6 (*Hifz Asl al-Waqf* — Immutable Corpus Lock, AAOIFI Standard No. 33) & Board-Quorum Stewardship.
 
 ---
@@ -30,9 +30,9 @@ flowchart LR
 # 1. Start local node
 psinode ./masjid-db -p masjidprod -l 127.0.0.1:8080 --host muabase.localhost
 
-# 2. Boot system + WaqfTreasury packages
+# 2. Boot system + Waqf packages
 psibase -a http://127.0.0.1:8080 boot -p masjidprod \
-  Accounts AuthSig AuthDelegate AuthDyn AuthRecover StagedTx Invite Events Tokens WaqfTreasury Producers
+  Accounts AuthSig AuthDelegate AuthDyn AuthRecover StagedTx Invite Events Tokens Waqf Producers
 ```
 
 Create the institutional endowment account and 3 board member accounts (plus a standby replacement seat for key-recovery simulation; pass `-k <pubkey.pem>` or `-i` for local keyless testing):
@@ -203,8 +203,8 @@ If `treas` loses their device key, the remaining 2 board members (`chair` and `t
 ## 7. Run Local BDD Verification Tests
 
 ```bash
-cargo test --manifest-path packages/user/Cargo.toml -p waqf-treasury --lib
-cargo check --manifest-path packages/user/Cargo.toml -p waqf-treasury --target wasm32-wasip1
+cargo test --manifest-path packages/user/Cargo.toml -p waqf --lib
+cargo check --manifest-path packages/user/Cargo.toml -p waqf --target wasm32-wasip1
 ```
 
 ## 8. Troubleshooting

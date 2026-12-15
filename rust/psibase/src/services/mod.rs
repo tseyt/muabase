@@ -22,7 +22,7 @@ pub mod guilds;
 pub mod http_server;
 #[allow(non_snake_case)]
 pub mod invite;
-pub mod mutual_shield;
+pub mod takaful;
 #[allow(non_snake_case)]
 pub mod nft;
 pub mod packages;
@@ -34,7 +34,7 @@ pub mod sites;
 pub mod staged_tx;
 pub mod subgroups;
 pub mod symbol;
-pub mod token_stream;
+pub mod yields;
 pub mod token_swap;
 pub mod tokens;
 pub mod transact;

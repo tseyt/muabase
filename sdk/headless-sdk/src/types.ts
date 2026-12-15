@@ -328,7 +328,7 @@ export interface ZakatRemittanceIntent {
 }
 
 /**
- * Input to register a non-custodial licensed bridge-country exchange desk on `CreditClear` (`"netting"`).
+ * Input to register a non-custodial licensed bridge-country exchange desk on `Netting` (`"netting"`).
  */
 export interface RegisterBridgeLiquidityDeskInput {
   corridorJurisdiction: string;
@@ -355,7 +355,7 @@ export interface ListBridgeCorridorsFilter {
 }
 
 /**
- * Registered `BridgeLiquidityDesk` state row in `CreditClear` (`BridgeLiquidityDeskTable`).
+ * Registered `BridgeLiquidityDesk` state row in `Netting` (`BridgeLiquidityDeskTable`).
  */
 export interface BridgeLiquidityDesk {
   deskId: number;

@@ -23,7 +23,7 @@ mod unit_tests {
         assert_eq!((lender, shield, saas), (9_300, 400, 300));
         assert_eq!(lender + shield + saas, 10_000);
 
-        // Unaligned amount assigns rounding remainder to owner (consistent with LeaseEngine)
+        // Unaligned amount assigns rounding remainder to owner (consistent with Lease)
         let (l, sh, s) = compute_split_amounts(1_001);
         assert_eq!((l, sh, s), (931, 40, 30));
         assert_eq!(l + sh + s, 1_001);

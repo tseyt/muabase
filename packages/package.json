@@ -17,7 +17,7 @@
             "user/Evaluations/ui",
             "user/Config/ui",
             "user/Explorer/ui",
-            "user/TokenStream/ui",
+            "user/Yields/ui",
             "user/Homepage/ui",
             "user/Identity/ui",
             "user/Packages/ui",

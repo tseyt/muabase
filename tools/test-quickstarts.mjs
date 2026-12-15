@@ -150,15 +150,16 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
   }
 });
 
-test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt and Cargo.toml THEN every package is wired for build, default bundles, index, install, and CTest', () => {
-  const muabaseUserPkgs = [
-    'ClaimCouncil',
-    'CreditClear',
-    'Escrow',
-    'Settle',
-    'LeaseEngine',
-    'MutualShield',
-    'WaqfTreasury',
+test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt, Cargo.toml, and service slugs THEN every package is wired for build, default bundles, index, install, CTest, and 1:1 slug parity', () => {
+  const alignedPkgs = [
+    { pkg: 'Claims', slug: 'claims', inPrivDefault: true },
+    { pkg: 'Escrow', slug: 'escrow', inPrivDefault: true },
+    { pkg: 'Lease', slug: 'lease', inPrivDefault: true },
+    { pkg: 'Netting', slug: 'netting', inPrivDefault: true },
+    { pkg: 'Settle', slug: 'settle', inPrivDefault: true },
+    { pkg: 'Takaful', slug: 'takaful', inPrivDefault: true },
+    { pkg: 'Waqf', slug: 'waqf', inPrivDefault: true },
+    { pkg: 'Yields', slug: 'yields', inPrivDefault: false },
   ];
   const rootCmake = readFileSync('CMakeLists.txt', 'utf8');
   const pkgsCmake = readFileSync('packages/CMakeLists.txt', 'utf8');
@@ -176,7 +177,8 @@ test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt and 
   const pkgIndex = extractBlock(/write_package_index\(package-index[\s\S]*?\)/, 'package-index');
   const installBlock = extractBlock(/install\(\s*FILES \$\{SERVICE_DIR\}\/index\.json[\s\S]*?COMPONENT ServerData\)/, 'ServerData install');
 
-  for (const pkg of muabaseUserPkgs) {
+  for (const { pkg, slug, inPrivDefault } of alignedPkgs) {
+    assert.ok(CANONICAL_SERVICE_SLUGS.has(slug), `${pkg} slug '${slug}' missing from CANONICAL_SERVICE_SLUGS`);
     assert.ok(userCargo.includes(`"${pkg}"`), `packages/user/Cargo.toml missing member ${pkg}`);
     assert.ok(
       pkgsCmake.includes(`add_usr_cargo_psibase_test(${pkg})`),
@@ -190,11 +192,25 @@ test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt and 
     const wordRe = new RegExp(`\\b${pkg}\\b`);
     assert.match(devDefault, wordRe, `DevDefault missing ${pkg}`);
     assert.match(prodDefault, wordRe, `ProdDefault missing ${pkg}`);
-    assert.match(privDefault, wordRe, `PrivDefault missing ${pkg}`);
+    if (inPrivDefault) {
+      assert.match(privDefault, wordRe, `PrivDefault missing ${pkg}`);
+    }
     assert.match(pkgIndex, wordRe, `package-index missing ${pkg}`);
     assert.ok(
       installBlock.includes(`\${SERVICE_DIR}/${pkg}.psi`),
       `ServerData install missing \${SERVICE_DIR}/${pkg}.psi`,
+    );
+
+    const pkgToml = readFileSync(`packages/user/${pkg}/Cargo.toml`, 'utf8');
+    const svcToml = readFileSync(`packages/user/${pkg}/service/Cargo.toml`, 'utf8');
+    const svcLib = readFileSync(`packages/user/${pkg}/service/src/lib.rs`, 'utf8');
+    assert.ok(pkgToml.includes(`name = "${slug}-pkg"`), `${pkg}/Cargo.toml must name crate "${slug}-pkg"`);
+    assert.ok(pkgToml.includes(`package-name = "${pkg}"`), `${pkg}/Cargo.toml must set package-name = "${pkg}"`);
+    assert.ok(pkgToml.includes(`services = ["${slug}"]`), `${pkg}/Cargo.toml must list services = ["${slug}"]`);
+    assert.ok(svcToml.includes(`name = "${slug}"`), `${pkg}/service/Cargo.toml must name crate "${slug}"`);
+    assert.ok(
+      svcLib.includes(`#[psibase::service(name = "${slug}"`),
+      `${pkg}/service/src/lib.rs must declare #[psibase::service(name = "${slug}"...)]`,
     );
   }
 });

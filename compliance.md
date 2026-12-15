@@ -61,7 +61,7 @@ The protocol operationalizes classical legal maxims (*Al-Qawa‘id al-Fiqhiyyah*
 > *“Entitlement to revenue corresponds to exposure to liability.”* (Majallah, Art. 87; Hedaya)
 
 In Muabase, capital providers cannot receive guaranteed returns without assuming asset liability. 
-- In rental and lease contracts (`packages/user/LeaseEngine`), the asset owner (*Mu’jir*) bears structural risk and depreciation while the lessee (*Musta’jir*) pays strictly for temporary right-of-use (*Manfa‘ah*). 
+- In rental and lease contracts (`packages/user/Lease`), the asset owner (*Mu’jir*) bears structural risk and depreciation while the lessee (*Musta’jir*) pays strictly for temporary right-of-use (*Manfa‘ah*). 
 - In fractional co-buying pools (`packages/user/Tokens`), rental yields and physical risks are distributed pro-rata according to digital equity ownership (*Musharakah*).
 
 ### 2.2 Benefit Accompanies Liability (*Al-Kharaj bi al-Daman*)
@@ -123,7 +123,7 @@ Muabase provides a native terminology translation layer in `packages/user/Brandi
 In traditional finance, lenders and rental platforms charge interest on overdue payments, compounding debt and profiting from the debtor’s financial distress (*Riba al-Jahiliyyah*). When a renter returns equipment late or a borrower delays repayment, charging an additional time-value fee is unanimously prohibited by classical consensus (*Ijma‘*). However, without a financial deterrent, delinquent actors may abuse the lessor's capital.
 
 #### The Mathematical Solution in Muabase
-In `packages/user/LeaseEngine` and `packages/user/TokenStream`, any penalty or cancellation surcharge $S_{\text{total}}$ is partitioned into two distinct components:
+In `packages/user/Lease` and `packages/user/Yields`, any penalty or cancellation surcharge $S_{\text{total}}$ is partitioned into two distinct components:
 1. **Actual Direct Compensatory Damage ($L_{\text{direct}}$):** Directly provable costs incurred by the injured party (e.g., dry cleaning, repair fees, documented kitchen prep costs).
 2. **Punitive Deterrence Surcharge ($P_{\text{punitive}}$):** An enforced penalty designed to deter willful negligence.
 
@@ -149,7 +149,7 @@ $$
 Disputes in digital commerce are frequently compromised by fraudulent reviews, bot farms, and unilateral platform adjudication without verifiable witnesses. Islamic law explicitly requires verifiable testimony (*Shahadah*) and documentary proof (*Bayyinah*) provided by upright witnesses before rights are enforced or claims disbursed.
 
 #### The Mathematical Solution in Muabase
-In `packages/system/StagedTx` and `packages/user/ClaimCouncil`, escrow releases and damage claims cannot enter peer adjudication without satisfying a cryptographic 2-witness quorum:
+In `packages/system/StagedTx` and `packages/user/Claims`, escrow releases and damage claims cannot enter peer adjudication without satisfying a cryptographic 2-witness quorum:
 
 $$
 \text{Quorum Valid} \iff \sum_{i=1}^{n} \mathbb{I}\left(\text{Sign}(W_i, H(M)) \land \text{TrustScore}(W_i) \ge \theta \land \text{DomainBadge}(W_i) \in \mathcal{D}\right) \ge 2
@@ -232,7 +232,7 @@ When a co-owner lists their digital shares (`Tokens`) for sale:
 Endowments (*Awqaf*) are established to create perpetual public benefit. A central tenet of Waqf jurisprudence is that the principal corpus (*Asl*) can never be sold, pledged, gifted, or consumed; only the generated productive fruit or rental yield (*Manfa‘ah* / *Thamarah*) may be distributed to beneficiaries.
 
 #### The Mathematical Solution in Muabase
-In `packages/system/AuthDelegate` and `packages/user/TokenStream`:
+In `packages/system/AuthDelegate` and `packages/user/Yields`:
 - Accounts designated as Waqf principal are governed by `principal_lock`.
 - Outward asset transfer actions attempting to debit the principal balance for consumption are rejected at state transition.
 - Capital can only be allocated into approved productive asset series (`asset_pool`).
@@ -250,7 +250,7 @@ In `packages/system/AuthDelegate` and `packages/user/TokenStream`:
 Commercial supply chains suffer from liquidity crunches when businesses wait 60–90 days for invoice payment. Predatory factoring companies exploit this by buying invoices at steep discounts (charging 2%–5% per invoice), which constitutes prohibited debt discounting (*Bay‘ al-Dayn*).
 
 #### The Mathematical Solution in Muabase
-In `packages/user/CreditClear`:
+In `packages/user/Netting`:
 1. **Automated Algorithmic Netting (*Muqassah*):** Bilateral and cyclic multi-party B2B debts are continuously detected and cancelled without cash transfers. If Company A owes B \$10,000, B owes C \$10,000, and C owes A \$10,000, the system extinguishes all three obligations at zero cost ($0\%$ interest, $0\%$ factoring fee).
 2. **Reputation-Backed Novation (*Wajahah & Hawalah*):** Trade credit is assigned across verified commercial trust graphs without compounding interest, backed by mutual reputation and collateral.
 
@@ -370,7 +370,7 @@ When conducting an institutional Shariah audit of a Muabase deployment, verify t
 
 | Verification Item | Required Parameter / Invariant | Validation Method |
 | :--- | :--- | :--- |
-| **Charity Sink Route** | `charity_sink_account != lessor_account` | Verify `packages/user/LeaseEngine` dispatches punitive late fees to non-profit public vault. |
+| **Charity Sink Route** | `charity_sink_account != lessor_account` | Verify `packages/user/Lease` dispatches punitive late fees to non-profit public vault. |
 | **Tangible Backing Floor** | `tangible_ratio_bps >= 5100` | Query `packages/user/Tokens` table for pool asset backing ratio. |
 | **Witness Verification Gate** | `witness_quorum >= 2` | Verify `packages/system/StagedTx` requires two independent signed attestations before claim triage. |
 | **Pre-emption Window** | `priority_window_sec >= 86400` | Ensure co-owners receive minimum 24-hour exclusive purchase window. |
