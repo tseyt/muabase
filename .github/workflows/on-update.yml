@@ -14,10 +14,10 @@ on:
       - ".mcp.json"
       - ".agents/**"
       - ".claude-plugin/**"
-      - "skills/**"
       - "tools/**"
       - "sdk/**"
       - ".github/workflows/hygiene-and-fast-checks.yml"
+      - ".github/workflows/muabase-attest.yml"
       - ".github/workflows/publish-npm.yml"
       - ".github/workflows/release-psinode.yml"
   pull_request:
@@ -30,10 +30,10 @@ on:
       - ".mcp.json"
       - ".agents/**"
       - ".claude-plugin/**"
-      - "skills/**"
       - "tools/**"
       - "sdk/**"
       - ".github/workflows/hygiene-and-fast-checks.yml"
+      - ".github/workflows/muabase-attest.yml"
       - ".github/workflows/publish-npm.yml"
       - ".github/workflows/release-psinode.yml"
 

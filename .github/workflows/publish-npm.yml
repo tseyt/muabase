@@ -9,7 +9,7 @@ on:
       - "sdk/headless-sdk/**"
       - "tools/**"
       - "llms.txt"
-      - "skills/**"
+      - ".agents/skills/**"
       - ".github/workflows/publish-npm.yml"
   workflow_dispatch:
     inputs:
