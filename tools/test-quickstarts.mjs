@@ -157,3 +157,53 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
     }
   }
 });
+
+test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt and Cargo.toml THEN every package is wired for build, default bundles, index, install, and CTest', () => {
+  const muabaseUserPkgs = [
+    'ClaimCouncil',
+    'CreditClear',
+    'Escrow',
+    'ExternalVault',
+    'LeaseEngine',
+    'MutualShield',
+    'WaqfTreasury',
+  ];
+  const rootCmake = readFileSync('CMakeLists.txt', 'utf8');
+  const pkgsCmake = readFileSync('packages/CMakeLists.txt', 'utf8');
+  const userCargo = readFileSync('packages/user/Cargo.toml', 'utf8');
+
+  const extractBlock = (re, label) => {
+    const m = rootCmake.match(re);
+    assert.ok(m, `CMakeLists.txt missing ${label} block`);
+    return m[0];
+  };
+
+  const devDefault = extractBlock(/OUTPUT \$\{SERVICE_DIR\}\/DevDefault\.psi[\s\S]*?\n\)/, 'DevDefault');
+  const prodDefault = extractBlock(/OUTPUT \$\{SERVICE_DIR\}\/ProdDefault\.psi[\s\S]*?\n\)/, 'ProdDefault');
+  const privDefault = extractBlock(/OUTPUT \$\{SERVICE_DIR\}\/PrivDefault\.psi[\s\S]*?\n\)/, 'PrivDefault');
+  const pkgIndex = extractBlock(/write_package_index\(package-index[\s\S]*?\)/, 'package-index');
+  const installBlock = extractBlock(/install\(\s*FILES \$\{SERVICE_DIR\}\/index\.json[\s\S]*?COMPONENT ServerData\)/, 'ServerData install');
+
+  for (const pkg of muabaseUserPkgs) {
+    assert.ok(userCargo.includes(`"${pkg}"`), `packages/user/Cargo.toml missing member ${pkg}`);
+    assert.ok(
+      pkgsCmake.includes(`add_usr_cargo_psibase_test(${pkg})`),
+      `packages/CMakeLists.txt missing add_usr_cargo_psibase_test(${pkg})`,
+    );
+    assert.ok(
+      rootCmake.includes(`OUTPUT \${SERVICE_DIR}/${pkg}.psi`) &&
+        rootCmake.includes(`PATH packages/user/${pkg}`),
+      `CMakeLists.txt missing cargo_psibase_package target for ${pkg}`,
+    );
+    const wordRe = new RegExp(`\\b${pkg}\\b`);
+    assert.match(devDefault, wordRe, `DevDefault missing ${pkg}`);
+    assert.match(prodDefault, wordRe, `ProdDefault missing ${pkg}`);
+    assert.match(privDefault, wordRe, `PrivDefault missing ${pkg}`);
+    assert.match(pkgIndex, wordRe, `package-index missing ${pkg}`);
+    assert.ok(
+      installBlock.includes(`\${SERVICE_DIR}/${pkg}.psi`),
+      `ServerData install missing \${SERVICE_DIR}/${pkg}.psi`,
+    );
+  }
+});
+
