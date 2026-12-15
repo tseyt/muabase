@@ -1,0 +1,219 @@
+//! Tenant-isolated dual-witness *Bayyinah* evidence attestation (`EvidenceAttestation` -> `AttestationReceipt`).
+//!
+//! Domain-agnostic primitive for `staged-tx`: gates any app's artifact commitment behind
+//! `witness_quorum >= 2`, universal recusal (`witness ∉ conflict_set`), active `domain_badge`,
+//! `trust_score`, and `precision_score` thresholds without storing PII on-chain.
+
+use crate::codec::dwal_merkle_leaf_hash;
+use crate::validation::validate_non_zero_digest;
+use serde::{Deserialize, Serialize};
+
+/// Minimum binary *Bayyinah* witness quorum across all namespaces.
+pub const MIN_EVIDENCE_WITNESS_QUORUM: u8 = 2;
+
+/// Default minimum witness reliability (`trust_score` in bps).
+pub const DEFAULT_MIN_WITNESS_TRUST_BPS: u32 = 8_000;
+
+/// Default minimum witness domain precision (`precision_score` in bps).
+pub const DEFAULT_MIN_WITNESS_PRECISION_BPS: u32 = 8_000;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvidenceAttestation {
+    pub attestation_id: u64,
+    pub namespace: String,
+    pub proposer: String,
+    pub subject_digest: [u8; 32],
+    pub schema_hash: Option<[u8; 32]>,
+    pub required_domain: Option<String>,
+    pub min_trust_score: u32,
+    pub min_precision_score: u32,
+    pub witness_quorum: u8,
+    pub conflict_set: Vec<String>,
+    pub verified_witnesses: Vec<String>,
+    pub quorum_satisfied: bool,
+}
+
+/// Immutable pull-based attestation receipt verified by downstream services.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttestationReceipt {
+    pub attestation_id: u64,
+    pub namespace: String,
+    pub subject_digest: [u8; 32],
+    pub verified_witnesses: Vec<String>,
+    pub receipt_hash: [u8; 32],
+}
+
+fn normalize_non_empty(value: &str, field: &str) -> Result<String, String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Err(format!("{field} cannot be empty"));
+    }
+    Ok(trimmed.to_string())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn propose_evidence_attestation(
+    attestation_id: u64,
+    namespace: impl Into<String>,
+    proposer: impl Into<String>,
+    subject_digest: [u8; 32],
+    schema_hash: Option<[u8; 32]>,
+    required_domain: Option<String>,
+    min_trust_score: u32,
+    min_precision_score: u32,
+    witness_quorum: u8,
+    conflict_set: Vec<String>,
+) -> Result<EvidenceAttestation, String> {
+    let namespace = normalize_non_empty(&namespace.into(), "namespace")?;
+    let proposer = normalize_non_empty(&proposer.into(), "proposer")?;
+
+    validate_non_zero_digest(&subject_digest, "subject_digest")?;
+    if let Some(sh) = &schema_hash {
+        validate_non_zero_digest(sh, "schema_hash")?;
+    }
+    if witness_quorum < MIN_EVIDENCE_WITNESS_QUORUM {
+        return Err(format!(
+            "Bayyinah Violation: witness_quorum ({witness_quorum}) must be >= {MIN_EVIDENCE_WITNESS_QUORUM}"
+        ));
+    }
+    if min_trust_score > 10_000 || min_precision_score > 10_000 {
+        return Err("min_trust_score and min_precision_score must be <= 10000 bps".into());
+    }
+
+    let required_domain = match required_domain {
+        Some(d) if !d.trim().is_empty() => Some(d.trim().to_string()),
+        _ => None,
+    };
+
+    let mut normalized_conflicts = Vec::with_capacity(conflict_set.len() + 1);
+    normalized_conflicts.push(proposer.clone());
+    for acct in conflict_set {
+        let clean = normalize_non_empty(&acct, "conflict_set entry")?;
+        if !normalized_conflicts.contains(&clean) {
+            normalized_conflicts.push(clean);
+        }
+    }
+
+    Ok(EvidenceAttestation {
+        attestation_id,
+        namespace,
+        proposer,
+        subject_digest,
+        schema_hash,
+        required_domain,
+        min_trust_score,
+        min_precision_score,
+        witness_quorum,
+        conflict_set: normalized_conflicts,
+        verified_witnesses: Vec::new(),
+        quorum_satisfied: false,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn apply_evidence_witness(
+    mut attestation: EvidenceAttestation,
+    witness: impl Into<String>,
+    expected_subject_digest: &[u8; 32],
+    domain_badge: &str,
+    has_active_badge: bool,
+    trust_score: u32,
+    precision_score: u32,
+) -> Result<(EvidenceAttestation, Option<AttestationReceipt>), String> {
+    validate_non_zero_digest(expected_subject_digest, "subject_digest")?;
+    if attestation.subject_digest != *expected_subject_digest {
+        return Err("Subject digest mismatch against EvidenceAttestation".into());
+    }
+    let witness = normalize_non_empty(&witness.into(), "witness")?;
+    if attestation.conflict_set.contains(&witness) {
+        return Err("Conflict recusal violation: witness is in conflict_set".into());
+    }
+    if attestation.verified_witnesses.contains(&witness) {
+        return Err("Witness has already attested to this evidence record".into());
+    }
+    if let Some(required) = &attestation.required_domain {
+        if domain_badge != required {
+            return Err(format!(
+                "Witness must attest with required domain badge '{required}'"
+            ));
+        }
+        if !has_active_badge {
+            return Err(format!(
+                "Witness does not hold an active domain badge '{required}'"
+            ));
+        }
+    }
+    if trust_score < attestation.min_trust_score {
+        return Err(format!(
+            "Witness trust_score ({trust_score}) is below required {}",
+            attestation.min_trust_score
+        ));
+    }
+    if precision_score < attestation.min_precision_score {
+        return Err(format!(
+            "Witness precision_score ({precision_score}) is below required {}",
+            attestation.min_precision_score
+        ));
+    }
+
+    let was_satisfied = attestation.quorum_satisfied;
+    attestation.verified_witnesses.push(witness);
+    attestation.quorum_satisfied =
+        attestation.verified_witnesses.len() >= usize::from(attestation.witness_quorum);
+
+    let receipt = if !was_satisfied && attestation.quorum_satisfied {
+        Some(build_attestation_receipt(&attestation)?)
+    } else {
+        None
+    };
+
+    Ok((attestation, receipt))
+}
+
+pub fn verify_evidence_quorum(
+    attestation: &EvidenceAttestation,
+    expected_namespace: &str,
+    expected_subject_digest: &[u8; 32],
+) -> Result<(), String> {
+    if attestation.namespace != expected_namespace {
+        return Err(format!(
+            "Namespace mismatch: expected '{expected_namespace}', got '{}'",
+            attestation.namespace
+        ));
+    }
+    if attestation.subject_digest != *expected_subject_digest {
+        return Err("Subject digest mismatch against verified EvidenceAttestation".into());
+    }
+    if attestation.witness_quorum < MIN_EVIDENCE_WITNESS_QUORUM {
+        return Err(format!(
+            "Bayyinah Violation: witness_quorum ({}) is below minimum {MIN_EVIDENCE_WITNESS_QUORUM}",
+            attestation.witness_quorum
+        ));
+    }
+    if !attestation.quorum_satisfied
+        || attestation.verified_witnesses.len() < usize::from(attestation.witness_quorum)
+    {
+        return Err(format!(
+            "Evidence quorum not met ({} of {} verified witnesses)",
+            attestation.verified_witnesses.len(),
+            attestation.witness_quorum
+        ));
+    }
+    Ok(())
+}
+
+pub fn build_attestation_receipt(
+    attestation: &EvidenceAttestation,
+) -> Result<AttestationReceipt, String> {
+    let mut receipt = AttestationReceipt {
+        attestation_id: attestation.attestation_id,
+        namespace: attestation.namespace.clone(),
+        subject_digest: attestation.subject_digest,
+        verified_witnesses: attestation.verified_witnesses.clone(),
+        receipt_hash: [0u8; 32],
+    };
+    let key = format!("attestation/{}/{}", receipt.namespace, receipt.attestation_id);
+    let value = serde_json::to_vec(&receipt).map_err(|e| e.to_string())?;
+    receipt.receipt_hash = dwal_merkle_leaf_hash(key.as_bytes(), &value);
+    Ok(receipt)
+}

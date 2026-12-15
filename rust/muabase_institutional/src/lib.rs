@@ -6,24 +6,44 @@
 //! - Pluggable 2-of-3 `TahkimPanel` dispute resolution (`tahkim`)
 //! - Salted SHA-256 commitment + view-key selective-disclosure encrypted envelopes (`privacy`)
 
+//! - Tenant-isolated 2-witness *Bayyinah* evidence attestation (`attestation`)
+//! - Tenant-isolated *k*-of-*n* bounded triage (`triage`)
+//! - Tenant-isolated Schulze Condorcet pairwise ranking over artifact digests (`condorcet`)
+
+pub mod attestation;
 pub mod codec;
 pub mod compliance;
+pub mod condorcet;
 pub mod ledger;
 pub mod privacy;
 pub mod tahkim;
+pub mod triage;
 pub mod validation;
 pub mod views;
 
+pub use attestation::{
+    apply_evidence_witness, build_attestation_receipt, propose_evidence_attestation,
+    verify_evidence_quorum, AttestationReceipt, EvidenceAttestation,
+    DEFAULT_MIN_WITNESS_PRECISION_BPS, DEFAULT_MIN_WITNESS_TRUST_BPS, MIN_EVIDENCE_WITNESS_QUORUM,
+};
 pub use codec::{
     dwal_merkle_leaf_hash, from_hex, from_hex_fixed, sha256_bytes, to_hex, DWAL_LEAF_DOMAIN_TAG,
     DWAL_VALUE_TAG_BYTES,
 };
 pub use compliance::{CompliancePolicy, ReviewerAttestation};
+pub use condorcet::{
+    create_ranking_round, finalize_ranking_round, record_pairwise_ballot, PairwiseBallot,
+    RankedCandidate, RankingReceipt, RankingRound,
+};
 pub use ledger::{JournalEntry, JournalLine};
 pub use privacy::{
     compute_salted_commitment, SelectiveDisclosureEnvelope, ViewKeyGrant, PRIVACY_ENVELOPE_VERSION,
 };
 pub use tahkim::{TahkimPanel, TahkimRuling, TahkimVote};
+pub use triage::{
+    apply_triage_vote, build_triage_receipt, create_triage_case, TriageCase, TriageReceipt,
+    TriageStatus, MIN_TRIAGE_QUORUM,
+};
 pub use validation::{
     compute_commercial_split, next_seq_id, parse_non_zero_digest_hex, validate_custodian_fee,
     validate_iso_country_code, validate_non_zero_digest, CommercialSplit, BPS_DENOMINATOR,
@@ -233,5 +253,151 @@ mod tests {
         let mut bad_ver = env;
         bad_ver.version = "muabase.privacy.v99".into();
         assert!(bad_ver.open_for_viewer("auditor-1", &auditor_secret).is_err());
+    }
+
+    #[test]
+    fn given_triage_case_when_voted_by_independent_peers_then_clamps_to_min_and_emits_receipt() {
+        // Rejects quorum < 2, empty evidence, zero digest, or zero cap
+        assert!(create_triage_case(1, "rental-app", "alice", vec!["bob".into()], vec![[0x11; 32]], 50_000, 1).is_err());
+        assert!(create_triage_case(1, "rental-app", "alice", vec!["bob".into()], vec![], 50_000, 2).is_err());
+        assert!(create_triage_case(1, "rental-app", "alice", vec!["bob".into()], vec![[0u8; 32]], 50_000, 2).is_err());
+        assert!(create_triage_case(1, "rental-app", "alice", vec!["bob".into()], vec![[0x11; 32]], 0, 2).is_err());
+
+        let case = create_triage_case(
+            7,
+            "rental-app",
+            "alice",
+            vec!["bob".into()],
+            vec![[0x11; 32], [0x22; 32]],
+            50_000,
+            2,
+        )
+        .unwrap();
+
+        // Conflict recusal: proposer & counterparty cannot vote
+        assert!(apply_triage_vote(case.clone(), "alice", true, 40_000).is_err());
+        assert!(apply_triage_vote(case.clone(), "bob", false, 0).is_err());
+        // Cap bound enforced
+        assert!(apply_triage_vote(case.clone(), "peer1", true, 50_001).is_err());
+        assert!(apply_triage_vote(case.clone(), "peer1", true, 0).is_err());
+
+        let (c1, r1) = apply_triage_vote(case, "peer1", true, 45_000).unwrap();
+        assert_eq!(c1.status, TriageStatus::Pending);
+        assert!(r1.is_none());
+        // Double-vote rejected
+        assert!(apply_triage_vote(c1.clone(), "peer1", true, 40_000).is_err());
+
+        let (c2, r2) = apply_triage_vote(c1, "peer2", true, 40_000).unwrap();
+        assert_eq!(c2.status, TriageStatus::Approved);
+        assert_eq!(c2.approved_amount, 40_000);
+        let receipt = r2.expect("finalizing vote emits TriageReceipt");
+        assert!(receipt.approved);
+        assert_eq!(receipt.namespace, "rental-app");
+        assert_eq!(receipt.approved_amount, 40_000);
+        assert_ne!(receipt.receipt_hash, [0u8; 32]);
+        // Post-finalization vote rejected
+        assert!(apply_triage_vote(c2, "peer3", true, 30_000).is_err());
+    }
+
+    #[test]
+    fn given_evidence_attestation_when_two_qualified_witnesses_attest_then_quorum_receipt_passes() {
+        let digest = sha256_bytes(b"halal-batch-409");
+        assert!(propose_evidence_attestation(
+            1,
+            "halal-trace",
+            "producer",
+            digest,
+            None,
+            Some("food-auditor".into()),
+            8000,
+            8000,
+            1,
+            vec![],
+        )
+        .is_err());
+
+        let att = propose_evidence_attestation(
+            1,
+            "halal-trace",
+            "producer",
+            digest,
+            Some(sha256_bytes(b"batch-schema-v1")),
+            Some("food-auditor".into()),
+            8000,
+            8000,
+            2,
+            vec!["distributor".into()],
+        )
+        .unwrap();
+
+        // Recusal, wrong badge, low trust, and wrong digest all fail
+        assert!(apply_evidence_witness(att.clone(), "producer", &digest, "food-auditor", true, 9000, 9000).is_err());
+        assert!(apply_evidence_witness(att.clone(), "distributor", &digest, "food-auditor", true, 9000, 9000).is_err());
+        assert!(apply_evidence_witness(att.clone(), "aud1", &digest, "wrong-badge", true, 9000, 9000).is_err());
+        assert!(apply_evidence_witness(att.clone(), "aud1", &digest, "food-auditor", true, 7500, 9000).is_err());
+        assert!(apply_evidence_witness(att.clone(), "aud1", &[0x99; 32], "food-auditor", true, 9000, 9000).is_err());
+
+        let (a1, r1) = apply_evidence_witness(att, "aud1", &digest, "food-auditor", true, 9200, 8800).unwrap();
+        assert!(r1.is_none());
+        assert!(verify_evidence_quorum(&a1, "halal-trace", &digest).is_err());
+
+        let (a2, r2) = apply_evidence_witness(a1, "aud2", &digest, "food-auditor", true, 8500, 8100).unwrap();
+        let receipt = r2.expect("second witness satisfies quorum and emits receipt");
+        assert_eq!(receipt.namespace, "halal-trace");
+        assert_ne!(receipt.receipt_hash, [0u8; 32]);
+        assert!(verify_evidence_quorum(&a2, "halal-trace", &digest).is_ok());
+        // Cross-namespace verification rejected
+        assert!(verify_evidence_quorum(&a2, "other-app", &digest).is_err());
+    }
+
+    #[test]
+    fn given_condorcet_ranking_round_when_ballots_recorded_then_schulze_resolves_deterministic_receipt() {
+        let a = sha256_bytes(b"proposal-a");
+        let b = sha256_bytes(b"proposal-b");
+        let c = sha256_bytes(b"proposal-c");
+
+        // Rejects <2 candidates or duplicate candidates
+        assert!(create_ranking_round(1, "grants", "board", vec![a], vec![], None, 7000).is_err());
+        assert!(create_ranking_round(1, "grants", "board", vec![a, a], vec![], None, 7000).is_err());
+
+        let round = create_ranking_round(
+            1,
+            "grants",
+            "board",
+            vec![a, b, c],
+            vec!["applicant".into()],
+            Some("grant-reviewer".into()),
+            7000,
+        )
+        .unwrap();
+
+        // Recusal and self-comparison fail
+        assert!(record_pairwise_ballot(round.clone(), "applicant", a, b, None).is_err());
+        assert!(record_pairwise_ballot(round.clone(), "v1", a, a, None).is_err());
+
+        // Strong Condorcet winner A beats B (3-0) and C (2-1); B beats C (2-1)
+        let mut r = record_pairwise_ballot(round, "v1", a, b, None).unwrap();
+        // Duplicate voter pair fails even in reverse order
+        assert!(record_pairwise_ballot(r.clone(), "v1", b, a, None).is_err());
+        r = record_pairwise_ballot(r, "v2", a, b, None).unwrap();
+        r = record_pairwise_ballot(r, "v3", a, b, None).unwrap();
+        r = record_pairwise_ballot(r, "v1", a, c, None).unwrap();
+        r = record_pairwise_ballot(r, "v2", a, c, None).unwrap();
+        r = record_pairwise_ballot(r, "v3", c, a, None).unwrap();
+        r = record_pairwise_ballot(r, "v1", b, c, None).unwrap();
+        r = record_pairwise_ballot(r, "v2", b, c, None).unwrap();
+        r = record_pairwise_ballot(r, "v3", c, b, None).unwrap();
+
+        let (finalized, receipt) = finalize_ranking_round(r).unwrap();
+        assert!(finalized.finalized);
+        assert_eq!(receipt.namespace, "grants");
+        assert_eq!(receipt.total_ballots, 9);
+        assert_eq!(receipt.rankings[0].candidate_digest, a);
+        assert_eq!(receipt.rankings[0].rank, 1);
+        assert_eq!(receipt.rankings[1].candidate_digest, b);
+        assert_eq!(receipt.rankings[1].rank, 2);
+        assert_eq!(receipt.rankings[2].candidate_digest, c);
+        assert_eq!(receipt.rankings[2].rank, 3);
+        assert_ne!(receipt.receipt_hash, [0u8; 32]);
     }
 }
