@@ -211,7 +211,7 @@ pub mod tables {
     }
 
     /// Non-custodial bounty payout intent unlocked only after `staged-tx::verifyEvidenceQuorum` passes.
-    #[table(name = "BountyPayoutIntentTable", index = 100)]
+    #[table(name = "BountyPayoutIntentTable", index = 6)]
     #[derive(
         Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
     )]
@@ -241,7 +241,7 @@ pub mod tables {
     }
 
     /// Replay guard ensuring a deliverable digest can unlock at most one bounty payout per namespace.
-    #[table(name = "BountyDigestReplayTable", index = 101)]
+    #[table(name = "BountyDigestReplayTable", index = 7)]
     #[derive(
         Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
     )]
