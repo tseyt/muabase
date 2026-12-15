@@ -94,6 +94,92 @@ pub mod tables {
             (self.owner, self.evaluation_id, self.number)
         }
     }
+
+    #[table(name = "RankingIdTable", index = 5)]
+    #[derive(Default, Pack, Unpack, ToSchema, Serialize, Deserialize, Debug)]
+    pub struct RankingIdRow {
+        pub next_id: u64,
+    }
+    impl RankingIdRow {
+        #[primary_key]
+        pub fn pk(&self) {}
+
+        pub fn next_id() -> u64 {
+            use psibase::Table;
+            let table = RankingIdTable::new();
+            let mut row = table.get_index_pk().get(&()).unwrap_or_default();
+            row.next_id = muabase_institutional::next_seq_id(row.next_id)
+                .unwrap_or_else(|e| panic!("{e}"));
+            table.put(&row).unwrap();
+            row.next_id
+        }
+    }
+
+    #[derive(Default, Pack, Unpack, ToSchema, SimpleObject, Serialize, Deserialize, Debug, Clone)]
+    pub struct PairwiseBallotRecord {
+        pub voter: AccountNumber,
+        pub winner_digest: psibase::Checksum256,
+        pub loser_digest: psibase::Checksum256,
+        pub evidence_digest: Option<psibase::Checksum256>,
+    }
+
+    /// Tenant-isolated Schulze Condorcet ranking round over non-zero 32-byte artifact digests.
+    /// Structurally prevents ranking human accounts.
+    #[table(name = "RankingRoundTable", index = 6)]
+    #[derive(Default, Pack, Unpack, ToSchema, SimpleObject, Serialize, Deserialize, Debug, Clone)]
+    pub struct RankingRoundRecord {
+        pub round_id: u64,
+        pub namespace: AccountNumber,
+        pub owner: AccountNumber,
+        pub candidate_digests: Vec<psibase::Checksum256>,
+        pub conflict_set: Vec<AccountNumber>,
+        pub required_domain: Option<String>,
+        pub min_trust_score: u32,
+        pub ballots: Vec<PairwiseBallotRecord>,
+        pub finalized: bool,
+    }
+    impl RankingRoundRecord {
+        #[primary_key]
+        pub fn pk(&self) -> u64 {
+            self.round_id
+        }
+
+        #[secondary_key(1)]
+        pub fn by_namespace(&self) -> (AccountNumber, u64) {
+            (self.namespace, self.round_id)
+        }
+    }
+
+    #[derive(Default, Pack, Unpack, ToSchema, SimpleObject, Serialize, Deserialize, Debug, Clone)]
+    pub struct RankedCandidateRecord {
+        pub candidate_digest: psibase::Checksum256,
+        pub rank: u32,
+        pub schulze_wins: u32,
+        pub pairwise_wins: u32,
+        pub pairwise_losses: u32,
+    }
+
+    /// Immutable pull-based Schulze Condorcet ranking receipt consumed by downstream apps.
+    #[table(name = "RankingReceiptTable", index = 7)]
+    #[derive(Default, Pack, Unpack, ToSchema, SimpleObject, Serialize, Deserialize, Debug, Clone)]
+    pub struct RankingReceiptRecord {
+        pub round_id: u64,
+        pub namespace: AccountNumber,
+        pub total_ballots: u32,
+        pub rankings: Vec<RankedCandidateRecord>,
+        pub receipt_hash: psibase::Checksum256,
+    }
+    impl RankingReceiptRecord {
+        #[primary_key]
+        pub fn pk(&self) -> u64 {
+            self.round_id
+        }
+
+        #[secondary_key(1)]
+        pub fn by_namespace(&self) -> (AccountNumber, u64) {
+            (self.namespace, self.round_id)
+        }
+    }
 }
 
 pub mod impls {

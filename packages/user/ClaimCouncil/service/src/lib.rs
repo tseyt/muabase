@@ -10,10 +10,7 @@ pub use tables::tables as council_tables;
 #[allow(clippy::too_many_arguments)]
 #[psibase::service(name = "claims", tables = "tables::tables")]
 pub mod service {
-    pub use crate::domain::{
-        apply_bounty_witness, apply_damage_claim_vote, compute_fault_penalized_score,
-        FAULT_TRUST_PENALTY_BPS,
-    };
+    pub use crate::domain::{apply_triage_vote, build_triage_case, MIN_TRIAGE_QUORUM};
     use crate::tables::tables::*;
     use async_graphql::Object;
     use psibase::services::events;
@@ -35,9 +32,8 @@ pub mod service {
                 col,
             );
         };
-        add_index("claimSubmitted", 0);
-        add_index("claimResolved", 0);
-        add_index("bountyFinalized", 0);
+        add_index("triageCaseSubmitted", 0);
+        add_index("triageCaseResolved", 0);
     }
 
     #[pre_action(exclude(init))]
@@ -48,180 +44,96 @@ pub mod service {
             .expect("claims service not initialized");
     }
 
-    /// Mode A: Submits a damage claim with photographic & invoice proof hashes (Bayyinah)
+    /// Submits a tenant-isolated k-of-n bounded triage case with non-zero SHA-256 evidence digests.
     #[action]
-    pub fn submitDamageClaim(
-        lease_id: u64,
-        respondent: AccountNumber,
-        pool_id: u32,
-        claimed_amount: Quantity,
-        pre_condition_evidence_hash: Checksum256,
-        post_condition_evidence_hash: Checksum256,
-        repair_quote_hash: Checksum256,
+    pub fn submitTriageCase(
+        namespace: AccountNumber,
+        evidence_digests: Vec<Checksum256>,
+        conflict_set: Vec<AccountNumber>,
+        cap_amount: Quantity,
+        required_approvals: u8,
     ) -> u64 {
-        let claimant = get_sender();
-        assert_ne!(
-            claimant, respondent,
-            "Claimant and respondent must be distinct"
+        let proposer = get_sender();
+        let case_id = CouncilIdRow::next_id();
+        let case = build_triage_case(
+            case_id,
+            namespace,
+            proposer,
+            conflict_set,
+            evidence_digests,
+            cap_amount,
+            required_approvals,
         );
-        assert!(claimed_amount.value > 0, "Claimed amount must be positive");
-        muabase_institutional::validate_non_zero_digest(
-            &pre_condition_evidence_hash.0,
-            "pre_condition_evidence_hash",
-        )
-        .unwrap_or_else(|e| panic!("{e}"));
-        muabase_institutional::validate_non_zero_digest(
-            &post_condition_evidence_hash.0,
-            "post_condition_evidence_hash",
-        )
-        .unwrap_or_else(|e| panic!("{e}"));
-        muabase_institutional::validate_non_zero_digest(
-            &repair_quote_hash.0,
-            "repair_quote_hash",
-        )
-        .unwrap_or_else(|e| panic!("{e}"));
-        let claim_id = CouncilIdRow::next_id();
 
-        let claim = DamageClaim {
-            claim_id,
-            lease_id,
-            claimant,
-            respondent,
-            pool_id,
-            claimed_amount,
-            approved_amount: 0.into(),
-            pre_condition_evidence_hash,
-            post_condition_evidence_hash,
-            repair_quote_hash,
-            status: CLAIM_STATUS_PENDING,
-            approvals: Vec::new(),
-            rejections: Vec::new(),
-        };
-
-        DamageClaimTable::new().put(&claim).unwrap();
+        TriageCaseTable::new().put(&case).unwrap();
         Wrapper::emit()
             .history()
-            .claimSubmitted(claim_id, claimant, claimed_amount);
+            .triageCaseSubmitted(case_id, namespace, proposer, cap_amount);
 
-        claim_id
+        case_id
     }
 
-    /// Mode A: Casts vote in 3-peer rapid damage triage.
-    /// When 2-of-3 peers approve: triggers instant MutualShield payout and decrements respondent trust_score.
+    /// Casts an independent voter's decision on a pending `TriageCase`.
+    /// When quorum is reached, writes an immutable pull-based `TriageReceipt` without pushing
+    /// domain-specific side effects into other services.
     #[action]
-    pub fn voteDamageClaim(claim_id: u64, approve: bool, approved_payout: Quantity) {
+    pub fn voteTriageCase(case_id: u64, approve: bool, approved_amount: Quantity) {
         let voter = get_sender();
-        let claim = DamageClaimTable::read()
+        let case = TriageCaseTable::read()
             .get_index_pk()
-            .get(&claim_id)
-            .expect("Claim DNE");
+            .get(&case_id)
+            .expect("TriageCase DNE");
 
-        let mut claim = apply_damage_claim_vote(claim, voter, approve, approved_payout);
+        let (updated, receipt) = apply_triage_vote(case, voter, approve, approved_amount);
+        TriageCaseTable::new().put(&updated).unwrap();
 
-        if claim.status == CLAIM_STATUS_APPROVED {
-            // Trigger instant payout via MutualShield (takaful verifies sender == claims)
-            psibase::services::mutual_shield::Wrapper::call().disbursePayout(
-                claim.claim_id,
-                claim.pool_id,
-                claim.claimant,
-                claim.approved_amount,
-                claim.post_condition_evidence_hash.clone(),
-            );
-            claim.status = CLAIM_STATUS_DISBURSED;
-
-            // Update respondent trust_score in Credentials (penalize fault) relative to
-            // their actual current score rather than overwriting it with a fixed value.
-            let credentials = psibase::services::credentials::Wrapper::call();
-            let current = credentials.trustScoreOf(claim.respondent);
-            let penalized = compute_fault_penalized_score(current);
-            credentials.updateTrustScore(claim.respondent, penalized, false);
-
+        if let Some(receipt) = receipt {
+            let approved = receipt.approved;
+            let amount = receipt.approved_amount;
+            let namespace = receipt.namespace;
+            let receipt_hash = receipt.receipt_hash.clone();
+            TriageReceiptTable::new().put(&receipt).unwrap();
             Wrapper::emit()
                 .history()
-                .claimResolved(claim_id, true, claim.approved_amount);
-        } else if claim.status == CLAIM_STATUS_REJECTED {
-            Wrapper::emit()
-                .history()
-                .claimResolved(claim_id, false, 0.into());
+                .triageCaseResolved(case_id, namespace, approved, amount, receipt_hash);
         }
-
-        DamageClaimTable::new().put(&claim).unwrap();
     }
 
-    /// Mode B: Submits completed bounty / RWA deal deliverable for Halaqa ranking
+    /// Returns the immutable `TriageReceipt` for a finalized case, if present.
     #[action]
-    pub fn submitBountyDeliverable(
-        bounty_id: u64,
-        contractor: AccountNumber,
-        reward_amount: Quantity,
-        deliverable_hash: Checksum256,
+    pub fn getTriageReceipt(case_id: u64) -> Option<TriageReceipt> {
+        TriageReceiptTable::read().get_index_pk().get(&case_id)
+    }
+
+    #[event(history)]
+    pub fn triageCaseSubmitted(
+        case_id: u64,
+        namespace: AccountNumber,
+        proposer: AccountNumber,
+        cap_amount: Quantity,
     ) {
-        let sponsor = get_sender();
-        assert_ne!(
-            sponsor, contractor,
-            "Sponsor and contractor must be distinct"
-        );
-        assert!(reward_amount.value > 0, "Reward amount must be positive");
-        muabase_institutional::validate_non_zero_digest(&deliverable_hash.0, "deliverable_hash")
-            .unwrap_or_else(|e| panic!("{e}"));
-        let table = BountyEvaluationTable::new();
-        assert!(
-            table.get_index_pk().get(&bounty_id).is_none(),
-            "Bounty already exists"
-        );
-        let bounty = BountyEvaluation {
-            bounty_id,
-            sponsor,
-            contractor,
-            reward_amount,
-            deliverable_hash,
-            witnesses: Vec::new(),
-            condorcet_score: 0,
-            finalized: false,
-        };
-        table.put(&bounty).unwrap();
-    }
-
-    /// Mode B: Attests as witness to bounty deliverable (Binary Bayyinah - 2 witnesses required)
-    #[action]
-    pub fn attestBountyWitness(bounty_id: u64) {
-        let witness = get_sender();
-        let bounty = BountyEvaluationTable::read()
-            .get_index_pk()
-            .get(&bounty_id)
-            .expect("Bounty DNE");
-
-        let bounty = apply_bounty_witness(bounty, witness);
-        if bounty.finalized {
-            Wrapper::emit().history().bountyFinalized(
-                bounty_id,
-                bounty.contractor,
-                bounty.reward_amount,
-            );
-        }
-
-        BountyEvaluationTable::new().put(&bounty).unwrap();
     }
 
     #[event(history)]
-    pub fn claimSubmitted(claim_id: u64, claimant: AccountNumber, amount: Quantity) {}
-
-    #[event(history)]
-    pub fn claimResolved(claim_id: u64, approved: bool, amount: Quantity) {}
-
-    #[event(history)]
-    pub fn bountyFinalized(bounty_id: u64, contractor: AccountNumber, reward: Quantity) {}
+    pub fn triageCaseResolved(
+        case_id: u64,
+        namespace: AccountNumber,
+        approved: bool,
+        approved_amount: Quantity,
+        receipt_hash: Checksum256,
+    ) {
+    }
 
     struct Query;
 
     #[Object]
     impl Query {
-        async fn get_damage_claim(&self, claim_id: u64) -> Option<DamageClaim> {
-            DamageClaimTable::read().get_index_pk().get(&claim_id)
+        async fn get_triage_case(&self, case_id: u64) -> Option<TriageCase> {
+            TriageCaseTable::read().get_index_pk().get(&case_id)
         }
 
-        async fn get_bounty_evaluation(&self, bounty_id: u64) -> Option<BountyEvaluation> {
-            BountyEvaluationTable::read().get_index_pk().get(&bounty_id)
+        async fn get_triage_receipt(&self, case_id: u64) -> Option<TriageReceipt> {
+            TriageReceiptTable::read().get_index_pk().get(&case_id)
         }
     }
 

@@ -386,6 +386,191 @@ pub mod service {
             .map(|user| user.user)
             .collect()
     }
+
+    /// Creates a tenant-isolated Schulze Condorcet ranking round over non-zero 32-byte artifact digests.
+    #[action]
+    fn createRankingRound(
+        namespace: AccountNumber,
+        candidate_digests: Vec<Checksum256>,
+        conflict_set: Vec<AccountNumber>,
+        required_domain: Option<String>,
+        min_trust_score: u32,
+    ) -> u64 {
+        let owner = get_sender();
+        let round_id = RankingIdRow::next_id();
+
+        let validated = muabase_institutional::create_ranking_round(
+            round_id,
+            namespace.to_string(),
+            owner.to_string(),
+            candidate_digests.iter().map(|d| d.0).collect(),
+            conflict_set.iter().map(|a| a.to_string()).collect(),
+            required_domain,
+            min_trust_score,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+
+        let mut normalized_conflicts = Vec::with_capacity(conflict_set.len());
+        for acct in conflict_set {
+            if !normalized_conflicts.contains(&acct) {
+                normalized_conflicts.push(acct);
+            }
+        }
+
+        let record = RankingRoundRecord {
+            round_id,
+            namespace,
+            owner,
+            candidate_digests,
+            conflict_set: normalized_conflicts,
+            required_domain: validated.required_domain,
+            min_trust_score: validated.min_trust_score,
+            ballots: Vec::new(),
+            finalized: false,
+        };
+        RankingRoundTable::new().put(&record).unwrap();
+        Wrapper::emit()
+            .history()
+            .ranking_round_created(namespace, round_id);
+        round_id
+    }
+
+    /// Records a pairwise Condorcet ballot (`winner_digest > loser_digest`) in an open `RankingRound`.
+    #[action]
+    fn recordPairwiseVote(
+        round_id: u64,
+        winner_digest: Checksum256,
+        loser_digest: Checksum256,
+        evidence_digest: Option<Checksum256>,
+    ) {
+        let voter = get_sender();
+        let mut record = RankingRoundTable::read()
+            .get_index_pk()
+            .get(&round_id)
+            .expect("RankingRound DNE");
+
+        let model = muabase_institutional::RankingRound {
+            round_id: record.round_id,
+            namespace: record.namespace.to_string(),
+            owner: record.owner.to_string(),
+            candidate_digests: record.candidate_digests.iter().map(|d| d.0).collect(),
+            conflict_set: record.conflict_set.iter().map(|a| a.to_string()).collect(),
+            required_domain: record.required_domain.clone(),
+            min_trust_score: record.min_trust_score,
+            ballots: record
+                .ballots
+                .iter()
+                .map(|b| muabase_institutional::PairwiseBallot {
+                    voter: b.voter.to_string(),
+                    winner_digest: b.winner_digest.0,
+                    loser_digest: b.loser_digest.0,
+                    evidence_digest: b.evidence_digest.as_ref().map(|e| e.0),
+                })
+                .collect(),
+            finalized: record.finalized,
+        };
+
+        let _updated = muabase_institutional::record_pairwise_ballot(
+            model,
+            voter.to_string(),
+            winner_digest.0,
+            loser_digest.0,
+            evidence_digest.as_ref().map(|e| e.0),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+
+        record.ballots.push(PairwiseBallotRecord {
+            voter,
+            winner_digest,
+            loser_digest,
+            evidence_digest,
+        });
+        RankingRoundTable::new().put(&record).unwrap();
+    }
+
+    /// Finalizes a `RankingRound` using deterministic Schulze Condorcet strongest-path resolution
+    /// and stores an immutable pull-based `RankingReceipt`.
+    #[action]
+    fn finalizeRankingRound(round_id: u64) -> RankingReceiptRecord {
+        let sender = get_sender();
+        let mut record = RankingRoundTable::read()
+            .get_index_pk()
+            .get(&round_id)
+            .expect("RankingRound DNE");
+        assert!(
+            sender == record.owner || sender == record.namespace,
+            "Only round owner or namespace may finalize RankingRound"
+        );
+
+        let model = muabase_institutional::RankingRound {
+            round_id: record.round_id,
+            namespace: record.namespace.to_string(),
+            owner: record.owner.to_string(),
+            candidate_digests: record.candidate_digests.iter().map(|d| d.0).collect(),
+            conflict_set: record.conflict_set.iter().map(|a| a.to_string()).collect(),
+            required_domain: record.required_domain.clone(),
+            min_trust_score: record.min_trust_score,
+            ballots: record
+                .ballots
+                .iter()
+                .map(|b| muabase_institutional::PairwiseBallot {
+                    voter: b.voter.to_string(),
+                    winner_digest: b.winner_digest.0,
+                    loser_digest: b.loser_digest.0,
+                    evidence_digest: b.evidence_digest.as_ref().map(|e| e.0),
+                })
+                .collect(),
+            finalized: record.finalized,
+        };
+
+        let (_finalized, receipt) =
+            muabase_institutional::finalize_ranking_round(model).unwrap_or_else(|e| panic!("{e}"));
+
+        record.finalized = true;
+        RankingRoundTable::new().put(&record).unwrap();
+
+        let receipt_record = RankingReceiptRecord {
+            round_id: record.round_id,
+            namespace: record.namespace,
+            total_ballots: receipt.total_ballots,
+            rankings: receipt
+                .rankings
+                .into_iter()
+                .map(|c| RankedCandidateRecord {
+                    candidate_digest: Checksum256::from(c.candidate_digest),
+                    rank: c.rank,
+                    schulze_wins: c.schulze_wins,
+                    pairwise_wins: c.pairwise_wins,
+                    pairwise_losses: c.pairwise_losses,
+                })
+                .collect(),
+            receipt_hash: Checksum256::from(receipt.receipt_hash),
+        };
+        RankingReceiptTable::new().put(&receipt_record).unwrap();
+        Wrapper::emit().history().ranking_round_finalized(
+            record.namespace,
+            record.round_id,
+            receipt_record.receipt_hash.clone(),
+        );
+        receipt_record
+    }
+
+    /// Returns the immutable pull-based `RankingReceipt` for a finalized round.
+    #[action]
+    fn getRankingReceipt(round_id: u64) -> Option<RankingReceiptRecord> {
+        RankingReceiptTable::read().get_index_pk().get(&round_id)
+    }
+
+    #[event(history)]
+    pub fn ranking_round_created(namespace: AccountNumber, round_id: u64) {}
+
+    #[event(history)]
+    pub fn ranking_round_finalized(
+        namespace: AccountNumber,
+        round_id: u64,
+        receipt_hash: Checksum256,
+    ) {
+    }
 }
 
 #[cfg(test)]

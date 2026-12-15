@@ -673,6 +673,185 @@ pub mod service {
             .expect("Unknown PersonalRemittanceAttestation")
     }
 
+    /// Proposes a tenant-isolated, domain-agnostic 2-witness Bayyinah evidence attestation.
+    #[action]
+    #[allow(non_snake_case)]
+    fn proposeEvidenceAttestation(
+        namespace: AccountNumber,
+        subject_digest: Checksum256,
+        schema_hash: Option<Checksum256>,
+        required_domain: Option<String>,
+        min_trust_score: u32,
+        min_precision_score: u32,
+        witness_quorum: u8,
+        conflict_set: Vec<AccountNumber>,
+    ) -> u64 {
+        let attestation_id = EvidenceIdRow::next_id();
+        let proposer = get_sender();
+        let created_at = Transact::call().currentBlock().time;
+
+        let validated = muabase_institutional::propose_evidence_attestation(
+            attestation_id,
+            namespace.to_string(),
+            proposer.to_string(),
+            subject_digest.0,
+            schema_hash.as_ref().map(|h| h.0),
+            required_domain,
+            min_trust_score,
+            min_precision_score,
+            witness_quorum,
+            conflict_set.iter().map(|a| a.to_string()).collect(),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+
+        let mut normalized_conflicts = Vec::with_capacity(conflict_set.len() + 1);
+        normalized_conflicts.push(proposer);
+        for acct in conflict_set {
+            if !normalized_conflicts.contains(&acct) {
+                normalized_conflicts.push(acct);
+            }
+        }
+
+        let record = EvidenceAttestation {
+            attestation_id,
+            namespace,
+            proposer,
+            subject_digest: subject_digest.clone(),
+            schema_hash,
+            required_domain: validated.required_domain,
+            min_trust_score: validated.min_trust_score,
+            min_precision_score: validated.min_precision_score,
+            witness_quorum: validated.witness_quorum,
+            conflict_set: normalized_conflicts,
+            verified_witnesses: Vec::new(),
+            quorum_satisfied: false,
+            created_at,
+        };
+
+        EvidenceAttestationTable::new().put(&record).unwrap();
+        emit_update(subject_digest, StagedTxEvent::PROPOSED);
+        attestation_id
+    }
+
+    /// Co-signs a tenant-isolated `EvidenceAttestation` as an independent witness outside `conflict_set`.
+    /// When `witness_quorum` is met, writes an immutable pull-based `AttestationReceipt`.
+    #[action]
+    #[allow(non_snake_case)]
+    fn attestEvidence(
+        attestation_id: u64,
+        subject_digest: Checksum256,
+        domain_badge: String,
+    ) {
+        let mut existing = EvidenceAttestationTable::new()
+            .get_index_pk()
+            .get(&attestation_id)
+            .expect("Unknown EvidenceAttestation");
+        let witness = get_sender();
+
+        let (has_badge, trust_score, precision_score) =
+            fetch_witness_credentials(witness, &domain_badge);
+
+        let model = muabase_institutional::EvidenceAttestation {
+            attestation_id: existing.attestation_id,
+            namespace: existing.namespace.to_string(),
+            proposer: existing.proposer.to_string(),
+            subject_digest: existing.subject_digest.0,
+            schema_hash: existing.schema_hash.as_ref().map(|h| h.0),
+            required_domain: existing.required_domain.clone(),
+            min_trust_score: existing.min_trust_score,
+            min_precision_score: existing.min_precision_score,
+            witness_quorum: existing.witness_quorum,
+            conflict_set: existing.conflict_set.iter().map(|a| a.to_string()).collect(),
+            verified_witnesses: existing
+                .verified_witnesses
+                .iter()
+                .map(|a| a.to_string())
+                .collect(),
+            quorum_satisfied: existing.quorum_satisfied,
+        };
+
+        let (updated, receipt) = muabase_institutional::apply_evidence_witness(
+            model,
+            witness.to_string(),
+            &subject_digest.0,
+            &domain_badge,
+            has_badge,
+            trust_score,
+            precision_score,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+
+        existing.verified_witnesses.push(witness);
+        existing.quorum_satisfied = updated.quorum_satisfied;
+        EvidenceAttestationTable::new().put(&existing).unwrap();
+
+        if let Some(r) = receipt {
+            AttestationReceiptTable::new()
+                .put(&AttestationReceipt {
+                    attestation_id: existing.attestation_id,
+                    namespace: existing.namespace,
+                    subject_digest: existing.subject_digest.clone(),
+                    verified_witnesses: existing.verified_witnesses.clone(),
+                    receipt_hash: Checksum256::from(r.receipt_hash),
+                })
+                .unwrap();
+            emit_update(subject_digest, StagedTxEvent::EXECUTED);
+        } else {
+            emit_update(subject_digest, StagedTxEvent::ACCEPTED);
+        }
+    }
+
+    /// Verifies that an `EvidenceAttestation` belongs to `expected_namespace`, matches `subject_digest`,
+    /// and has satisfied `witness_quorum >= 2`.
+    #[action]
+    #[allow(non_snake_case)]
+    fn verifyEvidenceQuorum(
+        attestation_id: u64,
+        expected_namespace: AccountNumber,
+        subject_digest: Checksum256,
+    ) -> bool {
+        let existing = EvidenceAttestationTable::new()
+            .get_index_pk()
+            .get(&attestation_id)
+            .expect("Unknown EvidenceAttestation");
+
+        let model = muabase_institutional::EvidenceAttestation {
+            attestation_id: existing.attestation_id,
+            namespace: existing.namespace.to_string(),
+            proposer: existing.proposer.to_string(),
+            subject_digest: existing.subject_digest.0,
+            schema_hash: existing.schema_hash.as_ref().map(|h| h.0),
+            required_domain: existing.required_domain.clone(),
+            min_trust_score: existing.min_trust_score,
+            min_precision_score: existing.min_precision_score,
+            witness_quorum: existing.witness_quorum,
+            conflict_set: existing.conflict_set.iter().map(|a| a.to_string()).collect(),
+            verified_witnesses: existing
+                .verified_witnesses
+                .iter()
+                .map(|a| a.to_string())
+                .collect(),
+            quorum_satisfied: existing.quorum_satisfied,
+        };
+
+        muabase_institutional::verify_evidence_quorum(
+            &model,
+            &expected_namespace.to_string(),
+            &subject_digest.0,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        true
+    }
+
+    /// Returns the immutable pull-based `AttestationReceipt` once quorum is satisfied.
+    #[action]
+    #[allow(non_snake_case)]
+    fn getAttestationReceipt(attestation_id: u64) -> Option<AttestationReceipt> {
+        AttestationReceiptTable::new()
+            .get_index_pk()
+            .get(&attestation_id)
+    }
+
     fn emit_update(txid: Checksum256, event_type: u8) {
         Wrapper::emit().history().updated(
             txid,

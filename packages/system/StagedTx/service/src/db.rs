@@ -324,6 +324,88 @@ pub mod tables {
             row.next_id
         }
     }
+
+    /// Tenant-isolated, domain-agnostic 2-witness Bayyinah evidence attestation.
+    /// Any aligned app gates artifact digests without coupling to remittance/vertical schemas.
+    #[table(name = "EvidenceAttestationTable", index = 9)]
+    #[derive(
+        Pack, Unpack, Serialize, Deserialize, ToSchema, SimpleObject, Clone, Debug, PartialEq, Eq,
+    )]
+    pub struct EvidenceAttestation {
+        pub attestation_id: u64,
+        pub namespace: AccountNumber,
+        pub proposer: AccountNumber,
+        pub subject_digest: Checksum256,
+        pub schema_hash: Option<Checksum256>,
+        pub required_domain: Option<String>,
+        pub min_trust_score: u32,
+        pub min_precision_score: u32,
+        pub witness_quorum: u8,
+        pub conflict_set: Vec<AccountNumber>,
+        pub verified_witnesses: Vec<AccountNumber>,
+        pub quorum_satisfied: bool,
+        pub created_at: TimePointUSec,
+    }
+    impl EvidenceAttestation {
+        #[primary_key]
+        fn pk(&self) -> u64 {
+            self.attestation_id
+        }
+
+        #[secondary_key(1)]
+        fn by_namespace(&self) -> (AccountNumber, u64) {
+            (self.namespace, self.attestation_id)
+        }
+
+        #[secondary_key(2)]
+        fn by_subject(&self) -> (Checksum256, u64) {
+            (self.subject_digest.clone(), self.attestation_id)
+        }
+    }
+
+    /// Immutable pull-based Bayyinah receipt emitted when an `EvidenceAttestation` reaches quorum.
+    #[table(name = "AttestationReceiptTable", index = 10)]
+    #[derive(
+        Pack, Unpack, Serialize, Deserialize, ToSchema, SimpleObject, Clone, Debug, PartialEq, Eq,
+    )]
+    pub struct AttestationReceipt {
+        pub attestation_id: u64,
+        pub namespace: AccountNumber,
+        pub subject_digest: Checksum256,
+        pub verified_witnesses: Vec<AccountNumber>,
+        pub receipt_hash: Checksum256,
+    }
+    impl AttestationReceipt {
+        #[primary_key]
+        fn pk(&self) -> u64 {
+            self.attestation_id
+        }
+
+        #[secondary_key(1)]
+        fn by_namespace(&self) -> (AccountNumber, u64) {
+            (self.namespace, self.attestation_id)
+        }
+    }
+
+    #[table(name = "EvidenceIdTable", index = 11)]
+    #[derive(Default, Pack, Unpack, Serialize, Deserialize, ToSchema)]
+    pub struct EvidenceIdRow {
+        pub next_id: u64,
+    }
+    impl EvidenceIdRow {
+        #[primary_key]
+        fn pk(&self) {}
+
+        pub fn next_id() -> u64 {
+            use psibase::Table;
+            let table = EvidenceIdTable::new();
+            let mut row = table.get_index_pk().get(&()).unwrap_or_default();
+            row.next_id = muabase_institutional::next_seq_id(row.next_id)
+                .unwrap_or_else(|e| panic!("{e}"));
+            table.put(&row).unwrap();
+            row.next_id
+        }
+    }
 }
 
 pub mod impls {

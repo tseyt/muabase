@@ -6,10 +6,9 @@ pub mod tables {
     use psibase::{AccountNumber, Checksum256, Pack, Table, ToSchema, Unpack};
     use serde::{Deserialize, Serialize};
 
-    pub const CLAIM_STATUS_PENDING: u8 = 0;
-    pub const CLAIM_STATUS_APPROVED: u8 = 1;
-    pub const CLAIM_STATUS_REJECTED: u8 = 2;
-    pub const CLAIM_STATUS_DISBURSED: u8 = 3;
+    pub const TRIAGE_STATUS_PENDING: u8 = 0;
+    pub const TRIAGE_STATUS_APPROVED: u8 = 1;
+    pub const TRIAGE_STATUS_REJECTED: u8 = 2;
 
     #[table(name = "InitTable", index = 0)]
     #[derive(Serialize, Deserialize, ToSchema, Pack, Unpack, Debug, Default)]
@@ -31,59 +30,64 @@ pub mod tables {
         pub fn next_id() -> u64 {
             let table = CouncilIdTable::new();
             let mut row = table.get_index_pk().get(&()).unwrap_or_default();
-            row.next_id += 1;
+            row.next_id = muabase_institutional::next_seq_id(row.next_id)
+                .unwrap_or_else(|e| panic!("{e}"));
             table.put(&row).unwrap();
             row.next_id
         }
     }
 
-    /// Mode A: Fast 3-Peer Damage & Dispute Triage (Majlis al-Tahkim)
-    #[table(name = "DamageClaimTable", index = 2)]
+    /// Tenant-isolated k-of-n bounded peer triage case (Majlis al-Tahkim).
+    /// Domain-agnostic: any aligned app submits SHA-256 evidence digests, a conflict recusal set,
+    /// and a positive cap amount, and pulls the resulting immutable `TriageReceipt` on finalization.
+    #[table(name = "TriageCaseTable", index = 2)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
-    pub struct DamageClaim {
-        pub claim_id: u64,
-        pub lease_id: u64,
-        pub claimant: AccountNumber,
-        pub respondent: AccountNumber,
-        pub pool_id: u32,
-        pub claimed_amount: Quantity,
+    pub struct TriageCase {
+        pub case_id: u64,
+        pub namespace: AccountNumber,
+        pub proposer: AccountNumber,
+        pub conflict_set: Vec<AccountNumber>,
+        pub evidence_digests: Vec<Checksum256>,
+        pub cap_amount: Quantity,
         pub approved_amount: Quantity,
-        pub pre_condition_evidence_hash: Checksum256,
-        pub post_condition_evidence_hash: Checksum256,
-        pub repair_quote_hash: Checksum256,
+        pub required_approvals: u8,
         pub status: u8,
         pub approvals: Vec<AccountNumber>,
         pub rejections: Vec<AccountNumber>,
     }
-    impl DamageClaim {
+    impl TriageCase {
         #[primary_key]
         fn pk(&self) -> u64 {
-            self.claim_id
+            self.case_id
         }
 
         #[secondary_key(1)]
-        fn by_lease(&self) -> (u64, u64) {
-            (self.lease_id, self.claim_id)
+        fn by_namespace(&self) -> (AccountNumber, u64) {
+            (self.namespace, self.case_id)
         }
     }
 
-    /// Mode B: Objective Bounty & Deal Verification (Ju'alah Halaqa)
-    #[table(name = "BountyEvaluationTable", index = 3)]
+    /// Immutable pull-based resolution receipt written when a `TriageCase` reaches quorum.
+    #[table(name = "TriageReceiptTable", index = 3)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
-    pub struct BountyEvaluation {
-        pub bounty_id: u64,
-        pub sponsor: AccountNumber,
-        pub contractor: AccountNumber,
-        pub reward_amount: Quantity,
-        pub deliverable_hash: Checksum256,
-        pub witnesses: Vec<AccountNumber>,
-        pub condorcet_score: u32,
-        pub finalized: bool,
+    pub struct TriageReceipt {
+        pub case_id: u64,
+        pub namespace: AccountNumber,
+        pub approved: bool,
+        pub approved_amount: Quantity,
+        pub evidence_digests: Vec<Checksum256>,
+        pub deciding_voters: Vec<AccountNumber>,
+        pub receipt_hash: Checksum256,
     }
-    impl BountyEvaluation {
+    impl TriageReceipt {
         #[primary_key]
         fn pk(&self) -> u64 {
-            self.bounty_id
+            self.case_id
+        }
+
+        #[secondary_key(1)]
+        fn by_namespace(&self) -> (AccountNumber, u64) {
+            (self.namespace, self.case_id)
         }
     }
 }
