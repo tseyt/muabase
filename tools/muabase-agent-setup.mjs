@@ -136,7 +136,7 @@ export async function runAgentSetup(argv) {
       installSkillsTo(join(home, ".cursor", "skills"), opts.dryRun);
     } else if (t === "antigravity") {
       mergeJsonMcpFile(paths.antigravity, "mcpServers", entry, opts.dryRun);
-      installSkillsTo(join(home, ".gemini", "antigravity", "skills"), opts.dryRun);
+      installSkillsTo(join(home, ".gemini", "config", "skills"), opts.dryRun);
     } else if (t === "windsurf") {
       mergeJsonMcpFile(paths.windsurf, "mcpServers", entry, opts.dryRun);
     } else if (t === "vscode") {

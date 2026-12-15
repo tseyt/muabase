@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMuabaseMcpServer } from "./muabase-mcp/src/server.mjs";
+import { getAgentConfigPaths } from "./lib/agent-targets.mjs";
 
 const CLI = "tools/muabase-cli/bin/muabase.mjs";
 
@@ -141,3 +142,14 @@ test("GIVEN muabase dev --dry-run --json WHEN invoked on a scaffolded app THEN v
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("GIVEN muabase setup --target antigravity --dry-run WHEN executed THEN targets ~/.gemini/config/mcp_config.json and ~/.gemini/config/skills", () => {
+  const paths = getAgentConfigPaths("/tmp/fake-home");
+  assert.equal(paths.antigravity, join("/tmp/fake-home", ".gemini", "config", "mcp_config.json"));
+
+  const out = runCli(["setup", "--target", "antigravity", "--dry-run"]);
+  assert.match(out, /\.gemini[\\/]config[\\/]mcp_config\.json/);
+  assert.match(out, /\.gemini[\\/]config[\\/]skills[\\/]muabase/);
+  assert.doesNotMatch(out, /\.gemini[\\/]antigravity[\\/]/);
+});
+

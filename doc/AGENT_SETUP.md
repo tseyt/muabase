@@ -76,7 +76,7 @@ MUABASE_LOCALE = "institutional"
 ```
 
 ### Antigravity / Windsurf / VS Code
-- **Antigravity**: Copy `skills/muabase*` into `~/.gemini/antigravity/skills/` (or `.agent/skills/`) and register the MCP server in your MCP config.
+- **Antigravity**: Copy `skills/muabase*` into `~/.gemini/config/skills/` (or `.agents/skills/`) and register the MCP server in `~/.gemini/config/mcp_config.json`.
 - **VS Code (`.vscode/mcp.json`)**: Uses `"servers": { "muabase": { "type": "stdio", "command": "node", "args": [...] } }`.
 - **Windsurf**: Add the `muabase` entry to `~/.codeium/windsurf/mcp_config.json`.
 

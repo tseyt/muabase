@@ -17,7 +17,7 @@ export function getAgentConfigPaths(home = homedir(), repoRoot = REPO_ROOT) {
     claude: join(home, ".claude.json"),
     cursor: join(home, ".cursor", "mcp.json"),
     codex: join(home, ".codex", "config.toml"),
-    antigravity: join(home, ".gemini", "antigravity", "mcp_config.json"),
+    antigravity: join(home, ".gemini", "config", "mcp_config.json"),
     vscode: join(repoRoot, ".vscode", "mcp.json"),
     windsurf: join(home, ".codeium", "windsurf", "mcp_config.json"),
   };

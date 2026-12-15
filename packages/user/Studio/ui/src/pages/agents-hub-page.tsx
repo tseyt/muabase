@@ -112,8 +112,8 @@ export const AgentsHubPage: React.FC = () => {
             },
             antigravity: {
                 label: "Antigravity",
-                filePath: "~/.gemini/antigravity/mcp_config.json",
-                note: "Registers MCP server and installs all 3 SKILL.md skills into ~/.gemini/antigravity/skills/.",
+                filePath: "~/.gemini/config/mcp_config.json",
+                note: "Registers MCP server and installs all 3 SKILL.md skills into ~/.gemini/config/skills/.",
                 snippet: JSON.stringify({ mcpServers: { muabase: jsonServer } }, null, 2),
             },
             vscode: {
