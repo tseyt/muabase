@@ -189,6 +189,20 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     const locale = await client.branding.getTerminologyLocale();
     assert.equal(locale, "muamalat");
 
+    await client.waqf.configurePeriodPolicy({
+      endowmentId: 1,
+      periodCapBps: 200,
+      maxPeriodYieldBps: 500,
+      trancheCategory: "grants",
+      trancheSinkAccount: "charity",
+      auditorBadgeDomain: "cpa-auditor",
+      allowAuditorCoAttest: true,
+      autoReleaseOnAuditorAttest: false,
+    });
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/waqf/action/configurePeriodPolicy");
+    assert.equal(calls.at(-1).body.period_cap_bps, 200);
+    assert.equal(calls.at(-1).body.tranche_sink_account, "charity");
+
     await client.waqf.proposeYieldAttestation({
       endowmentId: 1,
       periodId: "2026-Q4",
@@ -199,6 +213,20 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/waqf/action/proposeYieldAttestation");
     assert.equal(calls.at(-1).body.net_yield, 280_000);
+    assert.equal(calls.at(-1).body.auto_release_tranche, true);
+
+    await client.waqf.attestYieldAsAuditor(1);
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/waqf/action/attestYieldAsAuditor");
+    assert.equal(calls.at(-1).body.domain_badge, "cpa-auditor");
+
+    await client.waqf.releasePeriodTranche({
+      endowmentId: 1,
+      periodId: "2026-Q4",
+      amount: 100_000,
+      evidenceHash: digestA,
+    });
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/waqf/action/releasePeriodTranche");
+    assert.equal(calls.at(-1).body.amount, 100_000);
 
     await assert.rejects(
       () =>

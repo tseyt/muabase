@@ -1,10 +1,10 @@
 import type {
   AggregateTreasury,
-  ConfigureShurutTranchePolicyInput,
+  ConfigurePeriodPolicyInput,
   CreateEndowmentInput,
   ProposeDisbursementInput,
   ProposeYieldAttestationInput,
-  UnlockQuarterlyBountyTrancheInput,
+  ReleasePeriodTrancheInput,
 } from "../types.js";
 import type { MuabaseRpcTransport } from "../transport.js";
 import { assertPositiveInteger, assertValidSha256Commitment } from "../guards.js";
@@ -69,14 +69,14 @@ export function createWaqfNamespace(rpc: MuabaseRpcTransport) {
       );
       return data.aggregateTreasury;
     },
-    configureShurutTranchePolicy: async (args: ConfigureShurutTranchePolicyInput) => {
+    configurePeriodPolicy: async (args: ConfigurePeriodPolicyInput) => {
       assertPositiveInteger(args.endowmentId, "endowmentId");
       if (
-        !Number.isInteger(args.quarterlyCapBps) ||
-        args.quarterlyCapBps < 1 ||
-        args.quarterlyCapBps > 10000
+        !Number.isInteger(args.periodCapBps) ||
+        args.periodCapBps < 1 ||
+        args.periodCapBps > 10000
       ) {
-        throw new Error("quarterlyCapBps must be an integer in 1..=10000");
+        throw new Error("periodCapBps must be an integer in 1..=10000");
       }
       if (
         !Number.isInteger(args.maxPeriodYieldBps) ||
@@ -85,15 +85,15 @@ export function createWaqfNamespace(rpc: MuabaseRpcTransport) {
       ) {
         throw new Error("maxPeriodYieldBps must be an integer in 1..=10000");
       }
-      return rpc.transact(MUABASE_SERVICES.WAQF, "configureShurutTranchePolicy", {
+      return rpc.transact(MUABASE_SERVICES.WAQF, "configurePeriodPolicy", {
         endowment_id: args.endowmentId,
-        quarterly_cap_bps: args.quarterlyCapBps,
+        period_cap_bps: args.periodCapBps,
         max_period_yield_bps: args.maxPeriodYieldBps,
-        bounty_category: args.bountyCategory,
-        evals_pool_account: args.evalsPoolAccount ?? MUABASE_SERVICES.EVALS,
-        cpa_badge_domain: args.cpaBadgeDomain ?? null,
-        allow_cpa_co_attest: args.allowCpaCoAttest ?? false,
-        auto_unlock_on_cpa_attest: args.autoUnlockOnCpaAttest ?? false,
+        tranche_category: args.trancheCategory,
+        tranche_sink_account: args.trancheSinkAccount ?? MUABASE_SERVICES.EVALS,
+        auditor_badge_domain: args.auditorBadgeDomain ?? null,
+        allow_auditor_co_attest: args.allowAuditorCoAttest ?? false,
+        auto_release_on_auditor_attest: args.autoReleaseOnAuditorAttest ?? false,
       });
     },
     proposeYieldAttestation: async (args: ProposeYieldAttestationInput) => {
@@ -113,7 +113,7 @@ export function createWaqfNamespace(rpc: MuabaseRpcTransport) {
         gross_yield: args.grossYield,
         custody_expenses: args.custodyExpenses,
         net_yield: args.netYield,
-        auto_unlock_tranche: args.autoUnlockTranche ?? true,
+        auto_release_tranche: args.autoReleaseTranche ?? true,
         supersedes_attestation_id: args.supersedesAttestationId ?? null,
       });
     },
@@ -123,17 +123,17 @@ export function createWaqfNamespace(rpc: MuabaseRpcTransport) {
         attestation_id: attestationId,
       });
     },
-    attestYieldAsCpa: async (attestationId: number, domainBadge = "cpa-auditor") => {
+    attestYieldAsAuditor: async (attestationId: number, domainBadge = "cpa-auditor") => {
       assertPositiveInteger(attestationId, "attestationId");
-      return rpc.transact(MUABASE_SERVICES.WAQF, "attestYieldAsCpa", {
+      return rpc.transact(MUABASE_SERVICES.WAQF, "attestYieldAsAuditor", {
         attestation_id: attestationId,
         domain_badge: domainBadge,
       });
     },
-    unlockQuarterlyBountyTranche: async (args: UnlockQuarterlyBountyTrancheInput) => {
+    releasePeriodTranche: async (args: ReleasePeriodTrancheInput) => {
       assertPositiveInteger(args.endowmentId, "endowmentId");
       assertPositiveInteger(args.amount, "amount");
-      return rpc.transact(MUABASE_SERVICES.WAQF, "unlockQuarterlyBountyTranche", {
+      return rpc.transact(MUABASE_SERVICES.WAQF, "releasePeriodTranche", {
         endowment_id: args.endowmentId,
         period_id: args.periodId,
         amount: args.amount,

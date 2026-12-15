@@ -140,15 +140,15 @@ const WORKFLOW_SNIPPETS = {
     quorumThreshold: 2,
   });
 
-  // 2. Lock quarterly shurut bounty tranche cap (2% quarterly cap, 5% anti-inflation bound)
-  return client.waqf.configureShurutTranchePolicy({
+  // 2. Lock periodic shurut tranche cap (2% periodic cap, 5% anti-inflation yield bound)
+  return client.waqf.configurePeriodPolicy({
     endowmentId: endowment?.endowmentId ?? 1,
-    quarterlyCapBps: 200,
+    periodCapBps: 200,
     maxPeriodYieldBps: 500,
-    bountyCategory: "bounties",
-    evalsPoolAccount: "evals",
-    allowCpaCoAttest: true,
-    autoUnlockOnCpaAttest: false,
+    trancheCategory: "bounties",
+    trancheSinkAccount: "evals",
+    allowAuditorCoAttest: true,
+    autoReleaseOnAuditorAttest: false,
   });`,
   escrow: `  const templateHash = "0x" + "a".repeat(64);
   const certificateHash = "0x" + "b".repeat(64);

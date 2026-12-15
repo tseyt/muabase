@@ -152,9 +152,9 @@
       "canonicalKeys": ["waqf"],
       "tables": [
         "EndowmentTable",
-        "ShurutTranchePolicyTable",
+        "PeriodPolicyTable",
         "YieldAttestationTable",
-        "QuarterlyTrancheTable"
+        "PeriodLedgerTable"
       ],
       "actions": [
         "createEndowment",
@@ -163,11 +163,11 @@
         "approveDisbursement",
         "proposeKeyRecovery",
         "approveKeyRecovery",
-        "configureShurutTranchePolicy",
+        "configurePeriodPolicy",
         "proposeYieldAttestation",
         "approveYieldAttestation",
-        "attestYieldAsCpa",
-        "unlockQuarterlyBountyTranche"
+        "attestYieldAsAuditor",
+        "releasePeriodTranche"
       ],
       "description": "Programmable Waqf & Masjid Treasury OS with shurut caps, quorum-gated yield attestation, and 2-of-3 board quorum."
     },

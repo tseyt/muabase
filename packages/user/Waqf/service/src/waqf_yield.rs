@@ -1,8 +1,8 @@
-//! Off-chain *Waqf* brokerage/Sukuk yield attestation & *shurut*-capped bounty tranche unlocks.
+//! Off-chain *Waqf* brokerage/Sukuk yield attestation & *shurut*-capped period tranche releases.
 //!
 //! Enforces strict integer conservation (`gross_yield == net_yield + custody_expenses`),
 //! immutable `principal_lock` (`corpus_principal` never mutated), anti-inflation per-period
-//! yield bounds, cumulative quarterly *shurut* tranche caps, opt-in CPA co-attestation,
+//! yield bounds, cumulative periodic *shurut* tranche caps, opt-in auditor co-attestation,
 //! unanimous-board statement restatements, and `dwal_merkle` receipt leaves.
 
 use muabase_core::{
@@ -14,27 +14,27 @@ use serde::{Deserialize, Serialize};
 
 pub const WAQF_YIELD_RECEIPT_PREFIX: &str = "receipt/waqf/yield";
 pub const WAQF_TRANCHE_RECEIPT_PREFIX: &str = "receipt/waqf/tranche";
-pub const DEFAULT_CPA_BADGE_DOMAIN: &str = "cpa-auditor";
+pub const DEFAULT_AUDITOR_BADGE_DOMAIN: &str = "cpa-auditor";
 
 /// Companion *shurut* budget policy for an endowment (preserves existing `Endowment` layout).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ShurutTranchePolicy {
+pub struct PeriodPolicy {
     pub endowment_id: u64,
-    /// Quarterly *shurut* spending ceiling in bps of locked `corpus_principal` (1..=10000).
-    pub quarterly_cap_bps: u16,
+    /// Periodic *shurut* spending ceiling in bps of locked `corpus_principal` (1..=10000).
+    pub period_cap_bps: u16,
     /// Per-period anti-inflation yield ceiling in bps of locked `corpus_principal` (1..=10000).
     pub max_period_yield_bps: u16,
-    /// Category under `endowment.allowed_categories` funded by unlocked bounty tranches.
-    pub bounty_category: String,
-    /// Destination evaluation/bounty pool account (defaults to `"evals"`).
-    pub evals_pool_account: String,
-    /// Accredited CPA `domain_badge` required when `allow_cpa_co_attest` is enabled.
-    pub cpa_badge_domain: String,
-    /// Opt-in: allows 1 board member + 1 accredited CPA witness to finalize yield attestations.
-    pub allow_cpa_co_attest: bool,
-    /// Opt-in: allows CPA-attested yield to auto-unlock the quarterly bounty tranche;
-    /// when `false`, CPA attestation credits `yield_balance` while 2-of-3 board still unlocks spend.
-    pub auto_unlock_on_cpa_attest: bool,
+    /// Category under `endowment.allowed_categories` funded by released period tranches.
+    pub tranche_category: String,
+    /// Destination recipient/sink account (for example a grant pool, treasury, or charity sink).
+    pub tranche_sink_account: String,
+    /// Accredited auditor `domain_badge` required when `allow_auditor_co_attest` is enabled.
+    pub auditor_badge_domain: String,
+    /// Opt-in: allows 1 board member + 1 accredited Auditor witness to finalize yield attestations.
+    pub allow_auditor_co_attest: bool,
+    /// Opt-in: allows auditor-attested yield to auto-release the period tranche;
+    /// when `false`, auditor attestation credits `yield_balance` while board quorum still releases spend.
+    pub auto_release_on_auditor_attest: bool,
     pub locked: bool,
 }
 
@@ -51,7 +51,7 @@ pub struct EndowmentContext {
     pub principal_locked: bool,
 }
 
-/// Off-chain brokerage/Sukuk yield statement attestation awaiting board or CPA quorum.
+/// Off-chain brokerage/Sukuk yield statement attestation awaiting board or auditor quorum.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct YieldAttestationState {
     pub attestation_id: u64,
@@ -65,38 +65,38 @@ pub struct YieldAttestationState {
     pub net_yield: u64,
     pub proposer: String,
     pub approvals: Vec<String>,
-    pub cpa_witness: Option<String>,
-    pub auto_unlock_tranche: bool,
+    pub auditor_witness: Option<String>,
+    pub auto_release_tranche: bool,
     pub finalized: bool,
-    pub tranche_unlocked: u64,
+    pub tranche_released: u64,
     pub yield_receipt_hash: Option<[u8; 32]>,
     pub tranche_receipt_hash: Option<[u8; 32]>,
 }
 
-/// Per-period cumulative budget ledger preventing split-draw bypass of quarterly *shurut* caps.
+/// Per-period cumulative budget ledger preventing split-draw bypass of periodic *shurut* caps.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct QuarterlyTrancheLedger {
+pub struct PeriodLedger {
     pub endowment_id: u64,
     pub period_id: String,
     pub period_cap_amount: u64,
     pub yield_attested: u64,
-    pub bounty_budget_unlocked: u64,
+    pub tranche_released: u64,
 }
 
-impl QuarterlyTrancheLedger {
+impl PeriodLedger {
     pub fn new(endowment_id: u64, period_id: impl Into<String>, period_cap_amount: u64) -> Self {
         Self {
             endowment_id,
             period_id: period_id.into(),
             period_cap_amount,
             yield_attested: 0,
-            bounty_budget_unlocked: 0,
+            tranche_released: 0,
         }
     }
 
     pub fn remaining_cap(&self) -> u64 {
         self.period_cap_amount
-            .saturating_sub(self.bounty_budget_unlocked)
+            .saturating_sub(self.tranche_released)
     }
 }
 
@@ -113,55 +113,55 @@ pub fn compute_shurut_bps_cap(corpus_principal: u64, bps: u16) -> Result<u64, St
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn configure_shurut_tranche_policy(
+pub fn configure_period_policy(
     endowment: &EndowmentContext,
-    quarterly_cap_bps: u16,
+    period_cap_bps: u16,
     max_period_yield_bps: u16,
-    bounty_category: impl Into<String>,
-    evals_pool_account: impl Into<String>,
-    cpa_badge_domain: Option<String>,
-    allow_cpa_co_attest: bool,
-    auto_unlock_on_cpa_attest: bool,
-) -> Result<ShurutTranchePolicy, String> {
+    tranche_category: impl Into<String>,
+    tranche_sink_account: impl Into<String>,
+    auditor_badge_domain: Option<String>,
+    allow_auditor_co_attest: bool,
+    auto_release_on_auditor_attest: bool,
+) -> Result<PeriodPolicy, String> {
     if !endowment.principal_locked {
         return Err("Waqf Corpus Lock Violation: principal_lock must be active".into());
     }
-    compute_shurut_bps_cap(endowment.corpus_principal, quarterly_cap_bps)?;
+    compute_shurut_bps_cap(endowment.corpus_principal, period_cap_bps)?;
     compute_shurut_bps_cap(endowment.corpus_principal, max_period_yield_bps)?;
 
-    let bounty_category = bounty_category.into().trim().to_string();
+    let tranche_category = tranche_category.into().trim().to_string();
     if !endowment
         .allowed_categories
         .iter()
-        .any(|c| c == &bounty_category)
+        .any(|c| c == &tranche_category)
     {
         return Err(format!(
-            "Shurut Violation: bounty_category '{bounty_category}' is not in endowment.allowed_categories"
+            "Shurut Violation: tranche_category '{tranche_category}' is not in endowment.allowed_categories"
         ));
     }
 
-    let evals_pool_account = evals_pool_account.into().trim().to_string();
-    if evals_pool_account.is_empty() {
-        return Err("evals_pool_account must be non-empty".into());
+    let tranche_sink_account = tranche_sink_account.into().trim().to_string();
+    if tranche_sink_account.is_empty() {
+        return Err("tranche_sink_account must be non-empty".into());
     }
-    if auto_unlock_on_cpa_attest && !allow_cpa_co_attest {
-        return Err("auto_unlock_on_cpa_attest requires allow_cpa_co_attest == true".into());
+    if auto_release_on_auditor_attest && !allow_auditor_co_attest {
+        return Err("auto_release_on_auditor_attest requires allow_auditor_co_attest == true".into());
     }
 
-    let cpa_badge_domain = match cpa_badge_domain {
+    let auditor_badge_domain = match auditor_badge_domain {
         Some(d) if !d.trim().is_empty() => d.trim().to_string(),
-        _ => DEFAULT_CPA_BADGE_DOMAIN.to_string(),
+        _ => DEFAULT_AUDITOR_BADGE_DOMAIN.to_string(),
     };
 
-    Ok(ShurutTranchePolicy {
+    Ok(PeriodPolicy {
         endowment_id: endowment.endowment_id,
-        quarterly_cap_bps,
+        period_cap_bps,
         max_period_yield_bps,
-        bounty_category,
-        evals_pool_account,
-        cpa_badge_domain,
-        allow_cpa_co_attest,
-        auto_unlock_on_cpa_attest,
+        tranche_category,
+        tranche_sink_account,
+        auditor_badge_domain,
+        allow_auditor_co_attest,
+        auto_release_on_auditor_attest,
         locked: true,
     })
 }
@@ -170,14 +170,14 @@ pub fn configure_shurut_tranche_policy(
 pub fn propose_yield_attestation(
     attestation_id: u64,
     endowment: &EndowmentContext,
-    policy: &ShurutTranchePolicy,
+    policy: &PeriodPolicy,
     proposer: impl Into<String>,
     period_id: impl Into<String>,
     statement_hash: [u8; 32],
     gross_yield: u64,
     custody_expenses: u64,
     net_yield: u64,
-    auto_unlock_tranche: bool,
+    auto_release_tranche: bool,
     period_already_attested: bool,
     supersedes_attestation_id: Option<u64>,
     previous_revision: u32,
@@ -242,10 +242,10 @@ pub fn propose_yield_attestation(
         net_yield,
         proposer: proposer.clone(),
         approvals: vec![proposer],
-        cpa_witness: None,
-        auto_unlock_tranche,
+        auditor_witness: None,
+        auto_release_tranche,
         finalized: false,
-        tranche_unlocked: 0,
+        tranche_released: 0,
         yield_receipt_hash: None,
         tranche_receipt_hash: None,
     })
@@ -253,9 +253,9 @@ pub fn propose_yield_attestation(
 
 fn finalize_yield_credit(
     endowment: &mut EndowmentContext,
-    policy: &ShurutTranchePolicy,
+    policy: &PeriodPolicy,
     att: &mut YieldAttestationState,
-    ledger: &mut QuarterlyTrancheLedger,
+    ledger: &mut PeriodLedger,
     perform_unlock: bool,
 ) -> Result<(), String> {
     if !endowment.principal_locked {
@@ -288,7 +288,7 @@ fn finalize_yield_credit(
         let cap_remaining = ledger.remaining_cap();
         let unlock_amount = endowment.yield_balance.min(cap_remaining);
         if unlock_amount > 0 {
-            let tranche_leaf = unlock_bounty_tranche(
+            let tranche_leaf = release_period_tranche(
                 endowment,
                 policy,
                 ledger,
@@ -296,7 +296,7 @@ fn finalize_yield_credit(
                 unlock_amount,
                 att.statement_hash,
             )?;
-            att.tranche_unlocked = unlock_amount;
+            att.tranche_released = unlock_amount;
             att.tranche_receipt_hash = Some(tranche_leaf);
         }
     }
@@ -312,9 +312,9 @@ fn finalize_yield_credit(
 /// (`supersedes_attestation_id.is_some()`) require unanimous active board approval.
 pub fn approve_yield_attestation_board(
     endowment: &mut EndowmentContext,
-    policy: &ShurutTranchePolicy,
+    policy: &PeriodPolicy,
     att: &mut YieldAttestationState,
-    ledger: &mut QuarterlyTrancheLedger,
+    ledger: &mut PeriodLedger,
     approver: &str,
 ) -> Result<bool, String> {
     if att.finalized {
@@ -334,26 +334,26 @@ pub fn approve_yield_attestation_board(
     )?;
 
     if quorum_reached {
-        finalize_yield_credit(endowment, policy, att, ledger, att.auto_unlock_tranche)?;
+        finalize_yield_credit(endowment, policy, att, ledger, att.auto_release_tranche)?;
         Ok(true)
     } else {
         Ok(false)
     }
 }
 
-/// Allows an accredited external CPA witness (`domain_badge == policy.cpa_badge_domain`,
+/// Allows an accredited external Auditor witness (`domain_badge == policy.auditor_badge_domain`,
 /// `trust_score >= 8000`, `precision_score >= 8000`, not on the endowment board) to co-attest
-/// alongside the proposing board member when `policy.allow_cpa_co_attest` is enabled.
+/// alongside the proposing board member when `policy.allow_auditor_co_attest` is enabled.
 ///
-/// To preserve trustee sovereignty, auto-unlock into `evals` only triggers when
-/// `policy.auto_unlock_on_cpa_attest` is ALSO explicitly enabled.
+/// To preserve trustee sovereignty, auto-release into `tranche_sink_account` only triggers when
+/// `policy.auto_release_on_auditor_attest` is ALSO explicitly enabled.
 #[allow(clippy::too_many_arguments)]
-pub fn attest_yield_as_cpa(
+pub fn attest_yield_as_auditor(
     endowment: &mut EndowmentContext,
-    policy: &ShurutTranchePolicy,
+    policy: &PeriodPolicy,
     att: &mut YieldAttestationState,
-    ledger: &mut QuarterlyTrancheLedger,
-    cpa_witness: &str,
+    ledger: &mut PeriodLedger,
+    auditor_witness: &str,
     domain_badge: &str,
     has_active_badge: bool,
     trust_score: u32,
@@ -362,17 +362,17 @@ pub fn attest_yield_as_cpa(
     if att.finalized {
         return Err("YieldAttestation already finalized".into());
     }
-    if !policy.allow_cpa_co_attest {
-        return Err("CPA co-attestation is not enabled on this endowment's shurut policy".into());
+    if !policy.allow_auditor_co_attest {
+        return Err("Auditor co-attestation is not enabled on this endowment's shurut policy".into());
     }
     if att.supersedes_attestation_id.is_some() {
         return Err("Restated period amendments require unanimous board approval".into());
     }
-    if endowment.board_members.iter().any(|m| m == cpa_witness) || att.proposer == cpa_witness {
-        return Err("CPA witness must be independent of the endowment board and proposer".into());
+    if endowment.board_members.iter().any(|m| m == auditor_witness) || att.proposer == auditor_witness {
+        return Err("Auditor witness must be independent of the endowment board and proposer".into());
     }
     validate_witness_credentials(
-        Some(&policy.cpa_badge_domain),
+        Some(&policy.auditor_badge_domain),
         domain_badge,
         has_active_badge,
         true,
@@ -382,18 +382,18 @@ pub fn attest_yield_as_cpa(
         DEFAULT_MIN_WITNESS_PRECISION_BPS,
     )?;
 
-    att.cpa_witness = Some(cpa_witness.to_string());
-    let perform_unlock = att.auto_unlock_tranche && policy.auto_unlock_on_cpa_attest;
+    att.auditor_witness = Some(auditor_witness.to_string());
+    let perform_unlock = att.auto_release_tranche && policy.auto_release_on_auditor_attest;
     finalize_yield_credit(endowment, policy, att, ledger, perform_unlock)?;
     Ok(true)
 }
 
-/// Unlocks a *shurut*-capped quarterly bounty tranche from `yield_balance` into `evals`
-/// while strictly enforcing cumulative quarterly cap conservation and `principal_lock`.
-pub fn unlock_bounty_tranche(
+/// Releases a *shurut*-capped period tranche from `yield_balance` into `tranche_sink_account`
+/// while strictly enforcing cumulative period cap conservation and `principal_lock`.
+pub fn release_period_tranche(
     endowment: &mut EndowmentContext,
-    policy: &ShurutTranchePolicy,
-    ledger: &mut QuarterlyTrancheLedger,
+    policy: &PeriodPolicy,
+    ledger: &mut PeriodLedger,
     entry_id: u64,
     amount: u64,
     evidence_hash: [u8; 32],
@@ -414,16 +414,16 @@ pub fn unlock_bounty_tranche(
     let remaining = ledger.remaining_cap();
     if amount > remaining {
         return Err(format!(
-            "Shurut Quarterly Cap Violation: tranche ({amount}) exceeds remaining period cap ({remaining} of {})",
+            "Shurut Period Cap Violation: tranche ({amount}) exceeds remaining period cap ({remaining} of {})",
             ledger.period_cap_amount
         ));
     }
 
     let entry = JournalEntry::transfer(
         entry_id,
-        policy.bounty_category.clone(),
+        policy.tranche_category.clone(),
         format!("waqf:{}:yield", endowment.endowment_id),
-        format!("bounty-pool:{}:{}", policy.evals_pool_account, ledger.period_id),
+        format!("tranche-sink:{}:{}", policy.tranche_sink_account, ledger.period_id),
         amount,
         evidence_hash,
     )?;
@@ -434,10 +434,10 @@ pub fn unlock_bounty_tranche(
         .total_disbursed
         .checked_add(amount)
         .ok_or("total_disbursed overflow")?;
-    ledger.bounty_budget_unlocked = ledger
-        .bounty_budget_unlocked
+    ledger.tranche_released = ledger
+        .tranche_released
         .checked_add(amount)
-        .ok_or("bounty_budget_unlocked overflow")?;
+        .ok_or("tranche_released overflow")?;
 
     Ok(leaf)
 }
@@ -448,7 +448,7 @@ mod tests {
     use muabase_core::sha256_bytes;
 
     #[test]
-    fn given_waqf_yield_attestation_when_quorum_or_cpa_approves_then_enforces_conservation_caps_and_principal_lock() {
+    fn given_waqf_yield_attestation_when_quorum_or_auditor_approves_then_enforces_conservation_caps_and_principal_lock() {
         let mut endowment = EndowmentContext {
             endowment_id: 1,
             corpus_principal: 10_000_000,
@@ -460,10 +460,10 @@ mod tests {
             principal_locked: true,
         };
 
-        assert!(configure_shurut_tranche_policy(&endowment, 200, 500, "luxury", "evals", None, false, false).is_err());
-        assert!(configure_shurut_tranche_policy(&endowment, 200, 500, "bounties", "evals", None, false, true).is_err());
+        assert!(configure_period_policy(&endowment, 200, 500, "luxury", "evals", None, false, false).is_err());
+        assert!(configure_period_policy(&endowment, 200, 500, "bounties", "evals", None, false, true).is_err());
 
-        let policy = configure_shurut_tranche_policy(&endowment, 200, 500, "bounties", "evals", None, true, false).unwrap();
+        let policy = configure_period_policy(&endowment, 200, 500, "bounties", "evals", None, true, false).unwrap();
         let stmt = sha256_bytes(b"sukuk-statement-2026-Q4");
 
         assert!(propose_yield_attestation(1, &endowment, &policy, "treas", "2026-Q4", stmt, 300_000, 10_000, 280_000, true, false, None, 0).is_err());
@@ -471,31 +471,31 @@ mod tests {
         assert!(propose_yield_attestation(1, &endowment, &policy, "treas", "2026-Q4", stmt, 300_000, 20_000, 280_000, true, true, None, 1).is_err());
 
         let mut att1 = propose_yield_attestation(1, &endowment, &policy, "treas", "2026-Q4", stmt, 300_000, 20_000, 280_000, true, false, None, 0).unwrap();
-        let cap_q4 = compute_shurut_bps_cap(endowment.corpus_principal, policy.quarterly_cap_bps).unwrap();
+        let cap_q4 = compute_shurut_bps_cap(endowment.corpus_principal, policy.period_cap_bps).unwrap();
         assert_eq!(cap_q4, 200_000);
-        let mut ledger_q4 = QuarterlyTrancheLedger::new(1, "2026-Q4", cap_q4);
+        let mut ledger_q4 = PeriodLedger::new(1, "2026-Q4", cap_q4);
 
         assert!(approve_yield_attestation_board(&mut endowment, &policy, &mut att1, &mut ledger_q4, "treas").is_err());
         assert!(approve_yield_attestation_board(&mut endowment, &policy, &mut att1, &mut ledger_q4, "chair").unwrap());
         assert!(att1.finalized);
         assert_eq!(endowment.corpus_principal, 10_000_000);
-        assert_eq!(att1.tranche_unlocked, 200_000);
+        assert_eq!(att1.tranche_released, 200_000);
         assert_eq!(endowment.yield_balance, 80_000);
         assert_eq!(ledger_q4.remaining_cap(), 0);
         assert!(att1.yield_receipt_hash.is_some());
         assert!(att1.tranche_receipt_hash.is_some());
 
-        assert!(unlock_bounty_tranche(&mut endowment, &policy, &mut ledger_q4, 99, 1_000, stmt).is_err());
+        assert!(release_period_tranche(&mut endowment, &policy, &mut ledger_q4, 99, 1_000, stmt).is_err());
 
         let stmt_q1 = sha256_bytes(b"sukuk-statement-2027-Q1");
         let mut att2 = propose_yield_attestation(2, &endowment, &policy, "treas", "2027-Q1", stmt_q1, 150_000, 0, 150_000, true, false, None, 0).unwrap();
-        let mut ledger_q1 = QuarterlyTrancheLedger::new(1, "2027-Q1", cap_q4);
+        let mut ledger_q1 = PeriodLedger::new(1, "2027-Q1", cap_q4);
 
-        assert!(attest_yield_as_cpa(&mut endowment, &policy, &mut att2, &mut ledger_q1, "chair", "cpa-auditor", true, 9000, 9000).is_err());
-        assert!(attest_yield_as_cpa(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "cpa-auditor", true, 7500, 9000).is_err());
-        assert!(attest_yield_as_cpa(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "cpa-auditor", true, 9200, 8800).unwrap());
+        assert!(attest_yield_as_auditor(&mut endowment, &policy, &mut att2, &mut ledger_q1, "chair", "cpa-auditor", true, 9000, 9000).is_err());
+        assert!(attest_yield_as_auditor(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "cpa-auditor", true, 7500, 9000).is_err());
+        assert!(attest_yield_as_auditor(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "cpa-auditor", true, 9200, 8800).unwrap());
         assert!(att2.finalized);
-        assert_eq!(att2.tranche_unlocked, 0);
+        assert_eq!(att2.tranche_released, 0);
         assert_eq!(endowment.yield_balance, 230_000);
 
         let stmt_restated = sha256_bytes(b"sukuk-statement-2026-Q4-amended");

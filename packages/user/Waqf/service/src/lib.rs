@@ -37,7 +37,7 @@ pub mod service {
         add_index("disbursementSettled", 0);
         add_index("boardKeyRotated", 0);
         add_index("yieldAttested", 0);
-        add_index("bountyTrancheUnlocked", 0);
+        add_index("periodTrancheReleased", 0);
     }
 
     #[pre_action(exclude(init))]
@@ -314,16 +314,16 @@ pub mod service {
         }
     }
 
-    fn policy_to_model(p: &ShurutTranchePolicyRow) -> crate::waqf_yield::ShurutTranchePolicy {
-        crate::waqf_yield::ShurutTranchePolicy {
+    fn policy_to_model(p: &PeriodPolicyRow) -> crate::waqf_yield::PeriodPolicy {
+        crate::waqf_yield::PeriodPolicy {
             endowment_id: p.endowment_id,
-            quarterly_cap_bps: p.quarterly_cap_bps,
+            period_cap_bps: p.period_cap_bps,
             max_period_yield_bps: p.max_period_yield_bps,
-            bounty_category: p.bounty_category.clone(),
-            evals_pool_account: p.evals_pool_account.to_string(),
-            cpa_badge_domain: p.cpa_badge_domain.clone(),
-            allow_cpa_co_attest: p.allow_cpa_co_attest,
-            auto_unlock_on_cpa_attest: p.auto_unlock_on_cpa_attest,
+            tranche_category: p.tranche_category.clone(),
+            tranche_sink_account: p.tranche_sink_account.to_string(),
+            auditor_badge_domain: p.auditor_badge_domain.clone(),
+            allow_auditor_co_attest: p.allow_auditor_co_attest,
+            auto_release_on_auditor_attest: p.auto_release_on_auditor_attest,
             locked: p.locked,
         }
     }
@@ -341,26 +341,26 @@ pub mod service {
             net_yield: a.net_yield,
             proposer: a.proposer.to_string(),
             approvals: a.approvals.iter().map(|m| m.to_string()).collect(),
-            cpa_witness: a.cpa_witness.map(|w| w.to_string()),
-            auto_unlock_tranche: a.auto_unlock_tranche,
+            auditor_witness: a.auditor_witness.map(|w| w.to_string()),
+            auto_release_tranche: a.auto_release_tranche,
             finalized: a.finalized,
-            tranche_unlocked: a.tranche_unlocked,
+            tranche_released: a.tranche_released,
             yield_receipt_hash: a.yield_receipt_hash.as_ref().map(|h| h.0),
             tranche_receipt_hash: a.tranche_receipt_hash.as_ref().map(|h| h.0),
         }
     }
 
-    /// Configures an immutable *shurut* quarterly bounty tranche & anti-inflation yield policy.
+    /// Configures an immutable *shurut* periodic tranche & anti-inflation yield policy.
     #[action]
-    pub fn configureShurutTranchePolicy(
+    pub fn configurePeriodPolicy(
         endowment_id: u64,
-        quarterly_cap_bps: u16,
+        period_cap_bps: u16,
         max_period_yield_bps: u16,
-        bounty_category: String,
-        evals_pool_account: AccountNumber,
-        cpa_badge_domain: Option<String>,
-        allow_cpa_co_attest: bool,
-        auto_unlock_on_cpa_attest: bool,
+        tranche_category: String,
+        tranche_sink_account: AccountNumber,
+        auditor_badge_domain: Option<String>,
+        allow_auditor_co_attest: bool,
+        auto_release_on_auditor_attest: bool,
     ) {
         let sender = get_sender();
         let endowment = EndowmentTable::read()
@@ -369,40 +369,40 @@ pub mod service {
             .expect("Endowment DNE");
         assert!(
             sender == endowment.founder || endowment.board_members.contains(&sender),
-            "Only founder or board member may configure shurut tranche policy"
+            "Only founder or board member may configure period policy"
         );
-        let policy_table = ShurutTranchePolicyTable::new();
+        let policy_table = PeriodPolicyTable::new();
         assert!(
             policy_table
                 .get_index_pk()
                 .get(&endowment_id)
                 .map_or(true, |p| !p.locked),
-            "Shurut tranche policy is immutable once locked"
+            "Period policy is immutable once locked"
         );
 
         let ctx = endowment_to_context(&endowment);
-        let validated = crate::waqf_yield::configure_shurut_tranche_policy(
+        let validated = crate::waqf_yield::configure_period_policy(
             &ctx,
-            quarterly_cap_bps,
+            period_cap_bps,
             max_period_yield_bps,
-            bounty_category,
-            evals_pool_account.to_string(),
-            cpa_badge_domain,
-            allow_cpa_co_attest,
-            auto_unlock_on_cpa_attest,
+            tranche_category,
+            tranche_sink_account.to_string(),
+            auditor_badge_domain,
+            allow_auditor_co_attest,
+            auto_release_on_auditor_attest,
         )
         .unwrap_or_else(|e| panic!("{e}"));
 
         policy_table
-            .put(&ShurutTranchePolicyRow {
+            .put(&PeriodPolicyRow {
                 endowment_id,
-                quarterly_cap_bps: validated.quarterly_cap_bps,
+                period_cap_bps: validated.period_cap_bps,
                 max_period_yield_bps: validated.max_period_yield_bps,
-                bounty_category: validated.bounty_category,
-                evals_pool_account,
-                cpa_badge_domain: validated.cpa_badge_domain,
-                allow_cpa_co_attest: validated.allow_cpa_co_attest,
-                auto_unlock_on_cpa_attest: validated.auto_unlock_on_cpa_attest,
+                tranche_category: validated.tranche_category,
+                tranche_sink_account,
+                auditor_badge_domain: validated.auditor_badge_domain,
+                allow_auditor_co_attest: validated.allow_auditor_co_attest,
+                auto_release_on_auditor_attest: validated.auto_release_on_auditor_attest,
                 locked: validated.locked,
             })
             .unwrap();
@@ -417,7 +417,7 @@ pub mod service {
         gross_yield: u64,
         custody_expenses: u64,
         net_yield: u64,
-        auto_unlock_tranche: bool,
+        auto_release_tranche: bool,
         supersedes_attestation_id: Option<u64>,
     ) -> u64 {
         let sender = get_sender();
@@ -425,12 +425,12 @@ pub mod service {
             .get_index_pk()
             .get(&endowment_id)
             .expect("Endowment DNE");
-        let policy_row = ShurutTranchePolicyTable::read()
+        let policy_row = PeriodPolicyTable::read()
             .get_index_pk()
             .get(&endowment_id)
-            .expect("ShurutTranchePolicy DNE");
+            .expect("PeriodPolicy DNE");
 
-        let existing_ledger = QuarterlyTrancheTable::read()
+        let existing_ledger = PeriodLedgerTable::read()
             .get_index_pk()
             .get(&(endowment_id, period_id.clone()));
         let previous_revision = supersedes_attestation_id
@@ -452,7 +452,7 @@ pub mod service {
             gross_yield,
             custody_expenses,
             net_yield,
-            auto_unlock_tranche,
+            auto_release_tranche,
             existing_ledger.is_some(),
             supersedes_attestation_id,
             previous_revision,
@@ -472,10 +472,10 @@ pub mod service {
                 net_yield: state.net_yield,
                 proposer: sender,
                 approvals: vec![sender],
-                cpa_witness: None,
-                auto_unlock_tranche: state.auto_unlock_tranche,
+                auditor_witness: None,
+                auto_release_tranche: state.auto_release_tranche,
                 finalized: false,
-                tranche_unlocked: 0,
+                tranche_released: 0,
                 yield_receipt_hash: None,
                 tranche_receipt_hash: None,
             })
@@ -486,28 +486,28 @@ pub mod service {
 
     fn persist_finalized_yield(
         endowment: &mut Endowment,
-        policy_row: &ShurutTranchePolicyRow,
+        policy_row: &PeriodPolicyRow,
         att_row: &mut YieldAttestationRow,
         ctx: &crate::waqf_yield::EndowmentContext,
         att_model: &crate::waqf_yield::YieldAttestationState,
-        ledger: &crate::waqf_yield::QuarterlyTrancheLedger,
+        ledger: &crate::waqf_yield::PeriodLedger,
     ) {
         endowment.yield_balance = ctx.yield_balance;
         endowment.total_disbursed = ctx.total_disbursed;
         att_row.finalized = att_model.finalized;
-        att_row.tranche_unlocked = att_model.tranche_unlocked;
+        att_row.tranche_released = att_model.tranche_released;
         att_row.yield_receipt_hash = att_model.yield_receipt_hash.map(Checksum256::from);
         att_row.tranche_receipt_hash = att_model.tranche_receipt_hash.map(Checksum256::from);
 
         EndowmentTable::new().put(endowment).unwrap();
         YieldAttestationTable::new().put(att_row).unwrap();
-        QuarterlyTrancheTable::new()
-            .put(&QuarterlyTrancheRow {
+        PeriodLedgerTable::new()
+            .put(&PeriodLedgerRow {
                 endowment_id: ledger.endowment_id,
                 period_id: ledger.period_id.clone(),
                 period_cap_amount: ledger.period_cap_amount,
                 yield_attested: ledger.yield_attested,
-                bounty_budget_unlocked: ledger.bounty_budget_unlocked,
+                tranche_released: ledger.tranche_released,
             })
             .unwrap();
 
@@ -520,13 +520,13 @@ pub mod service {
                 y_leaf,
             );
         }
-        if att_row.tranche_unlocked > 0 {
+        if att_row.tranche_released > 0 {
             if let Some(t_leaf) = att_row.tranche_receipt_hash.clone() {
-                Wrapper::emit().history().bountyTrancheUnlocked(
+                Wrapper::emit().history().periodTrancheReleased(
                     att_row.endowment_id,
                     att_row.period_id.clone(),
-                    att_row.tranche_unlocked,
-                    policy_row.evals_pool_account,
+                    att_row.tranche_released,
+                    policy_row.tranche_sink_account,
                     t_leaf,
                 );
             }
@@ -535,35 +535,31 @@ pub mod service {
 
     fn load_or_init_ledger(
         endowment: &Endowment,
-        policy_row: &ShurutTranchePolicyRow,
+        policy_row: &PeriodPolicyRow,
         period_id: &str,
-    ) -> crate::waqf_yield::QuarterlyTrancheLedger {
+    ) -> crate::waqf_yield::PeriodLedger {
         let cap = crate::waqf_yield::compute_shurut_bps_cap(
             endowment.corpus_principal,
-            policy_row.quarterly_cap_bps,
+            policy_row.period_cap_bps,
         )
         .unwrap_or_else(|e| panic!("{e}"));
-        QuarterlyTrancheTable::read()
+        PeriodLedgerTable::read()
             .get_index_pk()
             .get(&(endowment.endowment_id, period_id.to_string()))
-            .map(|r| crate::waqf_yield::QuarterlyTrancheLedger {
+            .map(|r| crate::waqf_yield::PeriodLedger {
                 endowment_id: r.endowment_id,
                 period_id: r.period_id,
                 period_cap_amount: r.period_cap_amount,
                 yield_attested: r.yield_attested,
-                bounty_budget_unlocked: r.bounty_budget_unlocked,
+                tranche_released: r.tranche_released,
             })
             .unwrap_or_else(|| {
-                crate::waqf_yield::QuarterlyTrancheLedger::new(
-                    endowment.endowment_id,
-                    period_id,
-                    cap,
-                )
+                crate::waqf_yield::PeriodLedger::new(endowment.endowment_id, period_id, cap)
             })
     }
 
     /// Approves a pending yield attestation as an active board member; finalizes at quorum
-    /// (or unanimous board for restated periods) and unlocks the *shurut*-capped bounty tranche.
+    /// (or unanimous board for restated periods) and releases the *shurut*-capped period tranche.
     #[action]
     pub fn approveYieldAttestation(attestation_id: u64) -> bool {
         let sender = get_sender();
@@ -575,10 +571,10 @@ pub mod service {
             .get_index_pk()
             .get(&att_row.endowment_id)
             .expect("Endowment DNE");
-        let policy_row = ShurutTranchePolicyTable::read()
+        let policy_row = PeriodPolicyTable::read()
             .get_index_pk()
             .get(&att_row.endowment_id)
-            .expect("ShurutTranchePolicy DNE");
+            .expect("PeriodPolicy DNE");
 
         let mut ctx = endowment_to_context(&endowment);
         let policy = policy_to_model(&policy_row);
@@ -610,10 +606,10 @@ pub mod service {
         finalized
     }
 
-    /// Co-attests a pending yield statement as an accredited independent CPA witness
-    /// (`creds` active `cpa_badge_domain`, `trust_score >= 8000`, `precision_score >= 8000`).
+    /// Co-attests a pending yield statement as an accredited independent auditor witness
+    /// (`creds` active `auditor_badge_domain`, `trust_score >= 8000`, `precision_score >= 8000`).
     #[action]
-    pub fn attestYieldAsCpa(attestation_id: u64, domain_badge: String) -> bool {
+    pub fn attestYieldAsAuditor(attestation_id: u64, domain_badge: String) -> bool {
         let witness = get_sender();
         let mut att_row = YieldAttestationTable::read()
             .get_index_pk()
@@ -623,10 +619,10 @@ pub mod service {
             .get_index_pk()
             .get(&att_row.endowment_id)
             .expect("Endowment DNE");
-        let policy_row = ShurutTranchePolicyTable::read()
+        let policy_row = PeriodPolicyTable::read()
             .get_index_pk()
             .get(&att_row.endowment_id)
-            .expect("ShurutTranchePolicy DNE");
+            .expect("PeriodPolicy DNE");
 
         let creds = CredentialsSvc::call();
         let has_badge = creds.hasDomainBadge(witness, domain_badge.clone());
@@ -638,7 +634,7 @@ pub mod service {
         let mut att_model = attestation_to_model(&att_row);
         let mut ledger = load_or_init_ledger(&endowment, &policy_row, &att_row.period_id);
 
-        let finalized = crate::waqf_yield::attest_yield_as_cpa(
+        let finalized = crate::waqf_yield::attest_yield_as_auditor(
             &mut ctx,
             &policy,
             &mut att_model,
@@ -651,7 +647,7 @@ pub mod service {
         )
         .unwrap_or_else(|e| panic!("{e}"));
 
-        att_row.cpa_witness = Some(witness);
+        att_row.auditor_witness = Some(witness);
         persist_finalized_yield(
             &mut endowment,
             &policy_row,
@@ -663,10 +659,10 @@ pub mod service {
         finalized
     }
 
-    /// Unlocks a *shurut*-capped quarterly bounty tranche into `evals` from `yield_balance`
+    /// Releases a *shurut*-capped period tranche into `tranche_sink_account` from `yield_balance`
     /// via `staged-tx` / multisig founder execution while keeping `corpus_principal` locked.
     #[action]
-    pub fn unlockQuarterlyBountyTranche(
+    pub fn releasePeriodTranche(
         endowment_id: u64,
         period_id: String,
         amount: u64,
@@ -679,19 +675,19 @@ pub mod service {
             .expect("Endowment DNE");
         assert!(
             sender == endowment.founder,
-            "unlockQuarterlyBountyTranche must be executed by the multisig/staged-tx endowment founder account"
+            "releasePeriodTranche must be executed by the multisig/staged-tx endowment founder account"
         );
-        let policy_row = ShurutTranchePolicyTable::read()
+        let policy_row = PeriodPolicyTable::read()
             .get_index_pk()
             .get(&endowment_id)
-            .expect("ShurutTranchePolicy DNE");
+            .expect("PeriodPolicy DNE");
 
         let mut ctx = endowment_to_context(&endowment);
         let policy = policy_to_model(&policy_row);
         let mut ledger = load_or_init_ledger(&endowment, &policy_row, &period_id);
         let entry_id = YieldSeqRow::next_attestation();
 
-        let leaf_bytes = crate::waqf_yield::unlock_bounty_tranche(
+        let leaf_bytes = crate::waqf_yield::release_period_tranche(
             &mut ctx,
             &policy,
             &mut ledger,
@@ -705,20 +701,20 @@ pub mod service {
         endowment.yield_balance = ctx.yield_balance;
         endowment.total_disbursed = ctx.total_disbursed;
         EndowmentTable::new().put(&endowment).unwrap();
-        QuarterlyTrancheTable::new()
-            .put(&QuarterlyTrancheRow {
+        PeriodLedgerTable::new()
+            .put(&PeriodLedgerRow {
                 endowment_id: ledger.endowment_id,
                 period_id: ledger.period_id,
                 period_cap_amount: ledger.period_cap_amount,
                 yield_attested: ledger.yield_attested,
-                bounty_budget_unlocked: ledger.bounty_budget_unlocked,
+                tranche_released: ledger.tranche_released,
             })
             .unwrap();
-        Wrapper::emit().history().bountyTrancheUnlocked(
+        Wrapper::emit().history().periodTrancheReleased(
             endowment_id,
             period_id,
             amount,
-            policy_row.evals_pool_account,
+            policy_row.tranche_sink_account,
             leaf.clone(),
         );
         leaf
@@ -760,11 +756,11 @@ pub mod service {
     }
 
     #[event(history)]
-    pub fn bountyTrancheUnlocked(
+    pub fn periodTrancheReleased(
         endowment_id: u64,
         period_id: String,
         tranche_amount: u64,
-        evals_pool_account: AccountNumber,
+        tranche_sink_account: AccountNumber,
         receipt_leaf_hash: Checksum256,
     ) {
     }
@@ -797,11 +793,8 @@ pub mod service {
             KeyRecoveryTable::read().get_index_pk().get(&recovery_id)
         }
 
-        async fn shurut_tranche_policy(
-            &self,
-            endowment_id: u64,
-        ) -> Option<ShurutTranchePolicyRow> {
-            ShurutTranchePolicyTable::read()
+        async fn period_policy(&self, endowment_id: u64) -> Option<PeriodPolicyRow> {
+            PeriodPolicyTable::read()
                 .get_index_pk()
                 .get(&endowment_id)
         }
@@ -817,11 +810,8 @@ pub mod service {
                 .collect()
         }
 
-        async fn quarterly_tranches(
-            &self,
-            endowment_id: Option<u64>,
-        ) -> Vec<QuarterlyTrancheRow> {
-            QuarterlyTrancheTable::read()
+        async fn period_ledgers(&self, endowment_id: Option<u64>) -> Vec<PeriodLedgerRow> {
+            PeriodLedgerTable::read()
                 .get_index_pk()
                 .iter()
                 .filter(|t| endowment_id.map_or(true, |id| t.endowment_id == id))

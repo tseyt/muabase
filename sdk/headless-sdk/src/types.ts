@@ -440,15 +440,15 @@ export interface CreateBountyPayoutSplitInput {
   deliverableDigest: string;
 }
 
-export interface ConfigureShurutTranchePolicyInput {
+export interface ConfigurePeriodPolicyInput {
   endowmentId: number;
-  quarterlyCapBps: number;
+  periodCapBps: number;
   maxPeriodYieldBps: number;
-  bountyCategory: string;
-  evalsPoolAccount?: string;
-  cpaBadgeDomain?: string | null;
-  allowCpaCoAttest?: boolean;
-  autoUnlockOnCpaAttest?: boolean;
+  trancheCategory: string;
+  trancheSinkAccount?: string;
+  auditorBadgeDomain?: string | null;
+  allowAuditorCoAttest?: boolean;
+  autoReleaseOnAuditorAttest?: boolean;
 }
 
 export interface ProposeYieldAttestationInput {
@@ -458,11 +458,11 @@ export interface ProposeYieldAttestationInput {
   grossYield: number;
   custodyExpenses: number;
   netYield: number;
-  autoUnlockTranche?: boolean;
+  autoReleaseTranche?: boolean;
   supersedesAttestationId?: number | null;
 }
 
-export interface UnlockQuarterlyBountyTrancheInput {
+export interface ReleasePeriodTrancheInput {
   endowmentId: number;
   periodId: string;
   amount: number;
