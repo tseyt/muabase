@@ -1,6 +1,6 @@
 # Reference Apps & Blueprints
 
-Every Muabase reference app composes the same 14 canonical Wasm services (`tokens`, `lease`, `staged-tx`, `evals`, `claims`, `riskpool`, `payrails`, `netting`, `yields`, `auth-delg`, `creds`, `waqf`, `escrow`, `branding`), `libraries/muabase_db` `dwal_merkle` proofs, and `@muabase/headless-sdk`—tagged by capability rather than split into separate stacks.
+Every Muabase reference app composes the same 15 canonical Wasm services (`tokens`, `lease`, `staged-tx`, `evals`, `claims`, `riskpool`, `payrails`, `netting`, `yields`, `auth-delg`, `creds`, `waqf`, `escrow`, `branding`, `groups`), `libraries/muabase_db` `dwal_merkle` proofs, and `@muabase/headless-sdk`—tagged by capability rather than split into separate stacks.
 
 | Blueprint | Category | Primary Users | Core Services | Key Guarantees | Guide |
 |---|---|---|---|---|---|

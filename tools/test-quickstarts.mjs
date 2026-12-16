@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { CANONICAL_SERVICE_SLUGS, CANONICAL_TERMINOLOGY } from './lib/catalog.mjs';
 import { BLUEPRINTS_MANIFEST } from './lib/scaffold.mjs';
 
-// Core psibase system service `producers` is used alongside Muabase's 14 canonical services in blueprints.
+// Core psibase system service `producers` is used alongside Muabase's 15 canonical services in blueprints.
 const VALID_SERVICES = new Set([...CANONICAL_SERVICE_SLUGS, 'producers']);
 const BLUEPRINTS_WITH_GUIDES = BLUEPRINTS_MANIFEST.blueprints.filter((bp) => Boolean(bp.quickstartPath));
 const HASH_FIELD_RE = /(?:^|_)hash$/;
@@ -29,7 +29,7 @@ test('GIVEN blueprints/manifest.json WHEN auditing all reference blueprints THEN
     assert.ok(!/https?:\/\/[a-z0-9-]+\.127\.0\.0\.1/.test(md), `${path} must not use unresolvable *.127.0.0.1 subdomain URLs`);
     assert.ok(!md.includes("table: 'Ju'alahBountyTable'"), `${path} contains unescaped quote syntax error`);
     assert.ok(
-      !/service:\s*['"](?:eval|tokenstream|claimcouncil|creditclear|lease-eng|claim-coun|mut-shield|cred-clear|tok-stream|waqf-treas|ext-vault|settle|takaful|evaluation|credential)['"]/.test(md),
+      !/service:\s*['"](?:eval|tokenstream|claimcouncil|creditclear|lease-eng|claim-coun|mut-shield|cred-clear|tok-stream|waqf-treas|ext-vault|settle|takaful|evaluation|credential|guilds|subgroups|fractals)['"]/.test(md),
       `${path} uses non-canonical service slug`,
     );
 
@@ -71,6 +71,9 @@ test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted 
     'waqf-treas',
     'ext-vault',
     'takaful',
+    'guilds',
+    'subgroups',
+    'fractals',
   ];
   const FILES = [
     'llms.txt',
@@ -94,6 +97,8 @@ test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted 
     "createJu'alahBounty",
     "resolveJu'alahBounty",
     "claimJu'alahReward",
+    'createPod',
+    'createTastemakerGuild',
   ];
 
   for (const file of FILES) {
@@ -115,8 +120,8 @@ test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted 
   }
 });
 
-test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN all documented slugs and all 25 terminology keys stay in sync', () => {
-  const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"', '"lease-eng"', '"claim-coun"', '"mut-shield"', '"cred-clear"', '"tok-stream"', '"waqf-treas"', '"ext-vault"', '"settle"', '"takaful"', '"evaluation"', '"credential"'];
+test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN all documented slugs and all 26 terminology keys stay in sync', () => {
+  const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"', '"lease-eng"', '"claim-coun"', '"mut-shield"', '"cred-clear"', '"tok-stream"', '"waqf-treas"', '"ext-vault"', '"settle"', '"takaful"', '"evaluation"', '"credential"', '"guilds"', '"subgroups"', '"fractals"'];
   for (const path of ['llms.txt', 'compliance.md', '.agents/skills/muabase/SKILL.md']) {
     const md = readFileSync(path, 'utf8');
     for (const bad of forbidden) {
@@ -127,9 +132,11 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
   // Guard against known AGENTS.md / SKILL.md contradictions & stale slugs
   const agentsMd = readFileSync('AGENTS.md', 'utf8');
   assert.ok(agentsMd.includes('`riskpool`'), 'AGENTS.md must list canonical slug riskpool');
+  assert.ok(agentsMd.includes('`groups`'), 'AGENTS.md must list canonical slug groups');
   assert.ok(!agentsMd.includes('`claims`, `takaful`,'), 'AGENTS.md must not list legacy slug takaful as canonical');
   const skillMd = readFileSync('.agents/skills/muabase/SKILL.md', 'utf8');
   assert.ok(skillMd.includes('| `"riskpool"` |'), 'SKILL.md must list canonical slug riskpool');
+  assert.ok(skillMd.includes('| `"groups"` |'), 'SKILL.md must list canonical slug groups');
   assert.ok(!skillMd.includes('"payrails", "waqf", "muamalat"'), 'SKILL.md must use "escrow" instead of stale "muamalat"');
   assert.ok(!skillMd.includes('"eval" Condorcet'), 'SKILL.md must use canonical "evals" instead of "eval"');
   assert.ok(
@@ -147,11 +154,11 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
     'blueprints/manifest.json must use period tranches instead of bounty tranches',
   );
 
-  // Verify all 25 canonical terminology keys exist across Branding Rust service and all 4 canonical docs
+  // Verify all 26 canonical terminology keys exist across Branding Rust service and all 4 canonical docs
   const brandingRs = readFileSync('packages/user/Branding/service/src/lib.rs', 'utf8');
   const docTargets = ['llms.txt', 'compliance.md', 'doc/MUABASE_SPEC.md', 'README.md'];
   const docContents = Object.fromEntries(docTargets.map((p) => [p, readFileSync(p, 'utf8')]));
-  assert.equal(CANONICAL_TERMINOLOGY.length, 25);
+  assert.equal(CANONICAL_TERMINOLOGY.length, 26);
   const protocolManifest = JSON.parse(readFileSync('spec/protocol-manifest.json', 'utf8'));
   const waqfTerm = protocolManifest.terminology.find((t) => t.key === 'waqf');
   assert.ok(waqfTerm, 'spec/protocol-manifest.json missing terminology entry for waqf');
@@ -180,6 +187,7 @@ test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt, Car
   const alignedPkgs = [
     { pkg: 'Claims', slug: 'claims', inPrivDefault: true },
     { pkg: 'Escrow', slug: 'escrow', inPrivDefault: true },
+    { pkg: 'Groups', slug: 'groups', inPrivDefault: true },
     { pkg: 'Lease', slug: 'lease', inPrivDefault: true },
     { pkg: 'Netting', slug: 'netting', inPrivDefault: true },
     { pkg: 'Payrails', slug: 'payrails', inPrivDefault: true },
@@ -243,15 +251,39 @@ test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt, Car
 
 test('GIVEN spec/protocol-manifest.json and blueprints/manifest.json WHEN audited against SDK and Studio THEN canonical slugs and registries stay in sync', () => {
   const manifest = JSON.parse(readFileSync('spec/protocol-manifest.json', 'utf8'));
-  assert.equal(manifest.services.length, 14);
-  assert.equal(manifest.terminology.length, 25);
+  assert.equal(manifest.services.length, 15);
+  assert.equal(manifest.terminology.length, 26);
+
+  for (const termEntry of manifest.terminology) {
+    assert.ok(
+      CANONICAL_SERVICE_SLUGS.has(termEntry.service),
+      `Terminology key '${termEntry.key}' references non-canonical service '${termEntry.service}'`,
+    );
+  }
+  assert.equal(manifest.invariants?.circleDefaults?.defaultMinSize, 3);
+  assert.equal(manifest.invariants?.circleDefaults?.defaultMaxSize, 7);
 
   const sdkServicesTs = readFileSync('sdk/headless-sdk/src/services/slugs.ts', 'utf8');
+  assert.ok(!sdkServicesTs.includes('"guilds"'), 'sdk/headless-sdk/src/services/slugs.ts must not contain legacy slug "guilds"');
   for (const svc of manifest.services) {
     assert.ok(
       sdkServicesTs.includes(`"${svc.slug}"`),
       `sdk/headless-sdk/src/services/slugs.ts missing canonical slug "${svc.slug}" from spec/protocol-manifest.json`,
     );
+  }
+
+  const groupsSvc = manifest.services.find((s) => s.slug === 'groups');
+  assert.ok(groupsSvc, 'spec/protocol-manifest.json missing groups service');
+  const groupsParityFiles = [
+    'packages/user/Groups/service/src/lib.rs',
+    'rust/psibase/src/services/groups.rs',
+    'sdk/headless-sdk/src/services/groups.ts',
+  ];
+  for (const filePath of groupsParityFiles) {
+    const text = readFileSync(filePath, 'utf8');
+    for (const action of groupsSvc.actions) {
+      assert.ok(text.includes(action), `${filePath} missing aligned groups action '${action}'`);
+    }
   }
 
   const riskpoolSvc = manifest.services.find((s) => s.slug === 'riskpool');

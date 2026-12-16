@@ -23,7 +23,7 @@ Use this skill for high-assurance institutional & charitable workflows governed 
 - Core actions: `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche`.
 - **3-fund segregation rule** (never unlock endowment corpus inside `"waqf"`):
   - **Perpetual Endowment (locked corpus, yield-only spend):** `"waqf"` + `"auth-delg"` (`principal_lock`).
-  - **Spendable Operating Treasury (principal spendable by board quorum):** compose `"guilds"` + `"auth-dyn"` + `"staged-tx"` + `"tokens"` / `"payrails"`; route `"waqf"` yield tranches into the operating account via `PeriodPolicy.tranche_sink_account` as a one-way *shurut*-capped faucet.
+  - **Spendable Operating Treasury (principal spendable by board quorum):** compose `"groups"` + `"auth-dyn"` + `"staged-tx"` + `"tokens"` / `"payrails"`; route `"waqf"` yield tranches into the operating account via `PeriodPolicy.tranche_sink_account` as a one-way *shurut*-capped faucet.
   - **Zakat / Restricted Relief (100% pass-through, 0% fee):** `"staged-tx"` (`asnaf_gate`) + `"payrails"` (`ZAKAT_TAMLIK_100`).
 - Amounts use integer minor units (cents).
 

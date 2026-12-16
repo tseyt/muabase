@@ -223,32 +223,32 @@ export function TastemakerFeed() {
 
 ---
 
-## 7. Launch a Monetized Tastemaker Guild (The 93% Creator Moat)
+## 7. Launch a Monetized Tastemaker Group (The 93% Creator Moat)
 
-Top food critics and influencers are leaving Beli because Beli does not pay them. On Muabase, tastemakers create exclusive Curation Guilds (e.g., *"NYC Natural Wine Syndicate"*, *"Tokyo Omakase Club"*). 
+Top food critics and influencers are leaving Beli because Beli does not pay them. On Muabase, tastemakers create exclusive Curation Groups (e.g., *"NYC Natural Wine Syndicate"*, *"Tokyo Omakase Club"*). 
 
-Subscribers pay a monthly fee, and **93% of revenue routes directly to the tastemaker**:
+They gate membership via a soulbound domain badge (`creds`), organize member tasting panels via 3–7 peer Circles (`groups`), and collect **93% Direct Payout / 4% Mutual Risk Pool / 3% Platform Ops** via `payrails`:
 
 ```typescript
-// actions/createGuild.ts
+// actions/createGroup.ts
+import { computeSha256Hex } from '@muabase/headless-sdk/core';
 import { createDiningRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
 
 const dining = createDiningRecipe(client, {
   namespace: 'dining-guild',
-  hostAccount: client.account,
 });
 
-export async function launchTastemakerGuild(params: {
-  guildName: string;
-  monthlyFeeCents: number;
+export async function launchTastemakerGroup(params: {
+  groupName: string;
+  charterText: string;
   curatorBadge: string; // e.g. "sommelier_l3", "michelin_inspector"
 }) {
-  return await dining.createTastemakerGuild({
-    name: params.guildName,
-    curatorAccount: client.account,
+  const charterHash = await computeSha256Hex(params.charterText);
+  return await dining.createTastemakerGroup({
+    name: params.groupName,
+    charterHash,
     curatorDomainBadge: params.curatorBadge,
-    monthlyMembershipCents: params.monthlyFeeCents,
   });
 }
 ```

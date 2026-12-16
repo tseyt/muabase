@@ -84,7 +84,7 @@ MUABASE_LOCALE = "institutional"
 
 | Type | Name | Purpose |
 | :--- | :--- | :--- |
-| Tool | `muabase_list_services` | Exact 14 canonical Wasm service slugs, tables, and actions |
+| Tool | `muabase_list_services` | Exact 15 canonical Wasm service slugs, tables, and actions |
 | Tool | `muabase_get_invariants` | Hardcoded bps floors, unit scales, split formulas, zero-PII rules |
 | Tool | `muabase_translate_term` | Translate `institutional` ↔ `muamalat` ↔ canonical service slug |
 | Tool | `muabase_compute_split` | Exact integer `COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` math |
@@ -97,8 +97,8 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_health` | Check `psinode` connectivity, RTT latency, and active transport |
 | Tool | `muabase_scaffold_app` | Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `blank`) in 1 call |
 | Resource | `muabase://llms.txt` | Full machine context reference |
-| Resource | `muabase://services` | Structured JSON manifest of all 14 services |
-| Resource | `muabase://terminology` | 25-key dual-locale dictionary JSON |
+| Resource | `muabase://services` | Structured JSON manifest of all 15 services |
+| Resource | `muabase://terminology` | 26-key dual-locale dictionary JSON |
 | Resource | `muabase://quickstarts/{name}` | Unified reference app blueprints (`blueprints/*.md`) |
 | Prompt | `build-muabase-app` | Guided zero-middleware app scaffolding |
 | Prompt | `audit-muabase-invariants` | Protocol invariant & slug compliance audit |

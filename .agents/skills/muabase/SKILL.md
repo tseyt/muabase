@@ -28,7 +28,7 @@ node tools/muabase-cli/bin/muabase.mjs doctor --json
 
 ## 2. Canonical Wasm Service Slugs (Never Hallucinate)
 
-Always use these exact 14 string literals (never use presentation labels like `"ijarah"` or `"bayyinah"` as service names):
+Always use these exact 15 string literals (never use presentation labels like `"ijarah"` or `"bayyinah"` as service names):
 
 | Wasm Service Slug | Primary Tables | Key Actions |
 | :--- | :--- | :--- |
@@ -46,6 +46,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 | `"waqf"` | `EndowmentTable`, `PeriodPolicyTable`, `YieldAttestationTable`, `PeriodLedgerTable` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche` |
 | `"escrow"` | `ContractTable` | `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote` |
 | `"branding"` | `TerminologyDictionaryTable` | `setNetworkName`, `setTerminologyLocale` |
+| `"groups"` | `GroupTable`, `GroupMemberTable`, `CircleTable`, `CircleCallTable`, `AuthPolicyBindingTable`, `RecallCaseTable`, `DelegateSelectionTable` | `createGroup`, `addGroupMember`, `removeGroupMember`, `createCircle`, `addCircleMember`, `partitionGroupIntoCircles`, `startCircleCall`, `closeCircle`, `bindAuthPolicy`, `proposeRecall`, `voteRecall`, `openDelegateSelection`, `optInCandidate`, `voteDelegate` |
 
 ## 3. Hardcoded Mathematical Invariants
 
@@ -57,7 +58,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 4. **Zero-Fee Zakat Split (`ZAKAT_TAMLIK_100`)**: `100%` of `zakatPrincipalAmount` to `recipientBridgeVault` (`protocolFeeDeduction === 0` or panics with `Tamlik Violation`). Optional separate `sadaqahTipAmount` funds gas/FX.
 5. **Dual-Witness & Zero-PII**: `witnessQuorum >= 2`; all `*Hash` fields are 64 hex chars (32-byte SHA-256). Never store beneficiary PII on-chain.
 6. **Charity Sink Default**: `charitySinkAccount` defaults to `"charity"`. Creditors never profit from punitive late fees.
-7. **Zero People-Ranking**: `"evals"` Condorcet tournaments rank objective deliverables/venues/claims only — never human beings.
+7. **Zero People-Ranking & 3–7 Peer Circles**: `"evals"` Condorcet tournaments rank objective deliverables/venues/claims only — never global human leaderboards. `"groups"` defaults deliberation Circles to `3–7` peers (flexible `1–64`, `MAX_CONCENTRIC_DEPTH = 8`) with evidence-gated binary recall (`quorum >= 2`, target recused) and opt-in *Shura* single-delegate selection.
 
 ## 4. Standard `@muabase/headless-sdk` Pattern
 

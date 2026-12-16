@@ -9,7 +9,7 @@ const LATEX_DOC_FILES = [
   'blueprints/beli-competitor.md',
   'blueprints/irfan-markets.md',
   'blueprints/mizanvest.md',
-  'packages/user/Guilds/README.md',
+  'packages/user/Groups/README.md',
 ];
 
 function stripTextCommands(expr) {

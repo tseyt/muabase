@@ -46,9 +46,9 @@ test("GIVEN Muabase MCP tools WHEN computing splits, hashing evidence, translati
 
   const servicesRes = await server.callTool("muabase_list_services", {});
   const servicesJson = JSON.parse(servicesRes.content[0].text);
-  assert.equal(servicesJson.totalCanonicalServices, 14);
-  assert.equal(MUABASE_SERVICES.length, 14);
-  assert.equal(CANONICAL_TERMINOLOGY.length, 25);
+  assert.equal(servicesJson.totalCanonicalServices, 15);
+  assert.equal(MUABASE_SERVICES.length, 15);
+  assert.equal(CANONICAL_TERMINOLOGY.length, 26);
 
   const commercial = await server.callTool("muabase_compute_split", {
     mode: "COMMERCIAL_93_4_3",

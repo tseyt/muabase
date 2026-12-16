@@ -42,7 +42,8 @@ To serve both general commercial deployments (real-asset syndicates, equipment c
 | `tangible_floor` | Tangible Asset Backing Ratio | *Nisbat al-‘Ayn al-Haqiqiyyah* | Mathematical floor enforcing >= 51% tangible asset/usufruct backing to prevent naked debt trading (Wasm: `tangible_ratio_bps`). |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | *Bayyinah (Dual Proof / Attestation)* | 2-witness quorum verification of physical evidence digests (receipt hashes, condition photos) prior to escrow or claim release. |
 | `payrails` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)* | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript, eliminating platform custody liability. |
-| `pod` | Cooperative Pod & Review Circle | *Halaqat al-Tijarah / al-Shura* | Autonomous 5-7 peer governance pods operating consensus without centralized managerial capture. |
+| `group` | Group / Trade Guild & Cooperative | *Jama'ah / Niqabah (Sharikah)* | Recursive standing community, trade guild, chapter, or time-bounded cohort bounded by `MAX_CONCENTRIC_DEPTH = 8`. |
+| `circle` | Decision Circle / Roundtable & Review Panel | *Halaqat al-Shura / Majlis* | Bounded multi-call deliberation unit (default 3–7 peers, flexible 1–64) executing quorum governance, evidence-gated recall, and opt-in *Shura* delegation. |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | *Zakat Tamlik Vault (Tamlik al-Asnaf 100%)* | 100% direct ownership transfer (*Tamlik*) of Zakat principal to verified *Asnaf* with 0% fee deduction (`CorridorSplitMode::ZAKAT_TAMLIK_100`). |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | *Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)* | Salted 32-byte SHA-256 beneficiary commitment attested by `witness_quorum >= 2` of `"humanitarian-verifier"` badge holders (`trust_score >= 8000`). |
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | Licensed bridge-country exchange houses publishing non-custodial Safe/Taproot vaults and live FX spread metadata (`Netting`). |
@@ -81,10 +82,10 @@ graph TD
         BtcL2Anchors -.->|External Finality Proof| Producers
     end
 
-    subgraph Layer_3 ["Layer 3: Halaqa Object-Centric Evaluations"]
+    subgraph Layer_3 ["Layer 3: Groups, 3–7 Circles & Object-Centric Evals"]
         ObjectiveItems["Objective Claims, Bounties & Deals (ClaimId / BountyId)"]
         WitnessGate["2-Witness Binary Bayyinah Gate (trust_score >= threshold)"]
-        CondorcetHalaqa["5-7 Peer Review Halaqat (Schulze Condorcet)"]
+        CondorcetHalaqa["3–7 Peer Decision Circles / Halaqat & Schulze Condorcet"]
         ObjectiveItems --> WitnessGate
         WitnessGate --> CondorcetHalaqa
         CondorcetHalaqa -.->|State Transitions| StateExec
@@ -104,12 +105,12 @@ graph TD
   3. *Cross-Chain State Anchoring:* Operators fetch sealed state-root proofs from `POST /native/proof/state`, commit them to Bitcoin (`OP_RETURN`) or EVM L2s using `tools/checkpoint-anchor.mjs`, and record the resulting external checkpoint on-chain via `Producers::recordExternalAnchor`.
 
 ### 3.3 Layer 3: *Halaqa* Composable Verifiable-Object Primitives
-- **Strict Deprecation of Social Credit / People-Ranking:** Traditional popularity-contest mechanisms (e.g. `Fractals`) are completely disabled. Human beings are never ranked.
-- **Tenant-Isolated, Domain-Agnostic Primitives (Zero Cross-App Coupling):** Aligned apps own their own strongly-typed domain tables (e.g., rental claims, supply-chain batch certificates, research grants, RWA proposals, or restaurant dishes) and compose with three small, namespace-isolated core primitives that emit immutable pull-based receipts:
+- **Strict Deprecation of Social Credit / People-Ranking:** Legacy people-ranking algorithms (`Fractals`) have been removed. Human beings are never ranked globally. Bad actors are handled strictly via evidence-gated binary recall (`groups::proposeRecall`/`voteRecall`, `quorum >= 2`, target recused), and leaders emerge via opt-in single-delegate *Shura* selection (`groups::openDelegateSelection`).
+- **Tenant-Isolated, Domain-Agnostic Primitives (Zero Cross-App Coupling):** Aligned apps own their own strongly-typed domain tables (e.g., rental claims, supply-chain batch certificates, research grants, RWA proposals, or restaurant dishes) and compose with four namespace-isolated core primitives that emit immutable pull-based receipts:
   - **`staged-tx` (`EvidenceAttestation` → `AttestationReceipt`):** 2-witness *Bayyinah* gate over non-zero 32-byte `subject_digest`s with universal recusal (`conflict_set`) and `creds` thresholds.
   - **`claims` (`TriageCase` → `TriageReceipt`):** *k*-of-*n* bounded peer triage (`required_approvals >= 2`, conservative `min` within `cap_amount`) without pushing domain side effects into other services.
   - **`evals` (`RankingRound` → `RankingReceipt`):** Schulze Condorcet pairwise ranking strictly over 32-byte artifact digests (structurally preventing human accounts from being ranked).
-- Subgroups operate as **5-to-7 peer review committees (*Halaqat*)** consuming or producing these verifiable receipts.
+  - **`groups` (`Group` / `Circle`):** Recursive fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`) and persistent multi-call **3-to-7 peer Circles (*Halaqat* / Roundtables & Review Panels)** (flexible `1–64`) binding action-scoped `auth-dyn` policies.
 
 ```mermaid
 flowchart LR
@@ -360,7 +361,8 @@ sequenceDiagram
 - `packages/system/AuthDelegate` (`auth-delg`): Scoped WebAuthn passkeys and immutable `principal_lock` (`EndowmentPolicyTable`) principal locks.
 - `packages/system/Credentials` (`creds`): Non-transferable `trust_score` (reliability / `AdalahScore`), `precision_score` (`Dabt`), and `domain_badge` (competence / `IkhtisasTag`).
 - `packages/system/Producers` (`producers`): Consensus parameters and external Bitcoin/EVM L2 state-root anchor recording (`recordExternalAnchor`).
-- `packages/user/Branding` (`branding`): Dual-locale institutional/muamalat terminology translations (25 canonical keys) and network branding.
+- `packages/user/Branding` (`branding`): Dual-locale institutional/muamalat terminology translations (26 canonical keys) and network branding.
+- `packages/user/Groups` (`groups`): Fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`) and bounded multi-call 3–7 peer Circles (`1–64`), scoped `auth-dyn` policies, evidence-gated recall, and opt-in *Shura* delegation.
 - `packages/user/Tokens` (`tokens`): `asset_pool` (`RwaSeriesConfig`) metadata, investor count limits, 51% `tangible_floor` (`tangible_ratio_bps >= 5100`) enforcement.
 - `packages/user/Nft` (`nft`): Physical item tokenization, custody tracking, condition hashes.
 - `packages/user/TokenSwap` (`token-swap`): Zero-debt-speculation trading rules, Shuf'ah (`priority_window` / `rofr_window_sec`) exclusive windows.

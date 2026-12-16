@@ -24,7 +24,7 @@
 - **Non-custodial (0-key) by construction.** Software should validate and emit deterministic multi-party settlement intents rather than taking custody of user funds or holding customer keys. Avoid designs that creep toward custodial intermediaries.
 - **No native speculative token.** Transaction capacity and governance should come from bounded resource accounting and earned, non-transferable credentials—never volatile gas tokens, speculative governance coins, or plutocratic voting.
 - **Zero PII on-chain, always.** On-chain state records salted 32-byte cryptographic commitments and attestation receipts; personal identity and raw documents stay off-chain. Never treat convenience as a reason to put plaintext PII into consensus state.
-- **Rank artifacts, never people.** Objective pairwise tournaments (Schulze Condorcet) apply strictly to verifiable work items, claims, and venues. Represent human reliability and domain competence through bounded, soulbound credentials—never global people-ranking leaderboards.
+- **Rank artifacts, never people** (no global human leaderboards; handle bad actors strictly via evidence-gated binary recall `quorum >= 2` with target recusal, and promote leadership via opt-in single-delegate *Shura* selection inside bounded 3–7 peer Circles). Objective pairwise tournaments (Schulze Condorcet) apply strictly to verifiable work items, claims, and venues. Represent human reliability and domain competence through bounded, soulbound credentials—never global people-ranking leaderboards.
 - **Exact integer arithmetic everywhere.** Financial amounts, splits, shares, and basis points use exact scaled integers end to end. Floating-point numbers are never acceptable in money or invariant paths.
 
 ## Naming, Tooling & Engineering Craft

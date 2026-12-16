@@ -16,12 +16,12 @@ function runCli(args) {
 test("GIVEN muabase CLI WHEN running doctor, services, split, hash, and call --dry-run with --json THEN returns valid structured JSON", () => {
   const doctor = JSON.parse(runCli(["doctor", "--json"]));
   assert.equal(doctor.ok, true);
-  assert.equal(doctor.canonicalServices, 14);
-  assert.equal(doctor.canonicalTerminologyKeys, 25);
+  assert.equal(doctor.canonicalServices, 15);
+  assert.equal(doctor.canonicalTerminologyKeys, 26);
   assert.equal(doctor.mcp.toolCount, 12);
 
   const services = JSON.parse(runCli(["services", "--json"]));
-  assert.equal(services.count, 14);
+  assert.equal(services.count, 15);
 
   const split = JSON.parse(
     runCli(["split", "--mode", "COMMERCIAL_93_4_3", "--amount", "18000", "--json"]),

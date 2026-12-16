@@ -40,6 +40,7 @@ AI agents must **never hallucinate** service names or action endpoints. Use thes
 | `"waqf"` | `waqf` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche` | Perpetual corpus-locked *Waqf* endowment with *shurut* period caps, quorum/auditor yield attestation, and board quorum (pair with `auth-dyn` + `staged-tx` + `payrails` for spendable operating treasuries). |
 | `"escrow"` | `escrow` | `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote` | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow & 2-of-3 *Tahkim* arbitration. |
 | `"branding"` | Dual-Locale Engine | `setNetworkName`, `setTerminologyLocale`, GraphQL `terminologyDictionary`, `translateTerm` | Dynamic switching between `"institutional"` and `"muamalat"` terms. |
+| `"groups"` | `group`, `circle` | `createGroup`, `addGroupMember`, `removeGroupMember`, `createCircle`, `addCircleMember`, `partitionGroupIntoCircles`, `startCircleCall`, `closeCircle`, `bindAuthPolicy`, `proposeRecall`, `voteRecall`, `openDelegateSelection`, `optInCandidate`, `voteDelegate` | Fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`), bounded multi-call 3–7 peer Circles (`1–64`), scoped `auth-dyn` policies, evidence-gated recall (`>= 2`), and opt-in *Shura* delegation. |
 
 ---
 
@@ -100,7 +101,8 @@ When generating code, always adhere to these exact data scale and validation rul
 | `tangible_floor` | Tangible Asset Backing Floor (>= 51%)| *Nisbat al-‘Ayn al-Haqiqiyyah* | `"tokens"` (`tangible_ratio_bps`) |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | *Bayyinah (Dual Proof / Attestation)*| `"staged-tx"` |
 | `payrails` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)*| `"payrails"` |
-| `pod` | Cooperative Pod & Review Circle | *Halaqat al-Tijarah / al-Shura* | `"guilds"` / `"subgroups"` |
+| `group` | Group / Trade Guild & Cooperative | *Jama'ah / Niqabah (Sharikah)* | `"groups"` |
+| `circle` | Decision Circle / Roundtable & Review Panel | *Halaqat al-Shura / Majlis* | `"groups"` |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | *Zakat Tamlik Vault (Tamlik al-Asnaf 100%)* | `"payrails"` |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | *Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)* | `"staged-tx"` |
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | `"netting"` |

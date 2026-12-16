@@ -1,7 +1,7 @@
 # Programmable *Waqf* & Masjid Treasury OS Quickstart
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
-**Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `invite`  
+**Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `groups` (`packages/user/Groups`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `invite`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 6 (*Hifz Asl al-Waqf* — Immutable Corpus Lock, AAOIFI Standard No. 33) & Board-Quorum Stewardship.
 
 ---
@@ -146,7 +146,7 @@ curl -s -X POST http://auth-delg.muabase.localhost:8080/graphql \
    ```
 
 ### Option B: `staged-tx` + `auth-dyn` Board Multisig Path
-When `masjid` uses `auth-dyn` (weighted board multisig via `guilds` + `staged-tx`), board members propose and accept a staged transaction targeting `waqf::executeStagedDisbursement`:
+When `masjid` uses `auth-dyn` (weighted board multisig via `groups` + `staged-tx`), board members propose and accept a staged transaction targeting `waqf::executeStagedDisbursement`:
 - `staged-tx::propose` wraps `{ sender: "masjid", service: "waqf", method: "executeStagedDisbursement", data: { ... } }`
 - `staged-tx::accept` collects 2-of-3 board signatures; once accepted, `staged-tx` executes `executeStagedDisbursement` atomically.
 

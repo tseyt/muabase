@@ -4,7 +4,7 @@ Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-tim
 
 ## Quick Orientation
 
-1. **Canonical Machine Context**: Read [`llms.txt`](./llms.txt), [`spec/protocol-manifest.json`](./spec/protocol-manifest.json) (single source of truth for the 14 Wasm service slugs, 25 locale keys, and invariants), and [`blueprints/manifest.json`](./blueprints/manifest.json) (unified capability-tagged reference apps).
+1. **Canonical Machine Context**: Read [`llms.txt`](./llms.txt), [`spec/protocol-manifest.json`](./spec/protocol-manifest.json) (single source of truth for the 15 Wasm service slugs, 26 locale keys, and invariants), and [`blueprints/manifest.json`](./blueprints/manifest.json) (unified capability-tagged reference apps).
 2. **Design Convictions & Trade-offs**: Before making architecture, API, product, or trade-off decisions, read [`OPINIONS.md`](./OPINIONS.md) to align with Muabase's durable beliefs (do not silently rewrite it during unrelated feature work; flag tensions instead).
 3. **Muabase MCP Server (12 Tools)**: Zero-dependency Model Context Protocol server at [`tools/muabase-mcp/bin/muabase-mcp.mjs`](./tools/muabase-mcp/bin/muabase-mcp.mjs) (pre-configured in [`.mcp.json`](./.mcp.json)). Use `muabase_list_services`, `muabase_get_invariants`, `muabase_scaffold_app`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_call_action`, `muabase_compute_split`, `muabase_hash_evidence`, and `muabase_verify_merkle_proof`.
 4. **Unified JSON-First CLI**: [`tools/muabase-cli/bin/muabase.mjs`](./tools/muabase-cli/bin/muabase.mjs) supports `init`, `dev`, `gen`, `doctor --json`, `services --json`, `invariants`, `translate`, `query`, `call --dry-run`, `split`, `hash`, `mcp`, and `setup` with zero external dependencies.
@@ -20,7 +20,7 @@ Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-tim
 
 ## Hard Rules (Never Violate)
 
-- **Never hallucinate Wasm service slugs**: Use only the 14 canonical slugs (`tokens`, `lease`, `staged-tx`, `evals`, `claims`, `riskpool`, `payrails`, `netting`, `yields`, `auth-delg`, `creds`, `waqf`, `escrow`, `branding`). Never use presentation terms (`ijarah`, `bayyinah`, `takaful`, `zakat_vault`) or legacy slugs (`claimcouncil`, `creditclear`, `tokenstream`, `mutualshield`, `takaful`, `auth-delegate`, `ext-vault`, `settle`).
+- **Never hallucinate Wasm service slugs**: Use only the 15 canonical slugs (`tokens`, `lease`, `staged-tx`, `evals`, `claims`, `riskpool`, `payrails`, `netting`, `yields`, `auth-delg`, `creds`, `waqf`, `escrow`, `branding`, `groups`). Never use presentation terms (`ijarah`, `bayyinah`, `takaful`, `zakat_vault`) or legacy slugs (`claimcouncil`, `creditclear`, `tokenstream`, `mutualshield`, `takaful`, `auth-delegate`, `ext-vault`, `settle`, `guilds`, `subgroups`, `fractals`).
 - **Reserve `"institutional"` for the `branding` presentation locale**: Never split crates, SDK modules, directories, or docs into `institutional` vs. `non-institutional` silos. Organize code by architectural layer and canonical service slug, and tag reference apps by capability in `blueprints/manifest.json`.
 - **Exact integer units**: Never pass raw floats into `{ value }` or minor-unit cent fields.
 - **Hardcoded invariants**: `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, `protocolFeeDeduction === 0` for `ZAKAT_TAMLIK_100`, 64-hex-char SHA-256 digests with zero PII on-chain, `charitySinkAccount` defaults to `"charity"`.

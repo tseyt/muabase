@@ -85,7 +85,7 @@ See [bench/README.md](bench/README.md) for reproducible in-process `muabase_db` 
 
 ## Protocol Services
 
-Muabase composes **14 canonical Wasm service slugs** (mirrored 1:1 on `@muabase/headless-sdk` as `client.tokens`, `client.lease`, `client.stagedTx`, `client.evals`, `client.claims`, `client.riskpool`, `client.payrails`, `client.netting`, `client.yields`, `client.authDelg`, `client.creds`, `client.waqf`, `client.escrow`, and `client.branding`):
+Muabase composes **15 canonical Wasm service slugs** (mirrored 1:1 on `@muabase/headless-sdk` as `client.tokens`, `client.lease`, `client.stagedTx`, `client.evals`, `client.claims`, `client.riskpool`, `client.payrails`, `client.netting`, `client.yields`, `client.authDelg`, `client.creds`, `client.waqf`, `client.escrow`, `client.branding`, and `client.groups`):
 
 ```mermaid
 flowchart LR
@@ -122,7 +122,8 @@ flowchart LR
 | `"creds"` | `` `trust_score` ``, `` `domain_badge` ``, `` `precision_score` `` | Non-transferable (soulbound) reliability scores, domain specialization badges, verification precision scores (`0–10000` bps), and anti-Sybil onboarding quotas. |
 | `"waqf"` | `` `waqf` `` | Corpus-locked perpetual endowments with donor *shurut* period caps, quorum/auditor yield attestation, and 2-of-3 board key recovery. |
 | `"escrow"` | `` `escrow` `` | Scholar-attested template pinning, zero-plaintext B2B commitment hashes, milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitration. |
-| `"branding"` | Dual-Locale Engine | Presentation-only dictionary translating 25 canonical keys between `"institutional"` and `"muamalat"` labels (paired with `guilds`/`subgroups` for `` `pod` `` governance). |
+| `"branding"` | Dual-Locale Engine | Presentation-only dictionary translating 26 canonical keys between `"institutional"` and `"muamalat"` labels (mapped to `"groups"` for `` `group` `` and `` `circle` `` governance). |
+| `"groups"` | Governance & Deliberation | Fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`) and bounded multi-call 3–7 peer Circles (`group` / `circle`), scoped `auth-dyn` policies, evidence-gated recall (`>= 2`), and opt-in *Shura* delegation. |
 
 > **Dual-Locale Presentation (`branding`):** Service slugs and action ABIs remain neutral and permanent across all deployments. Applications targeting *Fiqh al-Mu‘amalat* and AAOIFI standards can switch UI labels via `locale: "muamalat"`—see [compliance.md](compliance.md) for formal jurisprudence mappings and [spec/protocol-manifest.json](spec/protocol-manifest.json) for the machine-readable manifest.
 
@@ -151,7 +152,7 @@ flowchart LR
 
 ## Reference Blueprints
 
-Every blueprint composes the same 14 Wasm services and `@muabase/headless-sdk`, tagged by capability in [`blueprints/manifest.json`](blueprints/manifest.json):
+Every blueprint composes the same 15 Wasm services and `@muabase/headless-sdk`, tagged by capability in [`blueprints/manifest.json`](blueprints/manifest.json):
 
 | Blueprint | Category | Core Services | Key Guarantees | Guide |
 | :--- | :--- | :--- | :--- | :--- |
@@ -185,7 +186,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 ## Repository Layout
 
 ```text
-├── spec/protocol-manifest.json   # Single source of truth for 14 services, 25 locale keys & invariants
+├── spec/protocol-manifest.json   # Single source of truth for 15 services, 26 locale keys & invariants
 ├── blueprints/                   # Capability-tagged manifest.json + 7 reference app guides
 ├── libraries/
 │   ├── triedent/                 # Memory-mapped persistent trie (psibase core storage)
@@ -193,7 +194,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 ├── packages/
 │   ├── system/                   # Core services (StagedTx, AuthDelegate, Credentials, Producers, Sites...)
 │   └── user/                     # Protocol services (Tokens, Lease, RiskPool, Claims, Evaluations, Netting,
-│                                 # Yields, Payrails, Waqf, Escrow, Branding, Guilds, Subgroups, Studio/ui)
+│                                 # Yields, Payrails, Waqf, Escrow, Branding, Groups, Studio/ui)
 ├── rust/
 │   ├── muabase_core/             # Shared ledger, dwal_merkle receipt hasher, Condorcet, Tahkim & privacy
 │   ├── muabase_test/             # In-process rollback & #[view] test harness (no psinode boot needed)

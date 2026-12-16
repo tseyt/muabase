@@ -34,7 +34,7 @@ test("GIVEN @muabase/cli packed via npm pack WHEN extracted outside the repo THE
         encoding: "utf8",
       }),
     );
-    assert.equal(services.count, 14);
+    assert.equal(services.count, 15);
 
     const split = JSON.parse(
       execFileSync(process.execPath, [cliBin, "split", "--amount", "10000", "--json"], {
