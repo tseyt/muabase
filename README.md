@@ -1,7 +1,7 @@
 <div align="center">
   <h1>Muabase</h1>
   <p><strong>Verifiable, Real-Time Backend &mdash; Server, DB &amp; Consensus in One</strong></p>
-  <p><em>Constrain the Machine, Free the Human &bull; In-Memory Speed, Consensus Truth &bull; Non-Extractive Apps Users Can Verify and Own</em></p>
+  <p><em>Zero Plumbing &bull; In-Memory Speed, Consensus Truth &bull; Non-Extractive Apps Users Can Verify and Own</em></p>
   <p>
     <a href="#overview">Overview</a> &bull;
     <a href="#trade-offs">Trade-offs</a> &bull;
@@ -27,7 +27,7 @@ flowchart LR
     subgraph Node ["Single psinode Binary (Zero Plumbing)"]
         Wasm["15 Deterministic Wasm Services\n(Private-by-Default #[view] Gates + custody)"]
         Storage["Triedent / muabase_db\n(Memory-Mapped Trie + Offline Merkle Proofs)"]
-        Sites["Consensus-Hosted UIs\n(sites · Signing Consoles &amp; Public-Square Treasuries)"]
+        Sites["Consensus-Hosted Signing Consoles\n(sites · Strict CSP · Content-Hashed ETags)"]
         Trust["Progressive Trust\nstandalone &rarr; anchor (prod default) &rarr; 3f+1 bft"]
         Wasm <--> Storage
     end
@@ -35,14 +35,18 @@ flowchart LR
     Node --> Rails["External Settlement &amp; Anchors\n(Stripe Connect · EVM Safe · Taproot · Solana Squads · L1 Checkpoints)"]
 ```
 
-### Why Muabase: The Four-Pillar Thesis
+### Why Muabase
 
-Muabase is engineered around a simple conviction: **Constrain the Machine, Free the Human** ([OPINIONS.md](OPINIONS.md), [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md)).
+Deterministic, verifiable software is notoriously hard to build and expensive to operate. General-purpose blockchains impose multi-second finality, volatile gas tokens, external subgraphs, and multi-node clusters from day one; conventional multi-tier backends iterate faster, but trap settlement logic, audit trails, and custody controls inside brittle app servers, caches, and webhook pipelines that users have to trust blindly.
 
-1. **Epistemic Hygiene (*Ḥawāss*, *Khabar*, *ʿAql*) Across a 3-Zone Boundary:** Legible UIs and signing consoles (*ḥawāss*) sit atop Circle-governed accredited human testimony (*khabar* — `creds` domain badges + `staged-tx` 2-witness *Bayyinah*) and deterministic Wasm state verification (*ʿaql* — integer splits, custody compartments, `dwal_merkle` proofs). PII, KYC, physical appraisals, and WebRTC media stay off consensus storage (Zone 3).
-2. **Software-as-Free-Speech + Continuous Prudential Proof (*Amānah* Infrastructure):** Protocol authors hold **0 keys** and extract **0 rent**. Deployments choose transparently among `SELF_CUSTODY` (0-key `payrails`/`tokens`), `SHURA_CO_CUSTODY` (2-of-3 User + *Amin* + Guardian Circle with timelocked *Mīrāth* recovery and unilateral user exit), and `WADIAH_TRUST` (full-reserve 7-compartment `custody` with live CPA Merkle Proof of Solvency, automatic shortfall/stale freeze keeping user exits open, and *Taṭhīr* 100% purification to `"charity"`).
-3. **Preserved Moral Agency (*Niyyah*, *Ikhtiyār*, *Taklīf*):** Every consequential action surfaces a deterministic pre-flight `IntentPreview` (`muabase.intent.v1`) separating *What the System Guarantees* from *What You Are Choosing* and passes an explicit caller-supplied `intent_hash` (`64-hex`). Pre-checked opt-ins, silent financial defaults, engagement feeds, and global numeric person-scoring are prohibited.
-4. **Automating Toil Protects Human *Waqt* & *ʿAql*:** By absorbing accounting conservation (`u128` fixed-point math, exact `93/4/3` and `ZAKAT_TAMLIK_100` splits), Merkle sealing, and selective-disclosure encryption inside deterministic Wasm (`21.00 µs` p50 proof generation, `56.56 µs` p50 offline verification in [bench/README.md](bench/README.md)), the machine handles the drudgery while freeing human time and intellect for worship, stewardship, and meaningful work.
+Muabase delivers **zero-plumbing, in-memory speed with consensus truth** so real-world apps get verifiable guarantees without the usual operational tax:
+
+- **Zero plumbing &amp; fast determinism:** One node binary replaces your app server, ORM, cache, webhook glue, and chain indexer (`21.00 µs` p50 proof generation, `56.56 µs` p50 offline verification in `muabase_db` benchmarks; see [bench/README.md](bench/README.md)), using bounded resource quotas instead of a volatile gas token, `u128` fixed-point math, and 15 reusable Wasm primitives exposed directly to TypeScript.
+- **Automate compliance &amp; accounting toil in code—not corporate promises:** Deterministic Wasm enforces capped commercial fee ceilings (`<= 500 bps` SaaS / `93/4/3` default), zero-fee `100%` pass-through disbursements, full-reserve segregated custody with live Merkle Proof of Solvency (`custody`), explicit pre-flight `IntentPreview` consequence receipts (`muabase.intent.v1` + `intent_hash`), dual-witness SHA-256 attestations, zero-PII commitments, zero people-ranking, and charity-sink penalty routing—eliminating fragile reconciliation plumbing so users never rely on operator goodwill.
+- **Verifiable signing consoles &amp; transparent treasuries (`sites`):** Critical signing consoles and public-square treasury dashboards can be served directly from consensus state on per-account subdomains with content-hashed `ETag`s, strict default CSP (`script-src 'self'`), and `supervisor.{{root}}` signing isolation ([docs](doc/src/default-apps/sites.md)). *(Trust boundary: browsers connecting through a remote public gateway still rely on that gateway's TLS/DNS unless running a local `psinode` or verifying asset hashes against an anchored state root.)*
+- **Progressive trust without rewrites:** Prototype locally on one node (`--mode standalone`), deploy auditable production ledgers with periodic Merkle checkpoints (`--mode anchor`, production default), or opt into `3f + 1` Byzantine consensus (`--mode bft`) by flag without changing application code.
+
+> **Design philosophy &amp; thesis:** The architectural convictions behind Muabase's v2 design—*"Constrain the Machine, Free the Human"*, continuous prudential proof vs. paper licensing, and the *Fiqh al-Mu‘amalat* methodology—are documented separately in [OPINIONS.md](OPINIONS.md), [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md), and [compliance.md](compliance.md).
 
 ---
 
@@ -161,12 +165,12 @@ Muabase composes **15 canonical Wasm service slugs** (`tokens`, `lease`, `staged
 
 ## Security, Custody & Regulatory Design Profile
 
-- **Software-as-Free-Speech:** Protocol authors hold **0 keys**, extract **0 rent**, and publish open-source verification primitives with no native speculative gas or governance token.
-- **Transparent Custody & Continuous Prudential Proof (`doc/REGULATORY_THESIS.md`):** Deployments declare `SELF_CUSTODY`, `SHURA_CO_CUSTODY` (2-of-3 User + *Amin* + Guardian Circle with unilateral user exit and *Mīrāth* estate migration), or `WADIAH_TRUST` (7 anti-commingling compartments + live CPA Merkle Proof of Solvency + automatic shortfall/stale freeze keeping user exits open + 100% *Taṭhīr* purification to `"charity"`).
+- **Zero Operator Keys in Open-Source Core:** Protocol authors hold **0 keys**, extract **0 rent**, and ship verification primitives with no native gas or speculative governance token.
+- **Pluggable Custody & Continuous Solvency Proof:** Deployments declare `SELF_CUSTODY` (client-held keys), `SHURA_CO_CUSTODY` (2-of-3 User + Custodian + Guardian Circle with unilateral user exit and estate recovery), or `WADIAH_TRUST` (7 anti-commingling compartments + live CPA Merkle Proof of Solvency + automatic shortfall/stale freeze keeping user exits open + `100%` float purification to `"charity"`).
 - **Zero PII on-chain & Badge-Only Governance:** State stores salted 32-byte SHA-256 commitments and attestation receipts; personal identity stays off-chain in selective-disclosure envelopes. People are never ranked numerically.
-- **Explicit *Niyyah* (`muabase.intent.v1`):** Consequential actions render a deterministic pre-flight `IntentPreview` and require an explicit caller-supplied `intent_hash` (`64-hex`).
+- **Explicit Pre-Flight Intent (`muabase.intent.v1`):** Consequential actions render a deterministic `IntentPreview` separating guaranteed system invariants from user choices and require an explicit caller-supplied `intent_hash` (`64-hex`).
 
-*Not legal advice:* See [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md) for the full architectural and regulatory thesis; formal legal classification depends on deployment jurisdiction and operator conduct.
+*Not legal advice:* See [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md) and [OPINIONS.md](OPINIONS.md) for the architectural and regulatory thesis; formal legal classification depends on deployment jurisdiction and operator conduct.
 
 ---
 
@@ -180,21 +184,21 @@ Every blueprint composes the same 15 Wasm services and `@muabase/headless-sdk`, 
 | **Verified Dining & Pairwise Curation** | `curation` | `evals`, `staged-tx`, `creds`, `payrails`, `lease` | Receipt SHA-256 proof-of-visit, Wasm Condorcet venue ranking, supper club splits, `charity_sink` | [beli-competitor.md](blueprints/beli-competitor.md) |
 | **Real Estate & Solar Cooperative** | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting` | `100%` tangible backing (`>= 5100` bps), `u128` yield smoothing, 24h ROFR, `principal_lock`, bilateral netting | [mizanvest.md](blueprints/mizanvest.md) |
 | **Principal-Protected Forecasting** | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | `100%` `principal_lock`, yield-funded bounties (`createBountyPayoutSplit`), `>= 2` badge-only witness resolution | [irfan-markets.md](blueprints/irfan-markets.md) |
-| **Zero-Fee Humanitarian & Zakat Corridor** | `humanitarian` | `creds`, `staged-tx`, `netting`, `payrails` | `ZAKAT_TAMLIK_100` (`fee == 0`), verified *Qabd*, zero-PII SHA-256 commitments, `>= 2` verifiers, offline Merkle receipts | [humanitarian-corridor.md](blueprints/humanitarian-corridor.md) |
-| **Programmable Waqf & Masjid Treasury OS** | `endowment` | `waqf`, `groups`, `auth-delg`, `staged-tx`, `evals`, `payrails`, `creds`, `custody` | Immutable corpus lock, *shurut* period caps, 2-of-3 quorum, `intent_hash`, strict-CSP `sites` Public Square UI | [waqf-masjid-treasury.md](blueprints/waqf-masjid-treasury.md) |
-| **Milestone Escrow & 2-of-3 Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds` | Scholar template pinning (`shariah-reviewer`), zero-plaintext B2B commitments, custody choice, 2-of-3 *Tahkim* awards | [escrow-tahkim.md](blueprints/escrow-tahkim.md) |
-| **Amanah Full-Reserve & Shura Cooperative** | `custody` | `custody`, `creds`, `groups`, `staged-tx`, `payrails`, `waqf` | 7-compartment full-reserve *Wadi‘ah*, live CPA Merkle solvency, *Taṭhīr* charity sink, 2-of-3 *Shura*/*Mīrāth* & unilateral exit | [amanah-cooperative.md](blueprints/amanah-cooperative.md) |
+| **Zero-Fee Humanitarian Corridor** | `humanitarian` | `creds`, `staged-tx`, `netting`, `payrails` | `ZAKAT_TAMLIK_100` (`fee == 0`), verified delivery receipt (*Qabd*), zero-PII SHA-256 commitments, `>= 2` verifiers, offline Merkle proofs | [humanitarian-corridor.md](blueprints/humanitarian-corridor.md) |
+| **Programmable Endowment Treasury OS** | `endowment` | `waqf`, `groups`, `auth-delg`, `staged-tx`, `evals`, `payrails`, `creds`, `custody` | Immutable corpus lock, period spending caps, 2-of-3 board quorum, `intent_hash`, strict-CSP `sites` Public Square UI | [waqf-masjid-treasury.md](blueprints/waqf-masjid-treasury.md) |
+| **Milestone Escrow & 2-of-3 Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds` | Accredited template pinning (`shariah-reviewer`), zero-plaintext B2B commitments, custody choice, 2-of-3 arbitration awards | [escrow-tahkim.md](blueprints/escrow-tahkim.md) |
+| **Full-Reserve Custody & Co-Custody Co-Op** | `custody` | `custody`, `creds`, `groups`, `staged-tx`, `payrails`, `waqf` | 7-compartment full-reserve custody, live CPA Merkle solvency, float purification to `"charity"`, 2-of-3 recovery & unilateral exit | [amanah-cooperative.md](blueprints/amanah-cooperative.md) |
 
 ---
 
 ## Agent Tooling
 
-AI coding agents are probabilistic—they excel at generating interfaces, integrations, and workflows rapidly, but probabilistic models cannot be the final arbiter of financial splits, custody segregation, or dispute outcomes. Muabase's deterministic Wasm runtime—grounded in rigorous *Fiqh al-Mu‘amalat* evidentiary and commercial methodologies (dual-witness attestation, conflict-of-interest recusal, exact integer arithmetic, pre-flight `IntentPreview`, and offline Merkle proofs)—acts as a hard validation boundary: agents iterate freely while the runtime rejects invalid transitions before state commits.
+AI coding agents are probabilistic—they excel at generating interfaces, integrations, and workflows rapidly, but probabilistic models cannot be the final arbiter of financial splits, custody segregation, or dispute outcomes. Muabase's deterministic Wasm runtime—enforcing dual-witness attestation, conflict-of-interest recusal, exact integer arithmetic, pre-flight `IntentPreview` verification, and offline Merkle proofs—acts as a hard validation boundary: agents iterate freely while the runtime rejects invalid transitions before state commits.
 
 Muabase ships a zero-dependency **Agent Experience (AX)** layer across Claude Code, Cursor, OpenAI Codex, Antigravity, VS Code, and Windsurf (with [`llms.txt`](llms.txt), `--json` / `--dry-run` preflight checks, and strict TypeScript codegen):
 
 ```bash
-# Configure MCP server (12 tools, 10 resources, 2 prompts) + 3 Agent Skills
+# Configure MCP server (14 tools, 11 resources, 2 prompts) + 3 Agent Skills
 node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 
 # Or start the MCP stdio server directly
@@ -232,13 +236,14 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 
 | Document | Purpose |
 | :--- | :--- |
-| [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md) | Four-Pillar Thesis, Software-as-Free-Speech & Continuous Prudential Proof vs. paper licensing |
+| [OPINIONS.md](OPINIONS.md) | Architectural design convictions & *"Constrain the Machine, Free the Human"* thesis behind the v2 overhaul |
+| [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md) | Software-as-Free-Speech, toil automation & Continuous Prudential Proof vs. paper licensing |
 | [doc/MUABASE_SPEC.md](doc/MUABASE_SPEC.md) | Normative protocol architecture, execution modes, formulas & custody/intent specs |
-| [compliance.md](compliance.md) | *Fiqh al-Mu‘amalat* jurisprudence, AAOIFI citations & Shariah verification checklist |
+| [compliance.md](compliance.md) | *Fiqh al-Mu‘amalat* jurisprudence, AAOIFI citations & ethical verification checklist |
 | [bench/README.md](bench/README.md) | Reproducible `muabase_db` vs. SQLite WAL benchmarks, SSE fanout & scope boundaries |
 | [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md) | Native `muabase_db` build and full `psinode` + Wasm compilation (Linux, Nix, macOS) |
 | [doc/AGENT_SETUP.md](doc/AGENT_SETUP.md) | Multi-agent MCP + Skills installer and tool reference |
-| [OPINIONS.md](OPINIONS.md) · [AGENTS.md](AGENTS.md) · [llms.txt](llms.txt) | Design convictions, contributor/agent rules & machine context |
+| [AGENTS.md](AGENTS.md) · [llms.txt](llms.txt) | Contributor/agent hard rules & machine context |
 | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) | Local verification checks (`node --test tools/test-*.mjs`), coding conventions & vulnerability reporting |
 
 ---
