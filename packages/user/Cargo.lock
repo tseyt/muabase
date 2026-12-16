@@ -1495,11 +1495,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "guilds"
+name = "groups"
 version = "0.29.0"
 dependencies = [
  "async-graphql",
- "guilds-pkg",
+ "groups-pkg",
+ "muabase_core",
  "psibase",
  "psibase-user-workspace-hack",
  "psibase_macros",
@@ -1509,26 +1510,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "guilds-pkg"
+name = "groups-pkg"
 version = "0.29.0"
 dependencies = [
- "guilds",
- "guilds-plugin",
- "r-guilds",
-]
-
-[[package]]
-name = "guilds-plugin"
-version = "0.29.0"
-dependencies = [
- "guilds",
+ "groups",
  "psibase",
  "psibase-user-workspace-hack",
- "psibase_plugin",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
- "wit-bindgen-rt",
 ]
 
 [[package]]
@@ -3004,20 +2991,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "r-guilds"
-version = "0.29.0"
-dependencies = [
- "async-graphql",
- "guilds",
- "psibase",
- "psibase-user-workspace-hack",
- "psibase_service",
- "serde",
- "serde-aux",
- "serde_json",
-]
-
-[[package]]
 name = "r-name-market"
 version = "0.29.0"
 dependencies = [
@@ -3830,26 +3803,6 @@ dependencies = [
  "quote",
  "rustversion",
  "syn 2.0.106",
-]
-
-[[package]]
-name = "subgroups"
-version = "0.29.0"
-dependencies = [
- "psibase",
- "psibase-user-workspace-hack",
- "psibase_macros",
- "psibase_service",
- "serde",
- "subgroups-pkg",
-]
-
-[[package]]
-name = "subgroups-pkg"
-version = "0.29.0"
-dependencies = [
- "psibase-user-workspace-hack",
- "subgroups",
 ]
 
 [[package]]

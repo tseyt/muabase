@@ -21,8 +21,7 @@ const profiles = new Profiles("profiles");
 
 const invite = new AuthorizedGraphqlPlugin("invite");
 const producers = new AuthorizedGraphqlPlugin("producers");
-const guilds = new AuthorizedGraphqlPlugin("guilds");
-const fractals = new AuthorizedGraphqlPlugin("fractals");
+const groups = new AuthorizedGraphqlPlugin("groups");
 const evaluation = new AuthorizedGraphqlPlugin("evals");
 const stagedTx = new AuthorizedGraphqlPlugin("staged-tx");
 const sites = new AuthorizedGraphqlPlugin("sites");
@@ -42,8 +41,7 @@ export {
     vserver,
     invite,
     producers,
-    guilds,
-    fractals,
+    groups,
     evaluation,
     stagedTx,
     sites,

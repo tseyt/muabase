@@ -17,9 +17,7 @@ pub mod diff_adjust;
 pub mod dyn_ld;
 pub mod evaluations;
 pub mod events;
-pub mod fractals;
 pub mod groups;
-pub mod guilds;
 pub mod http_server;
 #[allow(non_snake_case)]
 pub mod invite;
@@ -33,7 +31,6 @@ pub mod registry;
 pub mod setcode;
 pub mod sites;
 pub mod staged_tx;
-pub mod subgroups;
 pub mod symbol;
 pub mod yields;
 pub mod token_swap;

@@ -34,7 +34,7 @@ pub fn check_app_origin(owner: AccountNumber) -> Result<(), ErrorType> {
 
     if sender != owner
         && sender != psibase::services::evaluations::SERVICE
-        && sender != psibase::services::guilds::SERVICE
+        && sender != psibase::services::groups::SERVICE
     {
         return Err(ErrorType::InvalidSender(sender.to_string()).into());
     }

@@ -188,7 +188,6 @@ pub mod impls {
         calculate_results, get_current_time_seconds, EvaluationStatus, GroupResult,
     };
     use psibase::services::evaluations::Hooks::hooks_wrapper as EvalHooks;
-    use psibase::services::subgroups::Wrapper as Subgroups;
     use psibase::{AccountNumber, ServiceWrapper, Table};
     use rand::{rngs::StdRng, seq::SliceRandom, SeedableRng};
 
@@ -482,15 +481,14 @@ pub mod impls {
             let mut rng = StdRng::seed_from_u64(self.id as u64);
             users.shuffle(&mut rng);
 
-            let allowable_group_sizes = self
+            let allowable_group_sizes: Vec<u32> = self
                 .allowable_group_sizes
                 .iter()
                 .map(|&size| size as u32)
                 .collect();
 
             let population = users.len() as u32;
-            let chunk_sizes = Subgroups::call()
-                .gmp(population, allowable_group_sizes)
+            let chunk_sizes = muabase_core::gmp_partition(population, &allowable_group_sizes)
                 .expect("unable to group users");
 
             for (index, &chunk_size) in chunk_sizes.iter().enumerate() {
