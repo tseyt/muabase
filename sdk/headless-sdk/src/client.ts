@@ -6,15 +6,30 @@ import type {
   TerminologyLocale,
 } from "./types.js";
 import {
+  BPS_DENOMINATOR,
+  DEFAULT_RISK_POOL_FEE_BPS,
+  DEFAULT_SAAS_FEE_BPS,
+  MAX_GOVERNED_SAAS_FEE_BPS,
+  assertCompartmentKind,
+  assertCustodyMode,
   assertDistinctCandidateDigests,
   assertNamespace,
+  assertNoSilentDefaults,
   assertNonEmptyEvidenceDigests,
   assertPositiveInteger,
+  assertRecoveryKind,
+  assertSettlementTrack,
+  assertTangibleRatioBps,
   assertValidCorridorJurisdiction,
   assertValidSha256Commitment,
+  assertWitnessQuorum,
   assertZakatTamlikSplitInvariant,
   computeCommercialSplitCents,
+  computeGovernedCommercialSplitCents,
+  computeZakatTamlikSplit,
+  evaluateSolvencyStatus,
 } from "./guards.js";
+import { translateTerm } from "./i18n.js";
 import {
   assertValidEndpointUrl,
   resolveServiceActionUrl,
@@ -24,15 +39,15 @@ import {
 import {
   MUABASE_SERVICES,
   createAuthDelgNamespace,
-  createBrandingNamespace,
   createClaimsNamespace,
   createCredsNamespace,
+  createCustodyNamespace,
   createEscrowNamespace,
   createEvalsNamespace,
   createGroupsNamespace,
-  createPayrailsNamespace,
   createLeaseNamespace,
   createNettingNamespace,
+  createPayrailsNamespace,
   createRiskPoolNamespace,
   createStagedTxNamespace,
   createTokensNamespace,
@@ -42,21 +57,35 @@ import {
 
 export {
   MUABASE_SERVICES,
+  BPS_DENOMINATOR,
+  DEFAULT_RISK_POOL_FEE_BPS,
+  DEFAULT_SAAS_FEE_BPS,
+  MAX_GOVERNED_SAAS_FEE_BPS,
+  assertCompartmentKind,
+  assertCustodyMode,
   assertDistinctCandidateDigests,
   assertNamespace,
+  assertNoSilentDefaults,
   assertNonEmptyEvidenceDigests,
   assertPositiveInteger,
+  assertRecoveryKind,
+  assertSettlementTrack,
+  assertTangibleRatioBps,
   assertValidCorridorJurisdiction,
   assertValidSha256Commitment,
+  assertWitnessQuorum,
   assertZakatTamlikSplitInvariant,
   computeCommercialSplitCents,
+  computeGovernedCommercialSplitCents,
+  computeZakatTamlikSplit,
+  evaluateSolvencyStatus,
 };
 
 export type { MuabaseRpcTransport };
 
 /**
- * Zero-middleware Muabase client strictly 1:1 with the 15 canonical Wasm services.
- * For vertical app workflows, compose with opt-in dependency-injected helpers from `@muabase/headless-sdk/recipes`.
+ * Zero-middleware Muabase client aligned 1:1 with Muabase v2 canonical Wasm services.
+ * Replaces on-chain `branding` terminology with client-side 30-key `i18n` + segregated `custody`.
  */
 export class MuabaseClient implements MuabaseRpcTransport {
   public endpoint: string;
@@ -77,7 +106,7 @@ export class MuabaseClient implements MuabaseRpcTransport {
   public creds = createCredsNamespace(this);
   public waqf = createWaqfNamespace(this);
   public escrow = createEscrowNamespace(this);
-  public branding = createBrandingNamespace(this);
+  public custody = createCustodyNamespace(this);
   public groups = createGroupsNamespace(this);
 
   constructor(config: MuabaseConfig) {
@@ -85,6 +114,13 @@ export class MuabaseClient implements MuabaseRpcTransport {
     this.locale = config.locale || "institutional";
     this.account = config.account || "anonymous";
     this.transport = config.transport || "gateway";
+  }
+
+  /**
+   * Resolves a canonical protocol concept across `"institutional"` and `"muamalat"` locales client-side.
+   */
+  public translateTerm(query: string, locale: TerminologyLocale = this.locale): string {
+    return translateTerm(query, locale);
   }
 
   /**

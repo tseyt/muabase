@@ -1,4 +1,5 @@
 import type {
+  AnchorOffchainRankingReceiptInput,
   CreateRankingRoundInput,
   RankingReceipt,
   RecordPairwiseVoteInput,
@@ -16,7 +17,7 @@ export function createEvalsNamespace(rpc: MuabaseRpcTransport) {
   return {
     /**
      * Create a tenant-isolated Schulze Condorcet ranking round over non-zero 32-byte artifact digests.
-     * People are NEVER ranked.
+     * People are NEVER ranked and numeric trust scores are permanently retired.
      * Wasm Service: "evals", Action: "createRankingRound"
      */
     createRankingRound: async (input: CreateRankingRoundInput): Promise<{ roundId: number }> => {
@@ -27,7 +28,6 @@ export function createEvalsNamespace(rpc: MuabaseRpcTransport) {
         candidate_digests: candidateDigests,
         conflict_set: input.conflictSet ?? [],
         required_domain: input.requiredDomain ?? null,
-        min_trust_score: input.minTrustScore ?? 7000,
       });
     },
 
@@ -59,6 +59,34 @@ export function createEvalsNamespace(rpc: MuabaseRpcTransport) {
     finalizeRankingRound: async (roundId: number): Promise<RankingReceipt> => {
       return rpc.transact(MUABASE_SERVICES.EVALS, "finalizeRankingRound", {
         round_id: assertPositiveInteger(roundId, "roundId"),
+      });
+    },
+
+    /**
+     * Anchor an externally computed Schulze/Condorcet artifact ranking receipt verified by quorum.
+     * Wasm Service: "evals", Action: "anchorOffchainRankingReceipt"
+     */
+    anchorOffchainRankingReceipt: async (
+      input: AnchorOffchainRankingReceiptInput,
+    ): Promise<RankingReceipt> => {
+      const namespace = assertNamespace(input.namespace);
+      const roundId = assertPositiveInteger(input.roundId, "roundId");
+      if (!Number.isInteger(input.candidateCount) || input.candidateCount < 2) {
+        throw new Error("candidateCount must be an integer >= 2");
+      }
+      const ballotCount = assertPositiveInteger(input.ballotCount, "ballotCount");
+      const receiptHash = assertValidSha256Commitment(input.receiptHash, "receiptHash");
+      const verifierQuorumHash = assertValidSha256Commitment(
+        input.verifierQuorumHash,
+        "verifierQuorumHash",
+      );
+      return rpc.transact(MUABASE_SERVICES.EVALS, "anchorOffchainRankingReceipt", {
+        namespace,
+        round_id: roundId,
+        receipt_hash: receiptHash,
+        candidate_count: input.candidateCount,
+        ballot_count: ballotCount,
+        verifier_quorum_hash: verifierQuorumHash,
       });
     },
 

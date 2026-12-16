@@ -1,11 +1,13 @@
+import "./_loader.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
+
+const {
   buildTableSseUrl,
   buildTableWsUrl,
   createMuabaseClient,
   parseTableUpdateEvent,
-} from "../dist/core.js";
+} = await import("../dist/core.js");
 
 test("GIVEN realtime stream options WHEN building SSE/WS URLs and parsing tableUpdate frames THEN query params and payloads round-trip cleanly", () => {
   const sseUrl = buildTableSseUrl("https://node.muabase.org/", "lease", "LeaseTable", {

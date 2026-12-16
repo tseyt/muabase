@@ -1,6 +1,38 @@
-export type TerminologyLocale = "institutional" | "muamalat";
+import type { TerminologyLocale } from "./i18n.js";
+import type {
+  CustodyMode,
+  IntentFlowLine,
+  IntentPreview,
+  ReversibilityKind,
+} from "./intent.js";
+
+export type {
+  TerminologyLocale,
+  CustodyMode,
+  ReversibilityKind,
+  IntentFlowLine,
+  IntentPreview,
+};
 
 export type MuabaseTransportMode = "subdomain" | "gateway";
+
+export type SettlementTrack = "CUSTODIAL_ATOMIC" | "EXTERNAL_ATTESTED";
+
+export type CompartmentKind =
+  | "WADIAH_DEPOSIT"
+  | "ZAKAT_TRUST"
+  | "WAQF_CORPUS"
+  | "TAKAFUL_POOL"
+  | "ESCROW_ADL"
+  | "OPERATOR_OPS"
+  | "CHARITY_SINK";
+
+export type RecoveryKind =
+  | "LOST_KEY"
+  | "MIRATH_ESTATE"
+  | "UNILATERAL_USER_EXIT";
+
+export type SolvencyStatus = "SOLVENT" | "FROZEN_SHORTFALL" | "FROZEN_STALE";
 
 export interface MuabaseConfig {
   endpoint: string; // psinode URL (e.g. http://127.0.0.1:8080 or https://node.muabase.org)
@@ -58,11 +90,79 @@ export interface AnchoredMerkleProof {
   };
 }
 
+export interface CustodianRecord {
+  account: string;
+  label: string;
+  licenseRegistryHash: string;
+  active: boolean;
+  registeredAt: string | number;
+}
+
+export interface CompartmentRecord {
+  custodian: string;
+  compartment: CompartmentKind;
+  assetId: number;
+  totalLiabilities: number;
+  maxAttestationAgeSec: number;
+  status: SolvencyStatus;
+  lastVerifiedReserve: number;
+  lastAttestedAt: string | number;
+  lastProofHash: string;
+}
+
+export interface AccountBalanceRecord {
+  custodian: string;
+  compartment: CompartmentKind;
+  assetId: number;
+  owner: string;
+  balance: number;
+}
+
+export interface CustodyPolicyRecord {
+  account: string;
+  mode: CustodyMode;
+  custodian?: string | null;
+  guardianCircleId?: number | null;
+  timelockSec: number;
+  mirathDirectiveHash?: string | null;
+  intentHash: string;
+}
+
+export interface RecoveryRequestRecord {
+  requestId: number;
+  account: string;
+  kind: RecoveryKind;
+  proposer: string;
+  newController: string;
+  evidenceHash: string;
+  guardianApproved: boolean;
+  custodianApproved: boolean;
+  userApproved: boolean;
+  createdAt: string | number;
+  unlockAt: string | number;
+  executed: boolean;
+}
+
+export interface PrudentialSnapshotRecord {
+  custodian: string;
+  compartment: CompartmentKind;
+  assetId: number;
+  solvencyStatus: SolvencyStatus;
+  totalLiabilities: number;
+  verifiedReserve: number;
+  zeroComminglingEnforced: boolean;
+  totalPurifiedToCharity: number;
+  lastAttestedAt: string | number;
+  receiptLeafHash: string;
+}
+
 export interface AssetPoolConfig {
   tokenId: number;
   legalWrapperHash: string; // SHA-256 of Series LLC / Trust agreement
   maxHolders: number;
-  minTrustScore: number;    // Minimum trust score (0-10,000) to hold or rent
+  requiredDomainBadge?: string | null;
+  appraiserAccount: string;
+  appraiserAttestationHash: string;
   tangibleRatioBps: number; // >= 5100 (tangible_ratio)
   priorityWindowSec: number; // Co-owner Right of First Refusal window in seconds
   custodianAccount: string;
@@ -93,8 +193,6 @@ export interface ProposeEvidenceAttestationInput {
   subjectDigest: string;
   schemaHash?: string | null;
   requiredDomain?: string | null;
-  minTrustScore?: number;
-  minPrecisionScore?: number;
   witnessQuorum?: number; // Enforced >= 2
   conflictSet?: string[];
 }
@@ -148,7 +246,6 @@ export interface CreateRankingRoundInput {
   candidateDigests: string[]; // >= 2 distinct non-zero 32-byte SHA-256 artifact digests (never human accounts)
   conflictSet?: string[];
   requiredDomain?: string | null;
-  minTrustScore?: number;
 }
 
 export interface RecordPairwiseVoteInput {
@@ -156,6 +253,15 @@ export interface RecordPairwiseVoteInput {
   winnerDigest: string;
   loserDigest: string;
   evidenceDigest?: string | null;
+}
+
+export interface AnchorOffchainRankingReceiptInput {
+  namespace: string;
+  roundId: number;
+  receiptHash: string;
+  candidateCount: number;
+  ballotCount: number;
+  verifierQuorumHash: string;
 }
 
 export interface RankedCandidateRecord {
@@ -208,7 +314,7 @@ export interface SupperClubBookingResult {
 
 /**
  * Settlement routing mode for `Payrails` (`"payrails"`):
- * - `"COMMERCIAL_93_4_3"`: Standard commercial lease split (93% owner / 4% risk_pool / 3% SaaS).
+ * - `"COMMERCIAL_93_4_3"`: Governed commercial lease/bounty split (owner remainder / risk_pool / SaaS <= 5%).
  * - `"ZAKAT_TAMLIK_100"`: 100% direct ownership transfer (*Tamlik*) of `zakatPrincipalAmount` to
  *   `recipientBridgeVault` with 0% fee deduction; optional `sadaqahTipAmount` routes separately.
  */
@@ -250,7 +356,7 @@ export interface ProposeRemittanceAttestationInput {
 }
 
 /**
- * Input for a qualified community verifier (`trust_score >= 8000` + soulbound `"humanitarian-verifier"` badge)
+ * Input for a qualified community verifier holding the soulbound `"humanitarian-verifier"` badge
  * to co-sign a zero-PII beneficiary commitment via `client.stagedTx.attestBeneficiaryCommitment(...)`.
  */
 export interface AttestBeneficiaryCommitmentInput {
@@ -276,25 +382,27 @@ export interface PersonalRemittanceAttestation {
   requiredDomain: string;
   verifiedWitnesses: string[];
   quorumSatisfied: boolean;
+  qabdConfirmed?: boolean;
+  qabdEvidenceHash?: string | null;
   createdAt: string;
 }
 
 /**
- * Input to generate a non-custodial Zakat *Tamlik* or Humanitarian Corridor split intent on `Payrails` (`"payrails"`).
+ * Input to generate a Zakat *Tamlik* or Humanitarian Corridor split intent on `Payrails` (`"payrails"`).
  */
 export interface CreateZakatRemittanceSplitInput {
   /** Verified `PersonalRemittanceAttestation` ID with `witness_quorum >= 2` satisfied. */
   attestationId: number;
-  /** Split invariant mode. Defaults to `"ZAKAT_TAMLIK_100"`. */
-  mode?: CorridorSplitMode;
+  /** Explicit split invariant mode (no silent defaults). */
+  mode: CorridorSplitMode;
   /** Client-side multisig or licensed bridge settlement rail. */
   railType: RemittanceSettlementRail;
   /** Licensed bridge-country ISO-3166-1 alpha-2 code (e.g. `"TR"`, `"AE"`, `"UA"`, `"UZ"`). */
   corridorJurisdiction: string;
   /** Non-custodial recipient or licensed bridge Safe / Taproot / Squads settlement vault address. */
   recipientBridgeVault: string;
-  /** Optional infrastructure / charity sink vault receiving the separate `sadaqahTipAmount`. */
-  infraOpsVault?: string;
+  /** Separate infrastructure vault receiving `sadaqahTipAmount`. Required (and never `"charity"`) when `sadaqahTipAmount > 0`. */
+  infraOpsVault?: string | null;
   /** Zakat principal in integer minor units (e.g. USDC cents or satoshis). Delivered 100% intact in `ZAKAT_TAMLIK_100`. */
   zakatPrincipalAmount: number;
   /** Optional separate donor *Sadaqah* tip funding gas, node ops, or bridge FX spread (`0` if omitted). */
@@ -303,6 +411,10 @@ export interface CreateZakatRemittanceSplitInput {
   protocolFeeDeduction?: number;
   /** 32-byte SHA-256 salted beneficiary commitment hash (`0x` + 64 hex chars). */
   recipientCommitmentHash: string;
+  /** Explicit settlement track (`"CUSTODIAL_ATOMIC"` or `"EXTERNAL_ATTESTED"`). */
+  settlementTrack: SettlementTrack;
+  /** Canonical pre-flight intent hash (`0x` + 64 hex chars). */
+  intentHash: string;
 }
 
 /**
@@ -322,8 +434,11 @@ export interface ZakatRemittanceIntent {
   sadaqahTipAmount: number;
   protocolFeeDeducted: number;
   recipientCommitmentHash: string;
+  settlementTrack?: SettlementTrack;
+  intentHash?: string;
   payloadJson: string;
   externalTxRef?: string | null;
+  settlementProofHash?: string | null;
   settled: boolean;
 }
 
@@ -390,6 +505,8 @@ export interface CreateEndowmentInput {
   maxSingleDisbursement: number;
   boardMembers: string[];
   quorumThreshold: number;
+  custodianAccount?: string | null;
+  intentHash: string;
 }
 
 export interface ProposeDisbursementInput {
@@ -398,6 +515,7 @@ export interface ProposeDisbursementInput {
   category: string;
   amount: number;
   evidenceCommitmentHash: string;
+  includeProposerApproval: boolean;
 }
 
 export interface AggregateTreasury {
@@ -418,9 +536,13 @@ export interface CreateContractInput {
   templateId: number;
   expectedTemplateHash: string;
   contractor: string;
-  arbitrators: [string, string, string];
+  arbitrators: string[];
   milestoneAmounts: number[];
   termsCommitmentHash: string;
+  paymentTokenId: number;
+  custodyMode: CustodyMode;
+  custodian?: string | null;
+  intentHash: string;
 }
 
 export interface CastTahkimVoteInput {
@@ -438,6 +560,8 @@ export interface CreateBountyPayoutSplitInput {
   recipientVault: string;
   payoutAmountCents: number;
   deliverableDigest: string;
+  settlementTrack: SettlementTrack;
+  intentHash: string;
 }
 
 export interface ConfigurePeriodPolicyInput {
@@ -445,10 +569,11 @@ export interface ConfigurePeriodPolicyInput {
   periodCapBps: number;
   maxPeriodYieldBps: number;
   trancheCategory: string;
-  trancheSinkAccount?: string;
+  trancheSinkAccount: string;
   auditorBadgeDomain?: string | null;
-  allowAuditorCoAttest?: boolean;
-  autoReleaseOnAuditorAttest?: boolean;
+  allowAuditorCoAttest: boolean;
+  autoReleaseOnAuditorAttest: boolean;
+  intentHash: string;
 }
 
 export interface ProposeYieldAttestationInput {
@@ -458,7 +583,7 @@ export interface ProposeYieldAttestationInput {
   grossYield: number;
   custodyExpenses: number;
   netYield: number;
-  autoReleaseTranche?: boolean;
+  autoReleaseTranche: boolean;
   supersedesAttestationId?: number | null;
 }
 
@@ -477,7 +602,6 @@ export interface CreateGroupInput {
   label: string;
   charterHash: string;
   requiredDomain?: string | null;
-  minTrustScore?: number;
   endsAt?: number | null;
 }
 
@@ -503,7 +627,6 @@ export interface CreateCircleInput {
   maxSize?: number;
   quorumThreshold?: number;
   requiredDomain?: string | null;
-  minTrustScore?: number;
   initialMembers?: string[];
 }
 
@@ -521,12 +644,6 @@ export interface PartitionGroupIntoCirclesInput {
   quorumThreshold?: number;
 }
 
-export interface StartCircleCallInput {
-  circleId: number;
-  roomKeyHash: string;
-  encryptedKeys?: number[][];
-}
-
 export interface CloseCircleInput {
   circleId: number;
   decisionReceiptHash: string;
@@ -537,6 +654,7 @@ export interface BindAuthPolicyInput {
   serviceName: string;
   methodName: string;
   circleId: number;
+  intentHash: string;
 }
 
 export interface ProposeRecallInput {
@@ -564,4 +682,5 @@ export interface OptInCandidateInput {
 export interface VoteDelegateInput {
   selectionId: number;
   candidate: string;
+  intentHash: string;
 }

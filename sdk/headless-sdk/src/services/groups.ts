@@ -7,22 +7,23 @@ import type {
   CloseCircleInput,
   CreateCircleInput,
   CreateGroupInput,
+  CustodyMode,
+  IntentPreview,
   OpenDelegateSelectionInput,
   OptInCandidateInput,
   PartitionGroupIntoCirclesInput,
   ProposeRecallInput,
   RemoveGroupMemberInput,
-  StartCircleCallInput,
   VoteDelegateInput,
   VoteRecallInput,
 } from "../types.js";
 import {
   assertNamespace,
-  assertNonNegativeInteger,
   assertPositiveInteger,
   assertValidSha256Commitment,
   assertWitnessQuorum,
 } from "../guards.js";
+import { previewIntent } from "../intent.js";
 import { MUABASE_SERVICES } from "./slugs.js";
 
 const DEFAULT_MIN_CIRCLE_SIZE = 3;
@@ -49,7 +50,37 @@ function validateCircleBounds(minSize?: number, maxSize?: number): { minSize: nu
 }
 
 export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
+  const previewBindAuthPolicy = (
+    input: Omit<BindAuthPolicyInput, "intentHash"> & { custodyMode?: CustodyMode },
+  ): IntentPreview => {
+    const account = assertNamespace(input.account);
+    const serviceName = input.serviceName?.trim() || "*";
+    const methodName = input.methodName?.trim() || "*";
+    const circleId = assertPositiveInteger(input.circleId, "circleId");
+    return previewIntent({
+      service: MUABASE_SERVICES.GROUPS,
+      action: "bindAuthPolicy",
+      custodyMode: input.custodyMode ?? "SHURA_CO_CUSTODY",
+      reversibility: "TIMELOCKED_MIGRATION",
+      params: {
+        account,
+        circle_id: String(circleId),
+        method_name: methodName,
+        service_name: serviceName,
+      },
+      flows: [],
+      systemGuarantees: [
+        "Bound actions require Shura quorum authorization from the specified Circle.",
+      ],
+      userChoices: [
+        "Account controller designates target serviceName, methodName, and Circle ID.",
+      ],
+    });
+  };
+
   return {
+    previewBindAuthPolicy,
+
     /**
      * Create a standing or concentric recursive `Group` (community, trade guild, chapter, or cohort).
      * Wasm Service: "groups", Action: "createGroup"
@@ -60,14 +91,12 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
         throw new Error("label must be a non-empty Group label");
       }
       const charterHash = assertValidSha256Commitment(input.charterHash, "charterHash");
-      const minTrustScore = assertNonNegativeInteger(input.minTrustScore ?? 0, "minTrustScore");
       return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "createGroup", {
         account: input.account ?? null,
         parent_group_id: input.parentGroupId ?? null,
         label,
         charter_hash: charterHash,
         required_domain: input.requiredDomain ?? null,
-        min_trust_score: minTrustScore,
         ends_at: input.endsAt ?? null,
       });
     },
@@ -101,7 +130,7 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
     },
 
     /**
-     * Create a bounded multi-call deliberation `Circle` (defaults to 3–7 peers; flexible 1–64 concentric rings).
+     * Create a bounded deliberation `Circle` (defaults to 3–7 peers; flexible 1–64 concentric rings).
      * Wasm Service: "groups", Action: "createCircle"
      */
     createCircle: async (input: CreateCircleInput): Promise<number> => {
@@ -114,7 +143,6 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
       const lifecycle = resolveCircleLifecycleCode(input.lifecycle);
       const { minSize, maxSize } = validateCircleBounds(input.minSize, input.maxSize);
       const quorumThreshold = assertPositiveInteger(input.quorumThreshold ?? 2, "quorumThreshold");
-      const minTrustScore = assertNonNegativeInteger(input.minTrustScore ?? 0, "minTrustScore");
       const initialMembers = (input.initialMembers ?? []).map((m) => assertNamespace(m));
       if (initialMembers.length > maxSize) {
         throw new Error(`initialMembers (${initialMembers.length}) cannot exceed maxSize (${maxSize})`);
@@ -130,7 +158,6 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
         max_size: maxSize,
         quorum_threshold: quorumThreshold,
         required_domain: input.requiredDomain ?? null,
-        min_trust_score: minTrustScore,
         initial_members: initialMembers,
       });
     },
@@ -179,20 +206,6 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
     },
 
     /**
-     * Record a new encrypted synchronous video/audio call session within a persistent `Circle`.
-     * Wasm Service: "groups", Action: "startCircleCall"
-     */
-    startCircleCall: async (input: StartCircleCallInput): Promise<number> => {
-      const circleId = assertPositiveInteger(input.circleId, "circleId");
-      const roomKeyHash = assertValidSha256Commitment(input.roomKeyHash, "roomKeyHash");
-      return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "startCircleCall", {
-        circle_id: circleId,
-        room_key_hash: roomKeyHash,
-        encrypted_keys: input.encryptedKeys ?? [],
-      });
-    },
-
-    /**
      * Close a `Circle` with its immutable decision receipt digest.
      * Wasm Service: "groups", Action: "closeCircle"
      */
@@ -217,11 +230,13 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
       const serviceName = input.serviceName?.trim() || "*";
       const methodName = input.methodName?.trim() || "*";
       const circleId = assertPositiveInteger(input.circleId, "circleId");
+      const intentHash = assertValidSha256Commitment(input.intentHash, "intentHash");
       await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "bindAuthPolicy", {
         account,
         service_name: serviceName,
         method_name: methodName,
         circle_id: circleId,
+        intent_hash: intentHash,
       });
     },
 
@@ -303,29 +318,31 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
     },
 
     /**
-     * Cast a Shura peer vote for an opt-in delegate candidate.
+     * Cast a Shura peer vote for an opt-in delegate candidate with canonical intent hash.
      * Wasm Service: "groups", Action: "voteDelegate"
      */
     voteDelegate: async (input: VoteDelegateInput): Promise<void> => {
       const selectionId = assertPositiveInteger(input.selectionId, "selectionId");
       const candidate = assertNamespace(input.candidate);
+      const intentHash = assertValidSha256Commitment(input.intentHash, "intentHash");
       await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "voteDelegate", {
         selection_id: selectionId,
         candidate,
+        intent_hash: intentHash,
       });
     },
 
     getGroup: async <T = any>(groupId: number): Promise<T> => {
       return rpc.query<T>(
         MUABASE_SERVICES.GROUPS,
-        `{ group(groupId: ${assertPositiveInteger(groupId, "groupId")}) { groupId parentGroupId concentricDepth account founder label charterHash requiredDomain minTrustScore createdAt endsAt } }`,
+        `{ group(groupId: ${assertPositiveInteger(groupId, "groupId")}) { groupId parentGroupId concentricDepth account founder label charterHash requiredDomain createdAt endsAt } }`,
       );
     },
 
     getCircle: async <T = any>(circleId: number): Promise<T> => {
       return rpc.query<T>(
         MUABASE_SERVICES.GROUPS,
-        `{ circle(circleId: ${assertPositiveInteger(circleId, "circleId")}) { circleId parentGroupId parentCircleId namespace label mandateHash lifecycle status minSize maxSize quorumThreshold members callCount electedDelegate delegateTermEnd createdAt closedAt } }`,
+        `{ circle(circleId: ${assertPositiveInteger(circleId, "circleId")}) { circleId parentGroupId parentCircleId namespace label mandateHash lifecycle status minSize maxSize quorumThreshold members electedDelegate delegateTermEnd createdAt closedAt } }`,
       );
     },
 

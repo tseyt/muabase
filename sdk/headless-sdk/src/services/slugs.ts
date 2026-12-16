@@ -4,7 +4,7 @@
  *
  * Naming convention:
  * - Plural for countable collections: tokens, evals, claims, payrails, yields, creds, groups, producers
- * - Singular for uncountable protocols/subsystems: lease, escrow, riskpool, waqf, netting, branding, staged-tx, auth-delg
+ * - Singular for uncountable protocols/subsystems: lease, escrow, riskpool, waqf, netting, custody, staged-tx, auth-delg
  */
 export const MUABASE_SERVICES = {
   TOKENS: "tokens",
@@ -20,7 +20,7 @@ export const MUABASE_SERVICES = {
   CREDS: "creds",
   WAQF: "waqf",
   ESCROW: "escrow",
-  BRANDING: "branding",
+  CUSTODY: "custody",
   GROUPS: "groups",
   PRODUCERS: "producers",
 } as const;

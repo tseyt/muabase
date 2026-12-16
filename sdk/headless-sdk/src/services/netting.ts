@@ -5,6 +5,7 @@ import type {
 } from "../types.js";
 import type { MuabaseRpcTransport } from "../transport.js";
 import {
+  assertNonNegativeInteger,
   assertPositiveInteger,
   assertValidCorridorJurisdiction,
   assertValidSha256Commitment,
@@ -18,9 +19,48 @@ export function createNettingNamespace(rpc: MuabaseRpcTransport) {
      * Wasm Service: "netting", Action: "executeBilateralNetting"
      */
     executeBilateralNetting: async (args: { invoice1Id: number; invoice2Id: number }) => {
+      assertPositiveInteger(args.invoice1Id, "invoice1Id");
+      assertPositiveInteger(args.invoice2Id, "invoice2Id");
       return rpc.transact(MUABASE_SERVICES.NETTING, "executeBilateralNetting", {
         invoice_1_id: args.invoice1Id,
         invoice_2_id: args.invoice2Id,
+      });
+    },
+
+    /**
+     * Compute audited counterparty Wajahah settlement credit limit (`netting::computeWajahahLimit`).
+     */
+    computeWajahahLimit: async (args: {
+      nodeA: string;
+      nodeB: string;
+      settledVolume90d: { value: number };
+      disputedVolume: { value: number };
+      waqfReserve: { value: number };
+      clearingAuditHash: string;
+    }) => {
+      if (!args.nodeA || args.nodeA.trim().length === 0) {
+        throw new Error("nodeA must be non-empty");
+      }
+      if (!args.nodeB || args.nodeB.trim().length === 0) {
+        throw new Error("nodeB must be non-empty");
+      }
+      if (args.nodeA === args.nodeB) {
+        throw new Error("nodeA and nodeB must be distinct");
+      }
+      assertNonNegativeInteger(args.settledVolume90d.value, "settledVolume90d.value");
+      assertNonNegativeInteger(args.disputedVolume.value, "disputedVolume.value");
+      assertNonNegativeInteger(args.waqfReserve.value, "waqfReserve.value");
+      const clearingAuditHash = assertValidSha256Commitment(
+        args.clearingAuditHash,
+        "clearingAuditHash",
+      );
+      return rpc.transact(MUABASE_SERVICES.NETTING, "computeWajahahLimit", {
+        node_a: args.nodeA,
+        node_b: args.nodeB,
+        settled_volume_90d: { value: args.settledVolume90d.value },
+        disputed_volume: { value: args.disputedVolume.value },
+        waqf_reserve: { value: args.waqfReserve.value },
+        clearing_audit_hash: clearingAuditHash,
       });
     },
 

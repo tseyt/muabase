@@ -1,11 +1,13 @@
+import "./_loader.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
+
+const {
   createMuabaseClient,
   assertValidSha256Commitment,
   assertZakatTamlikSplitInvariant,
-} from "../dist/client.js";
-import { buildTableSseUrl, extractTableRows } from "../dist/stream.js";
+} = await import("../dist/client.js");
+const { buildTableSseUrl, extractTableRows } = await import("../dist/stream.js");
 
 const COMMITMENT_HASH =
   "0x9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
@@ -28,7 +30,7 @@ test("Zero-PII commitment guard rejects plaintext PII, short hex, and all-zero h
   );
 });
 
-test("ZAKAT_TAMLIK_100 enforces 100% principal conservation and throws on any protocol fee deduction", () => {
+test("ZAKAT_TAMLIK_100 enforces explicit mode, 100% principal conservation, and separate infraOpsVault", () => {
   const valid = assertZakatTamlikSplitInvariant({
     attestationId: 7,
     mode: "ZAKAT_TAMLIK_100",
@@ -40,11 +42,71 @@ test("ZAKAT_TAMLIK_100 enforces 100% principal conservation and throws on any pr
     sadaqahTipAmount: 2_000,
     protocolFeeDeduction: 0,
     recipientCommitmentHash: COMMITMENT_HASH,
+    settlementTrack: "EXTERNAL_ATTESTED",
+    intentHash: DECLARATION_HASH,
   });
   assert.equal(valid.mode, "ZAKAT_TAMLIK_100");
   assert.equal(valid.zakatPrincipalAmount, 100_000);
   assert.equal(valid.sadaqahTipAmount, 2_000);
   assert.equal(valid.protocolFeeDeduction, 0);
+  assert.equal(valid.settlementTrack, "EXTERNAL_ATTESTED");
+
+  // Silent mode fallback must fail
+  assert.throws(
+    () =>
+      assertZakatTamlikSplitInvariant({
+        attestationId: 7,
+        mode: undefined,
+        railType: "evm_safe",
+        corridorJurisdiction: "TR",
+        recipientBridgeVault: "0xSafeIstanbulBridgeVault000000000000000001",
+        zakatPrincipalAmount: 100_000,
+        sadaqahTipAmount: 0,
+        protocolFeeDeduction: 0,
+        recipientCommitmentHash: COMMITMENT_HASH,
+        settlementTrack: "CUSTODIAL_ATOMIC",
+        intentHash: DECLARATION_HASH,
+      }),
+    /no silent default/i,
+  );
+
+  // Sadaqah tip > 0 requires non-charity infraOpsVault
+  assert.throws(
+    () =>
+      assertZakatTamlikSplitInvariant({
+        attestationId: 7,
+        mode: "ZAKAT_TAMLIK_100",
+        railType: "evm_safe",
+        corridorJurisdiction: "TR",
+        recipientBridgeVault: "0xSafeIstanbulBridgeVault000000000000000001",
+        zakatPrincipalAmount: 100_000,
+        sadaqahTipAmount: 500,
+        protocolFeeDeduction: 0,
+        recipientCommitmentHash: COMMITMENT_HASH,
+        settlementTrack: "EXTERNAL_ATTESTED",
+        intentHash: DECLARATION_HASH,
+      }),
+    /infraOpsVault is required/,
+  );
+
+  assert.throws(
+    () =>
+      assertZakatTamlikSplitInvariant({
+        attestationId: 7,
+        mode: "ZAKAT_TAMLIK_100",
+        railType: "evm_safe",
+        corridorJurisdiction: "TR",
+        recipientBridgeVault: "0xSafeIstanbulBridgeVault000000000000000001",
+        infraOpsVault: "charity",
+        zakatPrincipalAmount: 100_000,
+        sadaqahTipAmount: 500,
+        protocolFeeDeduction: 0,
+        recipientCommitmentHash: COMMITMENT_HASH,
+        settlementTrack: "EXTERNAL_ATTESTED",
+        intentHash: DECLARATION_HASH,
+      }),
+    /infraOpsVault cannot be 'charity'/,
+  );
 
   assert.throws(
     () =>
@@ -58,12 +120,14 @@ test("ZAKAT_TAMLIK_100 enforces 100% principal conservation and throws on any pr
         sadaqahTipAmount: 0,
         protocolFeeDeduction: 1,
         recipientCommitmentHash: COMMITMENT_HASH,
+        settlementTrack: "CUSTODIAL_ATOMIC",
+        intentHash: DECLARATION_HASH,
       }),
     /Tamlik Violation/,
   );
 });
 
-test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCommitment, createZakatRemittanceSplit, and listBridgeCorridors", async () => {
+test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCommitment, createZakatRemittanceSplit, confirmRemittanceSettlement, Qabd receipt, and listBridgeCorridors", async () => {
   const calls = [];
   const originalFetch = globalThis.fetch;
 
@@ -131,6 +195,19 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
     assert.equal(desks.length, 1);
     assert.equal(desks[0].fxSpreadBps, 75);
 
+    const preview = client.payrails.previewZakatRemittanceSplit({
+      attestationId: 11,
+      mode: "ZAKAT_TAMLIK_100",
+      railType: "evm_safe",
+      corridorJurisdiction: "TR",
+      recipientBridgeVault: desks[0].evmSafeAddress,
+      infraOpsVault: "0x0000000000000000000000000000000000005ada",
+      zakatPrincipalAmount: 50_000,
+      sadaqahTipAmount: 375,
+      recipientCommitmentHash: COMMITMENT_HASH,
+      settlementTrack: "EXTERNAL_ATTESTED",
+    });
+
     await client.payrails.createZakatRemittanceSplit({
       attestationId: 11,
       mode: "ZAKAT_TAMLIK_100",
@@ -141,9 +218,23 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
       zakatPrincipalAmount: 50_000,
       sadaqahTipAmount: 375,
       recipientCommitmentHash: COMMITMENT_HASH,
+      settlementTrack: "EXTERNAL_ATTESTED",
+      intentHash: preview.intentHash,
     });
 
-    assert.equal(calls.length, 4);
+    await client.payrails.confirmRemittanceSettlement({
+      intentId: 22,
+      externalTxRef: "0xsafe-tx-ref-99",
+      settlementProofHash: LICENSE_HASH,
+    });
+
+    await client.stagedTx.confirmQabdReceipt({
+      attestationId: 11,
+      recipientCommitmentHash: COMMITMENT_HASH,
+      qabdEvidenceHash: DECLARATION_HASH,
+    });
+
+    assert.equal(calls.length, 6);
     assert.equal(
       calls[0].url,
       "https://qirim.node.muabase.org/api/staged-tx/action/proposeRemittanceAttestation",
@@ -162,6 +253,18 @@ test("Headless SDK dispatches proposeRemittanceAttestation, attestBeneficiaryCom
     assert.equal(calls[3].body.protocol_fee_deduction, 0);
     assert.equal(calls[3].body.zakat_principal_amount, 50_000);
     assert.equal(calls[3].body.sadaqah_tip_amount, 375);
+    assert.equal(calls[3].body.settlement_track, "EXTERNAL_ATTESTED");
+    assert.equal(calls[3].body.intent_hash, preview.intentHash);
+    assert.equal(
+      calls[4].url,
+      "https://qirim.node.muabase.org/api/payrails/action/confirmRemittanceSettlement",
+    );
+    assert.equal(calls[4].body.settlement_proof_hash, LICENSE_HASH);
+    assert.equal(
+      calls[5].url,
+      "https://qirim.node.muabase.org/api/staged-tx/action/confirmQabdReceipt",
+    );
+    assert.equal(calls[5].body.qabd_evidence_hash, DECLARATION_HASH);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -217,6 +320,7 @@ test("GIVEN subdomain transport and selective-disclosure privacy WHEN querying p
   assert.equal(client.resolveGraphqlUrl("payrails"), "https://payrails.node.muabase.org/graphql");
   assert.equal(client.resolveGraphqlUrl("waqf"), "https://waqf.node.muabase.org/graphql");
   assert.equal(client.resolveGraphqlUrl("escrow"), "https://escrow.node.muabase.org/graphql");
+  assert.equal(client.resolveGraphqlUrl("custody"), "https://custody.node.muabase.org/graphql");
 
   const auditorSecret = crypto.getRandomValues(new Uint8Array(32));
   const wrongSecret = crypto.getRandomValues(new Uint8Array(32));
@@ -242,6 +346,7 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
   assert.equal(sdk.MUABASE_SERVICES.YIELDS, "yields");
   assert.equal(sdk.MUABASE_SERVICES.EVALS, "evals");
   assert.equal(sdk.MUABASE_SERVICES.PAYRAILS, "payrails");
+  assert.equal(sdk.MUABASE_SERVICES.CUSTODY, "custody");
 
   // Integer commercial split conserves every cent (remainder goes to owner, matching Rust)
   const oddSplit = sdk.computeCommercialSplitCents(101);
@@ -292,12 +397,18 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
     const dining = createDiningRecipe(client, {
       namespace: "dining-guild",
       hostAccount: "host-chef",
+      custodianAccount: "custody-dining",
+      paymentTokenId: 1,
+      charitySinkAccount: "charity",
     });
     const booking = await dining.bookSupperClub({
       clubId: 5,
       seats: 1,
       pricePerSeatCents: 101,
       preConditionEvidenceHash: COMMITMENT_HASH,
+      protocolSaasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      settleImmediately: true,
     });
     assert.equal(
       booking.splits.hostTakeHomeCents +
@@ -339,6 +450,7 @@ test("GIVEN invalid client, waqf, tahkim, or privacy inputs WHEN validated THEN 
         maxSingleDisbursement: 1_000,
         boardMembers: ["alice", "bob"],
         quorumThreshold: 3,
+        intentHash: COMMITMENT_HASH,
       }),
     /quorumThreshold/,
   );
@@ -351,8 +463,12 @@ test("GIVEN invalid client, waqf, tahkim, or privacy inputs WHEN validated THEN 
         arbitrators: ["arb1", "arb1", "arb2"],
         milestoneAmounts: [500],
         termsCommitmentHash: DECLARATION_HASH,
+        paymentTokenId: 1,
+        custodyMode: "WADIAH_TRUST",
+        custodian: "custody-1",
+        intentHash: COMMITMENT_HASH,
       }),
-    /3 distinct arbitrators/,
+    /distinct/,
   );
 
   // Privacy validation: duplicate viewerId, short secret, tampered version
@@ -381,4 +497,3 @@ test("GIVEN invalid client, waqf, tahkim, or privacy inputs WHEN validated THEN 
     /Unsupported envelope version/,
   );
 });
-

@@ -1,6 +1,8 @@
+import "./_loader.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
+
+const {
   assertDistinctCandidateDigests,
   assertNamespace,
   assertNonEmptyEvidenceDigests,
@@ -8,7 +10,7 @@ import {
   assertWitnessQuorum,
   computeSha256Hex,
   createMuabaseClient,
-} from "../dist/core.js";
+} = await import("../dist/core.js");
 
 test("GIVEN subdomain transport with a raw IP endpoint WHEN resolving GraphQL or action URL THEN an actionable error is thrown instead of an unresolvable host", () => {
   const client = createMuabaseClient({
@@ -63,7 +65,7 @@ test("GIVEN guards and computeSha256Hex WHEN invoked THEN enforce tangible floor
   assert.equal(await computeSha256Hex("muabase-receipt-1", false), digest.slice(2));
 });
 
-test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THEN canonical Wasm slugs, normalized snake_case wire params, integer amounts, and cent-conserving splits are emitted", async () => {
+test("GIVEN 1:1 canonical Wave 2 service namespaces and opt-in recipes WHEN invoked THEN canonical Wasm slugs, normalized snake_case wire params, integer amounts, and cent-conserving splits are emitted", async () => {
   const { createRentalRecipe, createDiningRecipe, createForecastingRecipe } = await import(
     "../dist/recipes/index.js"
   );
@@ -71,7 +73,7 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     calls.push({ url: String(url), body: JSON.parse(String(init?.body ?? "{}")) });
-    return new Response(JSON.stringify({ leaseId: 77, data: { terminologyLocale: "muamalat" } }), {
+    return new Response(JSON.stringify({ leaseId: 77, ok: true }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
@@ -83,27 +85,42 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     const digestB = "0x" + "2".repeat(64);
     const digestC = "0x" + "3".repeat(64);
 
-    // Core client exposes strictly the 15 canonical services (no hardcoded demo vertical facades)
+    // Core client exposes strictly the 15 canonical Wave 2 services (custody replaces branding)
     assert.equal("guild" in client, false);
     assert.equal("coop" in client, false);
     assert.equal("forecasting" in client, false);
     assert.equal("dining" in client, false);
     assert.equal("takaful" in client, false);
+    assert.equal("branding" in client, false);
+    assert.equal("custody" in client, true);
     assert.equal("groups" in client, true);
+    assert.equal(typeof client.custody.deposit, "function");
+    assert.equal(typeof client.custody.previewDeposit, "function");
     assert.equal(typeof client.groups.createGroup, "function");
     assert.equal(typeof client.groups.createCircle, "function");
-    assert.equal(typeof client.groups.proposeRecall, "function");
-    assert.equal(typeof client.groups.openDelegateSelection, "function");
+    assert.equal("startCircleCall" in client.groups, false);
+    assert.equal("updateTrustScore" in client.creds, false);
+    assert.equal("updatePrecisionScore" in client.creds, false);
+    assert.equal("generateInvestmentIntent" in client.payrails, false);
+    assert.equal("settleCancellation" in client.lease, false);
     assert.equal(typeof client.riskpool.contribute, "function");
     assert.equal(typeof client.riskpool.disbursePayout, "function");
+    assert.equal(typeof client.riskpool.disburseTriagedPayout, "function");
     assert.equal(typeof client.riskpool.distributeSurplus, "function");
     assert.equal("disburseClaim" in client.riskpool, false);
     assert.equal("rebateSurplus" in client.riskpool, false);
     assert.equal(typeof client.authDelg.setEndowmentPolicy, "function");
 
+    // Client-side 30-key i18n replaces on-chain branding RPC
+    assert.equal(client.translateTerm("amanah_custody", "muamalat"), "Wadi‘ah Yad Amanah");
+    assert.equal(client.translateTerm("amanah_custody", "institutional"), "Segregated Full-Reserve Custody");
+
     const rental = createRentalRecipe(client, {
       namespace: "fashion-guild",
       lessor: "asset-owner",
+      paymentTokenId: 1,
+      custodianAccount: "custody-nyc",
+      charitySinkAccount: "charity",
     });
 
     await rental.submitDamageTriage({
@@ -143,6 +160,8 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     assert.equal(calls[3].url, "https://node.muabase.org/api/staged-tx/action/proposeEvidenceAttestation");
     assert.equal(calls[3].body.namespace, "halal-trace");
     assert.equal(calls[3].body.witness_quorum, 2);
+    assert.equal("min_trust_score" in calls[3].body, false);
+    assert.equal("min_precision_score" in calls[3].body, false);
 
     await client.evals.createRankingRound({
       namespace: "research-grants",
@@ -151,6 +170,7 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     });
     assert.equal(calls[4].url, "https://node.muabase.org/api/evals/action/createRankingRound");
     assert.deepEqual(calls[4].body.candidate_digests, [digestA, digestB]);
+    assert.equal("min_trust_score" in calls[4].body, false);
 
     await client.evals.recordPairwiseVote({
       roundId: 1,
@@ -168,13 +188,20 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     const dining = createDiningRecipe(client, {
       namespace: "dining-guild",
       hostAccount: "chef-omar",
+      custodianAccount: "custody-dining",
+      paymentTokenId: 1,
+      charitySinkAccount: "charity",
     });
     const booking = await dining.bookSupperClub({
       clubId: 5,
       seats: 1,
       pricePerSeatCents: 101,
       preConditionEvidenceHash: digestA,
+      protocolSaasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      settleImmediately: true,
       rail: "stripe_connect",
+      settlementTrack: "EXTERNAL_ATTESTED",
     });
     assert.equal(
       booking.splits.hostTakeHomeCents +
@@ -185,20 +212,30 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     assert.equal(calls[7].url, "https://node.muabase.org/api/lease/action/createLease");
     assert.equal(calls[7].body.token_id, 5);
     assert.equal(calls[7].body.gross_payment.value, 10100);
+    assert.equal(calls[7].body.protocol_saas_fee_bps, 300);
+    assert.equal(calls[7].body.custodian_account, "custody-dining");
+    assert.equal(calls[7].body.settle_immediately, true);
+    assert.match(calls[7].body.intent_hash, /^0x[0-9a-f]{64}$/);
     assert.equal(calls[8].url, "https://node.muabase.org/api/payrails/action/generateSplitIntent");
     assert.equal(calls[8].body.gross_amount_cents, 101);
     assert.equal(calls[8].body.lender_account, "chef-omar");
+    assert.equal(calls[8].body.saas_fee_bps, 300);
+    assert.equal(calls[8].body.settlement_track, "EXTERNAL_ATTESTED");
+    assert.match(calls[8].body.intent_hash, /^0x[0-9a-f]{64}$/);
 
     await client.authDelg.setEndowmentPolicy({
-      principalAccount: "waqf-corpus",
-      yieldDestination: "waqf-yield",
-      locked: true,
+      account: "waqf-corpus",
+      yield_account: "waqf-yield",
+      approved_investments: ["sukuk-1"],
+      intent_hash: digestA,
     });
     assert.equal(calls[9].url, "https://node.muabase.org/api/auth-delg/action/setEndowmentPolicy");
-    assert.equal(calls[9].body.locked, true);
-
-    const locale = await client.branding.getTerminologyLocale();
-    assert.equal(locale, "muamalat");
+    assert.deepEqual(calls[9].body, {
+      account: "waqf-corpus",
+      yield_account: "waqf-yield",
+      approved_investments: ["sukuk-1"],
+      intent_hash: digestA,
+    });
 
     await client.waqf.configurePeriodPolicy({
       endowmentId: 1,
@@ -209,10 +246,12 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
       auditorBadgeDomain: "cpa-auditor",
       allowAuditorCoAttest: true,
       autoReleaseOnAuditorAttest: false,
+      intentHash: digestA,
     });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/waqf/action/configurePeriodPolicy");
     assert.equal(calls.at(-1).body.period_cap_bps, 200);
     assert.equal(calls.at(-1).body.tranche_sink_account, "charity");
+    assert.equal(calls.at(-1).body.intent_hash, digestA);
 
     await client.waqf.proposeYieldAttestation({
       endowmentId: 1,
@@ -221,12 +260,13 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
       grossYield: 300_000,
       custodyExpenses: 20_000,
       netYield: 280_000,
+      autoReleaseTranche: true,
     });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/waqf/action/proposeYieldAttestation");
     assert.equal(calls.at(-1).body.net_yield, 280_000);
     assert.equal(calls.at(-1).body.auto_release_tranche, true);
 
-    await client.waqf.attestYieldAsAuditor(1);
+    await client.waqf.attestYieldAsAuditor(1, "cpa-auditor");
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/waqf/action/attestYieldAsAuditor");
     assert.equal(calls.at(-1).body.domain_badge, "cpa-auditor");
 
@@ -248,6 +288,7 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
           grossYield: 300_000,
           custodyExpenses: 10_000,
           netYield: 280_000,
+          autoReleaseTranche: true,
         }),
       /Yield Conservation Violation/,
     );
@@ -260,9 +301,13 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
       recipientVault: "0x71c9a2e4b8f013579bdf02468ace13579bdf0246",
       payoutAmountCents: 250_000,
       deliverableDigest: digestA,
+      settlementTrack: "EXTERNAL_ATTESTED",
+      intentHash: digestB,
     });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/payrails/action/createBountyPayoutSplit");
     assert.equal(calls.at(-1).body.payout_amount_cents, 250_000);
+    assert.equal(calls.at(-1).body.settlement_track, "EXTERNAL_ATTESTED");
+    assert.equal(calls.at(-1).body.intent_hash, digestB);
 
     await client.riskpool.contribute({ poolId: 1, amount: { value: 10000 }, from: "alice" });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/riskpool/action/contribute");
@@ -274,6 +319,7 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
       recipient: "bob",
       amount: { value: 5000 },
       evidenceHash: digestA,
+      triageCaseId: 5,
     });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/riskpool/action/disbursePayout");
     assert.deepEqual(calls.at(-1).body, {
@@ -282,13 +328,13 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
       recipient: "bob",
       amount: { value: 5000 },
       evidence_hash: digestA,
+      triage_case_id: 5,
     });
 
     await client.riskpool.distributeSurplus({ poolId: 1, epochId: 3 });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/riskpool/action/distributeSurplus");
     assert.deepEqual(calls.at(-1).body, { pool_id: 1, epoch_id: 3 });
 
-    const dining = createDiningRecipe(client, { namespace: "dining-guild" });
     await dining.createTastemakerGroup({
       name: "Tokyo Omakase Club",
       curatorDomainBadge: "sommelier_l3",
@@ -301,7 +347,6 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
       label: "Tokyo Omakase Club",
       charter_hash: digestA,
       required_domain: "sommelier_l3",
-      min_trust_score: 8000,
       ends_at: null,
     });
 
@@ -314,6 +359,7 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     assert.equal(calls.at(-1).body.min_size, 3);
     assert.equal(calls.at(-1).body.max_size, 7);
     assert.equal(calls.at(-1).body.lifecycle, 0);
+    assert.equal("min_trust_score" in calls.at(-1).body, false);
 
     await assert.rejects(
       () =>
@@ -333,6 +379,8 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
         rental.registerAsset({
           tokenId: 1042,
           legalWrapperHash: digestA,
+          appraiserAccount: "appraiser-1",
+          appraiserAttestationHash: digestB,
           tangibleRatioBps: 5000,
         }),
       /Bay' al-Dayn/,

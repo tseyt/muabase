@@ -1,4 +1,6 @@
 export * from "./types.js";
+export * from "./intent.js";
+export * from "./i18n.js";
 export * from "./services/index.js";
 export * from "./guards.js";
 export * from "./client.js";

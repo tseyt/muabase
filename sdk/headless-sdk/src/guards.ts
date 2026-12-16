@@ -1,9 +1,21 @@
-import type { CreateZakatRemittanceSplitInput } from "./types.js";
+import type {
+  CompartmentKind,
+  CreateZakatRemittanceSplitInput,
+  CustodyMode,
+  RecoveryKind,
+  SettlementTrack,
+  SolvencyStatus,
+} from "./types.js";
 
 const SHA256_HEX_RE = /^(?:0x)?([0-9a-fA-F]{64})$/;
 const ZERO_SHA256_HEX = "0".repeat(64);
 const ISO_CORRIDOR_RE = /^[A-Z]{2}$/;
-const BPS_DENOMINATOR = 10_000;
+const PSIBASE_ACCOUNT_RE = /^[a-z][a-z0-9-]{0,17}$/;
+
+export const BPS_DENOMINATOR = 10_000;
+export const DEFAULT_SAAS_FEE_BPS = 300;
+export const DEFAULT_RISK_POOL_FEE_BPS = 400;
+export const MAX_GOVERNED_SAAS_FEE_BPS = 500;
 
 export function assertPositiveInteger(value: number, fieldName: string): number {
   if (!Number.isInteger(value) || value <= 0) {
@@ -45,6 +57,11 @@ export function assertValidSha256Commitment(
   digestHex: string,
   fieldName = "recipientCommitmentHash",
 ): string {
+  if (typeof digestHex !== "string") {
+    throw new Error(
+      `PII Guard Violation: ${fieldName} must be an exact 32-byte (64-hex-char) SHA-256 digest; plaintext PII is strictly forbidden`,
+    );
+  }
   const match = SHA256_HEX_RE.exec(digestHex);
   if (!match) {
     throw new Error(
@@ -59,8 +76,6 @@ export function assertValidSha256Commitment(
   }
   return `0x${rawHex}`;
 }
-
-const PSIBASE_ACCOUNT_RE = /^[a-z][a-z0-9-]{0,17}$/;
 
 export function assertNamespace(namespace: string): string {
   const trimmed = typeof namespace === "string" ? namespace.trim() : "";
@@ -107,18 +122,101 @@ export function assertValidCorridorJurisdiction(corridor: string): string {
   return corridor;
 }
 
+export function assertSettlementTrack(track: string): SettlementTrack {
+  if (track !== "CUSTODIAL_ATOMIC" && track !== "EXTERNAL_ATTESTED") {
+    throw new Error(
+      `Settlement Track Violation: settlementTrack must be 'CUSTODIAL_ATOMIC' or 'EXTERNAL_ATTESTED', got '${String(track)}'`,
+    );
+  }
+  return track;
+}
+
+const VALID_COMPARTMENTS = new Set<string>([
+  "WADIAH_DEPOSIT",
+  "ZAKAT_TRUST",
+  "WAQF_CORPUS",
+  "TAKAFUL_POOL",
+  "ESCROW_ADL",
+  "OPERATOR_OPS",
+  "CHARITY_SINK",
+]);
+
+export function assertCompartmentKind(kind: string): CompartmentKind {
+  if (!VALID_COMPARTMENTS.has(kind)) {
+    throw new Error(`Invalid Custody CompartmentKind '${String(kind)}'`);
+  }
+  return kind as CompartmentKind;
+}
+
+export function assertCustodyMode(mode: string): CustodyMode {
+  if (mode !== "SELF_CUSTODY" && mode !== "SHURA_CO_CUSTODY" && mode !== "WADIAH_TRUST") {
+    throw new Error(
+      `Invalid CustodyMode '${String(mode)}': expected SELF_CUSTODY | SHURA_CO_CUSTODY | WADIAH_TRUST`,
+    );
+  }
+  return mode;
+}
+
+export function assertRecoveryKind(kind: string): RecoveryKind {
+  if (kind !== "LOST_KEY" && kind !== "MIRATH_ESTATE" && kind !== "UNILATERAL_USER_EXIT") {
+    throw new Error(
+      `Invalid RecoveryKind '${String(kind)}': expected LOST_KEY | MIRATH_ESTATE | UNILATERAL_USER_EXIT`,
+    );
+  }
+  return kind;
+}
+
+/**
+ * Ensures required fields are explicitly provided by the caller without silent protocol defaults.
+ */
+export function assertNoSilentDefaults<T extends object>(
+  input: T,
+  requiredFields: ReadonlyArray<keyof T & string>,
+  context = "Action",
+): T {
+  const missing: string[] = [];
+  const record = input as Record<string, unknown>;
+  for (const field of requiredFields) {
+    const val = record[field];
+    if (val === undefined || val === null) {
+      missing.push(field);
+    } else if (typeof val === "string" && val.trim().length === 0) {
+      missing.push(field);
+    }
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `Explicit Parameter Required (${context}): missing required field(s) [${missing.join(", ")}] — silent protocol defaults are forbidden`,
+    );
+  }
+  return input;
+}
+
 /**
  * Client-side *Tamlik* principal conservation guard:
- * Rejects any attempt to deduct protocol fees, gas, or FX spread from `zakatPrincipalAmount`
- * when `mode === "ZAKAT_TAMLIK_100"`.
+ * - Forbids silent `mode` fallback (caller must pass `"ZAKAT_TAMLIK_100"` or `"COMMERCIAL_93_4_3"`).
+ * - Requires explicit `settlementTrack` and non-zero `intentHash`.
+ * - Rejects any attempt to deduct protocol fees, gas, or FX spread from `zakatPrincipalAmount`
+ *   when `mode === "ZAKAT_TAMLIK_100"`.
+ * - Rejects omitted or `"charity"` `infraOpsVault` when `sadaqahTipAmount > 0`.
  */
 export function assertZakatTamlikSplitInvariant(input: CreateZakatRemittanceSplitInput): {
   mode: "COMMERCIAL_93_4_3" | "ZAKAT_TAMLIK_100";
   zakatPrincipalAmount: number;
   sadaqahTipAmount: number;
   protocolFeeDeduction: number;
+  settlementTrack: SettlementTrack;
+  intentHash: string;
 } {
-  const mode = input.mode ?? "ZAKAT_TAMLIK_100";
+  if (input.mode !== "ZAKAT_TAMLIK_100" && input.mode !== "COMMERCIAL_93_4_3") {
+    throw new Error(
+      `Explicit Parameter Required: mode must be explicitly 'ZAKAT_TAMLIK_100' or 'COMMERCIAL_93_4_3' (no silent default), got '${String(input.mode)}'`,
+    );
+  }
+  const mode = input.mode;
+  const settlementTrack = assertSettlementTrack(input.settlementTrack);
+  const intentHash = assertValidSha256Commitment(input.intentHash, "intentHash");
+
   const zakatPrincipalAmount = input.zakatPrincipalAmount;
   const sadaqahTipAmount = input.sadaqahTipAmount ?? 0;
   const protocolFeeDeduction = input.protocolFeeDeduction ?? 0;
@@ -137,22 +235,134 @@ export function assertZakatTamlikSplitInvariant(input: CreateZakatRemittanceSpli
       `Tamlik Violation: ZAKAT_TAMLIK_100 strictly forbids deducting any protocol fee, gas, or FX spread (${protocolFeeDeduction}) from zakatPrincipalAmount (${zakatPrincipalAmount})`,
     );
   }
+  if (mode === "COMMERCIAL_93_4_3" && protocolFeeDeduction >= zakatPrincipalAmount) {
+    throw new Error(
+      `protocolFeeDeduction (${protocolFeeDeduction}) must be strictly less than zakatPrincipalAmount (${zakatPrincipalAmount})`,
+    );
+  }
+  if (sadaqahTipAmount > 0) {
+    const opsVault = typeof input.infraOpsVault === "string" ? input.infraOpsVault.trim() : "";
+    if (!opsVault) {
+      throw new Error(
+        "Explicit Parameter Required: infraOpsVault is required when sadaqahTipAmount > 0",
+      );
+    }
+    if (opsVault.toLowerCase() === "charity") {
+      throw new Error(
+        "Sadaqah Separation Violation: infraOpsVault cannot be 'charity' when sadaqahTipAmount > 0",
+      );
+    }
+  }
 
-  return { mode, zakatPrincipalAmount, sadaqahTipAmount, protocolFeeDeduction };
+  return {
+    mode,
+    zakatPrincipalAmount,
+    sadaqahTipAmount,
+    protocolFeeDeduction,
+    settlementTrack,
+    intentHash,
+  };
 }
 
 /**
- * Integer basis-point 93% / 4% / 3% commercial split matching `muabase_core::compute_commercial_split`.
- * Assigns any integer division truncation remainder to `ownerAmount` so exact conservation always holds.
+ * Pure deterministic Zakat/Sadaqah corridor split preview helper with zero silent defaults.
+ */
+export function computeZakatTamlikSplit(input: CreateZakatRemittanceSplitInput): {
+  mode: "COMMERCIAL_93_4_3" | "ZAKAT_TAMLIK_100";
+  recipientAmount: number;
+  sadaqahTipAmount: number;
+  protocolFeeDeduction: number;
+  totalDonorOutflow: number;
+} {
+  const checked = assertZakatTamlikSplitInvariant(input);
+  const recipientAmount = checked.zakatPrincipalAmount - checked.protocolFeeDeduction;
+  return {
+    mode: checked.mode,
+    recipientAmount,
+    sadaqahTipAmount: checked.sadaqahTipAmount,
+    protocolFeeDeduction: checked.protocolFeeDeduction,
+    totalDonorOutflow: checked.zakatPrincipalAmount + checked.sadaqahTipAmount,
+  };
+}
+
+/**
+ * Governed commercial integer split matching `muabase_core::compute_governed_commercial_split`.
+ * Caps SaaS fee at `MAX_GOVERNED_SAAS_FEE_BPS` (`500` bps = 5%) and assigns truncation remainder to `ownerAmountCents`.
+ */
+export function computeGovernedCommercialSplitCents(
+  grossAmountCents: number,
+  saasFeeBps: number,
+  riskPoolFeeBps: number,
+): {
+  ownerAmountCents: number;
+  riskPoolReserveCents: number;
+  platformFeeCents: number;
+} {
+  assertPositiveInteger(grossAmountCents, "grossAmountCents");
+  assertNonNegativeInteger(saasFeeBps, "saasFeeBps");
+  assertNonNegativeInteger(riskPoolFeeBps, "riskPoolFeeBps");
+  if (saasFeeBps > MAX_GOVERNED_SAAS_FEE_BPS) {
+    throw new Error(
+      `Governed Fee Violation: saasFeeBps (${saasFeeBps}) exceeds MAX_GOVERNED_SAAS_FEE_BPS (${MAX_GOVERNED_SAAS_FEE_BPS})`,
+    );
+  }
+  if (saasFeeBps + riskPoolFeeBps > BPS_DENOMINATOR) {
+    throw new Error(
+      `Governed Fee Violation: saasFeeBps (${saasFeeBps}) + riskPoolFeeBps (${riskPoolFeeBps}) exceeds ${BPS_DENOMINATOR}`,
+    );
+  }
+
+  const gross = BigInt(grossAmountCents);
+  const denom = BigInt(BPS_DENOMINATOR);
+  const platformFeeCents = Number((gross * BigInt(saasFeeBps)) / denom);
+  const riskPoolReserveCents = Number((gross * BigInt(riskPoolFeeBps)) / denom);
+  const ownerAmountCents = grossAmountCents - platformFeeCents - riskPoolReserveCents;
+  return { ownerAmountCents, riskPoolReserveCents, platformFeeCents };
+}
+
+/**
+ * Default 93% / 4% / 3% governed commercial split matching `computeGovernedCommercialSplitCents(gross, 300, 400)`.
  */
 export function computeCommercialSplitCents(grossAmountCents: number): {
   ownerAmountCents: number;
   riskPoolReserveCents: number;
   platformFeeCents: number;
 } {
-  assertPositiveInteger(grossAmountCents, "grossAmountCents");
-  const platformFeeCents = Math.floor((grossAmountCents * 300) / BPS_DENOMINATOR);
-  const riskPoolReserveCents = Math.floor((grossAmountCents * 400) / BPS_DENOMINATOR);
-  const ownerAmountCents = grossAmountCents - platformFeeCents - riskPoolReserveCents;
-  return { ownerAmountCents, riskPoolReserveCents, platformFeeCents };
+  return computeGovernedCommercialSplitCents(
+    grossAmountCents,
+    DEFAULT_SAAS_FEE_BPS,
+    DEFAULT_RISK_POOL_FEE_BPS,
+  );
+}
+
+/**
+ * Evaluates compartment reserve solvency matching `muabase_core::custody::evaluate_solvency`.
+ */
+export function evaluateSolvencyStatus(params: {
+  totalLiabilities: number;
+  verifiedReserve?: number | null;
+  lastAttestedAtSec?: number | null;
+  nowSec: number;
+  maxAttestationAgeSec: number;
+}): SolvencyStatus {
+  assertNonNegativeInteger(params.totalLiabilities, "totalLiabilities");
+  assertNonNegativeInteger(params.nowSec, "nowSec");
+  assertPositiveInteger(params.maxAttestationAgeSec, "maxAttestationAgeSec");
+
+  if (params.totalLiabilities === 0) {
+    return "SOLVENT";
+  }
+  if (params.verifiedReserve === undefined || params.verifiedReserve === null || params.lastAttestedAtSec === undefined || params.lastAttestedAtSec === null) {
+    return "FROZEN_STALE";
+  }
+  assertNonNegativeInteger(params.verifiedReserve, "verifiedReserve");
+  assertNonNegativeInteger(params.lastAttestedAtSec, "lastAttestedAtSec");
+
+  if (params.verifiedReserve < params.totalLiabilities) {
+    return "FROZEN_SHORTFALL";
+  }
+  if (params.nowSec > params.lastAttestedAtSec + params.maxAttestationAgeSec) {
+    return "FROZEN_STALE";
+  }
+  return "SOLVENT";
 }
