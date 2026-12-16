@@ -61,7 +61,7 @@ pub mod service {
             .expect("riskpool service not initialized");
     }
 
-    /// Receives member risk pool contribution from Lease or guild members
+    /// Receives member risk pool contribution from Lease or group members
     #[action]
     pub fn contribute(pool_id: u32, amount: Quantity, from: AccountNumber) {
         validate_contribution(amount);

@@ -274,7 +274,6 @@ impl Authorized for EvaluationsPlugin {
     }
 }
 
-// TODO: These rules will be moved to the fractals plugin, as they are not general evaluation constraints
 // The `attest` evaluations plugin function will eventually take the attestation directly as an argument
 mod fractal_proposal_rules {
     use psibase::AccountNumber;

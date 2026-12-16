@@ -36,7 +36,7 @@ pub mod service {
     const ENABLE_PRINT: bool = false;
 
     /// Minimum `trust_score` (bps) a witness needs to attest. Matches the documented
-    /// adjudicator floor used by Guilds / Claims evaluators (80.00%).
+    /// adjudicator floor used by Groups / Claims evaluators (80.00%).
     pub const MIN_WITNESS_TRUST_SCORE: u32 =
         muabase_core::DEFAULT_MIN_WITNESS_TRUST_BPS;
 
