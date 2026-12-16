@@ -1,4 +1,4 @@
-#include <muabase_db/realtime_bus.hpp>
+#include <veritrie/realtime_bus.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-using namespace muabase_db;
+using namespace veritrie;
 using Clock = std::chrono::steady_clock;
 
 namespace
