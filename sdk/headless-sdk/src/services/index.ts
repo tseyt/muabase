@@ -22,3 +22,4 @@ export { createCredsNamespace } from "./creds.js";
 export { createWaqfNamespace } from "./waqf.js";
 export { createEscrowNamespace } from "./escrow.js";
 export { createBrandingNamespace } from "./branding.js";
+export { createGroupsNamespace } from "./groups.js";

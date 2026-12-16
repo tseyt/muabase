@@ -25,8 +25,8 @@ node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/genera
 | `init <dir>` | Scaffold a project with `AGENTS.md`, `.mcp.json`, SDK client, and invariant tests |
 | `dev [dir]` | Launch or `--dry-run` validate local `psinode` (`standalone \| anchor \| bft`) + Studio |
 | `gen <abi.json>` | Emit strict TypeScript client (`public` tables, `#[view]` readers, integer unit types) |
-| `doctor` | Verify Node.js, 14-service/25-key catalog, MCP handshake, node RTT, and agent configs |
-| `services` | List the 14 canonical Wasm service slugs, tables, and actions |
+| `doctor` | Verify Node.js, 15-service/26-key catalog, MCP handshake, node RTT, and agent configs |
+| `services` | List the 15 canonical Wasm service slugs, tables, and actions |
 | `invariants` | Print hardcoded basis-point floors, unit scales, split formulas, and zero-PII rules |
 | `translate [query]` | Translate between `institutional`, `muamalat`, and canonical Wasm service slugs |
 | `query <svc> <gql>` | Run a GraphQL query against `psinode` Triedent tables |

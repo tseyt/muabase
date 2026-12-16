@@ -17,7 +17,7 @@ import {
 
 import { Badge } from "@shared/shadcn/ui/badge";
 import { useStudio } from "../context/studio-context";
-import { STUDIO_CANONICAL_SERVICES, STUDIO_TABLES } from "../lib/studio-data";
+import { CANONICAL_TERMINOLOGY, STUDIO_CANONICAL_SERVICES, STUDIO_TABLES } from "../lib/studio-data";
 
 interface CommandItem {
     id: string;
@@ -86,7 +86,7 @@ export const CommandPalette: React.FC<{
                 id: "nav-sdk",
                 group: "Navigation",
                 title: "Headless SDK & Dual-Locale Dictionary",
-                subtitle: "Generate zero-middleware TypeScript & inspect 25 canonical keys",
+                subtitle: `Generate zero-middleware TypeScript & inspect ${CANONICAL_TERMINOLOGY.length} canonical keys`,
                 icon: <Code2 className="h-4 w-4 text-emerald-400" />,
                 onSelect: () => navigate("/sdk"),
             },

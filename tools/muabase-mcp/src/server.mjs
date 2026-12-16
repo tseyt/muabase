@@ -326,18 +326,18 @@ export function createMuabaseMcpServer(config = {}) {
       {
         uri: "muabase://llms.txt",
         name: "Muabase llms.txt (Machine Context)",
-        description: "Canonical AI developer reference with all 14 service slugs, invariants, dual-locale table, and SDK patterns.",
+        description: "Canonical AI developer reference with all 15 service slugs, invariants, dual-locale table, and SDK patterns.",
         mimeType: "text/markdown",
       },
       {
         uri: "muabase://services",
         name: "Canonical Wasm Services Manifest",
-        description: "Structured JSON of all 14 canonical Wasm service slugs, tables, and actions.",
+        description: "Structured JSON of all 15 canonical Wasm service slugs, tables, and actions.",
         mimeType: "application/json",
       },
       {
         uri: "muabase://terminology",
-        name: "Dual-Locale Terminology Dictionary (25 Keys)",
+        name: "Dual-Locale Terminology Dictionary (26 Keys)",
         description: "Institutional vs Fiqh al-Mu'amalat presentation label mappings to canonical Wasm services.",
         mimeType: "application/json",
       },

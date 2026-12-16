@@ -467,9 +467,127 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
             { key: "active", label: "Active", type: "boolean" },
         ],
     },
+    {
+        id: "GroupTable",
+        tableName: "GroupTable",
+        service: "groups",
+        canonicalKey: "group",
+        primaryKey: "groupId",
+        indexes: ["groupId (PK)", "parentGroupId"],
+        invariantNote: "Recursive Groups bounded by MAX_CONCENTRIC_DEPTH = 8. Bad actors face evidence-gated recall (quorum >= 2, target recused); never global human leaderboards.",
+        description:
+            "Standing and concentric recursive Groups (communities, trade guild cooperatives, chapters, or time-bounded cohorts).",
+        graphqlQuery: `{
+  group(groupId: 1) {
+    groupId
+    parentGroupId
+    concentricDepth
+    account
+    founder
+    label
+    charterHash
+    minTrustScore
+  }
+}`,
+        columns: [
+            { key: "groupId", label: "Group ID", type: "number" },
+            { key: "parentGroupId", label: "Parent Group", type: "number" },
+            { key: "concentricDepth", label: "Depth", type: "number" },
+            { key: "label", label: "Group Label", type: "text" },
+            { key: "founder", label: "Founder", type: "badge" },
+            { key: "minTrustScore", label: "Min Trust", type: "bps" },
+            { key: "charterHash", label: "Charter H(M)", type: "hash" },
+        ],
+    },
+    {
+        id: "CircleTable",
+        tableName: "CircleTable",
+        service: "groups",
+        canonicalKey: "circle",
+        primaryKey: "circleId",
+        indexes: ["circleId (PK)", "parentGroupId", "namespace"],
+        invariantNote: "Default 3–7 peers (flexible 1–64 concentric rings). Persistent across 1..N synchronous calls and powers scoped auth-dyn policies.",
+        description:
+            "Bounded multi-call Decision Circles / Roundtables & Review Panels with opt-in Shura delegation.",
+        graphqlQuery: `{
+  circle(circleId: 1) {
+    circleId
+    parentGroupId
+    namespace
+    label
+    minSize
+    maxSize
+    quorumThreshold
+    callCount
+    status
+    mandateHash
+  }
+}`,
+        columns: [
+            { key: "circleId", label: "Circle ID", type: "number" },
+            { key: "namespace", label: "Namespace", type: "badge" },
+            { key: "label", label: "Circle / Roundtable", type: "text" },
+            { key: "minSize", label: "Min", type: "number" },
+            { key: "maxSize", label: "Max", type: "number" },
+            { key: "quorumThreshold", label: "Quorum", type: "number" },
+            { key: "callCount", label: "Calls", type: "number" },
+            { key: "status", label: "Status", type: "badge" },
+            { key: "mandateHash", label: "Mandate H(M)", type: "hash" },
+        ],
+    },
 ];
 
 export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
+    GroupTable: [
+        {
+            groupId: 1,
+            parentGroupId: 0,
+            concentricDepth: 0,
+            label: "Atelier Garment Makers Cooperative",
+            founder: "asset-owner",
+            minTrustScore: 8000,
+            charterHash:
+                "0xa1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+        },
+        {
+            groupId: 2,
+            parentGroupId: 0,
+            concentricDepth: 0,
+            label: "Regional Tastemakers Syndicate",
+            founder: "chef-omar",
+            minTrustScore: 8200,
+            charterHash:
+                "0xb2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3",
+        },
+    ],
+    CircleTable: [
+        {
+            circleId: 1,
+            parentGroupId: 1,
+            namespace: "fashion-guild",
+            label: "Textile Quality Review Panel #1",
+            minSize: 3,
+            maxSize: 7,
+            quorumThreshold: 2,
+            callCount: 2,
+            status: "ACTIVE",
+            mandateHash:
+                "0xc3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
+        },
+        {
+            circleId: 2,
+            parentGroupId: 2,
+            namespace: "dining-guild",
+            label: "Supper Club Tasting Roundtable #1",
+            minSize: 3,
+            maxSize: 7,
+            quorumThreshold: 3,
+            callCount: 1,
+            status: "ACTIVE",
+            mandateHash:
+                "0xd4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5",
+        },
+    ],
     AssetPoolTable: [
         {
             tokenId: 1042,

@@ -18,7 +18,7 @@ import { MUABASE_SERVICES } from "../services/slugs.js";
  *
  * Unlike the removed `MuabaseClient` vertical facades, every recipe takes an explicit
  * `MuabaseClient` + caller-supplied IDs/accounts/rates (zero hardcoded demo constants)
- * and composes strictly over the 14 canonical 1:1 Wasm services.
+ * and composes strictly over the 15 canonical 1:1 Wasm services.
  */
 
 export interface RentalRecipeConfig {
@@ -204,18 +204,19 @@ export function createDiningRecipe(client: MuabaseClient, config: DiningRecipeCo
       };
     },
 
-    createTastemakerGuild: (input: {
+    createTastemakerGroup: (input: {
       name: string;
-      curatorAccount: string;
       curatorDomainBadge: string;
-      monthlyMembershipCents: number;
+      charterHash: string;
+      groupAccount?: string | null;
+      minTrustScore?: number;
     }) =>
-      client.transact(MUABASE_SERVICES.GUILDS, "createPod", {
-        name: input.name,
-        curator: input.curatorAccount,
-        requiredDomainBadge: input.curatorDomainBadge,
-        membershipFeeCents: input.monthlyMembershipCents,
-        splits: { curatorBps: 9300, riskPoolBps: 400, platformBps: 300 },
+      client.groups.createGroup({
+        account: input.groupAccount ?? null,
+        label: input.name,
+        charterHash: input.charterHash,
+        requiredDomain: input.curatorDomainBadge,
+        minTrustScore: input.minTrustScore ?? 8000,
       }),
   };
 }

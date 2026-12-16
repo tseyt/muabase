@@ -17,7 +17,7 @@ export const TOOLS = [
   {
     name: "muabase_list_services",
     description:
-      "List all 14 canonical Muabase Wasm service slugs, Triedent tables, actions, and dual-locale keys. Always call this before writing Muabase SDK or GraphQL code so you never hallucinate a service slug.",
+      "List all 15 canonical Muabase Wasm service slugs, Triedent tables, actions, and dual-locale keys. Always call this before writing Muabase SDK or GraphQL code so you never hallucinate a service slug.",
     inputSchema: {
       type: "object",
       properties: {
@@ -47,7 +47,7 @@ export const TOOLS = [
         query: {
           type: "string",
           description:
-            "Canonical key (e.g. 'lease', 'zakat_tamlik'), institutional term, or muamalat term (e.g. 'Ijarah', 'Takaful'). Omit to return the full 25-key dictionary.",
+            "Canonical key (e.g. 'lease', 'zakat_tamlik'), institutional term, or muamalat term (e.g. 'Ijarah', 'Takaful'). Omit to return the full 26-key dictionary.",
         },
         locale: {
           type: "string",
@@ -239,7 +239,7 @@ export const PROMPTS = [
   {
     name: "audit-muabase-invariants",
     description:
-      "Audit a codebase or PR against Muabase's canonical 14 service slugs, basis-point floors, integer currency units, 93/4/3 & ZAKAT_TAMLIK_100 splits, and zero-PII rules.",
+      "Audit a codebase or PR against Muabase's canonical 15 service slugs, basis-point floors, integer currency units, 93/4/3 & ZAKAT_TAMLIK_100 splits, and zero-PII rules.",
     arguments: [
       {
         name: "target",

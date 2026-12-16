@@ -611,6 +611,59 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                         ...(prev.EndowmentTable || []),
                     ];
                     summary = `Created Waqf Endowment #${nextId} ($${(newRow.principalCents / 100).toLocaleString()} locked corpus)`;
+                } else if (service === "groups") {
+                    if (action === "createGroup") {
+                        const nextId =
+                            Math.max(
+                                0,
+                                ...(prev.GroupTable || []).map((r) =>
+                                    Number(r.groupId || 0),
+                                ),
+                            ) + 1;
+                        const newRow = {
+                            groupId: nextId,
+                            parentGroupId: Number(payload.parentGroupId || 0),
+                            concentricDepth: payload.parentGroupId ? 1 : 0,
+                            label: String(payload.label || `Group #${nextId}`),
+                            founder: activeAccount.account,
+                            minTrustScore: Number(payload.minTrustScore || 0),
+                            charterHash: String(
+                                payload.charterHash ||
+                                    payload.charter_hash ||
+                                    "0x00",
+                            ),
+                        };
+                        next.GroupTable = [newRow, ...(prev.GroupTable || [])];
+                        summary = `Created Group #${nextId} ('${newRow.label}')`;
+                    } else if (action === "createCircle") {
+                        const nextId =
+                            Math.max(
+                                0,
+                                ...(prev.CircleTable || []).map((r) =>
+                                    Number(r.circleId || 0),
+                                ),
+                            ) + 1;
+                        const minSize = Number(payload.minSize ?? payload.min_size ?? 3) || 3;
+                        const maxSize = Number(payload.maxSize ?? payload.max_size ?? 7) || 7;
+                        const newRow = {
+                            circleId: nextId,
+                            parentGroupId: Number(payload.parentGroupId || payload.parent_group_id || 0),
+                            namespace: String(payload.namespace || "fashion-guild"),
+                            label: String(payload.label || `Circle #${nextId}`),
+                            minSize,
+                            maxSize,
+                            quorumThreshold: Number(payload.quorumThreshold ?? payload.quorum_threshold ?? 2),
+                            callCount: 0,
+                            status: "ACTIVE",
+                            mandateHash: String(
+                                payload.mandateHash ||
+                                    payload.mandate_hash ||
+                                    "0x00",
+                            ),
+                        };
+                        next.CircleTable = [newRow, ...(prev.CircleTable || [])];
+                        summary = `Created Circle #${nextId} ('${newRow.label}', ${minSize}–${maxSize} peers)`;
+                    }
                 }
 
                 return next;

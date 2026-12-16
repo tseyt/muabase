@@ -26,7 +26,7 @@ import {
 } from "@shared/shadcn/ui/card";
 
 import { useStudio, computeSha256Hex } from "../context/studio-context";
-import { STUDIO_TABLES } from "../lib/studio-data";
+import { CANONICAL_TERMINOLOGY, STUDIO_TABLES } from "../lib/studio-data";
 
 export const OverviewPage: React.FC = () => {
     const navigate = useNavigate();
@@ -290,7 +290,7 @@ export const OverviewPage: React.FC = () => {
                     </CardHeader>
                     <CardContent className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground">
-                            25 canonical keys mapped
+                            {CANONICAL_TERMINOLOGY.length} canonical keys mapped
                         </span>
                         <button
                             type="button"

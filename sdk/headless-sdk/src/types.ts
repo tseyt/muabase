@@ -468,3 +468,100 @@ export interface ReleasePeriodTrancheInput {
   amount: number;
   evidenceHash: string;
 }
+
+export type CircleLifecycle = "milestone" | "epoch" | "standing" | 0 | 1 | 2;
+
+export interface CreateGroupInput {
+  account?: string | null;
+  parentGroupId?: number | null;
+  label: string;
+  charterHash: string;
+  requiredDomain?: string | null;
+  minTrustScore?: number;
+  endsAt?: number | null;
+}
+
+export interface AddGroupMemberInput {
+  groupId: number;
+  member: string;
+  role: string;
+}
+
+export interface RemoveGroupMemberInput {
+  groupId: number;
+  member: string;
+}
+
+export interface CreateCircleInput {
+  parentGroupId?: number | null;
+  parentCircleId?: number | null;
+  namespace: string;
+  label: string;
+  mandateHash: string;
+  lifecycle?: CircleLifecycle;
+  minSize?: number;
+  maxSize?: number;
+  quorumThreshold?: number;
+  requiredDomain?: string | null;
+  minTrustScore?: number;
+  initialMembers?: string[];
+}
+
+export interface AddCircleMemberInput {
+  circleId: number;
+  member: string;
+}
+
+export interface PartitionGroupIntoCirclesInput {
+  groupId: number;
+  labelPrefix: string;
+  mandateHash: string;
+  lifecycle?: CircleLifecycle;
+  allowedSizes?: number[];
+  quorumThreshold?: number;
+}
+
+export interface StartCircleCallInput {
+  circleId: number;
+  roomKeyHash: string;
+  encryptedKeys?: number[][];
+}
+
+export interface CloseCircleInput {
+  circleId: number;
+  decisionReceiptHash: string;
+}
+
+export interface BindAuthPolicyInput {
+  account: string;
+  serviceName: string;
+  methodName: string;
+  circleId: number;
+}
+
+export interface ProposeRecallInput {
+  groupId: number;
+  circleId: number;
+  target: string;
+  evidenceDigest: string;
+  requiredApprovals?: number;
+}
+
+export interface VoteRecallInput {
+  recallId: number;
+}
+
+export interface OpenDelegateSelectionInput {
+  circleId: number;
+  termEndSec: number;
+}
+
+export interface OptInCandidateInput {
+  selectionId: number;
+  mandateHash: string;
+}
+
+export interface VoteDelegateInput {
+  selectionId: number;
+  candidate: string;
+}

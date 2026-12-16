@@ -271,6 +271,46 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
         sdkSnippet: (p) =>
             `await client.waqf.createEndowment(${JSON.stringify(p, null, 2)});`,
     },
+    {
+        id: "groups.createGroup",
+        service: "groups",
+        action: "createGroup",
+        canonicalKey: "group",
+        description:
+            "Create a standing or concentric recursive Group (trade guild, cooperative, chapter, or time-bounded cohort; MAX_CONCENTRIC_DEPTH = 8).",
+        invariantRule:
+            "Charter requires a non-zero 32-byte SHA-256 commitment; bad actors face evidence-gated recall (quorum >= 2), never global people leaderboards.",
+        defaultPayload: {
+            label: "Local Garment Makers Guild",
+            charterHash:
+                "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            minTrustScore: 8000,
+        },
+        sdkSnippet: (p) =>
+            `await client.groups.createGroup(${JSON.stringify(p, null, 2)});`,
+    },
+    {
+        id: "groups.createCircle",
+        service: "groups",
+        action: "createCircle",
+        canonicalKey: "circle",
+        description:
+            "Create a bounded multi-call Decision Circle / Roundtable & Review Panel (defaults to 3–7 peers, flexible 1–64) with scoped auth-dyn support.",
+        invariantRule:
+            "1 <= minSize <= maxSize <= 64 (default 3–7 peers) and mandateHash MUST be non-zero SHA-256.",
+        defaultPayload: {
+            namespace: "fashion-guild",
+            label: "Quality Review Panel #1",
+            mandateHash:
+                "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            lifecycle: "milestone",
+            minSize: 3,
+            maxSize: 7,
+            quorumThreshold: 2,
+        },
+        sdkSnippet: (p) =>
+            `await client.groups.createCircle(${JSON.stringify(p, null, 2)});`,
+    },
 ];
 
 export const ActionsPlaygroundPage: React.FC = () => {

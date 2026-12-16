@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { REPO_ROOT } from "./agent-targets.mjs";
 
 /**
- * Canonical Muabase service catalog, 25-key dual-locale terminology dictionary,
+ * Canonical Muabase service catalog, 26-key dual-locale terminology dictionary,
  * and hardcoded protocol invariants loaded from the single-source `spec/protocol-manifest.json`.
  * Zero runtime dependencies; resolves cleanly both in-repo and inside staged npm tarballs.
  */

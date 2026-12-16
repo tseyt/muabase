@@ -29,6 +29,7 @@ import {
   createCredsNamespace,
   createEscrowNamespace,
   createEvalsNamespace,
+  createGroupsNamespace,
   createPayrailsNamespace,
   createLeaseNamespace,
   createNettingNamespace,
@@ -54,7 +55,7 @@ export {
 export type { MuabaseRpcTransport };
 
 /**
- * Zero-middleware Muabase client strictly 1:1 with the 14 canonical Wasm services.
+ * Zero-middleware Muabase client strictly 1:1 with the 15 canonical Wasm services.
  * For vertical app workflows, compose with opt-in dependency-injected helpers from `@muabase/headless-sdk/recipes`.
  */
 export class MuabaseClient implements MuabaseRpcTransport {
@@ -77,6 +78,7 @@ export class MuabaseClient implements MuabaseRpcTransport {
   public waqf = createWaqfNamespace(this);
   public escrow = createEscrowNamespace(this);
   public branding = createBrandingNamespace(this);
+  public groups = createGroupsNamespace(this);
 
   constructor(config: MuabaseConfig) {
     this.endpoint = assertValidEndpointUrl(config.endpoint);

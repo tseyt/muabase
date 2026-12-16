@@ -44,7 +44,7 @@ Commands:
   gen <abi.json>          Generate strict TypeScript client (public tables, #[view]s, branded unit types)
                           --out <dir> (default: ./src/generated)
   doctor                  Check Node, psinode connectivity, MCP handshake, and installed agent configs
-  services                List all 14 canonical Wasm services, Triedent tables, and actions
+  services                List all 15 canonical Wasm services, Triedent tables, and actions
   invariants              Print hardcoded mathematical invariants and unit conventions
   translate [query]       Translate institutional <-> muamalat <-> canonical Wasm service slug
   query <service> <gql>   Run a GraphQL query against psinode Triedent tables

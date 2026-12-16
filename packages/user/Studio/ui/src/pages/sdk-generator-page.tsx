@@ -294,7 +294,7 @@ export function LiveLeasesFeed() {
                 </CardContent>
             </Card>
 
-            {/* 25-Key Canonical Terminology Disambiguation Table */}
+            {/* 26-Key Canonical Terminology Disambiguation Table */}
             <Card>
                 <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">

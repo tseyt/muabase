@@ -231,6 +231,57 @@ export function validateActionPayload(service, action, payload = {}) {
     }
   }
 
+  if (service === "groups" && action === "createGroup") {
+    if (!data.label || typeof data.label !== "string" || !data.label.trim()) {
+      errors.push("label must be a non-empty Group label.");
+    }
+    const charterHash = data.charterHash ?? data.charter_hash;
+    if (!charterHash || !isNonZeroSha256Hex(String(charterHash))) {
+      errors.push("charterHash must be a non-zero 32-byte SHA-256 hex digest.");
+    }
+  }
+
+  if (service === "groups" && action === "createCircle") {
+    if (!data.namespace || typeof data.namespace !== "string" || !data.namespace.trim()) {
+      errors.push("namespace must be a non-empty tenant account name.");
+    }
+    if (!data.label || typeof data.label !== "string" || !data.label.trim()) {
+      errors.push("label must be a non-empty Circle label.");
+    }
+    const mandateHash = data.mandateHash ?? data.mandate_hash;
+    if (!mandateHash || !isNonZeroSha256Hex(String(mandateHash))) {
+      errors.push("mandateHash must be a non-zero 32-byte SHA-256 hex digest.");
+    }
+    const rawMin = data.minSize ?? data.min_size;
+    const rawMax = data.maxSize ?? data.max_size;
+    const minSize = rawMin === undefined || Number(rawMin) === 0 ? 3 : Number(rawMin);
+    const maxSize = rawMax === undefined || Number(rawMax) === 0 ? 7 : Number(rawMax);
+    if (
+      !Number.isInteger(minSize) ||
+      !Number.isInteger(maxSize) ||
+      minSize < 1 ||
+      minSize > maxSize ||
+      maxSize > 64
+    ) {
+      errors.push(`Circle bounds Violation: require 1 <= minSize (${minSize}) <= maxSize (${maxSize}) <= 64 (default 3–7).`);
+    }
+    const quorum = data.quorumThreshold ?? data.quorum_threshold;
+    if (quorum !== undefined && (!Number.isInteger(Number(quorum)) || Number(quorum) < 1)) {
+      errors.push("quorumThreshold must be a positive integer >= 1.");
+    }
+  }
+
+  if (service === "groups" && action === "proposeRecall") {
+    const digest = data.evidenceDigest ?? data.evidence_digest;
+    if (!digest || !isNonZeroSha256Hex(String(digest))) {
+      errors.push("evidenceDigest must be a non-zero 32-byte SHA-256 hex digest.");
+    }
+    const reqApprovals = data.requiredApprovals ?? data.required_approvals;
+    if (reqApprovals !== undefined && Number(reqApprovals) < 2) {
+      errors.push(`Bayyinah Violation: requiredApprovals (${reqApprovals}) must be >= 2 for binary recall.`);
+    }
+  }
+
   // Generic check for any *Hash field
   for (const [k, v] of Object.entries(data)) {
     if (/Hash$/i.test(k) && typeof v === "string" && !isNonZeroSha256Hex(v)) {

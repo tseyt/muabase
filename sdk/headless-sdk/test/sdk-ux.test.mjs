@@ -83,12 +83,17 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     const digestB = "0x" + "2".repeat(64);
     const digestC = "0x" + "3".repeat(64);
 
-    // Core client exposes strictly the 14 canonical services (no hardcoded demo vertical facades)
+    // Core client exposes strictly the 15 canonical services (no hardcoded demo vertical facades)
     assert.equal("guild" in client, false);
     assert.equal("coop" in client, false);
     assert.equal("forecasting" in client, false);
     assert.equal("dining" in client, false);
     assert.equal("takaful" in client, false);
+    assert.equal("groups" in client, true);
+    assert.equal(typeof client.groups.createGroup, "function");
+    assert.equal(typeof client.groups.createCircle, "function");
+    assert.equal(typeof client.groups.proposeRecall, "function");
+    assert.equal(typeof client.groups.openDelegateSelection, "function");
     assert.equal(typeof client.riskpool.contribute, "function");
     assert.equal(typeof client.riskpool.disbursePayout, "function");
     assert.equal(typeof client.riskpool.distributeSurplus, "function");
@@ -282,6 +287,45 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     await client.riskpool.distributeSurplus({ poolId: 1, epochId: 3 });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/riskpool/action/distributeSurplus");
     assert.deepEqual(calls.at(-1).body, { pool_id: 1, epoch_id: 3 });
+
+    const dining = createDiningRecipe(client, { namespace: "dining-guild" });
+    await dining.createTastemakerGroup({
+      name: "Tokyo Omakase Club",
+      curatorDomainBadge: "sommelier_l3",
+      charterHash: digestA,
+    });
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/groups/action/createGroup");
+    assert.deepEqual(calls.at(-1).body, {
+      account: null,
+      parent_group_id: null,
+      label: "Tokyo Omakase Club",
+      charter_hash: digestA,
+      required_domain: "sommelier_l3",
+      min_trust_score: 8000,
+      ends_at: null,
+    });
+
+    await client.groups.createCircle({
+      namespace: "dining-guild",
+      label: "Tasting Roundtable #1",
+      mandateHash: digestB,
+    });
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/groups/action/createCircle");
+    assert.equal(calls.at(-1).body.min_size, 3);
+    assert.equal(calls.at(-1).body.max_size, 7);
+    assert.equal(calls.at(-1).body.lifecycle, 0);
+
+    await assert.rejects(
+      () =>
+        client.groups.createCircle({
+          namespace: "dining-guild",
+          label: "Invalid Circle",
+          mandateHash: digestB,
+          minSize: 8,
+          maxSize: 4,
+        }),
+      /Circle bounds Violation/,
+    );
 
     // Recipes compose strictly over canonical service namespaces so client-side guards run in one place
     await assert.rejects(
