@@ -45,6 +45,7 @@ const SERVICE_PACKAGE_MAP = {
   waqf: "packages/user/Waqf",
   escrow: "packages/user/Escrow",
   branding: "packages/user/Branding",
+  groups: "packages/user/Groups",
 };
 
 export const SECTION_PRESETS = {
@@ -154,7 +155,7 @@ export function collectSections(repoRoot = REPO_ROOT) {
       slug: "manifests",
       title: "Part 2: Canonical Machine Manifests (Single Source of Truth)",
       files: [
-        { path: "spec/protocol-manifest.json", label: "14 Wasm Services, 25 Dual-Locale Keys & Invariants" },
+        { path: "spec/protocol-manifest.json", label: "15 Wasm Services, 26 Dual-Locale Keys & Invariants" },
         { path: "blueprints/manifest.json", label: "Unified Capability-Tagged Reference Blueprints Registry" },
       ],
     },
@@ -253,13 +254,13 @@ function buildRepositoryMap(repoRoot) {
     "| Storage & Merkle Engine (C++20) | `libraries/muabase_db/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `muabase.dwal_merkle.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |",
     "| Core Rust Invariants | `rust/muabase_core/` | Shared validation, attestation, triage, Schulze Condorcet, privacy commitments, `#[view]` gates, WebAuthn P-256 |",
     "| In-Process Test Harness | `rust/muabase_test/` | Atomic rollback `TestContext`, private table enforcement, deterministic clock/RNG |",
-    "| Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 14 services, React `useMuabaseTable`, offline Merkle verification, recipes |",
+    "| Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, React `useMuabaseTable`, offline Merkle verification, recipes |",
     "| Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli`, `@muabase/mcp` (12 tools / 10 resources / 2 prompts), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |",
     "| Studio UI | `packages/user/Studio/ui/` | Browser-based table inspector, Wasm action playground, invariant simulator, Agents & MCP Hub |",
     "| Specs & Blueprints | `spec/`, `blueprints/`, `doc/` | Single-source `protocol-manifest.json`, `blueprints/manifest.json`, 7 reference app blueprints, mdBook docs |",
     "| Reproducible Benchmarks | `bench/` | C++20 `muabase_db_bench` (vs SQLite WAL) and `realtime_fanout_bench` |",
     "",
-    "### Canonical 14 Wasm Services -> Package Paths",
+    "### Canonical 15 Wasm Services -> Package Paths",
     "",
     "| Canonical Slug | Category | Package Path | Tables |",
     "| :--- | :--- | :--- | :--- |",

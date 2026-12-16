@@ -15,7 +15,7 @@ import {
 
 const GEN_SCRIPT = resolve(REPO_ROOT, "tools", "generate-llms-full.mjs");
 
-test("GIVEN llms.txt and spec/protocol-manifest.json WHEN audited THEN all 14 services, actions, GraphQL queries, and 25 dual-locale entries match", () => {
+test("GIVEN llms.txt and spec/protocol-manifest.json WHEN audited THEN all 15 services, actions, GraphQL queries, and 26 dual-locale entries match", () => {
   const manifest = JSON.parse(readFileSync(resolve(REPO_ROOT, "spec", "protocol-manifest.json"), "utf8"));
   const llmsTxt = readFileSync(resolve(REPO_ROOT, "llms.txt"), "utf8");
 

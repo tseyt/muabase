@@ -4,7 +4,7 @@
 > Muabase is a verifiable, real-time backend—fusing a deterministic WebAssembly application runtime, memory-mapped database (`Triedent` / `muabase_db`), GraphQL/SSE subscriptions, verifiable on-chain frontends (`sites`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and `3f + 1` BFT consensus into one runtime with zero backend middleware.
 >
 > - Compact machine index: `llms.txt`
-> - Included authoritative sources: 71 files across 7 parts
+> - Included authoritative sources: 73 files across 7 parts
 > - Regenerate deterministically: `node tools/generate-llms-full.mjs` (verify with `--check`, slice with `--section`, or export multi-file folders with `--bundle <dir>`)
 
 ## Table of Contents
@@ -15,7 +15,7 @@
   - `AGENTS.md` — AI Agent Instructions & Hard Rules
   - `README.md` — Repository Overview, Capabilities Matrix & Quickstarts
 - **Part 2: Canonical Machine Manifests (Single Source of Truth)** (2 files, `--section manifests`)
-  - `spec/protocol-manifest.json` — 14 Wasm Services, 25 Dual-Locale Keys & Invariants
+  - `spec/protocol-manifest.json` — 15 Wasm Services, 26 Dual-Locale Keys & Invariants
   - `blueprints/manifest.json` — Unified Capability-Tagged Reference Blueprints Registry
 - **Part 3: Specifications, Jurisprudence, Verifiable Frontends & Benchmarks** (8 files, `--section specs`)
   - `doc/MUABASE_SPEC.md` — Muabase Technical Specification
@@ -40,7 +40,7 @@
   - `blueprints/humanitarian-corridor.md` — Zero-Fee Zakat Tamlik 100% Humanitarian Corridor (`humanitarian`)
   - `blueprints/waqf-masjid-treasury.md` — Programmable Waqf & Public Square Treasury OS (`waqf`)
   - `blueprints/escrow-tahkim.md` — Commercial Milestone Escrow + 2-of-3 Tahkim Arbitration (`escrow`)
-- **Part 6: `@muabase/headless-sdk` Public API & Service Clients** (27 files, `--section sdk`)
+- **Part 6: `@muabase/headless-sdk` Public API & Service Clients** (28 files, `--section sdk`)
   - `sdk/headless-sdk/src/client.ts`
   - `sdk/headless-sdk/src/core.ts`
   - `sdk/headless-sdk/src/guards.ts`
@@ -56,6 +56,7 @@
   - `sdk/headless-sdk/src/services/creds.ts`
   - `sdk/headless-sdk/src/services/escrow.ts`
   - `sdk/headless-sdk/src/services/evals.ts`
+  - `sdk/headless-sdk/src/services/groups.ts`
   - `sdk/headless-sdk/src/services/index.ts`
   - `sdk/headless-sdk/src/services/lease.ts`
   - `sdk/headless-sdk/src/services/netting.ts`
@@ -68,7 +69,7 @@
   - `sdk/headless-sdk/src/services/yields.ts`
   - `sdk/headless-sdk/src/react/useMuabaseTable.ts`
   - `sdk/headless-sdk/src/recipes/index.ts`
-- **Part 7: Core Engine Interfaces (`muabase_db` C++20 Headers & `muabase_core` Rust)** (18 files, `--section core`)
+- **Part 7: Core Engine Interfaces (`muabase_db` C++20 Headers & `muabase_core` Rust)** (19 files, `--section core`)
   - `libraries/muabase_db/include/muabase_db/cow_art.hpp`
   - `libraries/muabase_db/include/muabase_db/dwal_merkle.hpp`
   - `libraries/muabase_db/include/muabase_db/node_mode.hpp`
@@ -79,6 +80,7 @@
   - `rust/muabase_core/src/codec.rs`
   - `rust/muabase_core/src/compliance.rs`
   - `rust/muabase_core/src/condorcet.rs`
+  - `rust/muabase_core/src/groups.rs`
   - `rust/muabase_core/src/ledger.rs`
   - `rust/muabase_core/src/lib.rs`
   - `rust/muabase_core/src/privacy.rs`
@@ -95,13 +97,13 @@
 | Storage & Merkle Engine (C++20) | `libraries/muabase_db/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `muabase.dwal_merkle.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |
 | Core Rust Invariants | `rust/muabase_core/` | Shared validation, attestation, triage, Schulze Condorcet, privacy commitments, `#[view]` gates, WebAuthn P-256 |
 | In-Process Test Harness | `rust/muabase_test/` | Atomic rollback `TestContext`, private table enforcement, deterministic clock/RNG |
-| Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 14 services, React `useMuabaseTable`, offline Merkle verification, recipes |
+| Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, React `useMuabaseTable`, offline Merkle verification, recipes |
 | Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli`, `@muabase/mcp` (12 tools / 10 resources / 2 prompts), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |
 | Studio UI | `packages/user/Studio/ui/` | Browser-based table inspector, Wasm action playground, invariant simulator, Agents & MCP Hub |
 | Specs & Blueprints | `spec/`, `blueprints/`, `doc/` | Single-source `protocol-manifest.json`, `blueprints/manifest.json`, 7 reference app blueprints, mdBook docs |
 | Reproducible Benchmarks | `bench/` | C++20 `muabase_db_bench` (vs SQLite WAL) and `realtime_fanout_bench` |
 
-### Canonical 14 Wasm Services -> Package Paths
+### Canonical 15 Wasm Services -> Package Paths
 
 | Canonical Slug | Category | Package Path | Tables |
 | :--- | :--- | :--- | :--- |
@@ -119,6 +121,7 @@
 | `waqf` | Endowment | `packages/user/Waqf` | `EndowmentTable`, `PeriodPolicyTable`, `YieldAttestationTable`, `PeriodLedgerTable` |
 | `escrow` | Escrow | `packages/user/Escrow` | `ContractTable` |
 | `branding` | Locale | `packages/user/Branding` | `TerminologyDictionaryTable` |
+| `groups` | Governance | `packages/user/Groups` | `GroupTable`, `GroupMemberTable`, `CircleTable`, `CircleCallTable`, `AuthPolicyBindingTable`, `RecallCaseTable`, `DelegateSelectionTable` |
 
 ================================================================================
 ## Part 1: Core Orientation, Design Convictions & Agent Rules
@@ -170,6 +173,7 @@ AI agents must **never hallucinate** service names or action endpoints. Use thes
 | `"waqf"` | `waqf` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche` | Perpetual corpus-locked *Waqf* endowment with *shurut* period caps, quorum/auditor yield attestation, and board quorum (pair with `auth-dyn` + `staged-tx` + `payrails` for spendable operating treasuries). |
 | `"escrow"` | `escrow` | `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote` | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow & 2-of-3 *Tahkim* arbitration. |
 | `"branding"` | Dual-Locale Engine | `setNetworkName`, `setTerminologyLocale`, GraphQL `terminologyDictionary`, `translateTerm` | Dynamic switching between `"institutional"` and `"muamalat"` terms. |
+| `"groups"` | `group`, `circle` | `createGroup`, `addGroupMember`, `removeGroupMember`, `createCircle`, `addCircleMember`, `partitionGroupIntoCircles`, `startCircleCall`, `closeCircle`, `bindAuthPolicy`, `get_policy`, `has_policy`, `proposeRecall`, `voteRecall`, `openDelegateSelection`, `optInCandidate`, `voteDelegate`, GraphQL `group`, `groupMembers`, `circle`, `circleCalls`, `authPolicy`, `recallCase`, `delegateSelection` | Fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`), bounded multi-call 3–7 peer Circles (`1–64`), scoped `auth-dyn` policies, evidence-gated recall (`>= 2`), and opt-in *Shura* delegation. |
 
 ---
 
@@ -230,7 +234,8 @@ When generating code, always adhere to these exact data scale and validation rul
 | `tangible_floor` | Tangible Asset Backing Floor (>= 51%)| *Nisbat al-‘Ayn al-Haqiqiyyah* | `"tokens"` (`tangible_ratio_bps`) |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | *Bayyinah (Dual Proof / Attestation)*| `"staged-tx"` |
 | `payrails` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)*| `"payrails"` |
-| `pod` | Cooperative Pod & Review Circle | *Halaqat al-Tijarah / al-Shura* | `"guilds"` / `"subgroups"` |
+| `group` | Group / Trade Guild & Cooperative | *Jama'ah / Niqabah (Sharikah)* | `"groups"` |
+| `circle` | Decision Circle / Roundtable & Review Panel | *Halaqat al-Shura / Majlis* | `"groups"` |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | *Zakat Tamlik Vault (Tamlik al-Asnaf 100%)* | `"payrails"` |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | *Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)* | `"staged-tx"` |
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | `"netting"` |
@@ -464,7 +469,7 @@ node tools/generate-llms-full.mjs --bundle /tmp/muabase-llm-bundle
 - **Non-custodial (0-key) by construction.** Software should validate and emit deterministic multi-party settlement intents rather than taking custody of user funds or holding customer keys. Avoid designs that creep toward custodial intermediaries.
 - **No native speculative token.** Transaction capacity and governance should come from bounded resource accounting and earned, non-transferable credentials—never volatile gas tokens, speculative governance coins, or plutocratic voting.
 - **Zero PII on-chain, always.** On-chain state records salted 32-byte cryptographic commitments and attestation receipts; personal identity and raw documents stay off-chain. Never treat convenience as a reason to put plaintext PII into consensus state.
-- **Rank artifacts, never people.** Objective pairwise tournaments (Schulze Condorcet) apply strictly to verifiable work items, claims, and venues. Represent human reliability and domain competence through bounded, soulbound credentials—never global people-ranking leaderboards.
+- **Rank artifacts, never people** (no global human leaderboards; handle bad actors strictly via evidence-gated binary recall `quorum >= 2` with target recusal, and promote leadership via opt-in single-delegate *Shura* selection inside bounded 3–7 peer Circles). Objective pairwise tournaments (Schulze Condorcet) apply strictly to verifiable work items, claims, and venues. Represent human reliability and domain competence through bounded, soulbound credentials—never global people-ranking leaderboards.
 - **Exact integer arithmetic everywhere.** Financial amounts, splits, shares, and basis points use exact scaled integers end to end. Floating-point numbers are never acceptable in money or invariant paths.
 
 ## Naming, Tooling & Engineering Craft
@@ -486,7 +491,7 @@ Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-tim
 
 ## Quick Orientation
 
-1. **Canonical Machine Context**: Read [`llms.txt`](./llms.txt), [`spec/protocol-manifest.json`](./spec/protocol-manifest.json) (single source of truth for the 14 Wasm service slugs, 25 locale keys, and invariants), and [`blueprints/manifest.json`](./blueprints/manifest.json) (unified capability-tagged reference apps).
+1. **Canonical Machine Context**: Read [`llms.txt`](./llms.txt), [`spec/protocol-manifest.json`](./spec/protocol-manifest.json) (single source of truth for the 15 Wasm service slugs, 26 locale keys, and invariants), and [`blueprints/manifest.json`](./blueprints/manifest.json) (unified capability-tagged reference apps).
 2. **Design Convictions & Trade-offs**: Before making architecture, API, product, or trade-off decisions, read [`OPINIONS.md`](./OPINIONS.md) to align with Muabase's durable beliefs (do not silently rewrite it during unrelated feature work; flag tensions instead).
 3. **Muabase MCP Server (12 Tools)**: Zero-dependency Model Context Protocol server at [`tools/muabase-mcp/bin/muabase-mcp.mjs`](./tools/muabase-mcp/bin/muabase-mcp.mjs) (pre-configured in [`.mcp.json`](./.mcp.json)). Use `muabase_list_services`, `muabase_get_invariants`, `muabase_scaffold_app`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_call_action`, `muabase_compute_split`, `muabase_hash_evidence`, and `muabase_verify_merkle_proof`.
 4. **Unified JSON-First CLI**: [`tools/muabase-cli/bin/muabase.mjs`](./tools/muabase-cli/bin/muabase.mjs) supports `init`, `dev`, `gen`, `doctor --json`, `services --json`, `invariants`, `translate`, `query`, `call --dry-run`, `split`, `hash`, `mcp`, and `setup` with zero external dependencies.
@@ -502,7 +507,7 @@ Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-tim
 
 ## Hard Rules (Never Violate)
 
-- **Never hallucinate Wasm service slugs**: Use only the 14 canonical slugs (`tokens`, `lease`, `staged-tx`, `evals`, `claims`, `riskpool`, `payrails`, `netting`, `yields`, `auth-delg`, `creds`, `waqf`, `escrow`, `branding`). Never use presentation terms (`ijarah`, `bayyinah`, `takaful`, `zakat_vault`) or legacy slugs (`claimcouncil`, `creditclear`, `tokenstream`, `mutualshield`, `takaful`, `auth-delegate`, `ext-vault`, `settle`).
+- **Never hallucinate Wasm service slugs**: Use only the 15 canonical slugs (`tokens`, `lease`, `staged-tx`, `evals`, `claims`, `riskpool`, `payrails`, `netting`, `yields`, `auth-delg`, `creds`, `waqf`, `escrow`, `branding`, `groups`). Never use presentation terms (`ijarah`, `bayyinah`, `takaful`, `zakat_vault`) or legacy slugs (`claimcouncil`, `creditclear`, `tokenstream`, `mutualshield`, `takaful`, `auth-delegate`, `ext-vault`, `settle`, `guilds`, `subgroups`, `fractals`).
 - **Reserve `"institutional"` for the `branding` presentation locale**: Never split crates, SDK modules, directories, or docs into `institutional` vs. `non-institutional` silos. Organize code by architectural layer and canonical service slug, and tag reference apps by capability in `blueprints/manifest.json`.
 - **Exact integer units**: Never pass raw floats into `{ value }` or minor-unit cent fields.
 - **Hardcoded invariants**: `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, `protocolFeeDeduction === 0` for `ZAKAT_TAMLIK_100`, 64-hex-char SHA-256 digests with zero PII on-chain, `charitySinkAccount` defaults to `"charity"`.
@@ -631,7 +636,7 @@ See [bench/README.md](bench/README.md) for reproducible in-process `muabase_db` 
 
 ## Protocol Services
 
-Muabase composes **14 canonical Wasm service slugs** (mirrored 1:1 on `@muabase/headless-sdk` as `client.tokens`, `client.lease`, `client.stagedTx`, `client.evals`, `client.claims`, `client.riskpool`, `client.payrails`, `client.netting`, `client.yields`, `client.authDelg`, `client.creds`, `client.waqf`, `client.escrow`, and `client.branding`):
+Muabase composes **15 canonical Wasm service slugs** (mirrored 1:1 on `@muabase/headless-sdk` as `client.tokens`, `client.lease`, `client.stagedTx`, `client.evals`, `client.claims`, `client.riskpool`, `client.payrails`, `client.netting`, `client.yields`, `client.authDelg`, `client.creds`, `client.waqf`, `client.escrow`, `client.branding`, and `client.groups`):
 
 ```mermaid
 flowchart LR
@@ -668,7 +673,8 @@ flowchart LR
 | `"creds"` | `` `trust_score` ``, `` `domain_badge` ``, `` `precision_score` `` | Non-transferable (soulbound) reliability scores, domain specialization badges, verification precision scores (`0–10000` bps), and anti-Sybil onboarding quotas. |
 | `"waqf"` | `` `waqf` `` | Corpus-locked perpetual endowments with donor *shurut* period caps, quorum/auditor yield attestation, and 2-of-3 board key recovery. |
 | `"escrow"` | `` `escrow` `` | Scholar-attested template pinning, zero-plaintext B2B commitment hashes, milestone escrow, dispute freeze, and 2-of-3 *Tahkim* arbitration. |
-| `"branding"` | Dual-Locale Engine | Presentation-only dictionary translating 25 canonical keys between `"institutional"` and `"muamalat"` labels (paired with `guilds`/`subgroups` for `` `pod` `` governance). |
+| `"branding"` | Dual-Locale Engine | Presentation-only dictionary translating 26 canonical keys between `"institutional"` and `"muamalat"` labels (mapped to `"groups"` for `` `group` `` and `` `circle` `` governance). |
+| `"groups"` | Governance & Deliberation | Fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`) and bounded multi-call 3–7 peer Circles (`group` / `circle`), scoped `auth-dyn` policies, evidence-gated recall (`>= 2`), and opt-in *Shura* delegation. |
 
 > **Dual-Locale Presentation (`branding`):** Service slugs and action ABIs remain neutral and permanent across all deployments. Applications targeting *Fiqh al-Mu‘amalat* and AAOIFI standards can switch UI labels via `locale: "muamalat"`—see [compliance.md](compliance.md) for formal jurisprudence mappings and [spec/protocol-manifest.json](spec/protocol-manifest.json) for the machine-readable manifest.
 
@@ -697,7 +703,7 @@ flowchart LR
 
 ## Reference Blueprints
 
-Every blueprint composes the same 14 Wasm services and `@muabase/headless-sdk`, tagged by capability in [`blueprints/manifest.json`](blueprints/manifest.json):
+Every blueprint composes the same 15 Wasm services and `@muabase/headless-sdk`, tagged by capability in [`blueprints/manifest.json`](blueprints/manifest.json):
 
 | Blueprint | Category | Core Services | Key Guarantees | Guide |
 | :--- | :--- | :--- | :--- | :--- |
@@ -731,7 +737,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 ## Repository Layout
 
 ```text
-├── spec/protocol-manifest.json   # Single source of truth for 14 services, 25 locale keys & invariants
+├── spec/protocol-manifest.json   # Single source of truth for 15 services, 26 locale keys & invariants
 ├── blueprints/                   # Capability-tagged manifest.json + 7 reference app guides
 ├── libraries/
 │   ├── triedent/                 # Memory-mapped persistent trie (psibase core storage)
@@ -739,7 +745,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 ├── packages/
 │   ├── system/                   # Core services (StagedTx, AuthDelegate, Credentials, Producers, Sites...)
 │   └── user/                     # Protocol services (Tokens, Lease, RiskPool, Claims, Evaluations, Netting,
-│                                 # Yields, Payrails, Waqf, Escrow, Branding, Guilds, Subgroups, Studio/ui)
+│                                 # Yields, Payrails, Waqf, Escrow, Branding, Groups, Studio/ui)
 ├── rust/
 │   ├── muabase_core/             # Shared ledger, dwal_merkle receipt hasher, Condorcet, Tahkim & privacy
 │   ├── muabase_test/             # In-process rollback & #[view] test harness (no psinode boot needed)
@@ -774,7 +780,7 @@ Muabase is released under the [MIT License](LICENSE).
 ---
 
 ### FILE: `spec/protocol-manifest.json`
-> 14 Wasm Services, 25 Dual-Locale Keys & Invariants
+> 15 Wasm Services, 26 Dual-Locale Keys & Invariants
 
 ```json
 {
@@ -973,6 +979,48 @@ Muabase is released under the [MIT License](LICENSE).
       "actions": ["setNetworkName", "setTerminologyLocale"],
       "graphqlQueries": ["terminologyDictionary", "translateTerm"],
       "description": "Dynamic dual-locale presentation engine switching between 'institutional' and 'muamalat' terminology."
+    },
+    {
+      "slug": "groups",
+      "category": "Governance",
+      "canonicalKeys": ["group", "circle"],
+      "tables": [
+        "GroupTable",
+        "GroupMemberTable",
+        "CircleTable",
+        "CircleCallTable",
+        "AuthPolicyBindingTable",
+        "RecallCaseTable",
+        "DelegateSelectionTable"
+      ],
+      "actions": [
+        "createGroup",
+        "addGroupMember",
+        "removeGroupMember",
+        "createCircle",
+        "addCircleMember",
+        "partitionGroupIntoCircles",
+        "startCircleCall",
+        "closeCircle",
+        "bindAuthPolicy",
+        "get_policy",
+        "has_policy",
+        "proposeRecall",
+        "voteRecall",
+        "openDelegateSelection",
+        "optInCandidate",
+        "voteDelegate"
+      ],
+      "graphqlQueries": [
+        "group",
+        "groupMembers",
+        "circle",
+        "circleCalls",
+        "authPolicy",
+        "recallCase",
+        "delegateSelection"
+      ],
+      "description": "Fractal concentric Groups and bounded multi-call 3–7 peer Circles with action-scoped auth-dyn policies, evidence-gated recall, and opt-in Shura delegation (no people-ranking)."
     }
   ],
   "terminology": [
@@ -1096,11 +1144,18 @@ Muabase is released under the [MIT License](LICENSE).
       "description": "0-key client-side execution via Stripe Connect, Bitcoin Taproot Miniscript, and EVM Safe."
     },
     {
-      "key": "pod",
-      "institutional": "Cooperative Pod & Review Circle",
-      "muamalat": "Halaqat al-Tijarah / al-Shura",
-      "service": "guilds",
-      "description": "Autonomous 5–7 peer governance pods operating consensus without managerial capture."
+      "key": "group",
+      "institutional": "Group / Trade Guild & Cooperative",
+      "muamalat": "Jama'ah / Niqabah (Sharikah)",
+      "service": "groups",
+      "description": "Recursive standing community, trade guild, chapter, or time-bounded cohort bounded by MAX_CONCENTRIC_DEPTH = 8."
+    },
+    {
+      "key": "circle",
+      "institutional": "Decision Circle / Roundtable & Review Panel",
+      "muamalat": "Halaqat al-Shura / Majlis",
+      "service": "groups",
+      "description": "Bounded multi-call deliberation unit (default 3–7 peers, flexible 1–64) executing quorum governance, evidence-gated recall, and opt-in Shura delegation."
     },
     {
       "key": "zakat_tamlik",
@@ -1190,7 +1245,15 @@ Muabase is released under the [MIT License](LICENSE).
       ]
     },
     "charitySinkDefault": "charity",
-    "regulatorySafeHarbor": "0 operator keys; NYDFS BitLicense 23 NYCRR § 200.2(q) pure software safe harbor."
+    "regulatorySafeHarbor": "0 operator keys; NYDFS BitLicense 23 NYCRR § 200.2(q) pure software safe harbor.",
+    "circleDefaults": {
+      "defaultMinSize": 3,
+      "defaultMaxSize": 7,
+      "maxHardCap": 64,
+      "maxConcentricDepth": 8,
+      "defaultPartitionSizes": [3, 4, 5, 6, 7],
+      "minRecallQuorum": 2
+    }
   }
 }
 ```
@@ -1223,7 +1286,7 @@ Muabase is released under the [MIT License](LICENSE).
       "category": "curation",
       "title": "Verified Dining & Curation (Bayyinah + Condorcet)",
       "users": "Diners, Critics, Tastemakers, Supper Club Hosts",
-      "services": ["staged-tx", "evals", "lease", "creds", "payrails"],
+      "services": ["staged-tx", "evals", "lease", "creds", "payrails", "groups"],
       "invariants": ["COMMERCIAL_93_4_3", "witness-quorum-2", "artifact-only-ranking", "charity-sink"],
       "features": [],
       "quickstartPath": "blueprints/beli-competitor.md",
@@ -1275,7 +1338,7 @@ Muabase is released under the [MIT License](LICENSE).
       "category": "endowment",
       "title": "Programmable Waqf & Public Square Treasury OS",
       "users": "Endowment Founders, Masjid Boards, Treasurers, Auditors",
-      "services": ["waqf", "auth-delg", "staged-tx", "evals", "payrails", "creds", "branding"],
+      "services": ["waqf", "groups", "auth-delg", "staged-tx", "evals", "payrails", "creds", "branding"],
       "invariants": ["principal-lock", "shurut-caps", "board-quorum-2-of-3", "dwal-merkle-proof"],
       "features": ["sites-public-square-ui"],
       "quickstartPath": "blueprints/waqf-masjid-treasury.md",
@@ -1364,7 +1427,8 @@ To serve both general commercial deployments (real-asset syndicates, equipment c
 | `tangible_floor` | Tangible Asset Backing Ratio | *Nisbat al-‘Ayn al-Haqiqiyyah* | Mathematical floor enforcing >= 51% tangible asset/usufruct backing to prevent naked debt trading (Wasm: `tangible_ratio_bps`). |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | *Bayyinah (Dual Proof / Attestation)* | 2-witness quorum verification of physical evidence digests (receipt hashes, condition photos) prior to escrow or claim release. |
 | `payrails` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)* | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript, eliminating platform custody liability. |
-| `pod` | Cooperative Pod & Review Circle | *Halaqat al-Tijarah / al-Shura* | Autonomous 5-7 peer governance pods operating consensus without centralized managerial capture. |
+| `group` | Group / Trade Guild & Cooperative | *Jama'ah / Niqabah (Sharikah)* | Recursive standing community, trade guild, chapter, or time-bounded cohort bounded by `MAX_CONCENTRIC_DEPTH = 8`. |
+| `circle` | Decision Circle / Roundtable & Review Panel | *Halaqat al-Shura / Majlis* | Bounded multi-call deliberation unit (default 3–7 peers, flexible 1–64) executing quorum governance, evidence-gated recall, and opt-in *Shura* delegation. |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | *Zakat Tamlik Vault (Tamlik al-Asnaf 100%)* | 100% direct ownership transfer (*Tamlik*) of Zakat principal to verified *Asnaf* with 0% fee deduction (`CorridorSplitMode::ZAKAT_TAMLIK_100`). |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | *Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)* | Salted 32-byte SHA-256 beneficiary commitment attested by `witness_quorum >= 2` of `"humanitarian-verifier"` badge holders (`trust_score >= 8000`). |
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | Licensed bridge-country exchange houses publishing non-custodial Safe/Taproot vaults and live FX spread metadata (`Netting`). |
@@ -1403,10 +1467,10 @@ graph TD
         BtcL2Anchors -.->|External Finality Proof| Producers
     end
 
-    subgraph Layer_3 ["Layer 3: Halaqa Object-Centric Evaluations"]
+    subgraph Layer_3 ["Layer 3: Groups, 3–7 Circles & Object-Centric Evals"]
         ObjectiveItems["Objective Claims, Bounties & Deals (ClaimId / BountyId)"]
         WitnessGate["2-Witness Binary Bayyinah Gate (trust_score >= threshold)"]
-        CondorcetHalaqa["5-7 Peer Review Halaqat (Schulze Condorcet)"]
+        CondorcetHalaqa["3–7 Peer Decision Circles / Halaqat & Schulze Condorcet"]
         ObjectiveItems --> WitnessGate
         WitnessGate --> CondorcetHalaqa
         CondorcetHalaqa -.->|State Transitions| StateExec
@@ -1426,12 +1490,12 @@ graph TD
   3. *Cross-Chain State Anchoring:* Operators fetch sealed state-root proofs from `POST /native/proof/state`, commit them to Bitcoin (`OP_RETURN`) or EVM L2s using `tools/checkpoint-anchor.mjs`, and record the resulting external checkpoint on-chain via `Producers::recordExternalAnchor`.
 
 ### 3.3 Layer 3: *Halaqa* Composable Verifiable-Object Primitives
-- **Strict Deprecation of Social Credit / People-Ranking:** Traditional popularity-contest mechanisms (e.g. `Fractals`) are completely disabled. Human beings are never ranked.
-- **Tenant-Isolated, Domain-Agnostic Primitives (Zero Cross-App Coupling):** Aligned apps own their own strongly-typed domain tables (e.g., rental claims, supply-chain batch certificates, research grants, RWA proposals, or restaurant dishes) and compose with three small, namespace-isolated core primitives that emit immutable pull-based receipts:
+- **Strict Deprecation of Social Credit / People-Ranking:** Legacy people-ranking algorithms (`Fractals`) have been removed. Human beings are never ranked globally. Bad actors are handled strictly via evidence-gated binary recall (`groups::proposeRecall`/`voteRecall`, `quorum >= 2`, target recused), and leaders emerge via opt-in single-delegate *Shura* selection (`groups::openDelegateSelection`).
+- **Tenant-Isolated, Domain-Agnostic Primitives (Zero Cross-App Coupling):** Aligned apps own their own strongly-typed domain tables (e.g., rental claims, supply-chain batch certificates, research grants, RWA proposals, or restaurant dishes) and compose with four namespace-isolated core primitives that emit immutable pull-based receipts:
   - **`staged-tx` (`EvidenceAttestation` → `AttestationReceipt`):** 2-witness *Bayyinah* gate over non-zero 32-byte `subject_digest`s with universal recusal (`conflict_set`) and `creds` thresholds.
   - **`claims` (`TriageCase` → `TriageReceipt`):** *k*-of-*n* bounded peer triage (`required_approvals >= 2`, conservative `min` within `cap_amount`) without pushing domain side effects into other services.
   - **`evals` (`RankingRound` → `RankingReceipt`):** Schulze Condorcet pairwise ranking strictly over 32-byte artifact digests (structurally preventing human accounts from being ranked).
-- Subgroups operate as **5-to-7 peer review committees (*Halaqat*)** consuming or producing these verifiable receipts.
+  - **`groups` (`Group` / `Circle`):** Recursive fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`) and persistent multi-call **3-to-7 peer Circles (*Halaqat* / Roundtables & Review Panels)** (flexible `1–64`) binding action-scoped `auth-dyn` policies.
 
 ```mermaid
 flowchart LR
@@ -1682,7 +1746,8 @@ sequenceDiagram
 - `packages/system/AuthDelegate` (`auth-delg`): Scoped WebAuthn passkeys and immutable `principal_lock` (`EndowmentPolicyTable`) principal locks.
 - `packages/system/Credentials` (`creds`): Non-transferable `trust_score` (reliability / `AdalahScore`), `precision_score` (`Dabt`), and `domain_badge` (competence / `IkhtisasTag`).
 - `packages/system/Producers` (`producers`): Consensus parameters and external Bitcoin/EVM L2 state-root anchor recording (`recordExternalAnchor`).
-- `packages/user/Branding` (`branding`): Dual-locale institutional/muamalat terminology translations (25 canonical keys) and network branding.
+- `packages/user/Branding` (`branding`): Dual-locale institutional/muamalat terminology translations (26 canonical keys) and network branding.
+- `packages/user/Groups` (`groups`): Fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`) and bounded multi-call 3–7 peer Circles (`1–64`), scoped `auth-dyn` policies, evidence-gated recall, and opt-in *Shura* delegation.
 - `packages/user/Tokens` (`tokens`): `asset_pool` (`RwaSeriesConfig`) metadata, investor count limits, 51% `tangible_floor` (`tangible_ratio_bps >= 5100`) enforcement.
 - `packages/user/Nft` (`nft`): Physical item tokenization, custody tracking, condition hashes.
 - `packages/user/TokenSwap` (`token-swap`): Zero-debt-speculation trading rules, Shuf'ah (`priority_window` / `rofr_window_sec`) exclusive windows.
@@ -1826,7 +1891,8 @@ Muabase provides a native terminology translation layer in `packages/user/Brandi
 | `tangible_floor` | Tangible Asset Backing Ratio (>= 51%) | **Nisbat al-‘Ayn al-Haqiqiyyah** | *Nisbat al-‘Ayn* (نسبة العين الحقيقية) | Mathematical floor enforcing $\ge 51\%$ tangible asset/usufruct backing to bar naked debt trading (*Bay‘ al-Dayn*). **AAOIFI Standard No. 21 (Financial Paper) & No. 17 (Investment Sukuk).** | `"tokens"` |
 | `evidence_gate` | Dual-Witness Evidentiary Gate | **Bayyinah (Dual Proof / Attestation)** | *Bayyinah* (بينة عادلة) | Two-witness quorum verification of physical evidence digests (receipt hashes, condition photos) prior to escrow release. **Qur'an 2:282; AAOIFI Standard No. 5.** | `"staged-tx"` |
 | `payrails` | Non-Custodial Multi-Chain Splits | **Amanah Ghayr Hiyaziyyah** | *Amānah Ghayr Ḥiyāziyyah* (أمانة غير حيازية) | Fiduciary custody without possession; zero-key client-side multisig (Taproot Miniscript, EVM Safe) and direct payment splits eliminating custodial commingling. **Majallah, Arts. 762–832.** | `"payrails"` |
-| `pod` | Cooperative Pod & Review Circle | **Halaqat al-Tijarah / al-Shura** | *Ḥalaqāt al-Tijārah wa al-Shūrā* (حلقات الشورى) | Autonomous 5–7 peer governance pods operating consensus without centralized managerial capture. **Qur'an 42:38.** | `"guilds"` / `"subgroups"` |
+| `group` | Group / Trade Guild & Cooperative | **Jama'ah / Niqabah (Sharikah)** | *Jamā'ah / Niqābah* (جماعة / نقابة) | Recursive standing community, trade guild, chapter, or time-bounded cohort (`MAX_CONCENTRIC_DEPTH = 8`). | `"groups"` |
+| `circle` | Decision Circle / Roundtable & Review Panel | **Halaqat al-Shura / Majlis** | *Ḥalaqat al-Shūrā / Majlis* (حلقة الشورى) | Bounded multi-call deliberation unit (default 3–7 peers, flexible 1–64) executing quorum governance, evidence-gated recall, and opt-in *Shura* delegation. **Qur'an 42:38.** | `"groups"` |
 | `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | **Zakat Tamlik Vault (Tamlik al-Asnaf 100%)** | *Tamlīk al-Zakāh li al-Aṣnāf* (تمليك الزكاة للأصناف) | Mandatory 100% transfer of Zakat corpus ownership (*Tamlīk*) directly to eligible individual recipients (*Aṣnāf*) with zero platform, gas, or FX fee deduction from principal. **Qur'an 9:60; AAOIFI Standard No. 35 (Zakat).** | `"payrails"` |
 | `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | **Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)** | *Bayyinat Istiḥqāq al-Zakāh* (بينة استحقاق الزكاة) | Salted 32-byte SHA-256 beneficiary commitment attested by $\ge 2$ witnesses holding soulbound `"humanitarian-verifier"` (*Ikhtiṣāṣ*) and `trust_score >= 8000` (*‘Adālah*) without exposing PII on-chain. **Qur'an 2:282 & 9:60; AAOIFI Standard No. 5 & No. 35.** | `"staged-tx"` |
 | `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | **Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)** | *Maktab al-Ṣarf wa al-Ḥawālah* (مكتب الصرف والحوالة) | Non-custodial directory of licensed bridge-country exchange houses publishing Safe/Taproot multisig vaults and transparent FX spreads without platform custody. **AAOIFI Standard No. 1 (Trading in Currencies / Sarf) & No. 7 (Hawalah).** | `"netting"` |
@@ -1894,7 +1960,7 @@ Where:
 Web2 social networks rank individuals based on vanity metrics (followers, likes, popularity contests), fostering deceptive self-promotion and information cascades. Furthermore, pay-to-play review platforms extract bribes to elevate listings. Islamic jurisprudence prohibits vanity speculation and requires that compensation be tied to defined, verified work deliverables (*Ju‘alah*).
 
 #### The Mathematical Solution in Muabase
-Muabase completely deprecates all subjective ranking algorithms (`Fractals`, `FractalCore`, `FractalTester`). 
+Muabase has removed all legacy people-ranking modules (`Fractals`, `FractalCore`, `FractalTester`) and relies strictly on artifact-only `evals` ranking paired with `groups` evidence-gated binary recall (`quorum >= 2`, target recused) and opt-in *Shura* delegation. 
 - **Humans are never ranked.** 
 - Only verifiable 32-byte SHA-256 artifact digests (representing work items, dishes, claims, grants, or proposals owned in any app's own `namespace`) can be registered in an `evals` `RankingRound`.
 - Ranking is computed via Wasm-native **Schulze Condorcet Tournaments** in `packages/user/Evaluations`, emitting an immutable pull-based `RankingReceipt`. In a pairwise Condorcet tournament, candidate $A$ defeats candidate $B$ if and only if a verifiable majority of domain-qualified voters outside `conflict_set` prefer $A$ over $B$ across strongest pairwise paths, mathematically neutralizing vote-brigading and sybil attacks.
@@ -2423,7 +2489,7 @@ MUABASE_LOCALE = "institutional"
 
 | Type | Name | Purpose |
 | :--- | :--- | :--- |
-| Tool | `muabase_list_services` | Exact 14 canonical Wasm service slugs, tables, and actions |
+| Tool | `muabase_list_services` | Exact 15 canonical Wasm service slugs, tables, and actions |
 | Tool | `muabase_get_invariants` | Hardcoded bps floors, unit scales, split formulas, zero-PII rules |
 | Tool | `muabase_translate_term` | Translate `institutional` ↔ `muamalat` ↔ canonical service slug |
 | Tool | `muabase_compute_split` | Exact integer `COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` math |
@@ -2436,8 +2502,8 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_health` | Check `psinode` connectivity, RTT latency, and active transport |
 | Tool | `muabase_scaffold_app` | Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `blank`) in 1 call |
 | Resource | `muabase://llms.txt` | Full machine context reference |
-| Resource | `muabase://services` | Structured JSON manifest of all 14 services |
-| Resource | `muabase://terminology` | 25-key dual-locale dictionary JSON |
+| Resource | `muabase://services` | Structured JSON manifest of all 15 services |
+| Resource | `muabase://terminology` | 26-key dual-locale dictionary JSON |
 | Resource | `muabase://quickstarts/{name}` | Unified reference app blueprints (`blueprints/*.md`) |
 | Prompt | `build-muabase-app` | Guided zero-middleware app scaffolding |
 | Prompt | `audit-muabase-invariants` | Protocol invariant & slug compliance audit |
@@ -2678,7 +2744,7 @@ node tools/muabase-cli/bin/muabase.mjs doctor --json
 
 ## 2. Canonical Wasm Service Slugs (Never Hallucinate)
 
-Always use these exact 14 string literals (never use presentation labels like `"ijarah"` or `"bayyinah"` as service names):
+Always use these exact 15 string literals (never use presentation labels like `"ijarah"` or `"bayyinah"` as service names):
 
 | Wasm Service Slug | Primary Tables | Key Actions |
 | :--- | :--- | :--- |
@@ -2696,6 +2762,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 | `"waqf"` | `EndowmentTable`, `PeriodPolicyTable`, `YieldAttestationTable`, `PeriodLedgerTable` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche` |
 | `"escrow"` | `ContractTable` | `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote` |
 | `"branding"` | `TerminologyDictionaryTable` | `setNetworkName`, `setTerminologyLocale` |
+| `"groups"` | `GroupTable`, `GroupMemberTable`, `CircleTable`, `CircleCallTable`, `AuthPolicyBindingTable`, `RecallCaseTable`, `DelegateSelectionTable` | `createGroup`, `addGroupMember`, `removeGroupMember`, `createCircle`, `addCircleMember`, `partitionGroupIntoCircles`, `startCircleCall`, `closeCircle`, `bindAuthPolicy`, `proposeRecall`, `voteRecall`, `openDelegateSelection`, `optInCandidate`, `voteDelegate` |
 
 ## 3. Hardcoded Mathematical Invariants
 
@@ -2707,7 +2774,7 @@ Always use these exact 14 string literals (never use presentation labels like `"
 4. **Zero-Fee Zakat Split (`ZAKAT_TAMLIK_100`)**: `100%` of `zakatPrincipalAmount` to `recipientBridgeVault` (`protocolFeeDeduction === 0` or panics with `Tamlik Violation`). Optional separate `sadaqahTipAmount` funds gas/FX.
 5. **Dual-Witness & Zero-PII**: `witnessQuorum >= 2`; all `*Hash` fields are 64 hex chars (32-byte SHA-256). Never store beneficiary PII on-chain.
 6. **Charity Sink Default**: `charitySinkAccount` defaults to `"charity"`. Creditors never profit from punitive late fees.
-7. **Zero People-Ranking**: `"evals"` Condorcet tournaments rank objective deliverables/venues/claims only — never human beings.
+7. **Zero People-Ranking & 3–7 Peer Circles**: `"evals"` Condorcet tournaments rank objective deliverables/venues/claims only — never global human leaderboards. `"groups"` defaults deliberation Circles to `3–7` peers (flexible `1–64`, `MAX_CONCENTRIC_DEPTH = 8`) with evidence-gated binary recall (`quorum >= 2`, target recused) and opt-in *Shura* single-delegate selection.
 
 ## 4. Standard `@muabase/headless-sdk` Pattern
 
@@ -2785,7 +2852,7 @@ Use this skill for high-assurance institutional & charitable workflows governed 
 - Core actions: `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche`.
 - **3-fund segregation rule** (never unlock endowment corpus inside `"waqf"`):
   - **Perpetual Endowment (locked corpus, yield-only spend):** `"waqf"` + `"auth-delg"` (`principal_lock`).
-  - **Spendable Operating Treasury (principal spendable by board quorum):** compose `"guilds"` + `"auth-dyn"` + `"staged-tx"` + `"tokens"` / `"payrails"`; route `"waqf"` yield tranches into the operating account via `PeriodPolicy.tranche_sink_account` as a one-way *shurut*-capped faucet.
+  - **Spendable Operating Treasury (principal spendable by board quorum):** compose `"groups"` + `"auth-dyn"` + `"staged-tx"` + `"tokens"` / `"payrails"`; route `"waqf"` yield tranches into the operating account via `PeriodPolicy.tranche_sink_account` as a one-way *shurut*-capped faucet.
   - **Zakat / Restricted Relief (100% pass-through, 0% fee):** `"staged-tx"` (`asnaf_gate`) + `"payrails"` (`ZAKAT_TAMLIK_100`).
 - Amounts use integer minor units (cents).
 
@@ -2832,8 +2899,8 @@ node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/genera
 | `init <dir>` | Scaffold a project with `AGENTS.md`, `.mcp.json`, SDK client, and invariant tests |
 | `dev [dir]` | Launch or `--dry-run` validate local `psinode` (`standalone \| anchor \| bft`) + Studio |
 | `gen <abi.json>` | Emit strict TypeScript client (`public` tables, `#[view]` readers, integer unit types) |
-| `doctor` | Verify Node.js, 14-service/25-key catalog, MCP handshake, node RTT, and agent configs |
-| `services` | List the 14 canonical Wasm service slugs, tables, and actions |
+| `doctor` | Verify Node.js, 15-service/26-key catalog, MCP handshake, node RTT, and agent configs |
+| `services` | List the 15 canonical Wasm service slugs, tables, and actions |
 | `invariants` | Print hardcoded basis-point floors, unit scales, split formulas, and zero-PII rules |
 | `translate [query]` | Translate between `institutional`, `muamalat`, and canonical Wasm service slugs |
 | `query <svc> <gql>` | Run a GraphQL query against `psinode` Triedent tables |
@@ -3376,32 +3443,32 @@ export function TastemakerFeed() {
 
 ---
 
-## 7. Launch a Monetized Tastemaker Guild (The 93% Creator Moat)
+## 7. Launch a Monetized Tastemaker Group (The 93% Creator Moat)
 
-Top food critics and influencers are leaving Beli because Beli does not pay them. On Muabase, tastemakers create exclusive Curation Guilds (e.g., *"NYC Natural Wine Syndicate"*, *"Tokyo Omakase Club"*). 
+Top food critics and influencers are leaving Beli because Beli does not pay them. On Muabase, tastemakers create exclusive Curation Groups (e.g., *"NYC Natural Wine Syndicate"*, *"Tokyo Omakase Club"*). 
 
-Subscribers pay a monthly fee, and **93% of revenue routes directly to the tastemaker**:
+They gate membership via a soulbound domain badge (`creds`), organize member tasting panels via 3–7 peer Circles (`groups`), and collect **93% Direct Payout / 4% Mutual Risk Pool / 3% Platform Ops** via `payrails`:
 
 ```typescript
-// actions/createGuild.ts
+// actions/createGroup.ts
+import { computeSha256Hex } from '@muabase/headless-sdk/core';
 import { createDiningRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
 
 const dining = createDiningRecipe(client, {
   namespace: 'dining-guild',
-  hostAccount: client.account,
 });
 
-export async function launchTastemakerGuild(params: {
-  guildName: string;
-  monthlyFeeCents: number;
+export async function launchTastemakerGroup(params: {
+  groupName: string;
+  charterText: string;
   curatorBadge: string; // e.g. "sommelier_l3", "michelin_inspector"
 }) {
-  return await dining.createTastemakerGuild({
-    name: params.guildName,
-    curatorAccount: client.account,
+  const charterHash = await computeSha256Hex(params.charterText);
+  return await dining.createTastemakerGroup({
+    name: params.groupName,
+    charterHash,
     curatorDomainBadge: params.curatorBadge,
-    monthlyMembershipCents: params.monthlyFeeCents,
   });
 }
 ```
@@ -4465,7 +4532,7 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 # Programmable *Waqf* & Masjid Treasury OS Quickstart
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
-**Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `invite`  
+**Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `groups` (`packages/user/Groups`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `invite`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 6 (*Hifz Asl al-Waqf* — Immutable Corpus Lock, AAOIFI Standard No. 33) & Board-Quorum Stewardship.
 
 ---
@@ -4610,7 +4677,7 @@ curl -s -X POST http://auth-delg.muabase.localhost:8080/graphql \
    ```
 
 ### Option B: `staged-tx` + `auth-dyn` Board Multisig Path
-When `masjid` uses `auth-dyn` (weighted board multisig via `guilds` + `staged-tx`), board members propose and accept a staged transaction targeting `waqf::executeStagedDisbursement`:
+When `masjid` uses `auth-dyn` (weighted board multisig via `groups` + `staged-tx`), board members propose and accept a staged transaction targeting `waqf::executeStagedDisbursement`:
 - `staged-tx::propose` wraps `{ sender: "masjid", service: "waqf", method: "executeStagedDisbursement", data: { ... } }`
 - `staged-tx::accept` collects 2-of-3 board signatures; once accepted, `staged-tx` executes `executeStagedDisbursement` atomically.
 
@@ -5007,6 +5074,7 @@ import {
   createCredsNamespace,
   createEscrowNamespace,
   createEvalsNamespace,
+  createGroupsNamespace,
   createPayrailsNamespace,
   createLeaseNamespace,
   createNettingNamespace,
@@ -5032,7 +5100,7 @@ export {
 export type { MuabaseRpcTransport };
 
 /**
- * Zero-middleware Muabase client strictly 1:1 with the 14 canonical Wasm services.
+ * Zero-middleware Muabase client strictly 1:1 with the 15 canonical Wasm services.
  * For vertical app workflows, compose with opt-in dependency-injected helpers from `@muabase/headless-sdk/recipes`.
  */
 export class MuabaseClient implements MuabaseRpcTransport {
@@ -5055,6 +5123,7 @@ export class MuabaseClient implements MuabaseRpcTransport {
   public waqf = createWaqfNamespace(this);
   public escrow = createEscrowNamespace(this);
   public branding = createBrandingNamespace(this);
+  public groups = createGroupsNamespace(this);
 
   constructor(config: MuabaseConfig) {
     this.endpoint = assertValidEndpointUrl(config.endpoint);
@@ -6414,6 +6483,103 @@ export interface ReleasePeriodTrancheInput {
   amount: number;
   evidenceHash: string;
 }
+
+export type CircleLifecycle = "milestone" | "epoch" | "standing" | 0 | 1 | 2;
+
+export interface CreateGroupInput {
+  account?: string | null;
+  parentGroupId?: number | null;
+  label: string;
+  charterHash: string;
+  requiredDomain?: string | null;
+  minTrustScore?: number;
+  endsAt?: number | null;
+}
+
+export interface AddGroupMemberInput {
+  groupId: number;
+  member: string;
+  role: string;
+}
+
+export interface RemoveGroupMemberInput {
+  groupId: number;
+  member: string;
+}
+
+export interface CreateCircleInput {
+  parentGroupId?: number | null;
+  parentCircleId?: number | null;
+  namespace: string;
+  label: string;
+  mandateHash: string;
+  lifecycle?: CircleLifecycle;
+  minSize?: number;
+  maxSize?: number;
+  quorumThreshold?: number;
+  requiredDomain?: string | null;
+  minTrustScore?: number;
+  initialMembers?: string[];
+}
+
+export interface AddCircleMemberInput {
+  circleId: number;
+  member: string;
+}
+
+export interface PartitionGroupIntoCirclesInput {
+  groupId: number;
+  labelPrefix: string;
+  mandateHash: string;
+  lifecycle?: CircleLifecycle;
+  allowedSizes?: number[];
+  quorumThreshold?: number;
+}
+
+export interface StartCircleCallInput {
+  circleId: number;
+  roomKeyHash: string;
+  encryptedKeys?: number[][];
+}
+
+export interface CloseCircleInput {
+  circleId: number;
+  decisionReceiptHash: string;
+}
+
+export interface BindAuthPolicyInput {
+  account: string;
+  serviceName: string;
+  methodName: string;
+  circleId: number;
+}
+
+export interface ProposeRecallInput {
+  groupId: number;
+  circleId: number;
+  target: string;
+  evidenceDigest: string;
+  requiredApprovals?: number;
+}
+
+export interface VoteRecallInput {
+  recallId: number;
+}
+
+export interface OpenDelegateSelectionInput {
+  circleId: number;
+  termEndSec: number;
+}
+
+export interface OptInCandidateInput {
+  selectionId: number;
+  mandateHash: string;
+}
+
+export interface VoteDelegateInput {
+  selectionId: number;
+  candidate: string;
+}
 ```
 
 ---
@@ -6832,6 +6998,356 @@ export function createEvalsNamespace(rpc: MuabaseRpcTransport) {
 
 ---
 
+### FILE: `sdk/headless-sdk/src/services/groups.ts`
+
+```typescript
+import type { MuabaseRpcTransport } from "../transport.js";
+import type {
+  AddCircleMemberInput,
+  AddGroupMemberInput,
+  BindAuthPolicyInput,
+  CircleLifecycle,
+  CloseCircleInput,
+  CreateCircleInput,
+  CreateGroupInput,
+  OpenDelegateSelectionInput,
+  OptInCandidateInput,
+  PartitionGroupIntoCirclesInput,
+  ProposeRecallInput,
+  RemoveGroupMemberInput,
+  StartCircleCallInput,
+  VoteDelegateInput,
+  VoteRecallInput,
+} from "../types.js";
+import {
+  assertNamespace,
+  assertNonNegativeInteger,
+  assertPositiveInteger,
+  assertValidSha256Commitment,
+  assertWitnessQuorum,
+} from "../guards.js";
+import { MUABASE_SERVICES } from "./slugs.js";
+
+const DEFAULT_MIN_CIRCLE_SIZE = 3;
+const DEFAULT_MAX_CIRCLE_SIZE = 7;
+const MAX_CIRCLE_SIZE_HARD_CAP = 64;
+const DEFAULT_PARTITION_SIZES = [3, 4, 5, 6, 7];
+
+function resolveCircleLifecycleCode(lifecycle: CircleLifecycle | undefined): number {
+  if (lifecycle === undefined || lifecycle === "milestone" || lifecycle === 0) return 0;
+  if (lifecycle === "epoch" || lifecycle === 1) return 1;
+  if (lifecycle === "standing" || lifecycle === 2) return 2;
+  throw new Error(`Invalid CircleLifecycle '${String(lifecycle)}' (expected milestone|epoch|standing or 0|1|2)`);
+}
+
+function validateCircleBounds(minSize?: number, maxSize?: number): { minSize: number; maxSize: number } {
+  const min = minSize === undefined || minSize === 0 ? DEFAULT_MIN_CIRCLE_SIZE : minSize;
+  const max = maxSize === undefined || maxSize === 0 ? DEFAULT_MAX_CIRCLE_SIZE : maxSize;
+  if (!Number.isInteger(min) || !Number.isInteger(max) || min < 1 || min > max || max > MAX_CIRCLE_SIZE_HARD_CAP) {
+    throw new Error(
+      `Circle bounds Violation: require 1 <= minSize (${min}) <= maxSize (${max}) <= ${MAX_CIRCLE_SIZE_HARD_CAP} (default 3–7)`,
+    );
+  }
+  return { minSize: min, maxSize: max };
+}
+
+export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
+  return {
+    /**
+     * Create a standing or concentric recursive `Group` (community, trade guild, chapter, or cohort).
+     * Wasm Service: "groups", Action: "createGroup"
+     */
+    createGroup: async (input: CreateGroupInput): Promise<number> => {
+      const label = input.label?.trim();
+      if (!label) {
+        throw new Error("label must be a non-empty Group label");
+      }
+      const charterHash = assertValidSha256Commitment(input.charterHash, "charterHash");
+      const minTrustScore = assertNonNegativeInteger(input.minTrustScore ?? 0, "minTrustScore");
+      return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "createGroup", {
+        account: input.account ?? null,
+        parent_group_id: input.parentGroupId ?? null,
+        label,
+        charter_hash: charterHash,
+        required_domain: input.requiredDomain ?? null,
+        min_trust_score: minTrustScore,
+        ends_at: input.endsAt ?? null,
+      });
+    },
+
+    /**
+     * Add a qualified member to a `Group`.
+     * Wasm Service: "groups", Action: "addGroupMember"
+     */
+    addGroupMember: async (input: AddGroupMemberInput): Promise<void> => {
+      const groupId = assertPositiveInteger(input.groupId, "groupId");
+      const member = assertNamespace(input.member);
+      const role = input.role?.trim() || "member";
+      await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "addGroupMember", {
+        group_id: groupId,
+        member,
+        role,
+      });
+    },
+
+    /**
+     * Remove a member from a `Group`.
+     * Wasm Service: "groups", Action: "removeGroupMember"
+     */
+    removeGroupMember: async (input: RemoveGroupMemberInput): Promise<void> => {
+      const groupId = assertPositiveInteger(input.groupId, "groupId");
+      const member = assertNamespace(input.member);
+      await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "removeGroupMember", {
+        group_id: groupId,
+        member,
+      });
+    },
+
+    /**
+     * Create a bounded multi-call deliberation `Circle` (defaults to 3–7 peers; flexible 1–64 concentric rings).
+     * Wasm Service: "groups", Action: "createCircle"
+     */
+    createCircle: async (input: CreateCircleInput): Promise<number> => {
+      const namespace = assertNamespace(input.namespace);
+      const label = input.label?.trim();
+      if (!label) {
+        throw new Error("label must be a non-empty Circle label");
+      }
+      const mandateHash = assertValidSha256Commitment(input.mandateHash, "mandateHash");
+      const lifecycle = resolveCircleLifecycleCode(input.lifecycle);
+      const { minSize, maxSize } = validateCircleBounds(input.minSize, input.maxSize);
+      const quorumThreshold = assertPositiveInteger(input.quorumThreshold ?? 2, "quorumThreshold");
+      const minTrustScore = assertNonNegativeInteger(input.minTrustScore ?? 0, "minTrustScore");
+      const initialMembers = (input.initialMembers ?? []).map((m) => assertNamespace(m));
+      if (initialMembers.length > maxSize) {
+        throw new Error(`initialMembers (${initialMembers.length}) cannot exceed maxSize (${maxSize})`);
+      }
+      return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "createCircle", {
+        parent_group_id: input.parentGroupId ?? null,
+        parent_circle_id: input.parentCircleId ?? null,
+        namespace,
+        label,
+        mandate_hash: mandateHash,
+        lifecycle,
+        min_size: minSize,
+        max_size: maxSize,
+        quorum_threshold: quorumThreshold,
+        required_domain: input.requiredDomain ?? null,
+        min_trust_score: minTrustScore,
+        initial_members: initialMembers,
+      });
+    },
+
+    /**
+     * Add a qualified peer to an active `Circle` within `max_size`.
+     * Wasm Service: "groups", Action: "addCircleMember"
+     */
+    addCircleMember: async (input: AddCircleMemberInput): Promise<void> => {
+      const circleId = assertPositiveInteger(input.circleId, "circleId");
+      const member = assertNamespace(input.member);
+      await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "addCircleMember", {
+        circle_id: circleId,
+        member,
+      });
+    },
+
+    /**
+     * Deterministically partition a `Group` into bounded deliberation `Circles` (defaults to [3, 4, 5, 6, 7]).
+     * Wasm Service: "groups", Action: "partitionGroupIntoCircles"
+     */
+    partitionGroupIntoCircles: async (input: PartitionGroupIntoCirclesInput): Promise<number[]> => {
+      const groupId = assertPositiveInteger(input.groupId, "groupId");
+      const labelPrefix = input.labelPrefix?.trim();
+      if (!labelPrefix) {
+        throw new Error("labelPrefix must be non-empty");
+      }
+      const mandateHash = assertValidSha256Commitment(input.mandateHash, "mandateHash");
+      const lifecycle = resolveCircleLifecycleCode(input.lifecycle);
+      const allowedSizes =
+        input.allowedSizes && input.allowedSizes.length > 0 ? input.allowedSizes : DEFAULT_PARTITION_SIZES;
+      for (const s of allowedSizes) {
+        if (!Number.isInteger(s) || s < 1 || s > MAX_CIRCLE_SIZE_HARD_CAP) {
+          throw new Error(`allowedSizes entries must be integers in 1..=${MAX_CIRCLE_SIZE_HARD_CAP}`);
+        }
+      }
+      const quorumThreshold = assertPositiveInteger(input.quorumThreshold ?? 2, "quorumThreshold");
+      return rpc.transact<number[]>(MUABASE_SERVICES.GROUPS, "partitionGroupIntoCircles", {
+        group_id: groupId,
+        label_prefix: labelPrefix,
+        mandate_hash: mandateHash,
+        lifecycle,
+        allowed_sizes: allowedSizes,
+        quorum_threshold: quorumThreshold,
+      });
+    },
+
+    /**
+     * Record a new encrypted synchronous video/audio call session within a persistent `Circle`.
+     * Wasm Service: "groups", Action: "startCircleCall"
+     */
+    startCircleCall: async (input: StartCircleCallInput): Promise<number> => {
+      const circleId = assertPositiveInteger(input.circleId, "circleId");
+      const roomKeyHash = assertValidSha256Commitment(input.roomKeyHash, "roomKeyHash");
+      return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "startCircleCall", {
+        circle_id: circleId,
+        room_key_hash: roomKeyHash,
+        encrypted_keys: input.encryptedKeys ?? [],
+      });
+    },
+
+    /**
+     * Close a `Circle` with its immutable decision receipt digest.
+     * Wasm Service: "groups", Action: "closeCircle"
+     */
+    closeCircle: async (input: CloseCircleInput): Promise<void> => {
+      const circleId = assertPositiveInteger(input.circleId, "circleId");
+      const decisionReceiptHash = assertValidSha256Commitment(
+        input.decisionReceiptHash,
+        "decisionReceiptHash",
+      );
+      await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "closeCircle", {
+        circle_id: circleId,
+        decision_receipt_hash: decisionReceiptHash,
+      });
+    },
+
+    /**
+     * Bind a `Circle` as the `auth-dyn` quorum policy provider for `(account, service_name, method_name)`.
+     * Wasm Service: "groups", Action: "bindAuthPolicy"
+     */
+    bindAuthPolicy: async (input: BindAuthPolicyInput): Promise<void> => {
+      const account = assertNamespace(input.account);
+      const serviceName = input.serviceName?.trim() || "*";
+      const methodName = input.methodName?.trim() || "*";
+      const circleId = assertPositiveInteger(input.circleId, "circleId");
+      await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "bindAuthPolicy", {
+        account,
+        service_name: serviceName,
+        method_name: methodName,
+        circle_id: circleId,
+      });
+    },
+
+    /**
+     * Resolve `auth-dyn` policy for an account and optional service method.
+     * Wasm Service: "groups", Action: "get_policy"
+     */
+    getPolicy: async (account: string, method: { service: string; method: string } | null = null) => {
+      return rpc.transact(MUABASE_SERVICES.GROUPS, "get_policy", {
+        account: assertNamespace(account),
+        method,
+      });
+    },
+
+    /**
+     * Check whether an account has an `auth-dyn` policy bound in `groups`.
+     * Wasm Service: "groups", Action: "has_policy"
+     */
+    hasPolicy: async (account: string): Promise<boolean> => {
+      return rpc.transact<boolean>(MUABASE_SERVICES.GROUPS, "has_policy", {
+        account: assertNamespace(account),
+      });
+    },
+
+    /**
+     * Propose an evidence-gated binary recall against a bad actor (requires >= 2 independent peer approvals, target recused).
+     * Wasm Service: "groups", Action: "proposeRecall"
+     */
+    proposeRecall: async (input: ProposeRecallInput): Promise<number> => {
+      const groupId = assertPositiveInteger(input.groupId, "groupId");
+      const circleId = assertPositiveInteger(input.circleId, "circleId");
+      const target = assertNamespace(input.target);
+      const evidenceDigest = assertValidSha256Commitment(input.evidenceDigest, "evidenceDigest");
+      const requiredApprovals = assertWitnessQuorum(input.requiredApprovals ?? 2, 2);
+      return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "proposeRecall", {
+        group_id: groupId,
+        circle_id: circleId,
+        target,
+        evidence_digest: evidenceDigest,
+        required_approvals: requiredApprovals,
+      });
+    },
+
+    /**
+     * Cast an approval vote on a binary recall case (subject target is recused on-chain).
+     * Wasm Service: "groups", Action: "voteRecall"
+     */
+    voteRecall: async (input: VoteRecallInput): Promise<void> => {
+      const recallId = assertPositiveInteger(input.recallId, "recallId");
+      await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "voteRecall", {
+        recall_id: recallId,
+      });
+    },
+
+    /**
+     * Open a bounded-term opt-in single-delegate Shura selection inside a `Circle` (zero persistent human ranking score).
+     * Wasm Service: "groups", Action: "openDelegateSelection"
+     */
+    openDelegateSelection: async (input: OpenDelegateSelectionInput): Promise<number> => {
+      const circleId = assertPositiveInteger(input.circleId, "circleId");
+      const termEndSec = assertPositiveInteger(input.termEndSec, "termEndSec");
+      return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "openDelegateSelection", {
+        circle_id: circleId,
+        term_end_sec: termEndSec,
+      });
+    },
+
+    /**
+     * Voluntarily opt in as a single-delegate candidate with a 32-byte mandate commitment.
+     * Wasm Service: "groups", Action: "optInCandidate"
+     */
+    optInCandidate: async (input: OptInCandidateInput): Promise<void> => {
+      const selectionId = assertPositiveInteger(input.selectionId, "selectionId");
+      const mandateHash = assertValidSha256Commitment(input.mandateHash, "mandateHash");
+      await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "optInCandidate", {
+        selection_id: selectionId,
+        mandate_hash: mandateHash,
+      });
+    },
+
+    /**
+     * Cast a Shura peer vote for an opt-in delegate candidate.
+     * Wasm Service: "groups", Action: "voteDelegate"
+     */
+    voteDelegate: async (input: VoteDelegateInput): Promise<void> => {
+      const selectionId = assertPositiveInteger(input.selectionId, "selectionId");
+      const candidate = assertNamespace(input.candidate);
+      await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "voteDelegate", {
+        selection_id: selectionId,
+        candidate,
+      });
+    },
+
+    getGroup: async <T = any>(groupId: number): Promise<T> => {
+      return rpc.query<T>(
+        MUABASE_SERVICES.GROUPS,
+        `{ group(groupId: ${assertPositiveInteger(groupId, "groupId")}) { groupId parentGroupId concentricDepth account founder label charterHash requiredDomain minTrustScore createdAt endsAt } }`,
+      );
+    },
+
+    getCircle: async <T = any>(circleId: number): Promise<T> => {
+      return rpc.query<T>(
+        MUABASE_SERVICES.GROUPS,
+        `{ circle(circleId: ${assertPositiveInteger(circleId, "circleId")}) { circleId parentGroupId parentCircleId namespace label mandateHash lifecycle status minSize maxSize quorumThreshold members callCount electedDelegate delegateTermEnd createdAt closedAt } }`,
+      );
+    },
+
+    getAuthPolicy: async <T = any>(account: string, serviceName?: string, methodName?: string): Promise<T> => {
+      const acct = assertNamespace(account);
+      const args = [`account: "${acct}"`];
+      if (serviceName) args.push(`serviceName: ${JSON.stringify(serviceName)}`);
+      if (methodName) args.push(`methodName: ${JSON.stringify(methodName)}`);
+      return rpc.query<T>(
+        MUABASE_SERVICES.GROUPS,
+        `{ authPolicy(${args.join(", ")}) { members threshold } }`,
+      );
+    },
+  };
+}
+```
+
+---
+
 ### FILE: `sdk/headless-sdk/src/services/index.ts`
 
 ```typescript
@@ -6859,6 +7375,7 @@ export { createCredsNamespace } from "./creds.js";
 export { createWaqfNamespace } from "./waqf.js";
 export { createEscrowNamespace } from "./escrow.js";
 export { createBrandingNamespace } from "./branding.js";
+export { createGroupsNamespace } from "./groups.js";
 ```
 
 ---
@@ -7363,7 +7880,7 @@ export function createRiskPoolNamespace(rpc: MuabaseRpcTransport) {
  * and `spec/protocol-manifest.json`.
  *
  * Naming convention:
- * - Plural for countable collections: tokens, evals, claims, payrails, yields, creds, guilds, producers
+ * - Plural for countable collections: tokens, evals, claims, payrails, yields, creds, groups, producers
  * - Singular for uncountable protocols/subsystems: lease, escrow, riskpool, waqf, netting, branding, staged-tx, auth-delg
  */
 export const MUABASE_SERVICES = {
@@ -7381,7 +7898,7 @@ export const MUABASE_SERVICES = {
   WAQF: "waqf",
   ESCROW: "escrow",
   BRANDING: "branding",
-  GUILDS: "guilds",
+  GROUPS: "groups",
   PRODUCERS: "producers",
 } as const;
 
@@ -8022,7 +8539,7 @@ import { MUABASE_SERVICES } from "../services/slugs.js";
  *
  * Unlike the removed `MuabaseClient` vertical facades, every recipe takes an explicit
  * `MuabaseClient` + caller-supplied IDs/accounts/rates (zero hardcoded demo constants)
- * and composes strictly over the 14 canonical 1:1 Wasm services.
+ * and composes strictly over the 15 canonical 1:1 Wasm services.
  */
 
 export interface RentalRecipeConfig {
@@ -8208,18 +8725,19 @@ export function createDiningRecipe(client: MuabaseClient, config: DiningRecipeCo
       };
     },
 
-    createTastemakerGuild: (input: {
+    createTastemakerGroup: (input: {
       name: string;
-      curatorAccount: string;
       curatorDomainBadge: string;
-      monthlyMembershipCents: number;
+      charterHash: string;
+      groupAccount?: string | null;
+      minTrustScore?: number;
     }) =>
-      client.transact(MUABASE_SERVICES.GUILDS, "createPod", {
-        name: input.name,
-        curator: input.curatorAccount,
-        requiredDomainBadge: input.curatorDomainBadge,
-        membershipFeeCents: input.monthlyMembershipCents,
-        splits: { curatorBps: 9300, riskPoolBps: 400, platformBps: 300 },
+      client.groups.createGroup({
+        account: input.groupAccount ?? null,
+        label: input.name,
+        charterHash: input.charterHash,
+        requiredDomain: input.curatorDomainBadge,
+        minTrustScore: input.minTrustScore ?? 8000,
       }),
   };
 }
@@ -10151,6 +10669,520 @@ pub fn finalize_ranking_round(mut round: RankingRound) -> Result<(RankingRound, 
 
 ---
 
+### FILE: `rust/muabase_core/src/groups.rs`
+
+```rust
+//! Fractal concentric `Group` + bounded multi-call `Circle` governance engine.
+//!
+//! Enforces `OPINIONS.md` invariants without global people-ranking:
+//! - Recursive `Group` hierarchy bounded by `MAX_CONCENTRIC_DEPTH` (8 levels: depths 0..=7).
+//! - Bounded `Circle` deliberation units defaulting to `3..=7` peers (flexible `1..=64` for
+//!   2-witness gates, 2-of-3 boards, and concentric trust rings) supporting 1..N synchronous calls.
+//! - Inlined greatest-minimum-partition (`gmp_partition`) replacing the standalone `subgroups` hop.
+//! - Evidence-gated binary recall (`MIN_RECALL_QUORUM >= 2`, target recusal) for bad actors.
+//! - Opt-in single-delegate *Shura* consensus (zero persistent human ranking score).
+//! - Action-scoped `auth-dyn` policy matching (`(svc, method)` -> `(svc, "*")` -> `("*", "*")`).
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+
+/// Default lower peer bound for a synchronous deliberation `Circle` (`3–7`).
+pub const DEFAULT_MIN_CIRCLE_SIZE: u16 = 3;
+
+/// Default upper peer bound for a synchronous deliberation `Circle` (`3–7`).
+pub const DEFAULT_MAX_CIRCLE_SIZE: u16 = 7;
+
+/// Hard Wasm safety cap on `Circle` roster size so `auth-dyn::getDlgsSys` stays gas-bounded.
+pub const MAX_CIRCLE_SIZE_HARD_CAP: u16 = 64;
+
+/// Maximum concentric nesting depth (`0..MAX_CONCENTRIC_DEPTH`).
+pub const MAX_CONCENTRIC_DEPTH: u8 = 8;
+
+/// Minimum independent peer approvals required to execute a member recall (*Bayyinah* >= 2).
+pub const MIN_RECALL_QUORUM: u8 = 2;
+
+/// Default allowed circle sizes (`3–7`) used when partitioning a `Group` into deliberation circles.
+pub const DEFAULT_VIDEO_PARTITION_SIZES: &[u32] = &[3, 4, 5, 6, 7];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum CircleLifecycle {
+    Milestone = 0,
+    Epoch = 1,
+    Standing = 2,
+}
+
+impl CircleLifecycle {
+    pub fn from_u8(value: u8) -> Result<Self, &'static str> {
+        match value {
+            0 => Ok(Self::Milestone),
+            1 => Ok(Self::Epoch),
+            2 => Ok(Self::Standing),
+            _ => Err("Invalid CircleLifecycle (expected 0=Milestone, 1=Epoch, 2=Standing)"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum CircleStatus {
+    Active = 0,
+    Closed = 1,
+}
+
+impl CircleStatus {
+    pub fn from_u8(value: u8) -> Result<Self, &'static str> {
+        match value {
+            0 => Ok(Self::Active),
+            1 => Ok(Self::Closed),
+            _ => Err("Invalid CircleStatus (expected 0=Active, 1=Closed)"),
+        }
+    }
+}
+
+fn greatest_minimum_preference(new: &[u32], old: &[u32]) -> bool {
+    let mut new_sorted = new.to_vec();
+    let mut old_sorted = old.to_vec();
+    new_sorted.sort_unstable();
+    old_sorted.sort_unstable();
+    new_sorted > old_sorted
+}
+
+/// Finds a valid partition of `population` into groups whose sizes belong to `allowed_sizes`,
+/// maximizing the smallest subgroup size (greatest minimum partition).
+pub fn gmp_partition(population: u32, allowed_sizes: &[u32]) -> Option<Vec<u32>> {
+    if population == 0 {
+        return Some(Vec::new());
+    }
+
+    let mut allowed: Vec<u32> = allowed_sizes.iter().copied().filter(|&s| s > 0).collect();
+    allowed.sort_unstable();
+    allowed.dedup();
+    if allowed.is_empty() {
+        return None;
+    }
+
+    let mut solutions: Vec<Option<Vec<u32>>> = vec![None; (population as usize) + 1];
+    solutions[0] = Some(Vec::new());
+
+    for i in 1..=population {
+        for &group in &allowed {
+            if group > i {
+                continue;
+            }
+            if let Some(prev) = &solutions[(i - group) as usize] {
+                let mut candidate = prev.clone();
+                candidate.push(group);
+                match &solutions[i as usize] {
+                    Some(current) if !greatest_minimum_preference(&candidate, current) => {}
+                    _ => solutions[i as usize] = Some(candidate),
+                }
+            }
+        }
+    }
+
+    solutions[population as usize].clone()
+}
+
+/// Partitions `population` using the default `3–7` synchronous video-deliberation circle sizes.
+pub fn partition_default_circles(population: u32) -> Option<Vec<u32>> {
+    gmp_partition(population, DEFAULT_VIDEO_PARTITION_SIZES)
+}
+
+fn validate_concentric_depth(parent_depth: Option<u8>) -> Result<u8, &'static str> {
+    match parent_depth {
+        None => Ok(0),
+        Some(depth) => {
+            let next = depth
+                .checked_add(1)
+                .ok_or("Concentric nesting depth overflow")?;
+            if next >= MAX_CONCENTRIC_DEPTH {
+                return Err("Concentric nesting exceeds MAX_CONCENTRIC_DEPTH (8)");
+            }
+            Ok(next)
+        }
+    }
+}
+
+/// Validates parameters for a standing/recursive `Group` and returns its concentric depth.
+pub fn validate_group_params(
+    label: &str,
+    charter_hash: &[u8; 32],
+    parent_depth: Option<u8>,
+) -> Result<u8, &'static str> {
+    if label.trim().is_empty() {
+        return Err("Group label cannot be empty");
+    }
+    if *charter_hash == [0u8; 32] {
+        return Err("PII Guard Violation: charter_hash must be a non-zero 32-byte SHA-256 digest");
+    }
+    validate_concentric_depth(parent_depth)
+}
+
+/// Normalizes `Circle` bounds (`0` defaults to `3` min / `7` max) and enforces `1 <= min <= max <= 64`.
+pub fn normalize_circle_bounds(min_size: u16, max_size: u16) -> Result<(u16, u16), &'static str> {
+    let min = if min_size == 0 {
+        DEFAULT_MIN_CIRCLE_SIZE
+    } else {
+        min_size
+    };
+    let max = if max_size == 0 {
+        DEFAULT_MAX_CIRCLE_SIZE
+    } else {
+        max_size
+    };
+    if min < 1 || min > max || max > MAX_CIRCLE_SIZE_HARD_CAP {
+        return Err("Circle bounds must satisfy 1 <= min_size <= max_size <= 64");
+    }
+    Ok((min, max))
+}
+
+/// Validates parameters for a bounded `Circle` and returns `(min_size, max_size, concentric_depth)`.
+pub fn validate_circle_params(
+    label: &str,
+    mandate_hash: &[u8; 32],
+    min_size: u16,
+    max_size: u16,
+    quorum_threshold: u8,
+    members: &[String],
+    parent_depth: Option<u8>,
+) -> Result<(u16, u16, u8), &'static str> {
+    if label.trim().is_empty() {
+        return Err("Circle label cannot be empty");
+    }
+    if *mandate_hash == [0u8; 32] {
+        return Err("PII Guard Violation: mandate_hash must be a non-zero 32-byte SHA-256 digest");
+    }
+    let depth = validate_concentric_depth(parent_depth)?;
+    let (min, max) = normalize_circle_bounds(min_size, max_size)?;
+
+    if quorum_threshold < 1 {
+        return Err("Circle quorum_threshold must be >= 1");
+    }
+
+    let mut seen = HashSet::with_capacity(members.len());
+    for member in members {
+        let trimmed = member.trim();
+        if trimmed.is_empty() {
+            return Err("Circle member account cannot be empty");
+        }
+        if !seen.insert(trimmed) {
+            return Err("Circle initial_members cannot contain duplicates");
+        }
+    }
+
+    if members.len() > max as usize {
+        return Err("Circle member count exceeds max_size");
+    }
+    if !members.is_empty() && (quorum_threshold as usize) > members.len() {
+        return Err("Circle quorum_threshold cannot exceed initial member count");
+    }
+
+    Ok((min, max, depth))
+}
+
+/// Validates starting a synchronous encrypted video call inside a `Circle`.
+pub fn validate_circle_call(
+    status: CircleStatus,
+    caller_is_member: bool,
+    room_key_hash: &[u8; 32],
+    encrypted_keys_len: usize,
+    member_count: usize,
+) -> Result<(), &'static str> {
+    if status != CircleStatus::Active {
+        return Err("Cannot start video call on a closed Circle");
+    }
+    if !caller_is_member {
+        return Err("Only an active Circle member may start a video call");
+    }
+    if *room_key_hash == [0u8; 32] {
+        return Err("PII Guard Violation: room_key_hash must be a non-zero 32-byte SHA-256 digest");
+    }
+    if encrypted_keys_len != member_count {
+        return Err("encrypted_keys length must match active Circle member count");
+    }
+    Ok(())
+}
+
+/// Validates an evidence-gated binary recall proposal (zero subjective people-ranking).
+pub fn validate_recall_proposal(
+    target: &str,
+    proposer: &str,
+    evidence_digest: &[u8; 32],
+    required_approvals: u8,
+) -> Result<(), &'static str> {
+    if target.trim().is_empty() || proposer.trim().is_empty() {
+        return Err("Recall target and proposer must be non-empty");
+    }
+    if target == proposer {
+        return Err("Proposer cannot propose a recall against themselves");
+    }
+    if *evidence_digest == [0u8; 32] {
+        return Err(
+            "PII Guard Violation: evidence_digest must be a non-zero 32-byte SHA-256 digest",
+        );
+    }
+    if required_approvals < MIN_RECALL_QUORUM {
+        return Err("Bayyinah Violation: recall required_approvals must be >= 2");
+    }
+    Ok(())
+}
+
+/// Applies an independent peer vote on a binary recall proposal, enforcing target recusal.
+pub fn apply_recall_vote(
+    active_members: &[String],
+    approvals: &mut Vec<String>,
+    target: &str,
+    voter: &str,
+    required_approvals: u8,
+) -> Result<bool, &'static str> {
+    if required_approvals < MIN_RECALL_QUORUM {
+        return Err("Bayyinah Violation: recall required_approvals must be >= 2");
+    }
+    if voter == target {
+        return Err("Conflict recusal violation: recall target cannot vote");
+    }
+    if !active_members.iter().any(|m| m == voter) {
+        return Err("Only an active Circle member may vote on recall");
+    }
+    if approvals.iter().any(|a| a == voter) {
+        return Err("Voter has already approved this recall");
+    }
+    approvals.push(voter.to_string());
+    let active_count = approvals
+        .iter()
+        .filter(|a| *a != target && active_members.iter().any(|m| m == *a))
+        .count();
+    Ok(active_count >= required_approvals as usize)
+}
+
+/// Validates opt-in candidacy for single-delegate *Shura* selection.
+pub fn validate_delegate_opt_in(
+    candidate: &str,
+    active_members: &[String],
+    opt_in_candidates: &[String],
+    mandate_hash: &[u8; 32],
+) -> Result<(), &'static str> {
+    if !active_members.iter().any(|m| m == candidate) {
+        return Err("Only an active Circle member may opt in as a delegate candidate");
+    }
+    if opt_in_candidates.iter().any(|c| c == candidate) {
+        return Err("Candidate has already opted into this delegate selection");
+    }
+    if *mandate_hash == [0u8; 32] {
+        return Err("PII Guard Violation: mandate_hash must be a non-zero 32-byte SHA-256 digest");
+    }
+    Ok(())
+}
+
+/// Records an active member's single-delegate vote; returns `Some(winner)` once quorum is reached.
+/// Stores zero persistent ranking scores or loser orderings.
+pub fn apply_delegate_vote(
+    active_members: &[String],
+    opt_in_candidates: &[String],
+    voters: &mut Vec<String>,
+    choices: &mut Vec<String>,
+    voter: &str,
+    candidate: &str,
+    quorum_threshold: u8,
+) -> Result<Option<String>, &'static str> {
+    if quorum_threshold < 1 {
+        return Err("Delegate selection quorum_threshold must be >= 1");
+    }
+    if !active_members.iter().any(|m| m == voter) {
+        return Err("Only an active Circle member may vote in delegate selection");
+    }
+    if !opt_in_candidates.iter().any(|c| c == candidate) {
+        return Err("Selected candidate has not opted into this delegate selection");
+    }
+    if voters.iter().any(|v| v == voter) {
+        return Err("Voter has already cast a delegate vote");
+    }
+
+    voters.push(voter.to_string());
+    choices.push(candidate.to_string());
+
+    let votes_for_candidate = voters
+        .iter()
+        .zip(choices.iter())
+        .filter(|(v, c)| *c == candidate && active_members.iter().any(|m| m == *v))
+        .count();
+
+    if votes_for_candidate >= quorum_threshold as usize {
+        Ok(Some(candidate.to_string()))
+    } else {
+        Ok(None)
+    }
+}
+
+/// Resolves the circle ID for an `auth-dyn` policy request using exact-to-wildcard precedence:
+/// `(service, method)` -> `(service, "*")` -> `("*", "*")`.
+pub fn resolve_scoped_policy_circle(
+    bindings: &[(String, String, u64)],
+    target_service: &str,
+    target_method: &str,
+) -> Option<u64> {
+    if !target_service.is_empty() && !target_method.is_empty() {
+        if let Some((_, _, cid)) = bindings
+            .iter()
+            .find(|(svc, meth, _)| svc == target_service && meth == target_method)
+        {
+            return Some(*cid);
+        }
+    }
+    if !target_service.is_empty() {
+        if let Some((_, _, cid)) = bindings
+            .iter()
+            .find(|(svc, meth, _)| svc == target_service && meth == "*")
+        {
+            return Some(*cid);
+        }
+    }
+    bindings
+        .iter()
+        .find(|(svc, meth, _)| svc == "*" && meth == "*")
+        .map(|(_, _, cid)| *cid)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_population_when_partitioning_with_default_and_custom_sizes_then_maximizes_smallest_circle() {
+        assert_eq!(gmp_partition(0, &[3, 4, 5, 6, 7]), Some(vec![]));
+        assert_eq!(gmp_partition(2, &[3, 4, 5, 6, 7]), None);
+        assert_eq!(gmp_partition(9, &[10]), None);
+        assert_eq!(gmp_partition(10, &[10, 10]), Some(vec![10]));
+        assert_eq!(gmp_partition(20, &[8, 5, 3]), Some(vec![5, 5, 5, 5]));
+        assert_eq!(gmp_partition(10, &[4, 5, 6]), Some(vec![5, 5]));
+
+        for n in 3..=30 {
+            let parts = partition_default_circles(n).expect("3..=30 partitions into 3..=7");
+            assert_eq!(parts.iter().sum::<u32>(), n);
+            assert!(parts.iter().all(|&s| (3..=7).contains(&s)));
+        }
+        for n in 10..=30 {
+            let parts = gmp_partition(n, &[4, 5, 6]).expect("10..=30 partitions into 4..=6");
+            assert_eq!(parts.iter().sum::<u32>(), n);
+            assert!(parts.iter().all(|&s| (4..=6).contains(&s)));
+        }
+    }
+
+    #[test]
+    fn given_concentric_groups_and_circles_when_validated_then_enforces_defaults_bounds_and_depth() {
+        let digest = [0x11; 32];
+        assert_eq!(validate_group_params("Carpenters Guild", &digest, None), Ok(0));
+        assert_eq!(validate_group_params("Chicago Chapter", &digest, Some(6)), Ok(7));
+        assert!(validate_group_params("Too Deep", &digest, Some(7)).is_err());
+        assert!(validate_group_params("   ", &digest, None).is_err());
+        assert!(validate_group_params("Zero Charter", &[0u8; 32], None).is_err());
+
+        // 0 bounds default to 3..=7
+        assert_eq!(normalize_circle_bounds(0, 0), Ok((3, 7)));
+        // Flexible concentric bounds (2-of-3 board, 12-member steward ring, up to 64 cap)
+        assert_eq!(normalize_circle_bounds(2, 3), Ok((2, 3)));
+        assert_eq!(normalize_circle_bounds(1, 64), Ok((1, 64)));
+        assert!(normalize_circle_bounds(8, 7).is_err());
+        assert!(normalize_circle_bounds(3, 65).is_err());
+
+        let members = vec!["alice".into(), "bob".into(), "carol".into()];
+        assert_eq!(
+            validate_circle_params("Standards Circle", &digest, 0, 0, 2, &members, Some(1)),
+            Ok((3, 7, 2))
+        );
+        // Reject duplicates, >max_size, >depth, quorum > members
+        let dupes = vec!["alice".into(), "alice".into()];
+        assert!(validate_circle_params("Dupes", &digest, 0, 0, 2, &dupes, None).is_err());
+        assert!(validate_circle_params("TooMany", &digest, 2, 2, 2, &members, None).is_err());
+        assert!(validate_circle_params("BadQuorum", &digest, 0, 0, 4, &members, None).is_err());
+        assert!(validate_circle_params("TooDeep", &digest, 0, 0, 2, &members, Some(7)).is_err());
+    }
+
+    #[test]
+    fn given_circle_video_call_when_validated_then_supports_multi_call_and_rejects_closed_or_outsiders() {
+        let room_key = [0x22; 32];
+        assert!(validate_circle_call(CircleStatus::Active, true, &room_key, 3, 3).is_ok());
+        assert!(validate_circle_call(CircleStatus::Closed, true, &room_key, 3, 3).is_err());
+        assert!(validate_circle_call(CircleStatus::Active, false, &room_key, 3, 3).is_err());
+        assert!(validate_circle_call(CircleStatus::Active, true, &[0u8; 32], 3, 3).is_err());
+        assert!(validate_circle_call(CircleStatus::Active, true, &room_key, 2, 3).is_err());
+    }
+
+    #[test]
+    fn given_recall_and_opt_in_delegate_flows_when_voted_then_enforces_bayyinah_and_shura() {
+        let evidence = [0x33; 32];
+        assert!(validate_recall_proposal("badactor", "alice", &evidence, 1).is_err());
+        assert!(validate_recall_proposal("alice", "alice", &evidence, 2).is_err());
+        assert!(validate_recall_proposal("badactor", "alice", &[0u8; 32], 2).is_err());
+        assert!(validate_recall_proposal("badactor", "alice", &evidence, 2).is_ok());
+
+        let members: Vec<String> = vec![
+            "alice".into(),
+            "bob".into(),
+            "carol".into(),
+            "badactor".into(),
+        ];
+        let mut approvals = Vec::new();
+        assert!(apply_recall_vote(&members, &mut approvals, "badactor", "badactor", 2).is_err());
+        assert!(apply_recall_vote(&members, &mut approvals, "badactor", "outsider", 2).is_err());
+        assert_eq!(
+            apply_recall_vote(&members, &mut approvals, "badactor", "alice", 2),
+            Ok(false)
+        );
+        assert!(apply_recall_vote(&members, &mut approvals, "badactor", "alice", 2).is_err());
+        assert_eq!(
+            apply_recall_vote(&members, &mut approvals, "badactor", "bob", 2),
+            Ok(true)
+        );
+
+        // Opt-in delegate Shura selection (no ranking scores)
+        let mut opt_ins = Vec::new();
+        assert!(validate_delegate_opt_in("outsider", &members, &opt_ins, &evidence).is_err());
+        assert!(validate_delegate_opt_in("bob", &members, &opt_ins, &[0u8; 32]).is_err());
+        assert!(validate_delegate_opt_in("bob", &members, &opt_ins, &evidence).is_ok());
+        opt_ins.push("bob".into());
+        assert!(validate_delegate_opt_in("bob", &members, &opt_ins, &evidence).is_err());
+
+        let mut voters = Vec::new();
+        let mut choices = Vec::new();
+        assert!(apply_delegate_vote(&members, &opt_ins, &mut voters, &mut choices, "alice", "carol", 2).is_err());
+        assert_eq!(
+            apply_delegate_vote(&members, &opt_ins, &mut voters, &mut choices, "alice", "bob", 2),
+            Ok(None)
+        );
+        assert_eq!(
+            apply_delegate_vote(&members, &opt_ins, &mut voters, &mut choices, "carol", "bob", 2),
+            Ok(Some("bob".to_string()))
+        );
+    }
+
+    #[test]
+    fn given_concentric_auth_bindings_when_resolving_policy_then_prefers_exact_then_service_then_wildcard() {
+        let bindings = vec![
+            ("*".to_string(), "*".to_string(), 10),
+            ("payrails".to_string(), "*".to_string(), 20),
+            ("payrails".to_string(), "generateSplitIntent".to_string(), 30),
+        ];
+        assert_eq!(
+            resolve_scoped_policy_circle(&bindings, "payrails", "generateSplitIntent"),
+            Some(30)
+        );
+        assert_eq!(
+            resolve_scoped_policy_circle(&bindings, "payrails", "createZakatRemittanceSplit"),
+            Some(20)
+        );
+        assert_eq!(
+            resolve_scoped_policy_circle(&bindings, "lease", "createLease"),
+            Some(10)
+        );
+        assert_eq!(resolve_scoped_policy_circle(&[], "lease", "createLease"), None);
+    }
+}
+```
+
+---
+
 ### FILE: `rust/muabase_core/src/ledger.rs`
 
 ```rust
@@ -10302,6 +11334,7 @@ pub mod attestation;
 pub mod codec;
 pub mod compliance;
 pub mod condorcet;
+pub mod groups;
 pub mod ledger;
 pub mod privacy;
 pub mod sponsorship;
@@ -10324,6 +11357,14 @@ pub use compliance::{record_active_member_approval, CompliancePolicy, ReviewerAt
 pub use condorcet::{
     create_ranking_round, finalize_ranking_round, record_pairwise_ballot, PairwiseBallot,
     RankedCandidate, RankingReceipt, RankingRound,
+};
+pub use groups::{
+    apply_delegate_vote, apply_recall_vote, gmp_partition, normalize_circle_bounds,
+    partition_default_circles, resolve_scoped_policy_circle, validate_circle_call,
+    validate_circle_params, validate_delegate_opt_in, validate_group_params,
+    validate_recall_proposal, CircleLifecycle, CircleStatus, DEFAULT_MAX_CIRCLE_SIZE,
+    DEFAULT_MIN_CIRCLE_SIZE, DEFAULT_VIDEO_PARTITION_SIZES, MAX_CIRCLE_SIZE_HARD_CAP,
+    MAX_CONCENTRIC_DEPTH, MIN_RECALL_QUORUM,
 };
 pub use ledger::{JournalEntry, JournalLine};
 pub use privacy::{
