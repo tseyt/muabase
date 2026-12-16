@@ -207,29 +207,6 @@ pub fn validate_circle_params(
     Ok((min, max, depth))
 }
 
-/// Validates starting a synchronous encrypted video call inside a `Circle`.
-pub fn validate_circle_call(
-    status: CircleStatus,
-    caller_is_member: bool,
-    room_key_hash: &[u8; 32],
-    encrypted_keys_len: usize,
-    member_count: usize,
-) -> Result<(), &'static str> {
-    if status != CircleStatus::Active {
-        return Err("Cannot start video call on a closed Circle");
-    }
-    if !caller_is_member {
-        return Err("Only an active Circle member may start a video call");
-    }
-    if *room_key_hash == [0u8; 32] {
-        return Err("PII Guard Violation: room_key_hash must be a non-zero 32-byte SHA-256 digest");
-    }
-    if encrypted_keys_len != member_count {
-        return Err("encrypted_keys length must match active Circle member count");
-    }
-    Ok(())
-}
-
 /// Validates an evidence-gated binary recall proposal (zero subjective people-ranking).
 pub fn validate_recall_proposal(
     target: &str,
@@ -423,16 +400,6 @@ mod tests {
         assert!(validate_circle_params("TooMany", &digest, 2, 2, 2, &members, None).is_err());
         assert!(validate_circle_params("BadQuorum", &digest, 0, 0, 4, &members, None).is_err());
         assert!(validate_circle_params("TooDeep", &digest, 0, 0, 2, &members, Some(7)).is_err());
-    }
-
-    #[test]
-    fn given_circle_video_call_when_validated_then_supports_multi_call_and_rejects_closed_or_outsiders() {
-        let room_key = [0x22; 32];
-        assert!(validate_circle_call(CircleStatus::Active, true, &room_key, 3, 3).is_ok());
-        assert!(validate_circle_call(CircleStatus::Closed, true, &room_key, 3, 3).is_err());
-        assert!(validate_circle_call(CircleStatus::Active, false, &room_key, 3, 3).is_err());
-        assert!(validate_circle_call(CircleStatus::Active, true, &[0u8; 32], 3, 3).is_err());
-        assert!(validate_circle_call(CircleStatus::Active, true, &room_key, 2, 3).is_err());
     }
 
     #[test]

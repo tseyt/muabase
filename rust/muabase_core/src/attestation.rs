@@ -1,8 +1,8 @@
 //! Tenant-isolated dual-witness *Bayyinah* evidence attestation (`EvidenceAttestation` -> `AttestationReceipt`).
 //!
 //! Domain-agnostic primitive for `staged-tx`: gates any app's artifact commitment behind
-//! `witness_quorum >= 2`, universal recusal (`witness ∉ conflict_set`), active `domain_badge`,
-//! `trust_score`, and `precision_score` thresholds without storing PII on-chain.
+//! `witness_quorum >= 2`, universal recusal (`witness ∉ conflict_set`), and active
+//! Circle-governed `domain_badge` accreditation without numeric human scores or PII on-chain.
 
 use crate::codec::dwal_merkle_leaf_hash;
 use crate::validation::validate_non_zero_digest;
@@ -10,12 +10,6 @@ use serde::{Deserialize, Serialize};
 
 /// Minimum binary *Bayyinah* witness quorum across all namespaces.
 pub const MIN_EVIDENCE_WITNESS_QUORUM: u8 = 2;
-
-/// Default minimum witness reliability (`trust_score` in bps).
-pub const DEFAULT_MIN_WITNESS_TRUST_BPS: u32 = 8_000;
-
-/// Default minimum witness domain precision (`precision_score` in bps).
-pub const DEFAULT_MIN_WITNESS_PRECISION_BPS: u32 = 8_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EvidenceAttestation {
@@ -25,8 +19,6 @@ pub struct EvidenceAttestation {
     pub subject_digest: [u8; 32],
     pub schema_hash: Option<[u8; 32]>,
     pub required_domain: Option<String>,
-    pub min_trust_score: u32,
-    pub min_precision_score: u32,
     pub witness_quorum: u8,
     pub conflict_set: Vec<String>,
     pub verified_witnesses: Vec<String>,
@@ -59,8 +51,6 @@ pub fn propose_evidence_attestation(
     subject_digest: [u8; 32],
     schema_hash: Option<[u8; 32]>,
     required_domain: Option<String>,
-    min_trust_score: u32,
-    min_precision_score: u32,
     witness_quorum: u8,
     conflict_set: Vec<String>,
 ) -> Result<EvidenceAttestation, String> {
@@ -75,9 +65,6 @@ pub fn propose_evidence_attestation(
         return Err(format!(
             "Bayyinah Violation: witness_quorum ({witness_quorum}) must be >= {MIN_EVIDENCE_WITNESS_QUORUM}"
         ));
-    }
-    if min_trust_score > 10_000 || min_precision_score > 10_000 {
-        return Err("min_trust_score and min_precision_score must be <= 10000 bps".into());
     }
 
     let required_domain = match required_domain {
@@ -101,8 +88,6 @@ pub fn propose_evidence_attestation(
         subject_digest,
         schema_hash,
         required_domain,
-        min_trust_score,
-        min_precision_score,
         witness_quorum,
         conflict_set: normalized_conflicts,
         verified_witnesses: Vec::new(),
@@ -110,21 +95,15 @@ pub fn propose_evidence_attestation(
     })
 }
 
-/// Validates that a witness holds the required active domain badge and meets
-/// minimum `trust_score` and `precision_score` thresholds.
+/// Validates that a witness holds the required active domain badge.
 ///
 /// When `require_active_badge_always` is `true`, `has_active_badge` is enforced
 /// even when `required_domain` is `None`.
-#[allow(clippy::too_many_arguments)]
 pub fn validate_witness_credentials(
     required_domain: Option<&str>,
     domain_badge: &str,
     has_active_badge: bool,
     require_active_badge_always: bool,
-    trust_score: u32,
-    min_trust_score: u32,
-    precision_score: u32,
-    min_precision_score: u32,
 ) -> Result<(), String> {
     if let Some(required) = required_domain {
         if domain_badge != required {
@@ -142,28 +121,15 @@ pub fn validate_witness_credentials(
             "Witness does not hold an active domain badge: {domain_badge}"
         ));
     }
-    if trust_score < min_trust_score {
-        return Err(format!(
-            "Witness trust_score {trust_score} is below the required {min_trust_score}"
-        ));
-    }
-    if precision_score < min_precision_score {
-        return Err(format!(
-            "Witness precision_score {precision_score} is below the required {min_precision_score}"
-        ));
-    }
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn apply_evidence_witness(
     mut attestation: EvidenceAttestation,
     witness: impl Into<String>,
     expected_subject_digest: &[u8; 32],
     domain_badge: &str,
     has_active_badge: bool,
-    trust_score: u32,
-    precision_score: u32,
 ) -> Result<(EvidenceAttestation, Option<AttestationReceipt>), String> {
     validate_non_zero_digest(expected_subject_digest, "subject_digest")?;
     if attestation.subject_digest != *expected_subject_digest {
@@ -181,10 +147,6 @@ pub fn apply_evidence_witness(
         domain_badge,
         has_active_badge,
         false,
-        trust_score,
-        attestation.min_trust_score,
-        precision_score,
-        attestation.min_precision_score,
     )?;
 
     let was_satisfied = attestation.quorum_satisfied;

@@ -24,7 +24,6 @@ pub struct RankingRound {
     pub candidate_digests: Vec<[u8; 32]>,
     pub conflict_set: Vec<String>,
     pub required_domain: Option<String>,
-    pub min_trust_score: u32,
     pub ballots: Vec<PairwiseBallot>,
     pub finalized: bool,
 }
@@ -63,16 +62,12 @@ pub fn create_ranking_round(
     candidate_digests: Vec<[u8; 32]>,
     conflict_set: Vec<String>,
     required_domain: Option<String>,
-    min_trust_score: u32,
 ) -> Result<RankingRound, String> {
     let namespace = normalize_non_empty(&namespace.into(), "namespace")?;
     let owner = normalize_non_empty(&owner.into(), "owner")?;
 
     if candidate_digests.len() < 2 {
         return Err("RankingRound requires at least 2 distinct candidate artifact digests".into());
-    }
-    if min_trust_score > 10_000 {
-        return Err("min_trust_score must be <= 10000 bps".into());
     }
 
     let mut deduped = Vec::with_capacity(candidate_digests.len());
@@ -104,7 +99,6 @@ pub fn create_ranking_round(
         candidate_digests: deduped,
         conflict_set: normalized_conflicts,
         required_domain,
-        min_trust_score,
         ballots: Vec::new(),
         finalized: false,
     })

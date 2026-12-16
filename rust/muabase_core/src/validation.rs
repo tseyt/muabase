@@ -12,6 +12,9 @@ pub const MIN_TANGIBLE_RATIO_BPS: u16 = 5_100;
 /// Default SaaS operator fee in commercial 93/4/3 splits (`300` bps = 3.00%).
 pub const DEFAULT_SAAS_FEE_BPS: u16 = 300;
 
+/// Governed maximum SaaS operator fee ceiling (`500` bps = 5.00%) preventing extractive take-rates.
+pub const MAX_GOVERNED_SAAS_FEE_BPS: u16 = 500;
+
 /// Default mutual risk pool contribution in commercial 93/4/3 splits (`400` bps = 4.00%).
 pub const DEFAULT_RISK_POOL_FEE_BPS: u16 = 400;
 
@@ -115,4 +118,68 @@ pub fn compute_commercial_split(
         saas_amount,
         custodian_amount,
     })
+}
+
+/// Computes a caller-consented commercial split bounded by a governed SaaS fee ceiling (`max_saas_bps`).
+pub fn compute_governed_commercial_split(
+    gross_amount: u64,
+    saas_bps: u16,
+    risk_pool_bps: u16,
+    custodian_bps: u16,
+    max_saas_bps: u16,
+) -> Result<CommercialSplit, String> {
+    if saas_bps > max_saas_bps {
+        return Err(format!(
+            "Commercial Fee Ceiling Violation: saas_bps ({saas_bps}) exceeds governed maximum ({max_saas_bps} bps)"
+        ));
+    }
+    compute_commercial_split(gross_amount, saas_bps, risk_pool_bps, custodian_bps)
+}
+
+/// Deterministic integer fixed-point exponential half-life vesting (zero `f64`).
+/// Computes `principal - floor(principal * 2^(-delta_sec / half_life_sec))` using `u128`
+/// bit-shifts for whole half-lives and an 8-term `u128` Taylor approximation for `exp(-rem * ln2 / hl)`.
+pub fn compute_fixed_point_vested(
+    principal: u64,
+    delta_sec: u64,
+    half_life_sec: u32,
+) -> Result<u64, String> {
+    if half_life_sec == 0 {
+        return Err("half_life_sec must be greater than 0".into());
+    }
+    if principal == 0 || delta_sec == 0 {
+        return Ok(0);
+    }
+
+    let hl = u64::from(half_life_sec);
+    let whole = delta_sec / hl;
+    if whole >= 64 {
+        return Ok(principal);
+    }
+
+    let rem = delta_sec % hl;
+    if rem == 0 {
+        let still_vesting = principal >> whole;
+        return Ok(principal.saturating_sub(still_vesting));
+    }
+
+    const SCALE: u128 = 1_000_000_000_000;
+    const LN2_SCALED: u128 = 693_147_180_560; // ln(2) * 1e12
+
+    let u = (u128::from(rem) * LN2_SCALED) / u128::from(hl);
+    let t1 = u;
+    let t2 = (t1 * u) / (2 * SCALE);
+    let t3 = (t2 * u) / (3 * SCALE);
+    let t4 = (t3 * u) / (4 * SCALE);
+    let t5 = (t4 * u) / (5 * SCALE);
+    let t6 = (t5 * u) / (6 * SCALE);
+    let t7 = (t6 * u) / (7 * SCALE);
+    let t8 = (t7 * u) / (8 * SCALE);
+
+    let factor = (SCALE + t2 + t4 + t6 + t8)
+        .saturating_sub(t1 + t3 + t5 + t7)
+        .min(SCALE);
+
+    let still_vesting = (((u128::from(principal) * factor) / SCALE) >> whole) as u64;
+    Ok(principal.saturating_sub(still_vesting.min(principal)))
 }

@@ -14,7 +14,9 @@ pub mod attestation;
 pub mod codec;
 pub mod compliance;
 pub mod condorcet;
+pub mod custody;
 pub mod groups;
+pub mod intent;
 pub mod ledger;
 pub mod privacy;
 pub mod sponsorship;
@@ -26,8 +28,7 @@ pub mod webauthn;
 pub use attestation::{
     apply_evidence_witness, build_attestation_receipt, ensure_unique_subject_digest,
     propose_evidence_attestation, validate_bounty_payout_params, validate_witness_credentials,
-    verify_evidence_quorum, AttestationReceipt, EvidenceAttestation,
-    DEFAULT_MIN_WITNESS_PRECISION_BPS, DEFAULT_MIN_WITNESS_TRUST_BPS, MIN_EVIDENCE_WITNESS_QUORUM,
+    verify_evidence_quorum, AttestationReceipt, EvidenceAttestation, MIN_EVIDENCE_WITNESS_QUORUM,
 };
 pub use codec::{
     dwal_merkle_leaf_hash, from_hex, from_hex_fixed, sha256_bytes, to_hex, DWAL_LEAF_DOMAIN_TAG,
@@ -38,13 +39,23 @@ pub use condorcet::{
     create_ranking_round, finalize_ranking_round, record_pairwise_ballot, PairwiseBallot,
     RankedCandidate, RankingReceipt, RankingRound,
 };
+pub use custody::{
+    approve_recovery_request, assert_solvent_for_inflow_or_fee, build_prudential_snapshot,
+    build_recovery_request, evaluate_solvency, execute_recovery_request, purify_float_interest,
+    validate_compartment_transfer, validate_shura_custody_policy, CompartmentKind,
+    CompartmentLedger, PrudentialSnapshot, RecoveryKind, RecoveryRequest, RecoveryRole,
+    ReserveAttestation, ShuraCustodyPolicy, SolvencyStatus,
+};
 pub use groups::{
     apply_delegate_vote, apply_recall_vote, gmp_partition, normalize_circle_bounds,
-    partition_default_circles, resolve_scoped_policy_circle, validate_circle_call,
-    validate_circle_params, validate_delegate_opt_in, validate_group_params,
-    validate_recall_proposal, CircleLifecycle, CircleStatus, DEFAULT_MAX_CIRCLE_SIZE,
-    DEFAULT_MIN_CIRCLE_SIZE, DEFAULT_VIDEO_PARTITION_SIZES, MAX_CIRCLE_SIZE_HARD_CAP,
-    MAX_CONCENTRIC_DEPTH, MIN_RECALL_QUORUM,
+    partition_default_circles, resolve_scoped_policy_circle, validate_circle_params,
+    validate_delegate_opt_in, validate_group_params, validate_recall_proposal, CircleLifecycle,
+    CircleStatus, DEFAULT_MAX_CIRCLE_SIZE, DEFAULT_MIN_CIRCLE_SIZE, DEFAULT_VIDEO_PARTITION_SIZES,
+    MAX_CIRCLE_SIZE_HARD_CAP, MAX_CONCENTRIC_DEPTH, MIN_RECALL_QUORUM,
+};
+pub use intent::{
+    build_intent_preview, canonical_intent_payload, compute_intent_hash, verify_intent_ack,
+    CustodyMode, IntentFlowLine, IntentPreview, ReversibilityKind, INTENT_SPEC_VERSION,
 };
 pub use ledger::{JournalEntry, JournalLine};
 pub use privacy::{
@@ -58,10 +69,11 @@ pub use triage::{
     TriageStatus, MIN_TRIAGE_QUORUM,
 };
 pub use validation::{
-    compute_commercial_split, next_seq_id, parse_non_zero_digest_hex, validate_custodian_fee,
-    validate_iso_country_code, validate_non_zero_digest, CommercialSplit, BPS_DENOMINATOR,
-    CANONICAL_CHARITY_SINK, CANONICAL_PLATFORM_ACCOUNT, CANONICAL_RISK_POOL_ACCOUNT,
-    DEFAULT_RISK_POOL_FEE_BPS, DEFAULT_SAAS_FEE_BPS, MIN_TANGIBLE_RATIO_BPS,
+    compute_commercial_split, compute_fixed_point_vested, compute_governed_commercial_split,
+    next_seq_id, parse_non_zero_digest_hex, validate_custodian_fee, validate_iso_country_code,
+    validate_non_zero_digest, CommercialSplit, BPS_DENOMINATOR, CANONICAL_CHARITY_SINK,
+    CANONICAL_PLATFORM_ACCOUNT, CANONICAL_RISK_POOL_ACCOUNT, DEFAULT_RISK_POOL_FEE_BPS,
+    DEFAULT_SAAS_FEE_BPS, MAX_GOVERNED_SAAS_FEE_BPS, MIN_TANGIBLE_RATIO_BPS,
 };
 pub use views::{
     AccessError, ActionAbi, FieldAbi, ScalarType, ServiceAbiSchema, TableAbi, TableAccessGate,
@@ -312,8 +324,6 @@ mod tests {
             digest,
             None,
             Some("food-auditor".into()),
-            8000,
-            8000,
             1,
             vec![],
         )
@@ -326,25 +336,23 @@ mod tests {
             digest,
             Some(sha256_bytes(b"batch-schema-v1")),
             Some("food-auditor".into()),
-            8000,
-            8000,
             2,
             vec!["distributor".into()],
         )
         .unwrap();
 
-        // Recusal, wrong badge, low trust, and wrong digest all fail
-        assert!(apply_evidence_witness(att.clone(), "producer", &digest, "food-auditor", true, 9000, 9000).is_err());
-        assert!(apply_evidence_witness(att.clone(), "distributor", &digest, "food-auditor", true, 9000, 9000).is_err());
-        assert!(apply_evidence_witness(att.clone(), "aud1", &digest, "wrong-badge", true, 9000, 9000).is_err());
-        assert!(apply_evidence_witness(att.clone(), "aud1", &digest, "food-auditor", true, 7500, 9000).is_err());
-        assert!(apply_evidence_witness(att.clone(), "aud1", &[0x99; 32], "food-auditor", true, 9000, 9000).is_err());
+        // Recusal, wrong badge, inactive badge, and wrong digest all fail
+        assert!(apply_evidence_witness(att.clone(), "producer", &digest, "food-auditor", true).is_err());
+        assert!(apply_evidence_witness(att.clone(), "distributor", &digest, "food-auditor", true).is_err());
+        assert!(apply_evidence_witness(att.clone(), "aud1", &digest, "wrong-badge", true).is_err());
+        assert!(apply_evidence_witness(att.clone(), "aud1", &digest, "food-auditor", false).is_err());
+        assert!(apply_evidence_witness(att.clone(), "aud1", &[0x99; 32], "food-auditor", true).is_err());
 
-        let (a1, r1) = apply_evidence_witness(att, "aud1", &digest, "food-auditor", true, 9200, 8800).unwrap();
+        let (a1, r1) = apply_evidence_witness(att, "aud1", &digest, "food-auditor", true).unwrap();
         assert!(r1.is_none());
         assert!(verify_evidence_quorum(&a1, "halal-trace", &digest).is_err());
 
-        let (a2, r2) = apply_evidence_witness(a1, "aud2", &digest, "food-auditor", true, 8500, 8100).unwrap();
+        let (a2, r2) = apply_evidence_witness(a1, "aud2", &digest, "food-auditor", true).unwrap();
         let receipt = r2.expect("second witness satisfies quorum and emits receipt");
         assert_eq!(receipt.namespace, "halal-trace");
         assert_ne!(receipt.receipt_hash, [0u8; 32]);
@@ -363,22 +371,14 @@ mod tests {
         assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 0, &digest, false).is_err());
         assert!(validate_bounty_payout_params(7, "evm_safe", "0xsafe", 250_000, &[0u8; 32], false).is_err());
         // Direct validate_witness_credentials checks (covering staged-tx require_active_badge_always)
-        assert!(validate_witness_credentials(None, "master_appraiser", false, false, 9000, 8000, 9000, 8000).is_ok());
+        assert!(validate_witness_credentials(None, "master_appraiser", false, false).is_ok());
         assert_eq!(
-            validate_witness_credentials(None, "master_appraiser", false, true, 9000, 8000, 9000, 8000).unwrap_err(),
+            validate_witness_credentials(None, "master_appraiser", false, true).unwrap_err(),
             "Witness does not hold an active domain badge: master_appraiser"
         );
         assert_eq!(
-            validate_witness_credentials(Some("master_appraiser"), "wrong", true, true, 9000, 8000, 9000, 8000).unwrap_err(),
+            validate_witness_credentials(Some("master_appraiser"), "wrong", true, true).unwrap_err(),
             "Witness must attest with the required domain badge: master_appraiser"
-        );
-        assert_eq!(
-            validate_witness_credentials(None, "master_appraiser", true, true, 7999, 8000, 9000, 8000).unwrap_err(),
-            "Witness trust_score 7999 is below the required 8000"
-        );
-        assert_eq!(
-            validate_witness_credentials(Some("master_appraiser"), "master_appraiser", true, true, 9500, 8000, 7999, 8000).unwrap_err(),
-            "Witness precision_score 7999 is below the required 8000"
         );
     }
 
@@ -389,8 +389,8 @@ mod tests {
         let c = sha256_bytes(b"proposal-c");
 
         // Rejects <2 candidates or duplicate candidates
-        assert!(create_ranking_round(1, "grants", "board", vec![a], vec![], None, 7000).is_err());
-        assert!(create_ranking_round(1, "grants", "board", vec![a, a], vec![], None, 7000).is_err());
+        assert!(create_ranking_round(1, "grants", "board", vec![a], vec![], None).is_err());
+        assert!(create_ranking_round(1, "grants", "board", vec![a, a], vec![], None).is_err());
 
         let round = create_ranking_round(
             1,
@@ -399,7 +399,6 @@ mod tests {
             vec![a, b, c],
             vec!["applicant".into()],
             Some("grant-reviewer".into()),
-            7000,
         )
         .unwrap();
 
@@ -656,5 +655,185 @@ mod tests {
             10_800,
         )
         .is_err());
+    }
+
+    #[test]
+    fn given_intent_preview_when_hashed_then_matches_canonical_golden_vector_and_enforces_ack() {
+        use std::collections::BTreeMap;
+
+        let mut params = BTreeMap::new();
+        params.insert("zakat_principal_amount".into(), "100000".into());
+        params.insert("attestation_id".into(), "1".into());
+        params.insert("corridor_jurisdiction".into(), "TR".into());
+        params.insert("mode".into(), "ZAKAT_TAMLIK_100".into());
+        params.insert("protocol_fee_deduction".into(), "0".into());
+        params.insert(
+            "recipient_commitment_hash".into(),
+            format!("0x{}", "1".repeat(64)),
+        );
+        params.insert("sadaqah_tip_amount".into(), "0".into());
+        params.insert("settlement_track".into(), "CUSTODIAL_ATOMIC".into());
+
+        let flows = vec![IntentFlowLine {
+            from: "donor".into(),
+            to: "custody-tr".into(),
+            amount: 100_000,
+            compartment: "ZAKAT_TRUST".into(),
+        }];
+
+        let preview = build_intent_preview(
+            "payrails",
+            "createZakatRemittanceSplit",
+            CustodyMode::WadiahTrust,
+            ReversibilityKind::Reversible,
+            params,
+            flows,
+            vec!["100% Zakat principal intact (0 protocol fee)".into()],
+            vec!["Routing $1000.00 to TR Zakat trust".into()],
+        )
+        .unwrap();
+
+        assert_eq!(preview.version, INTENT_SPEC_VERSION);
+        assert_eq!(
+            to_hex(&preview.intent_hash),
+            "b44f08325c5a924b0b62ae90c9a648f90e2f072509f6cd8a0545a28139d5064a"
+        );
+        assert!(verify_intent_ack(&preview.intent_hash, &preview.intent_hash).is_ok());
+        assert!(verify_intent_ack(&preview.intent_hash, &[0u8; 32]).is_err());
+        assert!(verify_intent_ack(&preview.intent_hash, &[0x22; 32]).is_err());
+    }
+
+    #[test]
+    fn given_amanah_custody_when_evaluating_segregation_solvency_purification_and_recovery_then_enforces_invariants() {
+        // Compartment anti-commingling
+        assert!(validate_compartment_transfer(
+            CompartmentKind::WadiahDeposit,
+            CompartmentKind::EscrowAdl
+        )
+        .is_ok());
+        assert!(validate_compartment_transfer(
+            CompartmentKind::WadiahDeposit,
+            CompartmentKind::OperatorOps
+        )
+        .is_err());
+        assert!(validate_compartment_transfer(
+            CompartmentKind::ZakatTrust,
+            CompartmentKind::WadiahDeposit
+        )
+        .is_err());
+        assert!(validate_compartment_transfer(
+            CompartmentKind::WaqfCorpus,
+            CompartmentKind::CharitySink
+        )
+        .is_err());
+
+        // Solvency evaluation & freeze gating
+        let att_ok = ReserveAttestation {
+            custodian: "amin1".into(),
+            compartment: CompartmentKind::WadiahDeposit,
+            asset_id: 1,
+            auditor: "cpa1".into(),
+            verified_reserve: 500_000,
+            proof_hash: [0xaa; 32],
+            attested_at: 1_000,
+            max_age_sec: 3_600,
+        };
+        assert_eq!(evaluate_solvency(400_000, Some(&att_ok), 2_000), SolvencyStatus::Solvent);
+        assert_eq!(
+            evaluate_solvency(600_000, Some(&att_ok), 2_000),
+            SolvencyStatus::FrozenShortfall
+        );
+        assert_eq!(
+            evaluate_solvency(400_000, Some(&att_ok), 5_000),
+            SolvencyStatus::FrozenStale
+        );
+        assert_eq!(evaluate_solvency(400_000, None, 2_000), SolvencyStatus::FrozenStale);
+        assert!(assert_solvent_for_inflow_or_fee(SolvencyStatus::Solvent).is_ok());
+        assert!(assert_solvent_for_inflow_or_fee(SolvencyStatus::FrozenShortfall).is_err());
+        assert!(assert_solvent_for_inflow_or_fee(SolvencyStatus::FrozenStale).is_err());
+
+        // Tathir float interest purification
+        let entry = purify_float_interest(1, "amin1", 12_500, [0xbb; 32]).unwrap();
+        assert!(entry.validate_balanced().is_ok());
+        assert_eq!(entry.lines[1].account, "charity:charity");
+        assert_eq!(entry.lines[1].delta, 12_500);
+
+        // Shura co-custody, Mirath recovery, and UnilateralUserExit
+        let policy = ShuraCustodyPolicy {
+            account: "fatima".into(),
+            mode: CustodyMode::ShuraCoCustody,
+            custodian: Some("amin1".into()),
+            guardian_circle_id: Some(7),
+            timelock_sec: 86_400,
+            mirath_directive_hash: Some([0xcc; 32]),
+        };
+        assert!(validate_shura_custody_policy(&policy).is_ok());
+
+        let req = build_recovery_request(
+            1,
+            &policy,
+            RecoveryKind::MirathEstate,
+            "amin1",
+            "heir1",
+            [0xdd; 32],
+            1_000,
+            RecoveryRole::Custodian,
+        )
+        .unwrap();
+        // Missing guardian approval and active timelock fail
+        assert!(execute_recovery_request(req.clone(), 100_000).is_err());
+        let req2 = approve_recovery_request(req, RecoveryRole::GuardianCircle).unwrap();
+        assert!(execute_recovery_request(req2.clone(), 50_000).is_err());
+        let done = execute_recovery_request(req2, 90_000).unwrap();
+        assert!(done.executed);
+
+        // Unilateral user exit requires User + GuardianCircle (bypasses unresponsive custodian)
+        let exit_req = build_recovery_request(
+            2,
+            &policy,
+            RecoveryKind::UnilateralUserExit,
+            "fatima",
+            "fatima-hw",
+            [0xee; 32],
+            1_000,
+            RecoveryRole::User,
+        )
+        .unwrap();
+        let exit_req2 = approve_recovery_request(exit_req, RecoveryRole::GuardianCircle).unwrap();
+        assert!(execute_recovery_request(exit_req2, 90_000).unwrap().executed);
+
+        // PrudentialSnapshot leaf digest
+        let ledger = CompartmentLedger {
+            custodian: "amin1".into(),
+            compartment: CompartmentKind::WadiahDeposit,
+            asset_id: 1,
+            total_liabilities: 400_000,
+            status: SolvencyStatus::Solvent,
+        };
+        let snap = build_prudential_snapshot(&ledger, Some(&att_ok), 12_500, 2_000).unwrap();
+        assert_ne!(snap.receipt_leaf_hash, [0u8; 32]);
+        assert!(snap.zero_commingling_enforced);
+    }
+
+    #[test]
+    fn given_governed_splits_and_fixed_point_vesting_when_computed_then_enforces_ceilings_and_integer_monotonicity() {
+        assert!(compute_governed_commercial_split(10_000, 300, 400, 0, MAX_GOVERNED_SAAS_FEE_BPS).is_ok());
+        assert!(compute_governed_commercial_split(10_000, 501, 400, 0, MAX_GOVERNED_SAAS_FEE_BPS).is_err());
+
+        assert!(compute_fixed_point_vested(1_000_000, 10, 0).is_err());
+        assert_eq!(compute_fixed_point_vested(1_000_000, 0, 100).unwrap(), 0);
+        // Exact half-life -> 50% vested
+        assert_eq!(compute_fixed_point_vested(1_000_000, 100, 100).unwrap(), 500_000);
+        // 2 half-lives -> 75% vested
+        assert_eq!(compute_fixed_point_vested(1_000_000, 200, 100).unwrap(), 750_000);
+        // Monotonic fractional progression
+        let v_quarter = compute_fixed_point_vested(1_000_000, 25, 100).unwrap();
+        let v_half = compute_fixed_point_vested(1_000_000, 50, 100).unwrap();
+        let v_three_q = compute_fixed_point_vested(1_000_000, 75, 100).unwrap();
+        assert!(v_quarter > 0 && v_quarter < v_half && v_half < v_three_q && v_three_q < 500_000);
+        // 1/2 half-life ≈ 1 - 2^(-0.5) ≈ 292_893
+        assert!((v_half as i64 - 292_893).abs() <= 2);
+        // Saturated after 64 half-lives
+        assert_eq!(compute_fixed_point_vested(1_000_000, 6_400, 100).unwrap(), 1_000_000);
     }
 }
