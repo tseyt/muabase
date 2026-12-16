@@ -92,9 +92,14 @@ test('GIVEN merged PR metadata and OIDC claims WHEN building attestation bundle 
   assert.match(bundle.eventKeyHash, /^0x[0-9a-f]{64}$/);
   assert.equal(bundle.actions.propose[0].service, 'staged-tx');
   assert.equal(bundle.actions.propose[0].method, 'proposeEvidenceAttestation');
+  assert.equal('min_trust_score' in bundle.actions.propose[0].data, false);
+  assert.equal('min_precision_score' in bundle.actions.propose[0].data, false);
+  assert.equal(bundle.actions.propose[0].data.required_domain, 'bounty-verifier');
   assert.equal(bundle.actions.bountyPayoutTemplate[0].service, 'payrails');
   assert.equal(bundle.actions.bountyPayoutTemplate[0].method, 'createBountyPayoutSplit');
   assert.equal(bundle.witnessPolicy.ciSelfQuorumForbidden, true);
+  assert.equal('minTrustScore' in bundle.witnessPolicy, false);
+  assert.equal('minPrecisionScore' in bundle.witnessPolicy, false);
 
   // Zero-PII guarantee: actor email never appears anywhere in serialized bundle
   const serialized = JSON.stringify(bundle);

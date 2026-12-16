@@ -7,25 +7,64 @@ export const BLUEPRINTS_MANIFEST = JSON.parse(
   readFileSync(resolve(REPO_ROOT, "blueprints/manifest.json"), "utf8"),
 );
 
-export const SCAFFOLD_TEMPLATES = Object.fromEntries(
+const AMANAH_FALLBACK_TEMPLATE = {
+  id: "amanah",
+  slug: "amanah-cooperative",
+  title: "Amanah Fiduciary Cooperative & Continuous Solvency Ledger",
+  category: "custody",
+  description:
+    "Full-reserve Wadiah Yad Amanah custody with segregated compartments, continuous Proof of Solvency auto-freeze, Tathir float purification, and 2-of-3 Shura/Mirath recovery.",
+  services: ["custody", "tokens", "payrails", "groups", "creds", "staged-tx"],
+  features: ["amanah-custody", "solvency-proof", "intent-preview"],
+  quickstartPath: "blueprints/amanah-cooperative.md",
+};
+
+const _baseTemplates = Object.fromEntries(
   BLUEPRINTS_MANIFEST.blueprints.map((bp) => [bp.id, bp]),
 );
+if (!_baseTemplates.amanah) {
+  _baseTemplates.amanah = AMANAH_FALLBACK_TEMPLATE;
+}
+if (!_baseTemplates["amanah-cooperative"]) {
+  _baseTemplates["amanah-cooperative"] = _baseTemplates.amanah;
+}
+
+export const SCAFFOLD_TEMPLATES = _baseTemplates;
 
 const WORKFLOW_SNIPPETS = {
-  rental: `  // 1. Register tangible RWA asset pool (>= 5100 bps floor)
+  rental: `  // 1. Register tangible RWA asset pool (>= 5100 bps floor, badge-gated)
   await client.tokens.configureAssetPool({
-    tokenId: 1042,
-    legalWrapperHash: "0x" + "a".repeat(64),
-    maxHolders: 99,
-    minTrustScore: 7000,
-    tangibleRatioBps: 10000,
-    priorityWindowSec: 86400,
-    custodianAccount: "custodian",
-    custodianFeeBps: 0,
-    charitySinkAccount: "charity",
+    config: {
+      tokenId: 1042,
+      legalWrapperHash: "0x" + "a".repeat(64),
+      maxHolders: 99,
+      requiredDomainBadge: "asset-appraiser",
+      appraiserAccount: "appraiser",
+      appraiserAttestationHash: "0x" + "b".repeat(64),
+      tangibleRatioBps: 10000,
+      priorityWindowSec: 86400,
+      custodianAccount: "custody",
+      custodianFeeBps: 0,
+      charitySinkAccount: "charity",
+    },
   });
 
-  // 2. Create 4-day usufruct lease ($180.00 = 1800000 in 4-decimal integer units)
+  // 2. Preview deterministic muabase.intent.v1 digest before signing usufruct lease
+  const leasePreview = await previewIntent({
+    service: "lease",
+    action: "createLease",
+    custodyMode: "WADIAH_TRUST",
+    reversibility: "REVERSIBLE",
+    params: {
+      duration_sec: String(4 * 86400),
+      gross_payment: "1800000",
+      payment_token_id: "1",
+      token_id: "1042",
+    },
+    flows: [{ from: "alice", to: "asset-owner", amount: 1800000, compartment: "WADIAH_DEPOSIT" }],
+  });
+
+  // 3. Create 4-day usufruct lease ($180.00 = 1800000 in 4-decimal integer units)
   const lease = await client.lease.createLease({
     lessor: "asset-owner",
     tokenId: 1042,
@@ -34,14 +73,39 @@ const WORKFLOW_SNIPPETS = {
     paymentTokenId: 1,
     preConditionEvidenceHash: "0x" + "c".repeat(64),
     charitySinkAccount: "charity",
+    intentHash: leasePreview.intentHash,
   });
 
-  // 3. Emit 0-key 93%/4%/3% non-custodial split intent
+  // 4. Preview & emit governed 93%/4%/3% commercial split intent (SaaS <= 500 bps)
+  const splitPreview = await previewIntent({
+    service: "payrails",
+    action: "generateSplitIntent",
+    custodyMode: "WADIAH_TRUST",
+    reversibility: "REVERSIBLE",
+    params: {
+      gross_amount_cents: "18000",
+      lease_id: String(lease?.leaseId ?? 1),
+      rail_type: "stripe_connect",
+      risk_pool_fee_bps: "400",
+      saas_fee_bps: "300",
+      settlement_track: "EXTERNAL_ATTESTED",
+    },
+    flows: [
+      { from: "alice", to: "asset-owner", amount: 16740, compartment: "WADIAH_DEPOSIT" },
+      { from: "alice", to: "riskpool", amount: 720, compartment: "TAKAFUL_POOL" },
+      { from: "alice", to: "platform", amount: 540, compartment: "OPERATOR_OPS" },
+    ],
+  });
+
   return client.payrails.generateSplitIntent({
-    leaseId: lease.leaseId,
+    leaseId: lease?.leaseId ?? 1,
     railType: "stripe_connect",
     grossAmountCents: 18000,
     lenderAccount: "asset-owner",
+    saasFeeBps: 300,
+    riskPoolFeeBps: 400,
+    settlementTrack: "EXTERNAL_ATTESTED",
+    intentHash: splitPreview.intentHash,
   });`,
   dining: `  const venueA = "0x" + "a".repeat(64);
   const venueB = "0x" + "b".repeat(64);
@@ -86,12 +150,11 @@ const WORKFLOW_SNIPPETS = {
   forecasting: `  const outcomeYes = "0x" + "1".repeat(64);
   const outcomeNo = "0x" + "2".repeat(64);
 
-  // 1. Open objective Condorcet ranking round over outcome artifact digests
+  // 1. Open objective Condorcet ranking round over outcome artifact digests (badge-gated)
   const { roundId } = await client.evals.createRankingRound({
     namespace: "irfan-markets",
     candidateDigests: [outcomeYes, outcomeNo],
     requiredDomain: "forecast-verifier",
-    minTrustScore: 7000,
   });
 
   // 2. Allocate principal-protected yield stake (100% principal preserved)
@@ -116,19 +179,55 @@ const WORKFLOW_SNIPPETS = {
     witnessQuorum: 2,
   });
 
-  // 3. Route 100% Zakat principal intact (protocolFeeDeduction MUST be 0)
+  // 3. Preview deterministic IntentPreview prior to dispatch (default sadaqahTipAmount is strictly 0)
+  const preview = await previewIntent({
+    service: "payrails",
+    action: "createZakatRemittanceSplit",
+    custodyMode: "WADIAH_TRUST",
+    reversibility: "REVERSIBLE",
+    params: {
+      attestation_id: String(attestationId ?? 1),
+      corridor_jurisdiction: "TR",
+      mode: "ZAKAT_TAMLIK_100",
+      protocol_fee_deduction: "0",
+      recipient_commitment_hash: "0x" + "d".repeat(64),
+      sadaqah_tip_amount: "0",
+      settlement_track: "CUSTODIAL_ATOMIC",
+      zakat_principal_amount: "100000",
+    },
+    flows: [{ from: "alice", to: "custody-tr", amount: 100_000, compartment: "ZAKAT_TRUST" }],
+  });
+
+  // 4. Route 100% Zakat principal intact (protocolFeeDeduction MUST be 0; explicit infraOpsVault required only if tip > 0)
   return client.payrails.createZakatRemittanceSplit({
     attestationId,
     mode: "ZAKAT_TAMLIK_100",
     railType: "evm_safe",
     corridorJurisdiction: "TR",
     recipientBridgeVault: desk?.evmSafeAddress || "0x71c9a2e4b8f013579bdf02468ace13579bdf0246",
-    infraOpsVault: "0x0000000000000000000000000000000000005ada",
     zakatPrincipalAmount: 100_000,
-    sadaqahTipAmount: 1_500,
+    sadaqahTipAmount: 0,
+    protocolFeeDeduction: 0,
     recipientCommitmentHash: "0x" + "d".repeat(64),
+    settlementTrack: "CUSTODIAL_ATOMIC",
+    intentHash: preview.intentHash,
   });`,
-  waqf: `  // 1. Create rule-locked Waqf endowment (principal_lock + 2-of-3 board quorum)
+  waqf: `  // 1. Preview deterministic IntentPreview for irreversible Waqf corpus lock
+  const createPreview = await previewIntent({
+    service: "waqf",
+    action: "createEndowment",
+    custodyMode: "WADIAH_TRUST",
+    reversibility: "IRREVERSIBLE_CORPUS_LOCK",
+    params: {
+      corpus_principal: "25000000",
+      label: "Community Masjid & Open-Source Waqf",
+      quorum_threshold: "2",
+      shurut_hash: "0x" + "a".repeat(64),
+    },
+    flows: [{ from: "alice", to: "waqf", amount: 25_000_000, compartment: "WAQF_CORPUS" }],
+  });
+
+  // 2. Create rule-locked Waqf endowment (principal_lock + 2-of-3 board quorum)
   const endowment = await client.waqf.createEndowment({
     label: "Community Masjid & Open-Source Waqf",
     corpusPrincipal: 25_000_000, // $250,000.00 in integer cents
@@ -138,9 +237,25 @@ const WORKFLOW_SNIPPETS = {
     maxSingleDisbursement: 250_000,
     boardMembers: ["chair", "treas", "trustee"],
     quorumThreshold: 2,
+    custodianAccount: "custody",
+    intentHash: createPreview.intentHash,
   });
 
-  // 2. Lock periodic shurut tranche cap (2% periodic cap, 5% anti-inflation yield bound)
+  // 3. Preview & lock periodic shurut tranche cap (autoReleaseOnAuditorAttest defaults to false)
+  const policyPreview = await previewIntent({
+    service: "waqf",
+    action: "configurePeriodPolicy",
+    custodyMode: "WADIAH_TRUST",
+    reversibility: "TIMELOCKED_MIGRATION",
+    params: {
+      endowment_id: String(endowment?.endowmentId ?? 1),
+      max_period_yield_bps: "500",
+      period_cap_bps: "200",
+      tranche_category: "bounties",
+    },
+    flows: [],
+  });
+
   return client.waqf.configurePeriodPolicy({
     endowmentId: endowment?.endowmentId ?? 1,
     periodCapBps: 200,
@@ -149,6 +264,7 @@ const WORKFLOW_SNIPPETS = {
     trancheSinkAccount: "evals",
     allowAuditorCoAttest: true,
     autoReleaseOnAuditorAttest: false,
+    intentHash: policyPreview.intentHash,
   });`,
   escrow: `  const templateHash = "0x" + "a".repeat(64);
   const certificateHash = "0x" + "b".repeat(64);
@@ -162,7 +278,23 @@ const WORKFLOW_SNIPPETS = {
     standardRef: "AAOIFI-11",
   });
 
-  // 2. Instantiate milestone escrow with 3-arbitrator Tahkim panel
+  // 2. Preview deterministic IntentPreview for odd-panel Tahkim milestone escrow
+  const preview = await previewIntent({
+    service: "escrow",
+    action: "createContract",
+    custodyMode: "WADIAH_TRUST",
+    reversibility: "DISPUTE_FREEZABLE",
+    params: {
+      contractor: "builder-co",
+      custodian: "custody",
+      milestone_total: "500000",
+      payment_token_id: "1",
+      template_id: String(tpl?.templateId ?? 1),
+    },
+    flows: [{ from: "alice", to: "custody", amount: 500_000, compartment: "ESCROW_ADL" }],
+  });
+
+  // 3. Instantiate milestone escrow with 3-arbitrator Tahkim panel
   return client.escrow.createContract({
     templateId: tpl?.templateId ?? 1,
     expectedTemplateHash: templateHash,
@@ -170,6 +302,56 @@ const WORKFLOW_SNIPPETS = {
     arbitrators: ["arb1", "arb2", "arb3"],
     milestoneAmounts: [250_000, 250_000],
     termsCommitmentHash,
+    paymentTokenId: 1,
+    custodyMode: "WADIAH_TRUST",
+    custodian: "custody",
+    intentHash: preview.intentHash,
+  });`,
+  amanah: `  // 1. Preview deterministic IntentPreview before activating 2-of-3 Shura / Mirath custody policy
+  const policyPreview = await previewIntent({
+    service: "custody",
+    action: "setCustodyPolicy",
+    custodyMode: "SHURA_CO_CUSTODY",
+    reversibility: "TIMELOCKED_MIGRATION",
+    params: {
+      custodian: "custody",
+      guardian_circle_id: "1",
+      mode: "SHURA_CO_CUSTODY",
+      timelock_sec: "604800",
+    },
+    flows: [],
+  });
+
+  await client.custody.setCustodyPolicy({
+    mode: "SHURA_CO_CUSTODY",
+    custodian: "custody",
+    guardianCircleId: 1,
+    timelockSec: 604800,
+    mirathDirectiveHash: "0x" + "f".repeat(64),
+    intentHash: policyPreview.intentHash,
+  });
+
+  // 2. Preview deterministic IntentPreview before depositing into segregated WADIAH_DEPOSIT compartment
+  const depositPreview = await previewIntent({
+    service: "custody",
+    action: "deposit",
+    custodyMode: "WADIAH_TRUST",
+    reversibility: "REVERSIBLE",
+    params: {
+      amount: "500000",
+      asset_id: "1",
+      compartment: "WADIAH_DEPOSIT",
+      custodian: "custody",
+    },
+    flows: [{ from: "alice", to: "custody", amount: 500_000, compartment: "WADIAH_DEPOSIT" }],
+  });
+
+  return client.custody.deposit({
+    custodian: "custody",
+    compartment: "WADIAH_DEPOSIT",
+    assetId: 1,
+    amount: 500_000,
+    intentHash: depositPreview.intentHash,
   });`,
   blank: `  // Query live Triedent state directly with zero backend middleware
   return client.query("tokens", "{ assetPoolTable { tokenId title tangibleRatioBps } }");`,
@@ -191,7 +373,8 @@ export function generateScaffoldFiles({
     );
   }
 
-  const workflowSnippet = WORKFLOW_SNIPPETS[template];
+  const workflowSnippet = WORKFLOW_SNIPPETS[template] || WORKFLOW_SNIPPETS[tpl.id];
+  const usesPreviewIntent = workflowSnippet.includes("previewIntent(");
   const mcpEntry = buildMcpEntry({ endpoint, transport, account, locale, mcpBinPath });
   const hasPublicSquareUi = Array.isArray(tpl.features) && tpl.features.includes("sites-public-square-ui");
 
@@ -225,11 +408,9 @@ export function generateScaffoldFiles({
       : {}),
   };
 
-  const invariantTest = hasPublicSquareUi
-    ? `import test from "node:test";
+  const baseInvariantTest = `import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildReceiptProof, verifyReceiptProof } from "../public/merkle.js";
 
 test("muabase.json preserves canonical protocol invariants", () => {
   const cfg = JSON.parse(readFileSync(new URL("../muabase.json", import.meta.url), "utf8"));
@@ -239,11 +420,36 @@ test("muabase.json preserves canonical protocol invariants", () => {
   assert.equal(cfg.invariants.charitySinkAccount, "charity");
 });
 
+test("src/workflow.ts surfaces previewIntent before consequential actions with zero trust scores or pre-checked opt-ins", () => {
+  const wf = readFileSync(new URL("../src/workflow.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(wf, /minTrustScore|minPrecisionScore|min_trust_score|min_precision_score/);
+  assert.doesNotMatch(wf, /autoReleaseOnAuditorAttest:\\s*true/);
+  if (wf.includes("previewIntent(")) {
+    const previewIdx = wf.indexOf("previewIntent(");
+    const dispatchCandidates = [
+      "createLease(",
+      "createZakatRemittanceSplit(",
+      "createEndowment(",
+      "createContract(",
+      "setCustodyPolicy(",
+    ]
+      .map((m) => wf.indexOf(m))
+      .filter((idx) => idx >= 0);
+    assert.ok(dispatchCandidates.length > 0 && previewIdx < Math.min(...dispatchCandidates));
+  }
+});
+`;
+
+  const invariantTest = hasPublicSquareUi
+    ? `${baseInvariantTest}
+import { buildReceiptProof, verifyReceiptProof } from "../public/merkle.js";
+
 test("Public Square static bundle enforces strict CSP (script-src 'self', zero external CDNs)", () => {
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /script-src 'self'/);
   assert.doesNotMatch(html, /<script(?![^>]*src="\\.\\/app\\.js")/i);
   assert.doesNotMatch(html, /(?:src|href)=["']https?:\\/\\//i);
+  assert.doesNotMatch(html, /id="contrib-tip-usd"[^>]*value="[1-9]/);
 
   const deploy = JSON.parse(readFileSync(new URL("../sites-deploy.json", import.meta.url), "utf8"));
   const cspAction = deploy.find((a) => a.service === "sites" && a.method === "setCsp");
@@ -263,18 +469,7 @@ test("Public Square offline muabase.dwal_merkle.v1 receipt proof verifies and re
   assert.equal((await verifyReceiptProof(tampered)).valid, false);
 });
 `
-    : `import test from "node:test";
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-
-test("muabase.json preserves canonical protocol invariants", () => {
-  const cfg = JSON.parse(readFileSync(new URL("../muabase.json", import.meta.url), "utf8"));
-  assert.ok(cfg.invariants.tangibleRatioFloorBps >= 5100);
-  assert.ok(cfg.invariants.witnessQuorumMin >= 2);
-  assert.equal(cfg.invariants.zakatProtocolFeeDeduction, 0);
-  assert.equal(cfg.invariants.charitySinkAccount, "charity");
-});
-`;
+    : baseInvariantTest;
 
   const files = {
     "package.json": JSON.stringify(pkgJson, null, 2) + "\n",
@@ -318,10 +513,10 @@ This app runs directly on **Muabase** (Triedent Wasm-in-Database on \`psibase\`)
 - **Template**: \`${tpl.id}\` (${tpl.title})
 - **Category**: \`${tpl.category}\`
 - **Canonical Wasm Services**: ${tpl.services.map((s) => `\`"${s}"\``).join(", ")}
-- **MCP Server**: Pre-configured in \`.mcp.json\`. Call \`muabase_list_services\`, \`muabase_validate_action\`, and \`muabase_query_graphql\` before modifying protocol calls.
+- **MCP Server**: Pre-configured in \`.mcp.json\`. Call \`muabase_list_services\`, \`muabase_preview_intent\`, \`muabase_validate_action\`, and \`muabase_query_graphql\` before modifying protocol calls.
 - **Hardcoded Invariants**:
   - Exact integer units only (no raw floats in \`{ value }\` or minor-unit cents).
-  - \`tangibleRatioBps >= 5100\`, \`witnessQuorum >= 2\`, \`protocolFeeDeduction === 0\` for \`ZAKAT_TAMLIK_100\`.
+  - \`tangibleRatioBps >= 5100\`, \`witnessQuorum >= 2\`, \`protocolFeeDeduction === 0\` for \`ZAKAT_TAMLIK_100\`, \`saasFeeBps <= 500\`.
   - 64-hex-char SHA-256 digests with zero beneficiary PII on-chain.
 `,
 
@@ -336,7 +531,7 @@ export const muabase = createMuabaseClient({
 `,
 
     "src/workflow.ts": `import { muabase as client } from "./client.ts";
-
+${usesPreviewIntent ? 'import { previewIntent } from "@muabase/headless-sdk";\n' : ""}
 /**
  * ${tpl.title}
  * ${tpl.description}

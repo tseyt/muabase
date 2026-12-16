@@ -4,6 +4,8 @@ import { resolve, join, delimiter } from "node:path";
 import { REPO_ROOT } from "./agent-targets.mjs";
 
 export const VALID_EXECUTION_MODES = ["standalone", "anchor", "bft"];
+export const DEFAULT_LOCAL_DEV_MODE = "standalone";
+export const DEFAULT_PRODUCTION_MODE = "anchor";
 
 function isValidPort(port) {
   return Number.isInteger(port) && port >= 1 && port <= 65535;
@@ -35,7 +37,7 @@ export function findPsinodeBinary({
 
 export function buildDevPlan({
   projectDir = ".",
-  mode = "standalone",
+  mode = DEFAULT_LOCAL_DEV_MODE,
   anchorInterval = 64,
   port = 8080,
   studioPort = 54323,
@@ -98,6 +100,9 @@ export function buildDevPlan({
   return {
     ok: true,
     mode,
+    defaultProductionMode: DEFAULT_PRODUCTION_MODE,
+    localDevMode: DEFAULT_LOCAL_DEV_MODE,
+    multiSovereignOptInMode: "bft",
     anchorInterval: parsedAnchorInterval,
     projectDir: resolvedProjectDir,
     dataDir: resolvedDataDir,

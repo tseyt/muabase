@@ -241,8 +241,6 @@ export function buildDeliverableAttestationBundle({
   proposer = 'ci-bridge',
   requiredDomain = 'bounty-verifier',
   witnessQuorum = 2,
-  minTrustScore = 8000,
-  minPrecisionScore = 8000,
   conflictSet = [],
   payoutCents = null,
   railType = 'evm_safe',
@@ -250,12 +248,6 @@ export function buildDeliverableAttestationBundle({
 }) {
   if (!Number.isSafeInteger(witnessQuorum) || witnessQuorum < 2) {
     throw new Error(`Bayyinah Violation: witnessQuorum (${witnessQuorum}) must be >= 2`);
-  }
-  if (!Number.isSafeInteger(minTrustScore) || minTrustScore < 0 || minTrustScore > 10000) {
-    throw new Error(`minTrustScore must be in 0..=10000 bps, got ${minTrustScore}`);
-  }
-  if (!Number.isSafeInteger(minPrecisionScore) || minPrecisionScore < 0 || minPrecisionScore > 10000) {
-    throw new Error(`minPrecisionScore must be in 0..=10000 bps, got ${minPrecisionScore}`);
   }
   if (typeof namespace !== 'string' || !namespace.trim()) {
     throw new Error('namespace must be a non-empty tenant account name');
@@ -321,8 +313,6 @@ export function buildDeliverableAttestationBundle({
       subject_digest: subjectDigest,
       schema_hash: schemaHash,
       required_domain: requiredDomain.trim(),
-      min_trust_score: minTrustScore,
-      min_precision_score: minPrecisionScore,
       witness_quorum: witnessQuorum,
       conflict_set: normalizedConflicts,
     },
@@ -378,8 +368,6 @@ export function buildDeliverableAttestationBundle({
     witnessPolicy: {
       requiredDomain: requiredDomain.trim(),
       witnessQuorum,
-      minTrustScore,
-      minPrecisionScore,
       conflictSet: normalizedConflicts,
       ciSelfQuorumForbidden: true,
     },
@@ -432,8 +420,6 @@ export function verifyDeliverableAttestationBundle(bundle) {
       proposer: proposeAct.sender,
       requiredDomain: pol.requiredDomain,
       witnessQuorum: pol.witnessQuorum,
-      minTrustScore: pol.minTrustScore,
-      minPrecisionScore: pol.minPrecisionScore,
       conflictSet: pol.conflictSet || [],
       payoutCents: payoutAct ? payoutAct.data.payout_amount_cents : null,
       railType: payoutAct ? payoutAct.data.rail_type : 'evm_safe',

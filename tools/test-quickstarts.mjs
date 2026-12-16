@@ -10,7 +10,7 @@ const BLUEPRINTS_WITH_GUIDES = BLUEPRINTS_MANIFEST.blueprints.filter((bp) => Boo
 const HASH_FIELD_RE = /(?:^|_)hash$/;
 
 test('GIVEN blueprints/manifest.json WHEN auditing all reference blueprints THEN files exist, CLI/SDK snippets use canonical slugs, and all action JSON blocks & 32-byte hashes validate', () => {
-  assert.equal(BLUEPRINTS_WITH_GUIDES.length, 7);
+  assert.equal(BLUEPRINTS_WITH_GUIDES.length, 8);
 
   for (const bp of BLUEPRINTS_WITH_GUIDES) {
     const path = bp.quickstartPath;
@@ -120,8 +120,8 @@ test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted 
   }
 });
 
-test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN all documented slugs and all 26 terminology keys stay in sync', () => {
-  const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"', '"lease-eng"', '"claim-coun"', '"mut-shield"', '"cred-clear"', '"tok-stream"', '"waqf-treas"', '"ext-vault"', '"settle"', '"takaful"', '"evaluation"', '"credential"', '"guilds"', '"subgroups"', '"fractals"'];
+test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN all documented slugs and all 30 terminology keys stay in sync', () => {
+  const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"', '"lease-eng"', '"claim-coun"', '"mut-shield"', '"cred-clear"', '"tok-stream"', '"waqf-treas"', '"ext-vault"', '"settle"', '"takaful"', '"evaluation"', '"credential"', '"guilds"', '"subgroups"', '"fractals"', '"branding"'];
   for (const path of ['llms.txt', 'compliance.md', '.agents/skills/muabase/SKILL.md']) {
     const md = readFileSync(path, 'utf8');
     for (const bad of forbidden) {
@@ -133,10 +133,12 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
   const agentsMd = readFileSync('AGENTS.md', 'utf8');
   assert.ok(agentsMd.includes('`riskpool`'), 'AGENTS.md must list canonical slug riskpool');
   assert.ok(agentsMd.includes('`groups`'), 'AGENTS.md must list canonical slug groups');
+  assert.ok(agentsMd.includes('`custody`'), 'AGENTS.md must list canonical slug custody');
   assert.ok(!agentsMd.includes('`claims`, `takaful`,'), 'AGENTS.md must not list legacy slug takaful as canonical');
   const skillMd = readFileSync('.agents/skills/muabase/SKILL.md', 'utf8');
   assert.ok(skillMd.includes('| `"riskpool"` |'), 'SKILL.md must list canonical slug riskpool');
   assert.ok(skillMd.includes('| `"groups"` |'), 'SKILL.md must list canonical slug groups');
+  assert.ok(skillMd.includes('| `"custody"` |'), 'SKILL.md must list canonical slug custody');
   assert.ok(!skillMd.includes('"payrails", "waqf", "muamalat"'), 'SKILL.md must use "escrow" instead of stale "muamalat"');
   assert.ok(!skillMd.includes('"eval" Condorcet'), 'SKILL.md must use canonical "evals" instead of "eval"');
   assert.ok(
@@ -154,25 +156,20 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
     'blueprints/manifest.json must use period tranches instead of bounty tranches',
   );
 
-  // Verify all 26 canonical terminology keys exist across Branding Rust service and all 4 canonical docs
-  const brandingRs = readFileSync('packages/user/Branding/service/src/lib.rs', 'utf8');
+  // Verify all 30 canonical terminology keys exist across SDK i18n, protocol-manifest.json, and all 4 canonical docs
+  const sdkI18nTs = readFileSync('sdk/headless-sdk/src/i18n.ts', 'utf8');
   const docTargets = ['llms.txt', 'compliance.md', 'doc/MUABASE_SPEC.md', 'README.md'];
   const docContents = Object.fromEntries(docTargets.map((p) => [p, readFileSync(p, 'utf8')]));
-  assert.equal(CANONICAL_TERMINOLOGY.length, 26);
+  assert.equal(CANONICAL_TERMINOLOGY.length, 30);
   const protocolManifest = JSON.parse(readFileSync('spec/protocol-manifest.json', 'utf8'));
   const waqfTerm = protocolManifest.terminology.find((t) => t.key === 'waqf');
   assert.ok(waqfTerm, 'spec/protocol-manifest.json missing terminology entry for waqf');
   assert.equal(waqfTerm.institutional, 'Perpetual Endowment & Corpus Lock');
   assert.equal(waqfTerm.muamalat, 'Waqf Endowment (Hifz Asl al-Waqf)');
-  assert.ok(
-    brandingRs.includes('"Perpetual Endowment & Corpus Lock"') &&
-      brandingRs.includes('"Waqf Endowment (Hifz Asl al-Waqf)"'),
-    'Branding/service/src/lib.rs must match decoupled waqf institutional and muamalat labels',
-  );
   for (const entry of CANONICAL_TERMINOLOGY) {
     assert.ok(
-      brandingRs.includes(`"${entry.key}"`),
-      `Branding/service/src/lib.rs missing canonical terminology key '${entry.key}'`,
+      new RegExp(`\\b${entry.key}\\b`).test(sdkI18nTs),
+      `sdk/headless-sdk/src/i18n.ts missing canonical terminology key '${entry.key}'`,
     );
     for (const docPath of docTargets) {
       assert.ok(
@@ -186,6 +183,7 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
 test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt, Cargo.toml, and service slugs THEN every package is wired for build, default bundles, index, install, CTest, and 1:1 slug parity', () => {
   const alignedPkgs = [
     { pkg: 'Claims', slug: 'claims', inPrivDefault: true },
+    { pkg: 'Custody', slug: 'custody', inPrivDefault: true },
     { pkg: 'Escrow', slug: 'escrow', inPrivDefault: true },
     { pkg: 'Groups', slug: 'groups', inPrivDefault: true },
     { pkg: 'Lease', slug: 'lease', inPrivDefault: true },
@@ -252,7 +250,7 @@ test('GIVEN Muabase user Wasm service packages WHEN auditing CMakeLists.txt, Car
 test('GIVEN spec/protocol-manifest.json and blueprints/manifest.json WHEN audited against SDK and Studio THEN canonical slugs and registries stay in sync', () => {
   const manifest = JSON.parse(readFileSync('spec/protocol-manifest.json', 'utf8'));
   assert.equal(manifest.services.length, 15);
-  assert.equal(manifest.terminology.length, 26);
+  assert.equal(manifest.terminology.length, 30);
 
   for (const termEntry of manifest.terminology) {
     assert.ok(
@@ -287,7 +285,7 @@ test('GIVEN spec/protocol-manifest.json and blueprints/manifest.json WHEN audite
   }
 
   const riskpoolSvc = manifest.services.find((s) => s.slug === 'riskpool');
-  assert.deepEqual(riskpoolSvc?.actions, ['contribute', 'disbursePayout', 'distributeSurplus']);
+  assert.deepEqual(riskpoolSvc?.actions, ['contribute', 'disbursePayout', 'disburseTriagedPayout', 'distributeSurplus']);
   const riskpoolParityFiles = [
     'packages/user/RiskPool/service/src/lib.rs',
     'rust/psibase/src/services/riskpool.rs',

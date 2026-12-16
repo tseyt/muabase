@@ -10,7 +10,10 @@ import {
 import {
   sha256Hex,
   computeCommercialSplitCents,
+  computeGovernedCommercialSplit,
   computeZakatTamlikSplit,
+  previewIntent,
+  evaluateSolvency,
   validateActionPayload,
   resolveGraphqlUrl,
   resolveActionUrl,
@@ -108,7 +111,22 @@ export function createMuabaseMcpServer(config = {}) {
 
       case "muabase_compute_split": {
         try {
-          if (args.mode === "COMMERCIAL_93_4_3") {
+          if (args.mode === "COMMERCIAL_93_4_3" || args.mode === "COMMERCIAL_GOVERNED") {
+            if (
+              args.mode === "COMMERCIAL_GOVERNED" ||
+              args.saasFeeBps !== undefined ||
+              args.riskPoolFeeBps !== undefined ||
+              args.custodianFeeBps !== undefined
+            ) {
+              return okResult(
+                computeGovernedCommercialSplit(
+                  args.amountMinorUnits,
+                  args.saasFeeBps ?? 300,
+                  args.riskPoolFeeBps ?? 400,
+                  args.custodianFeeBps ?? 0,
+                ),
+              );
+            }
             return okResult(computeCommercialSplitCents(args.amountMinorUnits));
           }
           if (args.mode === "ZAKAT_TAMLIK_100") {
@@ -135,6 +153,58 @@ export function createMuabaseMcpServer(config = {}) {
           salted: Boolean(args.salt),
           digest,
         });
+      }
+
+      case "muabase_preview_intent": {
+        try {
+          const preview = previewIntent({
+            service: args.service,
+            action: args.action,
+            custodyMode: args.custodyMode,
+            reversibility: args.reversibility,
+            params: args.params || {},
+            flows: args.flows || [],
+            systemGuarantees: args.systemGuarantees,
+            userChoices: args.userChoices,
+          });
+          return okResult(preview);
+        } catch (err) {
+          return errResult(err.message);
+        }
+      }
+
+      case "muabase_check_solvency": {
+        try {
+          const solvency = evaluateSolvency({
+            totalLiabilities: args.totalLiabilities,
+            verifiedReserve: args.verifiedReserve,
+            attestedAtSec: args.attestedAtSec,
+            maxAgeSec: args.maxAgeSec,
+            nowSec: args.nowSec,
+            hasAttestation: args.hasAttestation,
+          });
+          let purification = null;
+          if (args.purifyFloatAmount !== undefined) {
+            const floatAmt = Number(args.purifyFloatAmount);
+            if (!Number.isSafeInteger(floatAmt) || floatAmt <= 0) {
+              return errResult(`purifyFloatAmount must be a positive safe integer, got ${args.purifyFloatAmount}`);
+            }
+            const sink = String(args.charitySinkAccount ?? "charity").trim();
+            if (sink !== "charity") {
+              return errResult(`Tathir Violation: 100% of purified float interest must route directly to 'charity', got '${sink}'.`);
+            }
+            purification = {
+              rule: "TATHIR_100_CHARITY_SINK",
+              purifiedToCharityAmount: floatAmt,
+              operatorRetainedAmount: 0,
+              charitySinkAccount: "charity",
+              compartment: "CHARITY_SINK",
+            };
+          }
+          return okResult(purification ? { ...solvency, purification } : solvency);
+        } catch (err) {
+          return errResult(err.message);
+        }
       }
 
       case "muabase_validate_action": {
@@ -337,7 +407,7 @@ export function createMuabaseMcpServer(config = {}) {
       },
       {
         uri: "muabase://terminology",
-        name: "Dual-Locale Terminology Dictionary (26 Keys)",
+        name: "Dual-Locale Terminology Dictionary (30 Keys)",
         description: "Institutional vs Fiqh al-Mu'amalat presentation label mappings to canonical Wasm services.",
         mimeType: "application/json",
       },
@@ -396,9 +466,9 @@ export function createMuabaseMcpServer(config = {}) {
                 "",
                 "Requirements:",
                 "1. Call `muabase_list_services` and `muabase_get_invariants` first so every Wasm service slug and unit convention is 100% canonical.",
-                "2. Use `@muabase/headless-sdk` (`createMuabaseClient`, `useMuabaseTable`) directly against `psinode` with no intermediate backend.",
-                "3. Enforce hardcoded invariants: `tangibleRatioBps >= 5100`, integer currency units (`{ value }` 4-decimal for tokens/lease, integer minor units for payrails/waqf/escrow), exact `COMMERCIAL_93_4_3` or `ZAKAT_TAMLIK_100` splits, `witnessQuorum >= 2`, and 32-byte SHA-256 hashes (zero PII on-chain).",
-                "4. Validate every generated action payload using `muabase_validate_action`.",
+                "2. Use `@muabase/headless-sdk` (`createMuabaseClient`, `useMuabaseTable`, `previewIntent`) directly against `psinode` with no intermediate backend.",
+                "3. Enforce hardcoded invariants: `tangibleRatioBps >= 5100`, integer currency units (`{ value }` 4-decimal for tokens/lease, integer minor units for payrails/waqf/escrow/custody), exact `COMMERCIAL_93_4_3` / `COMMERCIAL_GOVERNED` (`saasFeeBps <= 500`) or `ZAKAT_TAMLIK_100` splits, `witnessQuorum >= 2`, badge-only verification (`requiredDomain`), and 32-byte SHA-256 hashes (zero PII on-chain).",
+                "4. Call `muabase_preview_intent` before consequential actions and validate every action payload using `muabase_validate_action`.",
               ].join("\n"),
             },
           },
@@ -416,10 +486,10 @@ export function createMuabaseMcpServer(config = {}) {
               type: "text",
               text: [
                 `Audit '${target}' for Muabase protocol compliance:`,
-                "1. Verify all Wasm service slugs match `muabase_list_services` (no stale slugs like 'claimcouncil', 'creditclear', 'tokenstream', 'mutualshield', 'takaful', 'settle', 'auth-delegate').",
+                "1. Verify all Wasm service slugs match `muabase_list_services` (no retired 'branding' or stale slugs like 'claimcouncil', 'creditclear', 'tokenstream', 'mutualshield', 'takaful', 'settle', 'auth-delegate').",
                 "2. Verify no raw floats are passed to `{ value }` or minor-unit fields.",
-                "3. Verify `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, `protocolFeeDeduction === 0` for `ZAKAT_TAMLIK_100`, and 64-hex-char SHA-256 digests with zero PII.",
-                "4. Verify institutional/muamalat presentation terms are never used as Wasm service slugs.",
+                "3. Verify `tangibleRatioBps >= 5100`, `witnessQuorum >= 2`, `saasFeeBps <= 500`, `protocolFeeDeduction === 0` for `ZAKAT_TAMLIK_100`, explicit `infraOpsVault` if `sadaqahTipAmount > 0`, and 64-hex-char SHA-256 digests with zero PII.",
+                "4. Verify institutional/muamalat presentation terms are never used as Wasm service slugs, no numeric trust scores remain (`minTrustScore` / `trustScoreBps`), and consequential writes pass explicit `IntentPreview` (`intentHash`) checks.",
               ].join("\n"),
             },
           },

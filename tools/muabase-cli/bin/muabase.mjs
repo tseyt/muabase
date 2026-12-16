@@ -11,7 +11,9 @@ import {
 import {
   sha256Hex,
   computeCommercialSplitCents,
+  computeGovernedCommercialSplit,
   computeZakatTamlikSplit,
+  previewIntent,
 } from "../../lib/invariants.mjs";
 import { checkNodeHealth } from "../../lib/http.mjs";
 import {
@@ -48,8 +50,12 @@ Commands:
   invariants              Print hardcoded mathematical invariants and unit conventions
   translate [query]       Translate institutional <-> muamalat <-> canonical Wasm service slug
   query <service> <gql>   Run a GraphQL query against psinode Triedent tables
+  preview <svc> <act> <json> Build deterministic muabase.intent.v1 IntentPreview + SHA-256 intentHash
+                          --custody-mode <SELF_CUSTODY|SHURA_CO_CUSTODY|WADIAH_TRUST>
+                          --reversibility <REVERSIBLE|TIMELOCKED_MIGRATION|IRREVERSIBLE_CORPUS_LOCK|DISPUTE_FREEZABLE>
   call <svc> <act> <json> Pre-flight validate invariants and dispatch a Wasm action (--dry-run supported)
   split                   Exact integer split math (--mode COMMERCIAL_93_4_3|ZAKAT_TAMLIK_100 --amount <int>)
+                          Optional governed bounds: --saas-bps <= 500 --risk-pool-bps <int> --custodian-bps <int>
   hash <text>             Compute 32-byte 0x-prefixed SHA-256 Ricardian / zero-PII digest (--salt <str>)
   mcp                     Start the Muabase MCP stdio server
   setup                   Configure MCP + Agent Skills for Claude, Cursor, Codex, Antigravity, VS Code, Windsurf
@@ -83,6 +89,8 @@ function parseFlags(argv) {
       template: { type: "string" },
       name: { type: "string" },
       mode: { type: "string" },
+      "custody-mode": { type: "string" },
+      reversibility: { type: "string" },
       out: { type: "string" },
       port: { type: "string" },
       "studio-port": { type: "string" },
@@ -93,6 +101,9 @@ function parseFlags(argv) {
       amount: { type: "string" },
       tip: { type: "string" },
       fee: { type: "string" },
+      "saas-bps": { type: "string" },
+      "risk-pool-bps": { type: "string" },
+      "custodian-bps": { type: "string" },
       salt: { type: "string" },
     },
   });
@@ -105,6 +116,10 @@ function parseFlags(argv) {
       noStudio: Boolean(values["no-studio"]),
       studioPort: values["studio-port"],
       anchorInterval: values["anchor-interval"],
+      custodyMode: values["custody-mode"],
+      saasBps: values["saas-bps"],
+      riskPoolBps: values["risk-pool-bps"],
+      custodianBps: values["custodian-bps"],
     },
   };
 }
@@ -300,11 +315,87 @@ async function main() {
     case "split": {
       const mode = flags.mode || "COMMERCIAL_93_4_3";
       const amount = Number(flags.amount);
-      const res =
-        mode === "ZAKAT_TAMLIK_100"
-          ? computeZakatTamlikSplit(amount, Number(flags.tip || 0), Number(flags.fee || 0))
-          : computeCommercialSplitCents(amount);
+      let res;
+      if (mode === "ZAKAT_TAMLIK_100") {
+        res = computeZakatTamlikSplit(amount, Number(flags.tip || 0), Number(flags.fee || 0));
+      } else if (
+        mode === "COMMERCIAL_GOVERNED" ||
+        flags.saasBps !== undefined ||
+        flags.riskPoolBps !== undefined ||
+        flags.custodianBps !== undefined
+      ) {
+        res = computeGovernedCommercialSplit(
+          amount,
+          flags.saasBps !== undefined ? Number(flags.saasBps) : 300,
+          flags.riskPoolBps !== undefined ? Number(flags.riskPoolBps) : 400,
+          flags.custodianBps !== undefined ? Number(flags.custodianBps) : 0,
+        );
+      } else {
+        res = computeCommercialSplitCents(amount);
+      }
       emit(res, flags.json);
+      return;
+    }
+
+    case "preview": {
+      const [service, action, payloadStr] = rest;
+      if (!service || !action || !payloadStr) {
+        throw new Error(
+          "Usage: muabase preview <service> <action> '<json>' [--custody-mode <MODE>] [--reversibility <KIND>] [--json]",
+        );
+      }
+      const parsed = JSON.parse(payloadStr);
+      const hasEnvelope =
+        parsed &&
+        typeof parsed === "object" &&
+        !Array.isArray(parsed) &&
+        (parsed.params !== undefined ||
+          parsed.flows !== undefined ||
+          parsed.custodyMode !== undefined ||
+          parsed.custody_mode !== undefined ||
+          parsed.reversibility !== undefined);
+      const rawParams = hasEnvelope
+        ? parsed.params && typeof parsed.params === "object"
+          ? parsed.params
+          : {}
+        : parsed && typeof parsed === "object"
+          ? parsed
+          : {};
+      const params = {};
+      for (const [k, v] of Object.entries(rawParams)) {
+        if (v === undefined || v === null) continue;
+        params[k] = typeof v === "object" ? JSON.stringify(v) : String(v);
+      }
+      const custodyMode =
+        flags.custodyMode || parsed?.custodyMode || parsed?.custody_mode || "WADIAH_TRUST";
+      const defaultRev =
+        service === "waqf" && action === "createEndowment"
+          ? "IRREVERSIBLE_CORPUS_LOCK"
+          : service === "escrow"
+            ? "DISPUTE_FREEZABLE"
+            : service === "auth-delg" || action === "setCustodyPolicy"
+              ? "TIMELOCKED_MIGRATION"
+              : "REVERSIBLE";
+      const reversibility = flags.reversibility || parsed?.reversibility || defaultRev;
+      const preview = previewIntent({
+        service,
+        action,
+        custodyMode,
+        reversibility,
+        params,
+        flows: Array.isArray(parsed?.flows) ? parsed.flows : [],
+        systemGuarantees: parsed?.systemGuarantees,
+        userChoices: parsed?.userChoices,
+      });
+      emit(preview, flags.json, [
+        `IntentPreview (${preview.version})`,
+        `  Service/Action: ${preview.service}.${preview.action}`,
+        `  Custody Mode:   ${preview.custodyMode}`,
+        `  Reversibility:  ${preview.reversibility}`,
+        `  Intent Hash:    ${preview.intentHash}`,
+        `  Guarantees:     ${preview.systemGuarantees.join(" | ")}`,
+        `  Your Choices:   ${preview.userChoices.join(" | ")}`,
+      ]);
       return;
     }
 

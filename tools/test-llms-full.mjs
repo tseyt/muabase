@@ -15,9 +15,11 @@ import {
 
 const GEN_SCRIPT = resolve(REPO_ROOT, "tools", "generate-llms-full.mjs");
 
-test("GIVEN llms.txt and spec/protocol-manifest.json WHEN audited THEN all 15 services, actions, GraphQL queries, and 26 dual-locale entries match", () => {
+test("GIVEN llms.txt and spec/protocol-manifest.json WHEN audited THEN all 15 services, actions, GraphQL queries, and 30 dual-locale entries match", () => {
   const manifest = JSON.parse(readFileSync(resolve(REPO_ROOT, "spec", "protocol-manifest.json"), "utf8"));
   const llmsTxt = readFileSync(resolve(REPO_ROOT, "llms.txt"), "utf8");
+  assert.equal(manifest.terminology.length, 30);
+  assert.equal(CANONICAL_TERMINOLOGY.length, 30);
 
   for (const svc of manifest.services) {
     assert.ok(llmsTxt.includes(`"${svc.slug}"`), `llms.txt missing canonical slug "${svc.slug}"`);
@@ -94,6 +96,7 @@ test("GIVEN tools/generate-llms-full.mjs CLI WHEN invoked with --check, --list-s
     { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 },
   );
   assert.ok(docsSlice.includes("### FILE: `doc/MUABASE_SPEC.md`"));
+  assert.ok(docsSlice.includes("### FILE: `doc/REGULATORY_THESIS.md`"));
   assert.ok(!docsSlice.includes("### FILE: `sdk/headless-sdk/src/client.ts`"));
   assert.ok(!docsSlice.includes("### FILE: `rust/muabase_core/src/lib.rs`"));
 

@@ -23,11 +23,24 @@ export const WAQF_STRICT_CSP =
   "style-src 'self'; " +
   "img-src 'self' data:; " +
   "font-src 'self'; " +
-  "connect-src 'self' waqf.{{root}} evals.{{root}} payrails.{{root}} staged-tx.{{root}} branding.{{root}}; " +
+  "connect-src 'self' waqf.{{root}} evals.{{root}} payrails.{{root}} staged-tx.{{root}} custody.{{root}}; " +
   "frame-ancestors 'self'; " +
   "base-uri 'none'; " +
   "form-action 'self'; " +
   "object-src 'none';";
+
+const STATIC_TERMINOLOGY_DEFAULTS = {
+  amanah_custody: {
+    institutional: "Fiduciary Escrow Custody",
+    muamalat: "Amanah Custody (Wadi'ah Yad Amanah)",
+    service: "custody",
+  },
+  intent_preview: {
+    institutional: "Pre-Flight Transaction Summary",
+    muamalat: "Niyyah & Ikhtiyar Intent Preview",
+    service: "custody",
+  },
+};
 
 function buildTerminologyFallbackJson() {
   const keys = new Set([
@@ -39,7 +52,8 @@ function buildTerminologyFallbackJson() {
     "payrails",
     "sadaqah_tip",
     "domain_badge",
-    "trust_score",
+    "amanah_custody",
+    "intent_preview",
   ]);
   const map = {};
   for (const entry of CANONICAL_TERMINOLOGY) {
@@ -49,6 +63,11 @@ function buildTerminologyFallbackJson() {
         muamalat: entry.muamalat,
         service: entry.service,
       };
+    }
+  }
+  for (const [key, fallback] of Object.entries(STATIC_TERMINOLOGY_DEFAULTS)) {
+    if (!map[key]) {
+      map[key] = fallback;
     }
   }
   return JSON.stringify(map, null, 2);
@@ -122,7 +141,7 @@ export function buildWaqfPublicSquareFiles({
           </label>
           <label>
             Optional Separate Infrastructure Tip (USD)
-            <input id="contrib-tip-usd" type="number" min="0" step="1" value="5" required />
+            <input id="contrib-tip-usd" type="number" min="0" step="1" value="0" required />
           </label>
           <label class="full-width">
             Destination Safe / Stripe Connect Account (zero platform custody)
@@ -489,15 +508,10 @@ function renderLedger(agg) {
 async function hydrateLiveState() {
   const pill = document.getElementById("connection-pill");
   try {
-    const [brandData, waqfData] = await Promise.all([
-      queryService("branding", "{ terminologyDictionary { key institutional muamalat } }"),
-      queryService("waqf", "{ aggregateTreasury { endowmentCount totalCorpusLocked totalYieldAvailable totalDisbursed } }"),
-    ]);
-    if (Array.isArray(brandData?.terminologyDictionary)) {
-      for (const item of brandData.terminologyDictionary) {
-        TERMINOLOGY[item.key] = { institutional: item.institutional, muamalat: item.muamalat };
-      }
-    }
+    const waqfData = await queryService(
+      "waqf",
+      "{ aggregateTreasury { endowmentCount totalCorpusLocked totalYieldAvailable totalDisbursed } }",
+    );
     liveConnected = true;
     pill.textContent = "LIVE PSINODE — " + CONFIG.endpoint;
     pill.className = "pill pill-live";
@@ -575,7 +589,7 @@ function wireEvents() {
       principalCents,
       sadaqahTipCents,
       protocolFeeDeduction: 0,
-      custody: "strict_non_custodial_23_nycrr_200_2_q",
+      custody: "segregated_explicit_intent_v2",
     };
     const keyUtf8 = "receipt/waqf/contribution/" + Date.now();
     latestReceiptBundle = await buildReceiptProof({ keyUtf8, receiptPayload, anchored: liveConnected });
@@ -612,8 +626,6 @@ function wireEvents() {
       namespace: "waqf",
       subject_digest: digest.startsWith("0x") ? digest.toLowerCase() : "0x" + digest.toLowerCase(),
       required_domain: requiredDomain,
-      min_trust_score: 8000,
-      min_precision_score: 8000,
       witness_quorum: 2,
       conflict_set: [CONFIG.account],
     };
@@ -669,7 +681,7 @@ export function App() {
   const [view, setView] = useState<ViewTab>("endow");
   const [locale, setLocale] = useState<"institutional" | "muamalat">(${JSON.stringify(locale)});
   const [usdAmount, setUsdAmount] = useState<number>(250);
-  const [tipUsd, setTipUsd] = useState<number>(5);
+  const [tipUsd, setTipUsd] = useState<number>(0);
   const [receiptJson, setReceiptJson] = useState<string>("");
   const [digestInput, setDigestInput] = useState<string>("");
 

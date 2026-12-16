@@ -47,7 +47,7 @@ export const TOOLS = [
         query: {
           type: "string",
           description:
-            "Canonical key (e.g. 'lease', 'zakat_tamlik'), institutional term, or muamalat term (e.g. 'Ijarah', 'Takaful'). Omit to return the full 26-key dictionary.",
+            "Canonical key (e.g. 'lease', 'zakat_tamlik', 'amanah_custody'), institutional term, or muamalat term (e.g. 'Ijarah', 'Amanah Custody'). Omit to return the full 30-key dictionary.",
         },
         locale: {
           type: "string",
@@ -60,18 +60,30 @@ export const TOOLS = [
   {
     name: "muabase_compute_split",
     description:
-      "Compute exact integer payout splits with zero floating-point drift for COMMERCIAL_93_4_3 (93% owner / 4% risk_pool / 3% SaaS) or ZAKAT_TAMLIK_100 (100% beneficiary principal + optional separate Sadaqah tip).",
+      "Compute exact integer payout splits with zero floating-point drift for COMMERCIAL_93_4_3 (93% owner / 4% risk_pool / 3% SaaS), COMMERCIAL_GOVERNED (saasFeeBps <= 500 ceiling), or ZAKAT_TAMLIK_100 (100% beneficiary principal + optional separate Sadaqah tip).",
     inputSchema: {
       type: "object",
       properties: {
         mode: {
           type: "string",
-          enum: ["COMMERCIAL_93_4_3", "ZAKAT_TAMLIK_100"],
+          enum: ["COMMERCIAL_93_4_3", "COMMERCIAL_GOVERNED", "ZAKAT_TAMLIK_100"],
           description: "Split mode.",
         },
         amountMinorUnits: {
           type: "integer",
           description: "Gross amount in integer minor units (e.g. cents: $180.00 = 18000).",
+        },
+        saasFeeBps: {
+          type: "integer",
+          description: "Optional governed SaaS fee in basis points (must be <= 500 bps).",
+        },
+        riskPoolFeeBps: {
+          type: "integer",
+          description: "Optional mutual risk pool contribution in basis points (default 400 bps).",
+        },
+        custodianFeeBps: {
+          type: "integer",
+          description: "Optional custodian fee in basis points (default 0 bps).",
         },
         sadaqahTipAmount: {
           type: "integer",
@@ -109,14 +121,108 @@ export const TOOLS = [
     },
   },
   {
+    name: "muabase_preview_intent",
+    description:
+      "Build a deterministic muabase.intent.v1 IntentPreview & SHA-256 intentHash contrasting locked protocol invariants against explicit user choices (custody mode, reversibility, exact flows) prior to signature or dispatch.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        service: { type: "string", description: "Canonical Wasm service slug (e.g. 'payrails', 'custody', 'waqf')." },
+        action: { type: "string", description: "Wasm action method name." },
+        custodyMode: {
+          type: "string",
+          enum: ["SELF_CUSTODY", "SHURA_CO_CUSTODY", "WADIAH_TRUST"],
+          description: "Custody posture governing asset control and recourse.",
+        },
+        reversibility: {
+          type: "string",
+          enum: ["REVERSIBLE", "TIMELOCKED_MIGRATION", "IRREVERSIBLE_CORPUS_LOCK", "DISPUTE_FREEZABLE"],
+          description: "Reversibility / governance lock classification surfaced prior to signature.",
+        },
+        params: {
+          type: "object",
+          description: "Canonical string-valued parameter map sorted deterministically by UTF-8 key order.",
+        },
+        flows: {
+          type: "array",
+          description: "Ordered exact integer asset flows [{ from, to, amount, compartment }].",
+          items: {
+            type: "object",
+            properties: {
+              from: { type: "string" },
+              to: { type: "string" },
+              amount: { type: "integer" },
+              compartment: { type: "string" },
+            },
+            required: ["from", "to", "amount", "compartment"],
+          },
+        },
+        systemGuarantees: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional explicit invariant guarantees list.",
+        },
+        userChoices: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional explicit user consequence choices list.",
+        },
+      },
+      required: ["service", "action", "custodyMode", "reversibility"],
+    },
+  },
+  {
+    name: "muabase_check_solvency",
+    description:
+      "Evaluate WADIAH_TRUST compartmental full-reserve solvency (SOLVENT, FROZEN_SHORTFALL, FROZEN_STALE) and verify Tathir 100% float-interest purification routing to 'charity'. Auto-freeze blocks new inflows & operator fees while keeping depositor withdrawals & UnilateralUserExit open.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        totalLiabilities: {
+          type: "integer",
+          description: "Total compartment liabilities in integer minor units.",
+        },
+        verifiedReserve: {
+          type: "integer",
+          description: "CPA-attested reserve in integer minor units (omit if no attestation exists).",
+        },
+        attestedAtSec: {
+          type: "integer",
+          description: "Unix epoch seconds when the reserve proof was attested.",
+        },
+        maxAgeSec: {
+          type: "integer",
+          description: "Maximum attestation freshness window in seconds (default 86400).",
+        },
+        nowSec: {
+          type: "integer",
+          description: "Evaluation Unix epoch seconds (defaults to current timestamp).",
+        },
+        hasAttestation: {
+          type: "boolean",
+          description: "Whether an auditor attestation is on record.",
+        },
+        purifyFloatAmount: {
+          type: "integer",
+          description: "Optional float interest amount in minor units to evaluate under Tathir purification.",
+        },
+        charitySinkAccount: {
+          type: "string",
+          description: "Destination sink account for purified float interest (must be 'charity').",
+        },
+      },
+      required: ["totalLiabilities"],
+    },
+  },
+  {
     name: "muabase_validate_action",
     description:
       "Validate a Muabase Wasm service action payload offline against canonical service slugs and hardcoded protocol invariants before dispatching.",
     inputSchema: {
       type: "object",
       properties: {
-        service: { type: "string", description: "Canonical Wasm service slug (e.g. 'tokens', 'lease', 'payrails')." },
-        action: { type: "string", description: "Action method name (e.g. 'configureAssetPool', 'createLease')." },
+        service: { type: "string", description: "Canonical Wasm service slug (e.g. 'tokens', 'lease', 'payrails', 'custody')." },
+        action: { type: "string", description: "Action method name (e.g. 'configureAssetPool', 'createLease', 'deposit')." },
         payload: { type: "object", description: "JSON action arguments." },
       },
       required: ["service", "action", "payload"],
@@ -129,7 +235,7 @@ export const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        service: { type: "string", description: "Canonical Wasm service slug (e.g. 'lease', 'tokens', 'netting')." },
+        service: { type: "string", description: "Canonical Wasm service slug (e.g. 'lease', 'tokens', 'custody', 'netting')." },
         query: { type: "string", description: "GraphQL query string." },
         variables: { type: "object", description: "Optional GraphQL variables." },
         endpoint: { type: "string", description: "Optional psinode endpoint override." },
@@ -206,7 +312,8 @@ export const TOOLS = [
         template: {
           type: "string",
           enum: Object.keys(SCAFFOLD_TEMPLATES),
-          description: "Vertical template: rental, dining, coop, humanitarian, waqf, or blank.",
+          description:
+            "Vertical template: rental, dining, coop, forecasting, humanitarian, waqf, escrow, amanah (or amanah-cooperative), or blank.",
         },
         endpoint: { type: "string", description: "Optional psinode RPC endpoint." },
         transport: { type: "string", enum: ["gateway", "subdomain"] },
@@ -221,12 +328,12 @@ export const PROMPTS = [
   {
     name: "build-muabase-app",
     description:
-      "Guided workflow for building a zero-middleware frontend or Wasm integration on Muabase using canonical slugs, @muabase/headless-sdk, and hardcoded commercial invariants.",
+      "Guided workflow for building a zero-middleware frontend or Wasm integration on Muabase using canonical slugs, @muabase/headless-sdk, IntentPreview, and hardcoded commercial invariants.",
     arguments: [
       {
         name: "vertical",
         description:
-          "Application vertical (e.g. 'fashion-guild', 'beli-competitor', 'mizanvest', 'irfan-markets', 'humanitarian-corridor', 'waqf-masjid-treasury', 'escrow-tahkim').",
+          "Application vertical (e.g. 'fashion-guild', 'beli-competitor', 'mizanvest', 'irfan-markets', 'humanitarian-corridor', 'waqf-masjid-treasury', 'escrow-tahkim', 'amanah-cooperative').",
         required: true,
       },
       {
@@ -239,7 +346,7 @@ export const PROMPTS = [
   {
     name: "audit-muabase-invariants",
     description:
-      "Audit a codebase or PR against Muabase's canonical 15 service slugs, basis-point floors, integer currency units, 93/4/3 & ZAKAT_TAMLIK_100 splits, and zero-PII rules.",
+      "Audit a codebase or PR against Muabase's canonical 15 service slugs, basis-point floors, integer currency units, governed commercial splits (saasFeeBps <= 500) & ZAKAT_TAMLIK_100 splits, badge-only verification, continuous Proof of Solvency, IntentPreview gates, and zero-PII rules.",
     arguments: [
       {
         name: "target",

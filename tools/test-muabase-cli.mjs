@@ -13,12 +13,12 @@ function runCli(args) {
   return execFileSync(process.execPath, [CLI, ...args], { encoding: "utf8" });
 }
 
-test("GIVEN muabase CLI WHEN running doctor, services, split, hash, and call --dry-run with --json THEN returns valid structured JSON", () => {
+test("GIVEN muabase CLI WHEN running doctor, services, split, hash, preview, and call --dry-run with --json THEN returns valid structured JSON", () => {
   const doctor = JSON.parse(runCli(["doctor", "--json"]));
   assert.equal(doctor.ok, true);
   assert.equal(doctor.canonicalServices, 15);
-  assert.equal(doctor.canonicalTerminologyKeys, 26);
-  assert.equal(doctor.mcp.toolCount, 12);
+  assert.equal(doctor.canonicalTerminologyKeys, 30);
+  assert.equal(doctor.mcp.toolCount, 14);
 
   const services = JSON.parse(runCli(["services", "--json"]));
   assert.equal(services.count, 15);
@@ -29,6 +29,45 @@ test("GIVEN muabase CLI WHEN running doctor, services, split, hash, and call --d
   assert.equal(split.ownerAmountCents, 16740);
   assert.equal(split.riskPoolReserveCents, 720);
   assert.equal(split.platformFeeCents, 540);
+
+  const governedSplit = JSON.parse(
+    runCli(["split", "--mode", "COMMERCIAL_GOVERNED", "--amount", "10000", "--saas-bps", "500", "--json"]),
+  );
+  assert.equal(governedSplit.platformFeeCents, 500);
+  assert.equal(governedSplit.sumCheck, true);
+  assert.throws(
+    () => runCli(["split", "--mode", "COMMERCIAL_GOVERNED", "--amount", "10000", "--saas-bps", "501", "--json"]),
+    /Commercial Fee Ceiling Violation/,
+  );
+
+  const previewOut = JSON.parse(
+    runCli([
+      "preview",
+      "payrails",
+      "createZakatRemittanceSplit",
+      JSON.stringify({
+        custodyMode: "WADIAH_TRUST",
+        reversibility: "REVERSIBLE",
+        params: {
+          attestation_id: "1",
+          corridor_jurisdiction: "TR",
+          mode: "ZAKAT_TAMLIK_100",
+          protocol_fee_deduction: "0",
+          recipient_commitment_hash: "0x" + "1".repeat(64),
+          sadaqah_tip_amount: "0",
+          settlement_track: "CUSTODIAL_ATOMIC",
+          zakat_principal_amount: "100000",
+        },
+        flows: [{ from: "donor", to: "custody-tr", amount: 100000, compartment: "ZAKAT_TRUST" }],
+      }),
+      "--json",
+    ]),
+  );
+  assert.equal(previewOut.version, "muabase.intent.v1");
+  assert.equal(
+    previewOut.intentHash,
+    "0xb44f08325c5a924b0b62ae90c9a648f90e2f072509f6cd8a0545a28139d5064a",
+  );
 
   const hashed = JSON.parse(runCli(["hash", "receipt-42", "--salt", "s1", "--json"]));
   assert.match(hashed.digest, /^0x[0-9a-f]{64}$/);
@@ -48,33 +87,34 @@ test("GIVEN muabase CLI WHEN running doctor, services, split, hash, and call --d
   assert.equal(dryRun.validation.valid, true);
 });
 
-test("GIVEN muabase init WHEN scaffolding a humanitarian app to a temp dir THEN generates files and its invariant test passes", () => {
-  const dir = mkdtempSync(join(tmpdir(), "muabase-scaffold-"));
-  try {
-    const out = JSON.parse(
-      runCli([
-        "init",
-        dir,
-        "--template",
-        "humanitarian",
-        "--locale",
-        "muamalat",
-        "--json",
-      ]),
-    );
-    assert.equal(out.ok, true);
-    assert.equal(out.template, "humanitarian");
-    assert.ok(existsSync(join(dir, ".mcp.json")));
-    assert.ok(existsSync(join(dir, "AGENTS.md")));
-    assert.ok(existsSync(join(dir, "muabase.json")));
-    assert.ok(existsSync(join(dir, "test", "invariants.test.mjs")));
+test("GIVEN muabase init WHEN scaffolding humanitarian and amanah apps THEN generates files and invariant tests pass", () => {
+  for (const tplArg of ["humanitarian", "amanah", "amanah-cooperative"]) {
+    const dir = mkdtempSync(join(tmpdir(), `muabase-scaffold-${tplArg}-`));
+    try {
+      const out = JSON.parse(
+        runCli([
+          "init",
+          dir,
+          "--template",
+          tplArg,
+          "--locale",
+          "muamalat",
+          "--json",
+        ]),
+      );
+      assert.equal(out.ok, true);
+      assert.ok(existsSync(join(dir, ".mcp.json")));
+      assert.ok(existsSync(join(dir, "AGENTS.md")));
+      assert.ok(existsSync(join(dir, "muabase.json")));
+      assert.ok(existsSync(join(dir, "test", "invariants.test.mjs")));
 
-    // Execute the generated project's own invariant test
-    execFileSync(process.execPath, ["--test", join(dir, "test", "invariants.test.mjs")], {
-      encoding: "utf8",
-    });
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+      // Execute the generated project's own invariant test
+      execFileSync(process.execPath, ["--test", join(dir, "test", "invariants.test.mjs")], {
+        encoding: "utf8",
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 });
 
@@ -92,6 +132,7 @@ test("GIVEN Muabase MCP server WHEN calling muabase_scaffold_app THEN returns co
   assert.ok(parsed.files[".mcp.json"]);
   assert.ok(parsed.files["AGENTS.md"]);
   assert.ok(parsed.files["src/workflow.ts"].includes("client.waqf.createEndowment"));
+  assert.ok(parsed.files["src/workflow.ts"].includes("previewIntent("));
   const pkg = JSON.parse(parsed.files["package.json"]);
   assert.match(pkg.scripts.start, /src\/workflow\.ts/);
 
@@ -115,6 +156,14 @@ test("GIVEN Muabase MCP server WHEN calling muabase_scaffold_app THEN returns co
   });
   const forecastParsed = JSON.parse(forecastRes.content[0].text);
   assert.ok(forecastParsed.files["src/workflow.ts"].includes("client.evals.createRankingRound"));
+
+  const amanahRes = await server.callTool("muabase_scaffold_app", {
+    appName: "demo-amanah",
+    template: "amanah",
+  });
+  const amanahParsed = JSON.parse(amanahRes.content[0].text);
+  assert.ok(amanahParsed.files["src/workflow.ts"].includes("client.custody.deposit"));
+  assert.ok(amanahParsed.files["src/workflow.ts"].includes("previewIntent("));
 });
 
 test("GIVEN muabase dev --dry-run --json WHEN invoked on a scaffolded app THEN validates mode, ports, watch targets, and rejects invalid modes", () => {

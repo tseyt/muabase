@@ -44,7 +44,7 @@ const SERVICE_PACKAGE_MAP = {
   creds: "packages/system/Credentials",
   waqf: "packages/user/Waqf",
   escrow: "packages/user/Escrow",
-  branding: "packages/user/Branding",
+  custody: "packages/user/Custody",
   groups: "packages/user/Groups",
 };
 
@@ -155,7 +155,7 @@ export function collectSections(repoRoot = REPO_ROOT) {
       slug: "manifests",
       title: "Part 2: Canonical Machine Manifests (Single Source of Truth)",
       files: [
-        { path: "spec/protocol-manifest.json", label: "15 Wasm Services, 26 Dual-Locale Keys & Invariants" },
+        { path: "spec/protocol-manifest.json", label: "15 Wasm Services, 30 Dual-Locale Keys & Invariants" },
         { path: "blueprints/manifest.json", label: "Unified Capability-Tagged Reference Blueprints Registry" },
       ],
     },
@@ -166,6 +166,7 @@ export function collectSections(repoRoot = REPO_ROOT) {
       files: [
         { path: "doc/MUABASE_SPEC.md", label: "Muabase Technical Specification" },
         { path: "compliance.md", label: "Ethical & Shariah Compliance Specification (Fiqh al-Mu'amalat)" },
+        { path: "doc/REGULATORY_THESIS.md", label: "Software-as-Free-Speech, Continuous Solvency & Toil Automation Thesis" },
         { path: "doc/src/default-apps/sites.md", label: "Verifiable On-Chain Frontends (`sites`) & CSP Isolation" },
         { path: "bench/README.md", label: "Reproducible Storage, Fanout & Merkle Benchmarks" },
         { path: "doc/AGENT_SETUP.md", label: "One-Command Multi-Agent & MCP Setup Guide" },
@@ -255,9 +256,9 @@ function buildRepositoryMap(repoRoot) {
     "| Core Rust Invariants | `rust/muabase_core/` | Shared validation, attestation, triage, Schulze Condorcet, privacy commitments, `#[view]` gates, WebAuthn P-256 |",
     "| In-Process Test Harness | `rust/muabase_test/` | Atomic rollback `TestContext`, private table enforcement, deterministic clock/RNG |",
     "| Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, React `useMuabaseTable`, offline Merkle verification, recipes |",
-    "| Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli`, `@muabase/mcp` (12 tools / 10 resources / 2 prompts), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |",
+    "| Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli`, `@muabase/mcp` (14 tools / 11 resources / 2 prompts), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |",
     "| Studio UI | `packages/user/Studio/ui/` | Browser-based table inspector, Wasm action playground, invariant simulator, Agents & MCP Hub |",
-    "| Specs & Blueprints | `spec/`, `blueprints/`, `doc/` | Single-source `protocol-manifest.json`, `blueprints/manifest.json`, 7 reference app blueprints, mdBook docs |",
+    "| Specs & Blueprints | `spec/`, `blueprints/`, `doc/` | Single-source `protocol-manifest.json`, `blueprints/manifest.json`, 8 reference app blueprints, mdBook docs |",
     "| Reproducible Benchmarks | `bench/` | C++20 `muabase_db_bench` (vs SQLite WAL) and `realtime_fanout_bench` |",
     "",
     "### Canonical 15 Wasm Services -> Package Paths",

@@ -19,10 +19,13 @@ test("GIVEN Muabase MCP server WHEN initialized and listing tools/resources/prom
 
   const tools = await server.handleMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" });
   const names = tools.result.tools.map((t) => t.name);
+  assert.equal(names.length, 14);
   assert.ok(names.includes("muabase_list_services"));
   assert.ok(names.includes("muabase_query_graphql"));
   assert.ok(names.includes("muabase_call_action"));
   assert.ok(names.includes("muabase_compute_split"));
+  assert.ok(names.includes("muabase_preview_intent"));
+  assert.ok(names.includes("muabase_check_solvency"));
   assert.ok(names.includes("muabase_verify_merkle_proof"));
 
   const resources = await server.handleMessage({ jsonrpc: "2.0", id: 3, method: "resources/list" });
@@ -41,14 +44,14 @@ test("GIVEN Muabase MCP server WHEN initialized and listing tools/resources/prom
   assert.equal(prompts.result.prompts.length, 2);
 });
 
-test("GIVEN Muabase MCP tools WHEN computing splits, hashing evidence, translating terms, and validating invariants THEN math and guards are exact", async () => {
+test("GIVEN Muabase MCP tools WHEN computing splits, previewing intents, checking solvency, hashing evidence, translating terms, and validating invariants THEN math and guards are exact", async () => {
   const server = createMuabaseMcpServer();
 
   const servicesRes = await server.callTool("muabase_list_services", {});
   const servicesJson = JSON.parse(servicesRes.content[0].text);
   assert.equal(servicesJson.totalCanonicalServices, 15);
   assert.equal(MUABASE_SERVICES.length, 15);
-  assert.equal(CANONICAL_TERMINOLOGY.length, 26);
+  assert.equal(CANONICAL_TERMINOLOGY.length, 30);
 
   const commercial = await server.callTool("muabase_compute_split", {
     mode: "COMMERCIAL_93_4_3",
@@ -59,6 +62,50 @@ test("GIVEN Muabase MCP tools WHEN computing splits, hashing evidence, translati
   assert.equal(cJson.riskPoolReserveCents, 720);
   assert.equal(cJson.platformFeeCents, 540);
   assert.equal(cJson.sumCheck, true);
+
+  const governedBad = await server.callTool("muabase_compute_split", {
+    mode: "COMMERCIAL_GOVERNED",
+    amountMinorUnits: 10000,
+    saasFeeBps: 501,
+  });
+  assert.equal(governedBad.isError, true);
+  assert.match(governedBad.content[0].text, /Commercial Fee Ceiling Violation/);
+
+  const previewRes = await server.callTool("muabase_preview_intent", {
+    service: "payrails",
+    action: "createZakatRemittanceSplit",
+    custodyMode: "WADIAH_TRUST",
+    reversibility: "REVERSIBLE",
+    params: {
+      attestation_id: "1",
+      corridor_jurisdiction: "TR",
+      mode: "ZAKAT_TAMLIK_100",
+      protocol_fee_deduction: "0",
+      recipient_commitment_hash: "0x" + "1".repeat(64),
+      sadaqah_tip_amount: "0",
+      settlement_track: "CUSTODIAL_ATOMIC",
+      zakat_principal_amount: "100000",
+    },
+    flows: [{ from: "donor", to: "custody-tr", amount: 100000, compartment: "ZAKAT_TRUST" }],
+  });
+  const pJson = JSON.parse(previewRes.content[0].text);
+  assert.equal(pJson.version, "muabase.intent.v1");
+  assert.equal(pJson.intentHash, "0xb44f08325c5a924b0b62ae90c9a648f90e2f072509f6cd8a0545a28139d5064a");
+
+  const solvencyFrozen = await server.callTool("muabase_check_solvency", {
+    totalLiabilities: 100000,
+    verifiedReserve: 95000,
+    attestedAtSec: 1000,
+    maxAgeSec: 86400,
+    nowSec: 2000,
+    purifyFloatAmount: 500,
+    charitySinkAccount: "charity",
+  });
+  const sJson = JSON.parse(solvencyFrozen.content[0].text);
+  assert.equal(sJson.status, "FROZEN_SHORTFALL");
+  assert.equal(sJson.inflowsAllowed, false);
+  assert.equal(sJson.depositorWithdrawalsAllowed, true);
+  assert.equal(sJson.purification.purifiedToCharityAmount, 500);
 
   const zakatBad = await server.callTool("muabase_compute_split", {
     mode: "ZAKAT_TAMLIK_100",
