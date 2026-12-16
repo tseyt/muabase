@@ -630,6 +630,12 @@ cargo_psibase_package(
 )
 
 cargo_psibase_package(
+    OUTPUT ${SERVICE_DIR}/Custody.psi
+    PATH packages/user/Custody
+    TARGET_DIR ${USER_WORKSPACE_TARGET}
+)
+
+cargo_psibase_package(
     OUTPUT ${SERVICE_DIR}/BrotliSvc.psi
     PATH packages/user/BrotliSvc
     TARGET_DIR ${USER_WORKSPACE_TARGET}
@@ -1367,7 +1373,7 @@ psibase_package(
     NAME DevDefault
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with development-only apps, insecure authentication, and no governance."
-    PACKAGE_DEPENDS Accounts Aes AuthAny AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Db
+    PACKAGE_DEPENDS Accounts Aes AuthAny AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Custody Db
                     Docs DiffAdjust Escrow Evaluations Events Payrails Groups Explorer Homepage Host HostDb HostLoginPrompt HttpServer Identity Invite Kdf Lease RiskPool Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Supervisor Symbol Tokens NameMarket Yields TokenSwap Transact VirtualServer Waqf WebCrypto Workshop WsAuth
 )
@@ -1377,7 +1383,7 @@ psibase_package(
     NAME ProdDefault
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with production-ready apps, secure authentication, and no governance."
-    PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Db
+    PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Custody Db
                     Docs DiffAdjust Escrow Evaluations Events Explorer Payrails Groups Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf Lease RiskPool Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Supervisor Symbol Tokens NameMarket Yields TokenSwap Transact VirtualServer Waqf WebCrypto Workshop WsAuth
 )
@@ -1387,7 +1393,7 @@ psibase_package(
     NAME PrivDefault
     VERSION ${PSIBASE_VERSION}.0
     DESCRIPTION "Network initializes with production-ready apps and a single-provider private system token."
-    PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Db
+    PACKAGE_DEPENDS Accounts Aes AuthNone AuthDyn AuthSig AuthDelegate Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi Config CpuLimit Netting Credentials Custody Db
                     Docs DiffAdjust Escrow Events Explorer Payrails Groups Homepage Host HostDb HostLoginPrompt HttpServer Invite Kdf Lease RiskPool Nft Packages Permissions Producers Profiles Registry ReservedNames
                     Sites SetCode StagedTx Studio Supervisor Symbol Tokens NameMarket TokenSwap Transact VirtualServer Waqf WebCrypto Workshop WsAuth SingleProd
 )
@@ -1442,7 +1448,7 @@ function(write_package_index target dir reserve)
 endfunction()
 
 write_package_index(package-index ${SERVICE_DIR} 1
-    Accounts AccountsService Aes AuthAny AuthNone AuthDyn AuthDelegate AuthDelegateService AuthRecover AuthSig AuthSigService Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi CpuLimit Netting Credentials Db DevDefault ProdDefault PrivDefault
+    Accounts AccountsService Aes AuthAny AuthNone AuthDyn AuthDelegate AuthDelegateService AuthRecover AuthSig AuthSigService Base64 Branding BrotliCodec BrotliSvc Chainmail Claims ClientData CommonApi CpuLimit Netting Credentials Custody Db DevDefault ProdDefault PrivDefault
     Docs DiffAdjust DynLd Escrow Events EventsService Evaluations Payrails FaucetTok Groups Explorer Host HostDb HostLoginPrompt Identity Invite InviteService Kdf Kvtests Lease RiskPool Nft Nop Minimal Packages Permissions Producers Profiles SingleProd TestDefault HttpServer Registry
     Sites SetCode StagedTx Studio Supervisor Symbol TokenUsers Tokens Yields TokenSwap NameMarket Transact TransactService Homepage VirtualServer Waqf WebCrypto Workshop WsAuth Config
     XAdmin XBasic XCommonApi XDb XDefault XHttp XKeys XPackages XPeers XProxy XRun XSites XTimer XTransact)
@@ -1470,6 +1476,7 @@ install(
           ${SERVICE_DIR}/CommonApi.psi
           ${SERVICE_DIR}/Netting.psi
           ${SERVICE_DIR}/Credentials.psi
+          ${SERVICE_DIR}/Custody.psi
           ${SERVICE_DIR}/DevDefault.psi
           ${SERVICE_DIR}/DiffAdjust.psi
           ${SERVICE_DIR}/ProdDefault.psi

@@ -72,6 +72,8 @@ members = [
     "Waqf/service",
     "Escrow",
     "Escrow/service",
+    "Custody",
+    "Custody/service",
     "Groups",
     "Groups/service",
 ]

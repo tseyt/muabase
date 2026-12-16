@@ -12,6 +12,7 @@ pub mod chainmail;
 pub mod common_api;
 pub mod cpu_limit;
 pub mod credentials;
+pub mod custody;
 pub mod db;
 pub mod diff_adjust;
 pub mod dyn_ld;
