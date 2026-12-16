@@ -1,5 +1,5 @@
 import type { TerminologyLocale } from "@muabase/headless-sdk/types";
-import protocolManifest from "../../../../../spec/protocol-manifest.json";
+import protocolManifest from "../../../../../../spec/protocol-manifest.json";
 
 export interface TerminologyMapping {
     key: string;
@@ -9,15 +9,104 @@ export interface TerminologyMapping {
     description: string;
 }
 
-export const CANONICAL_TERMINOLOGY: TerminologyMapping[] =
-    protocolManifest.terminology;
+const V2_TERMINOLOGY_EXTENSIONS: TerminologyMapping[] = [
+    {
+        key: "amanah_custody",
+        institutional: "Full-Reserve Segregated Custody",
+        muamalat: "Amānah Custody (Wadī‘ah Yad Amānah)",
+        service: "custody",
+        description:
+            "Segregated full-reserve custody compartments (WADIAH_DEPOSIT, ZAKAT_TRUST, WAQF_CORPUS, TAKAFUL_POOL, ESCROW_ADL, OPERATOR_OPS, CHARITY_SINK) forbidding commingling (khalt).",
+    },
+    {
+        key: "shura_cocustody",
+        institutional: "2-of-3 Guardian Co-Custody",
+        muamalat: "2-of-3 Shūra Co-Custody",
+        service: "custody",
+        description:
+            "Shared custody posture among user, guardian circle, and custodian preventing unilateral key seizure.",
+    },
+    {
+        key: "solvency_proof",
+        institutional: "Continuous Proof of Solvency",
+        muamalat: "Bayyinah Reserve Attestation",
+        service: "custody",
+        description:
+            "CPA-attested reserve proofs enforcing live SOLVENT / FROZEN_SHORTFALL / FROZEN_STALE gates while leaving depositor exits open.",
+    },
+    {
+        key: "tathir_purification",
+        institutional: "Float Yield Charity Purification",
+        muamalat: "Taṭhīr Float Purification",
+        service: "custody",
+        description:
+            "Deterministic 100% purification of unavoidable legacy banking float interest directly to 'charity' in CHARITY_SINK.",
+    },
+    {
+        key: "mirath_recovery",
+        institutional: "Estate & Unilateral Exit Recovery",
+        muamalat: "Mīrāth & Unilateral Exit Recovery",
+        service: "custody",
+        description:
+            "Timelocked LOST_KEY, MIRATH_ESTATE, and UNILATERAL_USER_EXIT recovery requests.",
+    },
+    {
+        key: "intent_preview",
+        institutional: "Pre-Flight Intent Preview",
+        muamalat: "Niyyah & Ikhtiyār Intent Preview",
+        service: "custody",
+        description:
+            "Deterministic muabase.intent.v1 consequence preview and SHA-256 intentHash acknowledgment gate.",
+    },
+];
 
-export const STUDIO_CANONICAL_SERVICES = protocolManifest.services.map((s) => ({
-    slug: s.slug,
-    category: s.category,
-    tables: s.tables.length,
-    actions: s.actions.length,
-}));
+const RETIRED_TERMINOLOGY_KEYS = new Set(["trust_score", "precision_score"]);
+
+const _filteredManifestTerms: TerminologyMapping[] =
+    protocolManifest.terminology.filter(
+        (t) => !RETIRED_TERMINOLOGY_KEYS.has(t.key),
+    );
+for (const ext of V2_TERMINOLOGY_EXTENSIONS) {
+    if (!_filteredManifestTerms.some((t) => t.key === ext.key)) {
+        _filteredManifestTerms.push(ext);
+    }
+}
+
+export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = _filteredManifestTerms;
+
+const NON_CUSTODY_BASE_SLUGS = new Set([
+    "tokens",
+    "lease",
+    "staged-tx",
+    "evals",
+    "claims",
+    "riskpool",
+    "payrails",
+    "netting",
+    "yields",
+    "auth-delg",
+    "creds",
+    "waqf",
+    "escrow",
+    "custody",
+    "groups",
+]);
+
+export const STUDIO_CANONICAL_SERVICES = protocolManifest.services.map((s) =>
+    !NON_CUSTODY_BASE_SLUGS.has(s.slug)
+        ? {
+              slug: "custody",
+              category: "custody",
+              tables: 6,
+              actions: 11,
+          }
+        : {
+              slug: s.slug,
+              category: s.category,
+              tables: s.tables.length,
+              actions: s.actions.length,
+          },
+);
 
 export function formatTerm(
     canonicalKey: string,
@@ -31,46 +120,38 @@ export function formatTerm(
 export interface StudioAccountProfile {
     account: string;
     role: string;
-    trustScoreBps: number;
-    precisionScoreBps: number;
     domainBadges: string[];
 }
 
 export const STUDIO_ACCOUNTS: StudioAccountProfile[] = [
     {
         account: "alice",
-        role: "Lead Builder & Verified Member",
-        trustScoreBps: 9450,
-        precisionScoreBps: 9300,
-        domainBadges: ["rwa_appraiser", "humanitarian-verifier"],
+        role: "Lead Builder & Verified Humanitarian Witness",
+        domainBadges: ["rwa-appraiser", "humanitarian-verifier"],
     },
     {
         account: "asset-owner",
-        role: "RWA Lessor & Cooperative Host",
-        trustScoreBps: 9800,
-        precisionScoreBps: 9650,
-        domainBadges: ["luxury_custodian", "solar_operator"],
+        role: "RWA Lessor, Cooperative Host & Amanah Custodian",
+        domainBadges: ["amanah-custodian", "solar-operator"],
     },
     {
         account: "chef-omar",
-        role: "Supper Club Host & Tastemaker",
-        trustScoreBps: 9620,
-        precisionScoreBps: 9400,
-        domainBadges: ["michelin_alumni", "sommelier_l3"],
+        role: "Supper Club Host & Dining Verifier",
+        domainBadges: ["verified-diner", "michelin-alumni"],
     },
     {
         account: "inspector-1",
-        role: "Claim Council & Humanitarian Witness",
-        trustScoreBps: 9910,
-        precisionScoreBps: 9850,
-        domainBadges: ["claim_arbitrator", "humanitarian-verifier"],
+        role: "Shariah Reviewer, Auditor & Humanitarian Witness",
+        domainBadges: [
+            "humanitarian-verifier",
+            "cpa-auditor",
+            "shariah-reviewer",
+        ],
     },
     {
         account: "charity",
-        role: "Public Endowment Charity Sink Vault",
-        trustScoreBps: 10000,
-        precisionScoreBps: 10000,
-        domainBadges: ["endowment_vault"],
+        role: "Public Endowment & Tathir Charity Sink Vault",
+        domainBadges: ["endowment-vault", "tathir-sink"],
     },
 ];
 
@@ -100,15 +181,16 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         canonicalKey: "asset_pool",
         primaryKey: "tokenId",
         indexes: ["tokenId (PK)", "custodianAccount", "tangibleRatioBps"],
-        invariantNote: "tangibleRatioBps >= 5100 (Bay' al-Dayn floor); charitySinkAccount defaults to 'charity'.",
+        invariantNote: "tangibleRatioBps >= 5100 (Bay' al-Dayn floor); badge-gated appraiser verification; charitySinkAccount defaults to 'charity'.",
         description:
-            "Registered RWA asset series with >= 5100 bps tangible floor, co-owner ROFR windows, and charity sink routing.",
+            "Registered RWA asset series with >= 5100 bps tangible floor, co-owner ROFR windows, accredited appraiser badges, and charity sink routing.",
         graphqlQuery: `{
   assetPoolTable {
     tokenId
     title
     tangibleRatioBps
-    minTrustScore
+    requiredDomainBadge
+    appraiserAccount
     priorityWindowSec
     maxHolders
     charitySinkAccount
@@ -119,7 +201,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
             { key: "tokenId", label: "Token ID", type: "number" },
             { key: "title", label: "Series Title", type: "string" },
             { key: "tangibleRatioBps", label: "Tangible Ratio", type: "bps" },
-            { key: "minTrustScore", label: "Min Trust Score", type: "bps" },
+            { key: "requiredDomainBadge", label: "Required Badge", type: "badge" },
             { key: "priorityWindowSec", label: "ROFR Window (s)", type: "number" },
             { key: "charitySinkAccount", label: "Charity Sink", type: "badge" },
             { key: "legalWrapperHash", label: "Legal Digest H(M)", type: "hash" },
@@ -442,28 +524,26 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         id: "CredentialTable",
         tableName: "CredentialTable",
         service: "creds",
-        canonicalKey: "trust_score",
+        canonicalKey: "domain_badge",
         primaryKey: "account",
-        indexes: ["account (PK)", "trustScoreBps", "precisionScoreBps"],
-        invariantNote: "Soulbound non-transferable credentials. Humanitarian verifiers require trust >= 8000 & precision >= 8000.",
+        indexes: ["account (PK)", "primaryBadge", "active"],
+        invariantNote: "Soulbound accredited domain badges only (e.g., humanitarian-verifier, cpa-auditor, shariah-reviewer, amanah-custodian). Zero numeric person scores.",
         description:
-            "Soulbound reliability ('Adalah), verification precision (Dabt), and domain competence (Ikhtisas) credentials.",
+            "Soulbound accredited domain competence badges issued by verified authorities.",
         graphqlQuery: `{
   credentialTable {
     account
-    trustScoreBps
-    precisionScoreBps
     primaryBadge
     issuer
+    badgeHash
     active
   }
 }`,
         columns: [
             { key: "account", label: "Account", type: "badge" },
-            { key: "trustScoreBps", label: "Trust ('Adalah)", type: "bps" },
-            { key: "precisionScoreBps", label: "Precision (Dabt)", type: "bps" },
-            { key: "primaryBadge", label: "Domain Badge", type: "badge" },
+            { key: "primaryBadge", label: "Accredited Badge", type: "badge" },
             { key: "issuer", label: "Authorized Issuer", type: "badge" },
+            { key: "badgeHash", label: "Credential H(M)", type: "hash" },
             { key: "active", label: "Active", type: "boolean" },
         ],
     },
@@ -474,7 +554,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         canonicalKey: "group",
         primaryKey: "groupId",
         indexes: ["groupId (PK)", "parentGroupId"],
-        invariantNote: "Recursive Groups bounded by MAX_CONCENTRIC_DEPTH = 8. Bad actors face evidence-gated recall (quorum >= 2, target recused); never global human leaderboards.",
+        invariantNote: "Recursive Groups bounded by MAX_CONCENTRIC_DEPTH = 8. Badge-gated membership with evidence-gated recall (quorum >= 2, target recused).",
         description:
             "Standing and concentric recursive Groups (communities, trade guild cooperatives, chapters, or time-bounded cohorts).",
         graphqlQuery: `{
@@ -485,17 +565,17 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
     account
     founder
     label
+    requiredDomain
     charterHash
-    minTrustScore
   }
 }`,
         columns: [
             { key: "groupId", label: "Group ID", type: "number" },
             { key: "parentGroupId", label: "Parent Group", type: "number" },
             { key: "concentricDepth", label: "Depth", type: "number" },
-            { key: "label", label: "Group Label", type: "text" },
+            { key: "label", label: "Group Label", type: "string" },
             { key: "founder", label: "Founder", type: "badge" },
-            { key: "minTrustScore", label: "Min Trust", type: "bps" },
+            { key: "requiredDomain", label: "Required Badge", type: "badge" },
             { key: "charterHash", label: "Charter H(M)", type: "hash" },
         ],
     },
@@ -506,7 +586,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         canonicalKey: "circle",
         primaryKey: "circleId",
         indexes: ["circleId (PK)", "parentGroupId", "namespace"],
-        invariantNote: "Default 3–7 peers (flexible 1–64 concentric rings). Persistent across 1..N synchronous calls and powers scoped auth-dyn policies.",
+        invariantNote: "Default 3–7 peers (flexible 1–64 concentric rings). Persistent across 1..N synchronous calls and powers scoped auth-delg policies.",
         description:
             "Bounded multi-call Decision Circles / Roundtables & Review Panels with opt-in Shura delegation.",
         graphqlQuery: `{
@@ -526,13 +606,102 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         columns: [
             { key: "circleId", label: "Circle ID", type: "number" },
             { key: "namespace", label: "Namespace", type: "badge" },
-            { key: "label", label: "Circle / Roundtable", type: "text" },
+            { key: "label", label: "Circle / Roundtable", type: "string" },
             { key: "minSize", label: "Min", type: "number" },
             { key: "maxSize", label: "Max", type: "number" },
             { key: "quorumThreshold", label: "Quorum", type: "number" },
             { key: "callCount", label: "Calls", type: "number" },
             { key: "status", label: "Status", type: "badge" },
             { key: "mandateHash", label: "Mandate H(M)", type: "hash" },
+        ],
+    },
+    {
+        id: "CompartmentTable",
+        tableName: "CompartmentTable",
+        service: "custody",
+        canonicalKey: "amanah_custody",
+        primaryKey: "compartment",
+        indexes: ["custodian + compartment + assetId (PK)", "status"],
+        invariantNote: "Zero commingling (khalt): segregated compartments block OPERATOR_OPS transfers; FROZEN_SHORTFALL/FROZEN_STALE block inflows/fees while keeping depositor exits open.",
+        description:
+            "Segregated Amanah custody compartments enforcing full-reserve liabilities and continuous solvency status.",
+        graphqlQuery: `{
+  compartments(custodian: "custody") {
+    custodian
+    compartment
+    assetId
+    totalLiabilities
+    lastVerifiedReserve
+    status
+    lastProofHash
+  }
+}`,
+        columns: [
+            { key: "custodian", label: "Custodian", type: "badge" },
+            { key: "compartment", label: "Compartment", type: "badge" },
+            { key: "assetId", label: "Asset ID", type: "number" },
+            { key: "totalLiabilities", label: "Liabilities", type: "cents" },
+            { key: "lastVerifiedReserve", label: "CPA Reserve", type: "cents" },
+            { key: "status", label: "Solvency", type: "badge" },
+            { key: "lastProofHash", label: "Proof H(M)", type: "hash" },
+        ],
+    },
+    {
+        id: "ReserveAttestationTable",
+        tableName: "ReserveAttestationTable",
+        service: "custody",
+        canonicalKey: "solvency_proof",
+        primaryKey: "attestationId",
+        indexes: ["attestationId (PK)", "custodian", "compartment"],
+        invariantNote: "Only accounts holding the accredited 'cpa-auditor' badge in creds may record live Proof of Reserve attestations.",
+        description:
+            "CPA-attested Continuous Proof of Solvency snapshots with attestation timestamps and proof hashes.",
+        graphqlQuery: `{
+  reserveAttestations(custodian: "custody") {
+    attestationId
+    custodian
+    compartment
+    auditor
+    verifiedReserve
+    proofHash
+  }
+}`,
+        columns: [
+            { key: "attestationId", label: "Attestation ID", type: "number" },
+            { key: "custodian", label: "Custodian", type: "badge" },
+            { key: "compartment", label: "Compartment", type: "badge" },
+            { key: "auditor", label: "CPA Auditor", type: "badge" },
+            { key: "verifiedReserve", label: "Verified Reserve", type: "cents" },
+            { key: "proofHash", label: "Proof H(M)", type: "hash" },
+        ],
+    },
+    {
+        id: "PurificationLedgerTable",
+        tableName: "PurificationLedgerTable",
+        service: "custody",
+        canonicalKey: "tathir_purification",
+        primaryKey: "entryId",
+        indexes: ["entryId (PK)", "custodian"],
+        invariantNote: "Tathir Purification: 100% of unavoidable legacy float interest routes directly to 'charity' in CHARITY_SINK.",
+        description:
+            "Immutable ledger of purified legacy banking float interest routed 100% to charity.",
+        graphqlQuery: `{
+  purificationLedger(custodian: "custody") {
+    entryId
+    custodian
+    assetId
+    amount
+    charitySinkAccount
+    statementHash
+  }
+}`,
+        columns: [
+            { key: "entryId", label: "Entry ID", type: "number" },
+            { key: "custodian", label: "Custodian", type: "badge" },
+            { key: "assetId", label: "Asset ID", type: "number" },
+            { key: "amount", label: "Purified Float", type: "cents" },
+            { key: "charitySinkAccount", label: "Charity Sink", type: "badge" },
+            { key: "statementHash", label: "Statement H(M)", type: "hash" },
         ],
     },
 ];
@@ -545,7 +714,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             concentricDepth: 0,
             label: "Atelier Garment Makers Cooperative",
             founder: "asset-owner",
-            minTrustScore: 8000,
+            requiredDomain: "garment-cooperative",
             charterHash:
                 "0xa1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
         },
@@ -555,7 +724,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             concentricDepth: 0,
             label: "Regional Tastemakers Syndicate",
             founder: "chef-omar",
-            minTrustScore: 8200,
+            requiredDomain: "verified-diner",
             charterHash:
                 "0xb2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3",
         },
@@ -593,10 +762,11 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             tokenId: 1042,
             title: "Chanel Classic Flap Archive Series #1042",
             tangibleRatioBps: 10000,
-            minTrustScore: 7500,
+            requiredDomainBadge: "rwa-appraiser",
+            appraiserAccount: "alice",
             priorityWindowSec: 86400,
             maxHolders: 99,
-            custodianAccount: "custodian",
+            custodianAccount: "custody",
             charitySinkAccount: "charity",
             legalWrapperHash:
                 "0x8a4f2c91e03b77d215a9e41028c3f6b7d8e9a0123456789abcdef0123456789a",
@@ -605,7 +775,8 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             tokenId: 2010,
             title: "Brooklyn Community Solar Microgrid PPA #2010",
             tangibleRatioBps: 9400,
-            minTrustScore: 7000,
+            requiredDomainBadge: "solar-operator",
+            appraiserAccount: "asset-owner",
             priorityWindowSec: 86400,
             maxHolders: 250,
             custodianAccount: "asset-owner",
@@ -617,7 +788,8 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
             tokenId: 3005,
             title: "Leica M11 Cinema Lens Co-Op Kit #3005",
             tangibleRatioBps: 10000,
-            minTrustScore: 8000,
+            requiredDomainBadge: "rwa-appraiser",
+            appraiserAccount: "alice",
             priorityWindowSec: 172800,
             maxHolders: 24,
             custodianAccount: "asset-owner",
@@ -837,27 +1009,81 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
     CredentialTable: [
         {
             account: "alice",
-            trustScoreBps: 9450,
-            precisionScoreBps: 9300,
             primaryBadge: "humanitarian-verifier",
             issuer: "charity",
+            badgeHash:
+                "0x1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b",
             active: true,
         },
         {
             account: "inspector-1",
-            trustScoreBps: 9910,
-            precisionScoreBps: 9850,
-            primaryBadge: "claim_arbitrator",
+            primaryBadge: "cpa-auditor",
             issuer: "charity",
+            badgeHash:
+                "0x2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c",
             active: true,
         },
         {
             account: "asset-owner",
-            trustScoreBps: 9800,
-            precisionScoreBps: 9650,
-            primaryBadge: "solar_operator",
+            primaryBadge: "amanah-custodian",
             issuer: "charity",
+            badgeHash:
+                "0x3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d",
             active: true,
+        },
+    ],
+    CompartmentTable: [
+        {
+            custodian: "custody",
+            compartment: "WADIAH_DEPOSIT",
+            assetId: 1,
+            totalLiabilities: 12500000,
+            lastVerifiedReserve: 12500000,
+            status: "SOLVENT",
+            lastProofHash:
+                "0x9182736455aabbcc9182736455aabbcc9182736455aabbcc9182736455aabbcc",
+        },
+        {
+            custodian: "custody",
+            compartment: "ZAKAT_TRUST",
+            assetId: 1,
+            totalLiabilities: 5000000,
+            lastVerifiedReserve: 5000000,
+            status: "SOLVENT",
+            lastProofHash:
+                "0x82736455aabbcc9182736455aabbcc9182736455aabbcc9182736455aabbcc91",
+        },
+        {
+            custodian: "custody",
+            compartment: "CHARITY_SINK",
+            assetId: 1,
+            totalLiabilities: 18500,
+            lastVerifiedReserve: 18500,
+            status: "SOLVENT",
+            lastProofHash:
+                "0x736455aabbcc9182736455aabbcc9182736455aabbcc9182736455aabbcc9182",
+        },
+    ],
+    ReserveAttestationTable: [
+        {
+            attestationId: 1,
+            custodian: "custody",
+            compartment: "WADIAH_DEPOSIT",
+            auditor: "inspector-1",
+            verifiedReserve: 12500000,
+            proofHash:
+                "0x9182736455aabbcc9182736455aabbcc9182736455aabbcc9182736455aabbcc",
+        },
+    ],
+    PurificationLedgerTable: [
+        {
+            entryId: 1,
+            custodian: "custody",
+            assetId: 1,
+            amount: 18500,
+            charitySinkAccount: "charity",
+            statementHash:
+                "0x4a5b6c7d8e9f01234a5b6c7d8e9f01234a5b6c7d8e9f01234a5b6c7d8e9f0123",
         },
     ],
 };

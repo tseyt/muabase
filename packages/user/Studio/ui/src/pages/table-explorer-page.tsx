@@ -330,7 +330,7 @@ export const TableExplorerPage: React.FC = () => {
                         <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-3.5 w-3.5" />
                         <input
                             type="search"
-                            placeholder="Filter 12 tables..."
+                            placeholder={`Filter ${STUDIO_TABLES.length} tables...`}
                             value={tableSearch}
                             onChange={(e) => setTableSearch(e.target.value)}
                             className="border-border bg-background w-full rounded-md border py-1.5 pr-3 pl-8 text-xs focus:outline-none"

@@ -126,7 +126,7 @@ export const CommandPalette: React.FC<{
                 id: "act-locale",
                 group: "Quick Actions",
                 title: `Switch Terminology Locale (currently "${locale}")`,
-                subtitle: "Toggle Branding Dual-Locale Engine between institutional and muamalat",
+                subtitle: "Toggle Dual-Locale Presentation Engine between institutional and muamalat",
                 icon: <Globe className="h-4 w-4 text-amber-400" />,
                 onSelect: () => toggleLocale(),
             },

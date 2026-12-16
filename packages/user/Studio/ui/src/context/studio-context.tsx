@@ -305,10 +305,15 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                             cfg.title || `RWA Asset Pool #${cfg.tokenId || 1099}`,
                         ),
                         tangibleRatioBps: Number(cfg.tangibleRatioBps ?? 10000),
-                        minTrustScore: Number(cfg.minTrustScore ?? 7000),
+                        requiredDomainBadge: String(
+                            cfg.requiredDomainBadge || "rwa-appraiser",
+                        ),
+                        appraiserAccount: String(
+                            cfg.appraiserAccount || activeAccount.account,
+                        ),
                         priorityWindowSec: Number(cfg.priorityWindowSec ?? 86400),
                         maxHolders: Number(cfg.maxHolders ?? 99),
-                        custodianAccount: String(cfg.custodianAccount || "custodian"),
+                        custodianAccount: String(cfg.custodianAccount || "custody"),
                         charitySinkAccount: String(
                             cfg.charitySinkAccount || "charity",
                         ),
@@ -366,20 +371,121 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                     summary = `Confirmed clean return for Lease #${targetId} with post-condition digest`;
                 } else if (
                     service === "lease" &&
-                    action === "settleCancellation"
+                    action === "processLateReturn"
                 ) {
                     const targetId = Number(payload.leaseId);
                     const penaltyVal =
-                        typeof payload.punitivePenalty === "object"
-                            ? Number(payload.punitivePenalty.value ?? 0)
-                            : Number(payload.punitivePenalty ?? 0);
+                        typeof payload.charityPenaltyAmount === "object"
+                            ? Number(payload.charityPenaltyAmount.value ?? 0)
+                            : Number(payload.charityPenaltyAmount ?? 0);
                     next.LeaseTable = (prev.LeaseTable || []).map(
                         (r) =>
                             Number(r.leaseId) === targetId
                                 ? { ...r, status: "Completed" }
                                 : r,
                     );
-                    summary = `Settled Lease #${targetId}: 100% of punitive surcharge ($${(penaltyVal / 10000).toFixed(2)}) routed to ${payload.charitySinkAccount || "charity"}`;
+                    summary = `Processed late return for Lease #${targetId}: 100% of deterrence ($${(penaltyVal / 10000).toFixed(2)}) routed to ${payload.charitySinkAccount || "charity"}`;
+                } else if (service === "custody") {
+                    if (action === "deposit") {
+                        const custodian = String(payload.custodian || "custody");
+                        const comp = String(payload.compartment || "WADIAH_DEPOSIT");
+                        const assetId = Number(payload.assetId ?? 1);
+                        const amt = Number(payload.amount ?? 0);
+                        const existing = prev.CompartmentTable || [];
+                        const matchIdx = existing.findIndex(
+                            (r) =>
+                                r.custodian === custodian &&
+                                r.compartment === comp &&
+                                Number(r.assetId) === assetId,
+                        );
+                        if (matchIdx >= 0) {
+                            next.CompartmentTable = existing.map((r, i) =>
+                                i === matchIdx
+                                    ? {
+                                          ...r,
+                                          totalLiabilities: Number(r.totalLiabilities) + amt,
+                                          lastVerifiedReserve: Number(r.lastVerifiedReserve) + amt,
+                                      }
+                                    : r,
+                            );
+                        } else {
+                            next.CompartmentTable = [
+                                {
+                                    custodian,
+                                    compartment: comp,
+                                    assetId,
+                                    totalLiabilities: amt,
+                                    lastVerifiedReserve: amt,
+                                    status: "SOLVENT",
+                                    lastProofHash: String(payload.intentHash || "0x" + "1".repeat(64)),
+                                },
+                                ...existing,
+                            ];
+                        }
+                        summary = `Deposited ${amt} into ${comp} under custodian ${custodian}`;
+                    } else if (action === "attestReserve") {
+                        const nextId =
+                            Math.max(
+                                0,
+                                ...(prev.ReserveAttestationTable || []).map((r) =>
+                                    Number(r.attestationId || 0),
+                                ),
+                            ) + 1;
+                        const custodian = String(payload.custodian || "custody");
+                        const comp = String(payload.compartment || "WADIAH_DEPOSIT");
+                        const assetId = Number(payload.assetId ?? 1);
+                        const reserve = Number(payload.verifiedReserve ?? 0);
+                        next.ReserveAttestationTable = [
+                            {
+                                attestationId: nextId,
+                                custodian,
+                                compartment: comp,
+                                auditor: activeAccount.account,
+                                verifiedReserve: reserve,
+                                proofHash: String(payload.proofHash || "0x" + "9".repeat(64)),
+                            },
+                            ...(prev.ReserveAttestationTable || []),
+                        ];
+                        next.CompartmentTable = (prev.CompartmentTable || []).map((r) =>
+                            r.custodian === custodian &&
+                            r.compartment === comp &&
+                            Number(r.assetId) === assetId
+                                ? {
+                                      ...r,
+                                      lastVerifiedReserve: reserve,
+                                      status:
+                                          reserve >= Number(r.totalLiabilities)
+                                              ? "SOLVENT"
+                                              : "FROZEN_SHORTFALL",
+                                      lastProofHash: String(payload.proofHash || r.lastProofHash),
+                                  }
+                                : r,
+                        );
+                        summary = `CPA Reserve Attestation #${nextId} recorded for ${comp} (${reserve})`;
+                    } else if (action === "purifyFloatInterest") {
+                        const nextId =
+                            Math.max(
+                                0,
+                                ...(prev.PurificationLedgerTable || []).map((r) =>
+                                    Number(r.entryId || 0),
+                                ),
+                            ) + 1;
+                        const amt = Number(payload.amount ?? 0);
+                        next.PurificationLedgerTable = [
+                            {
+                                entryId: nextId,
+                                custodian: String(payload.custodian || "custody"),
+                                assetId: Number(payload.assetId ?? 1),
+                                amount: amt,
+                                charitySinkAccount: "charity",
+                                statementHash: String(payload.statementHash || "0x" + "4".repeat(64)),
+                            },
+                            ...(prev.PurificationLedgerTable || []),
+                        ];
+                        summary = `Tathir Purification #${nextId}: 100% of float (${amt}) routed to 'charity'`;
+                    } else if (action === "setCustodyPolicy") {
+                        summary = `Custody policy updated to ${payload.mode || "SHURA_CO_CUSTODY"}`;
+                    }
                 } else if (
                     service === "staged-tx" &&
                     (action === "proposeEvidenceAttestation" ||
@@ -626,7 +732,9 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({
                             concentricDepth: payload.parentGroupId ? 1 : 0,
                             label: String(payload.label || `Group #${nextId}`),
                             founder: activeAccount.account,
-                            minTrustScore: Number(payload.minTrustScore || 0),
+                            requiredDomain: String(
+                                payload.requiredDomain || "verified-member",
+                            ),
                             charterHash: String(
                                 payload.charterHash ||
                                     payload.charter_hash ||

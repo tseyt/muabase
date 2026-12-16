@@ -96,6 +96,9 @@ export const OverviewPage: React.FC = () => {
             });
         } else if (vertical === "mizan") {
             const hash = await computeSha256Hex(`solar-series-${Date.now()}`);
+            const appraiserHash = await computeSha256Hex(
+                `appraiser-${Date.now()}`,
+            );
             const res = await executeStudioAction(
                 "tokens",
                 "configureAssetPool",
@@ -105,10 +108,12 @@ export const OverviewPage: React.FC = () => {
                         title: "Queens Workforce Solar Co-Op Series",
                         legalWrapperHash: hash,
                         maxHolders: 150,
-                        minTrustScore: 7000,
+                        requiredDomainBadge: "solar-operator",
+                        appraiserAccount: "asset-owner",
+                        appraiserAttestationHash: appraiserHash,
                         tangibleRatioBps: 10000,
                         priorityWindowSec: 86400,
-                        custodianAccount: "asset-owner",
+                        custodianAccount: "custody",
                         custodianFeeBps: 0,
                         charitySinkAccount: "charity",
                     },
@@ -279,7 +284,7 @@ export const OverviewPage: React.FC = () => {
                 <Card className="studio-containment-panel">
                     <CardHeader className="pb-2">
                         <CardDescription className="flex items-center justify-between text-xs">
-                            <span>Branding Dual-Locale</span>
+                            <span>Dual-Locale Presentation</span>
                             <Globe className="h-4 w-4 text-purple-400" />
                         </CardDescription>
                         <CardTitle className="font-mono text-xl">

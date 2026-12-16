@@ -15,7 +15,6 @@ import {
 
 import {
     assertZakatTamlikSplitInvariant,
-    computeCommercialSplitCents,
 } from "@muabase/headless-sdk";
 import { Badge } from "@shared/shadcn/ui/badge";
 import { Button } from "@shared/shadcn/ui/button";
@@ -32,6 +31,12 @@ import {
     CANONICAL_TERMINOLOGY,
     STUDIO_CANONICAL_SERVICES,
 } from "../lib/studio-data";
+import {
+    buildStudioIntentPreview,
+    computeGovernedCommercialSplitCents,
+    evaluateStudioSolvency,
+    validateStudioActionInvariants,
+} from "../lib/studio-invariants";
 
 type AgentTarget =
     | "claude"
@@ -43,10 +48,19 @@ type AgentTarget =
 
 type McpDemoTool =
     | "muabase_list_services"
+    | "muabase_get_invariants"
+    | "muabase_translate_term"
     | "muabase_compute_split"
     | "muabase_hash_evidence"
-    | "muabase_translate_term"
-    | "muabase_query_graphql";
+    | "muabase_preview_intent"
+    | "muabase_check_solvency"
+    | "muabase_validate_action"
+    | "muabase_query_graphql"
+    | "muabase_call_action"
+    | "muabase_fetch_state_proof"
+    | "muabase_verify_merkle_proof"
+    | "muabase_health"
+    | "muabase_scaffold_app";
 
 export const AgentsHubPage: React.FC = () => {
     const {
@@ -55,17 +69,38 @@ export const AgentsHubPage: React.FC = () => {
         locale,
         activeAccount,
         executeGraphqlQuery,
+        executeStudioAction,
     } = useStudio();
 
     const [target, setTarget] = useState<AgentTarget>("claude");
     const [selectedTool, setSelectedTool] = useState<McpDemoTool>(
-        "muabase_compute_split",
+        "muabase_preview_intent",
     );
     const [toolArgsJson, setToolArgsJson] = useState<string>(
         JSON.stringify(
             {
-                mode: "COMMERCIAL_93_4_3",
-                amountMinorUnits: 18000,
+                service: "payrails",
+                action: "createZakatRemittanceSplit",
+                custodyMode: "WADIAH_TRUST",
+                reversibility: "REVERSIBLE",
+                params: {
+                    attestation_id: "1",
+                    corridor_jurisdiction: "TR",
+                    mode: "ZAKAT_TAMLIK_100",
+                    protocol_fee_deduction: "0",
+                    recipient_commitment_hash: `0x${"11".repeat(32)}`,
+                    sadaqah_tip_amount: "0",
+                    settlement_track: "CUSTODIAL_ATOMIC",
+                    zakat_principal_amount: "100000",
+                },
+                flows: [
+                    {
+                        from: "donor",
+                        to: "custody-tr",
+                        amount: 100000,
+                        compartment: "ZAKAT_TRUST",
+                    },
+                ],
             },
             null,
             2,
@@ -137,18 +172,93 @@ export const AgentsHubPage: React.FC = () => {
 
     const toolTemplates: Record<McpDemoTool, Record<string, any>> = {
         muabase_list_services: { filter: "" },
+        muabase_get_invariants: {},
+        muabase_translate_term: { query: "Ijarah", locale },
         muabase_compute_split: {
-            mode: "COMMERCIAL_93_4_3",
+            mode: "COMMERCIAL_GOVERNED",
             amountMinorUnits: 18000,
+            saasFeeBps: 300,
+            riskPoolFeeBps: 400,
         },
         muabase_hash_evidence: {
             input: "Beneficiary-TR-2026-0041",
             salt: "muabase-zero-pii-salt",
         },
-        muabase_translate_term: { query: "Ijarah", locale },
+        muabase_preview_intent: {
+            service: "payrails",
+            action: "createZakatRemittanceSplit",
+            custodyMode: "WADIAH_TRUST",
+            reversibility: "REVERSIBLE",
+            params: {
+                attestation_id: "1",
+                corridor_jurisdiction: "TR",
+                mode: "ZAKAT_TAMLIK_100",
+                protocol_fee_deduction: "0",
+                recipient_commitment_hash: `0x${"11".repeat(32)}`,
+                sadaqah_tip_amount: "0",
+                settlement_track: "CUSTODIAL_ATOMIC",
+                zakat_principal_amount: "100000",
+            },
+            flows: [
+                {
+                    from: "donor",
+                    to: "custody-tr",
+                    amount: 100000,
+                    compartment: "ZAKAT_TRUST",
+                },
+            ],
+        },
+        muabase_check_solvency: {
+            compartment: "WADIAH_DEPOSIT",
+            totalLiabilities: 100000,
+            verifiedReserve: 100000,
+            attestedAtSec: 1700000000,
+            maxAgeSec: 86400,
+            nowSec: 1700007200,
+            floatInterestAmount: 42000,
+        },
+        muabase_validate_action: {
+            service: "custody",
+            action: "purifyFloatInterest",
+            payload: {
+                custodian: "custody",
+                compartment: "WADIAH_DEPOSIT",
+                assetId: 1,
+                amount: 42000,
+                charitySinkAccount: "charity",
+                statementHash: `0x${"44".repeat(32)}`,
+            },
+        },
         muabase_query_graphql: {
-            service: "lease",
-            query: "{ leaseTable { leaseId lessor lessee grossPayment status } }",
+            service: "custody",
+            query: "{ compartmentTable { custodian compartment assetId totalLiabilities lastVerifiedReserve status } }",
+        },
+        muabase_call_action: {
+            service: "custody",
+            action: "attestReserve",
+            payload: {
+                custodian: "custody",
+                compartment: "WADIAH_DEPOSIT",
+                assetId: 1,
+                verifiedReserve: 100000,
+                proofHash: `0x${"99".repeat(32)}`,
+            },
+        },
+        muabase_fetch_state_proof: {
+            service: "custody",
+            table: "CompartmentTable",
+            key: "custody:WADIAH_DEPOSIT:1",
+        },
+        muabase_verify_merkle_proof: {
+            leafHash: `0x${"ab".repeat(32)}`,
+            rootHash: `0x${"ab".repeat(32)}`,
+            proof: [],
+        },
+        muabase_health: { endpoint },
+        muabase_scaffold_app: {
+            targetDir: "./my-amanah-coop",
+            template: "amanah-cooperative",
+            locale,
         },
     };
 
@@ -176,6 +286,24 @@ export const AgentsHubPage: React.FC = () => {
                             totalCanonicalServices:
                                 STUDIO_CANONICAL_SERVICES.length,
                             services: filtered,
+                        },
+                        null,
+                        2,
+                    ),
+                );
+            } else if (selectedTool === "muabase_get_invariants") {
+                setToolOutput(
+                    JSON.stringify(
+                        {
+                            intentSpec: "muabase.intent.v1",
+                            tangibleRatioBpsMin: 5100,
+                            witnessQuorumMin: 2,
+                            maxGovernedSaasFeeBps: 500,
+                            zakatTamlikProtocolFeeDeduction: 0,
+                            charitySinkAccount: "charity",
+                            numericTrustScoresAllowed: false,
+                            solvencyAutoFreezeOnShortfallOrStale: true,
+                            tathirPurificationPct: 100,
                         },
                         null,
                         2,
@@ -233,16 +361,42 @@ export const AgentsHubPage: React.FC = () => {
                         );
                     }
                 } else {
-                    const split = computeCommercialSplitCents(
-                        Math.trunc(Number(args.amountMinorUnits || 18000)),
-                    );
-                    setToolOutput(
-                        JSON.stringify(
-                            { mode: "COMMERCIAL_93_4_3", ...split },
-                            null,
-                            2,
-                        ),
-                    );
+                    try {
+                        const split = computeGovernedCommercialSplitCents(
+                            Math.trunc(Number(args.amountMinorUnits || 18000)),
+                            args.saasFeeBps !== undefined
+                                ? Number(args.saasFeeBps)
+                                : 300,
+                            args.riskPoolFeeBps !== undefined
+                                ? Number(args.riskPoolFeeBps)
+                                : 400,
+                        );
+                        setToolOutput(
+                            JSON.stringify(
+                                {
+                                    mode:
+                                        args.mode || "COMMERCIAL_GOVERNED",
+                                    ...split,
+                                },
+                                null,
+                                2,
+                            ),
+                        );
+                    } catch (err) {
+                        setToolOutput(
+                            JSON.stringify(
+                                {
+                                    isError: true,
+                                    error:
+                                        err instanceof Error
+                                            ? err.message
+                                            : String(err),
+                                },
+                                null,
+                                2,
+                            ),
+                        );
+                    }
                 }
             } else if (selectedTool === "muabase_hash_evidence") {
                 const raw = args.salt
@@ -261,6 +415,65 @@ export const AgentsHubPage: React.FC = () => {
                         2,
                     ),
                 );
+            } else if (selectedTool === "muabase_preview_intent") {
+                const preview = await buildStudioIntentPreview({
+                    service: String(args.service || "payrails"),
+                    action: String(
+                        args.action || "createZakatRemittanceSplit",
+                    ),
+                    custodyMode: args.custodyMode || "WADIAH_TRUST",
+                    reversibility: args.reversibility || "REVERSIBLE",
+                    params: args.params || {},
+                    flows: Array.isArray(args.flows) ? args.flows : [],
+                });
+                setToolOutput(JSON.stringify(preview, null, 2));
+            } else if (selectedTool === "muabase_check_solvency") {
+                const solvency = evaluateStudioSolvency({
+                    totalLiabilities: Number(args.totalLiabilities ?? 0),
+                    verifiedReserve: Number(args.verifiedReserve ?? 0),
+                    attestedAtSec: Number(args.attestedAtSec ?? 1700000000),
+                    maxAgeSec: Number(args.maxAgeSec ?? 86400),
+                    nowSec: Number(args.nowSec ?? 1700007200),
+                    hasAttestation: true,
+                });
+                const floatAmt = Math.max(
+                    0,
+                    Math.trunc(Number(args.floatInterestAmount ?? 0)),
+                );
+                setToolOutput(
+                    JSON.stringify(
+                        {
+                            compartment: args.compartment || "WADIAH_DEPOSIT",
+                            solvency,
+                            tathirPurification: {
+                                floatInterestAmount: floatAmt,
+                                purifiedToCharitySink: floatAmt,
+                                charitySinkAccount: "charity",
+                                percentageToCharity: 100,
+                            },
+                        },
+                        null,
+                        2,
+                    ),
+                );
+            } else if (selectedTool === "muabase_validate_action") {
+                const violation = validateStudioActionInvariants(
+                    String(args.service || ""),
+                    String(args.action || ""),
+                    args.payload || {},
+                );
+                setToolOutput(
+                    JSON.stringify(
+                        {
+                            service: args.service,
+                            action: args.action,
+                            valid: violation === null,
+                            violation,
+                        },
+                        null,
+                        2,
+                    ),
+                );
             } else if (selectedTool === "muabase_translate_term") {
                 const q = String(args.query || "").toLowerCase();
                 const matches = CANONICAL_TERMINOLOGY.filter(
@@ -274,6 +487,8 @@ export const AgentsHubPage: React.FC = () => {
                 setToolOutput(
                     JSON.stringify(
                         {
+                            totalDictionaryKeys:
+                                CANONICAL_TERMINOLOGY.length,
                             query: args.query,
                             locale: args.locale || locale,
                             matches,
@@ -284,10 +499,78 @@ export const AgentsHubPage: React.FC = () => {
                 );
             } else if (selectedTool === "muabase_query_graphql") {
                 const res = await executeGraphqlQuery(
-                    String(args.service || "lease"),
+                    String(args.service || "custody"),
                     String(args.query || ""),
                 );
                 setToolOutput(JSON.stringify(res, null, 2));
+            } else if (selectedTool === "muabase_call_action") {
+                const res = await executeStudioAction(
+                    String(args.service || "custody"),
+                    String(args.action || "attestReserve"),
+                    args.payload || {},
+                );
+                setToolOutput(JSON.stringify(res, null, 2));
+            } else if (selectedTool === "muabase_fetch_state_proof") {
+                setToolOutput(
+                    JSON.stringify(
+                        {
+                            mode: "studio-preview",
+                            service: args.service || "custody",
+                            table: args.table || "CompartmentTable",
+                            key: args.key || "custody:WADIAH_DEPOSIT:1",
+                            hint: "Live Triedent sparse-Merkle proofs are fetched over JSON-RPC from psinode /native/admin/triedent/proof via @muabase/mcp.",
+                        },
+                        null,
+                        2,
+                    ),
+                );
+            } else if (selectedTool === "muabase_verify_merkle_proof") {
+                const eq =
+                    String(args.leafHash || "") ===
+                    String(args.rootHash || "");
+                setToolOutput(
+                    JSON.stringify(
+                        {
+                            algorithm: "SHA-256 Triedent Sparse-Merkle",
+                            emptyProofRootMatch:
+                                Array.isArray(args.proof) &&
+                                args.proof.length === 0
+                                    ? eq
+                                    : undefined,
+                            note: "Full branch hashing runs natively inside node tools/muabase-mcp/bin/muabase-mcp.mjs.",
+                        },
+                        null,
+                        2,
+                    ),
+                );
+            } else if (selectedTool === "muabase_health") {
+                setToolOutput(
+                    JSON.stringify(
+                        {
+                            endpoint: args.endpoint || endpoint,
+                            transport,
+                            canonicalServices: STUDIO_CANONICAL_SERVICES.length,
+                            canonicalTerminologyKeys:
+                                CANONICAL_TERMINOLOGY.length,
+                            mcpToolCount: 14,
+                        },
+                        null,
+                        2,
+                    ),
+                );
+            } else if (selectedTool === "muabase_scaffold_app") {
+                const tpl = args.template || "amanah-cooperative";
+                setToolOutput(
+                    JSON.stringify(
+                        {
+                            template: tpl,
+                            targetDir: args.targetDir || "./my-amanah-coop",
+                            cliEquivalent: `node tools/muabase-cli/bin/muabase.mjs init ${args.targetDir || "./my-amanah-coop"} --template ${tpl} --endpoint ${endpoint} --locale ${args.locale || locale} --json`,
+                        },
+                        null,
+                        2,
+                    ),
+                );
             }
             toast.success(`Executed MCP tool ${selectedTool}`);
         } catch (err: any) {
@@ -310,7 +593,7 @@ export const AgentsHubPage: React.FC = () => {
                                 Zero-Dependency MCP + Agent Skills + Plugin
                             </Badge>
                             <Badge variant="outline" className="font-mono text-xs">
-                                12 MCP Tools &bull; 10 Resources &bull; 3 Skills &bull; JSON CLI
+                                14 MCP Tools &bull; 11 Resources &bull; 3 Skills &bull; JSON CLI
                             </Badge>
                         </div>
                         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
@@ -321,9 +604,11 @@ export const AgentsHubPage: React.FC = () => {
                             Connect Claude Code, Cursor, OpenAI Codex,
                             Antigravity, VS Code, or Windsurf directly to
                             Muabase with zero runtime dependencies. Agents get
-                            1-command app scaffolding, canonical slugs,
-                            pre-flight invariant guards, live Triedent GraphQL
-                            queries, and offline Merkle proof verification.
+                            1-command app scaffolding, canonical slugs,{" "}
+                            <code>muabase.intent.v1</code> pre-flight intent
+                            previews, compartmental solvency checks, live
+                            Triedent GraphQL queries, and offline Merkle proof
+                            verification.
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -331,7 +616,7 @@ export const AgentsHubPage: React.FC = () => {
                             size="sm"
                             variant="outline"
                             onClick={() => {
-                                const cmd = `node tools/muabase-cli/bin/muabase.mjs init ./my-muabase-app --template rental --endpoint ${endpoint} --locale ${locale} --json`;
+                                const cmd = `node tools/muabase-cli/bin/muabase.mjs init ./my-amanah-coop --template amanah --endpoint ${endpoint} --locale ${locale} --json`;
                                 navigator.clipboard.writeText(cmd);
                                 toast.success("Copied 1-command muabase init CLI");
                             }}
@@ -461,10 +746,10 @@ export const AgentsHubPage: React.FC = () => {
                     <CardHeader className="pb-3">
                         <CardTitle className="flex items-center gap-2 text-base">
                             <Wrench className="h-4 w-4 text-emerald-400" />
-                            Interactive MCP Tool Tester
+                            Interactive MCP Tool Tester (All 14 Tools)
                         </CardTitle>
                         <CardDescription className="text-xs">
-                            Preview exact JSON responses from{" "}
+                            Preview exact JSON responses across all 14{" "}
                             <code>@muabase/mcp</code> tools directly inside
                             Studio.
                         </CardDescription>
@@ -565,6 +850,7 @@ export const AgentsHubPage: React.FC = () => {
                         <div>.claude-plugin/plugin.json</div>
                         <div>AGENTS.md &amp; llms.txt</div>
                         <div>doc/AGENT_SETUP.md</div>
+                        <div>doc/REGULATORY_THESIS.md</div>
                     </CardContent>
                 </Card>
 
@@ -576,11 +862,13 @@ export const AgentsHubPage: React.FC = () => {
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="text-muted-foreground text-xs leading-relaxed">
-                        Every MCP write call validates canonical service slugs,{" "}
-                        <code>tangibleRatioBps &ge; 5100</code>,{" "}
-                        <code>witnessQuorum &ge; 2</code>,{" "}
+                        Every MCP write call validates the 15 canonical service
+                        slugs, <code>tangibleRatioBps &ge; 5100</code>,{" "}
+                        <code>witnessQuorum &ge; 2</code> with badge-only
+                        accreditation, <code>saasFeeBps &le; 500</code>,{" "}
                         <code>protocolFeeDeduction === 0</code> for Zakat
-                        Tamlik, and 64-hex SHA-256 hashes before touching{" "}
+                        Tamlik, deterministic <code>muabase.intent.v1</code>{" "}
+                        hashes, and 64-hex SHA-256 commitments before touching{" "}
                         <code>psinode</code>.
                     </CardContent>
                 </Card>

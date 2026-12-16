@@ -26,8 +26,8 @@ export const SdkGeneratorPage: React.FC = () => {
         { title: string; code: string }
     > = {
         rental: {
-            title: `P2P Rental & Non-Custodial 93%/4%/3% Split (${term("lease")})`,
-            code: `import { createMuabaseClient } from "@muabase/headless-sdk";
+            title: `P2P Rental & Governed 93%/4%/3% Split (${term("lease")})`,
+            code: `import { createMuabaseClient, previewIntent } from "@muabase/headless-sdk";
 
 // Connect directly to psinode Triedent Wasm DB (Zero Backend Middleware)
 export const client = createMuabaseClient({
@@ -36,20 +36,34 @@ export const client = createMuabaseClient({
   account: "${activeAccount.account}",
 });
 
-// 1. Register ${term("asset_pool")} with >= 5100 bps ${term("tangible_floor")}
+// 1. Register ${term("asset_pool")} with >= 5100 bps ${term("tangible_floor")} (badge-gated)
 await client.tokens.configureAssetPool({
-  tokenId: 1042,
-  legalWrapperHash: "0x" + "a".repeat(64),
-  maxHolders: 99,
-  minTrustScore: 7000,
-  tangibleRatioBps: 10000,  // 100% tangible asset backing (>= 5100 invariant)
-  priorityWindowSec: 86400, // 24h ${term("priority_window")}
-  custodianAccount: "custodian",
-  custodianFeeBps: 0,
-  charitySinkAccount: "charity",
+  config: {
+    tokenId: 1042,
+    legalWrapperHash: "0x" + "a".repeat(64),
+    maxHolders: 99,
+    requiredDomainBadge: "rwa-appraiser",
+    appraiserAccount: "alice",
+    appraiserAttestationHash: "0x" + "b".repeat(64),
+    tangibleRatioBps: 10000,  // 100% tangible asset backing (>= 5100 invariant)
+    priorityWindowSec: 86400, // 24h ${term("priority_window")}
+    custodianAccount: "custody",
+    custodianFeeBps: 0,
+    charitySinkAccount: "charity",
+  },
 });
 
-// 2. Execute ${term("lease")} checkout ($180.00 = 1800000 units)
+// 2. Build deterministic IntentPreview prior to signing
+const leasePreview = await previewIntent({
+  service: "lease",
+  action: "createLease",
+  custodyMode: "WADIAH_TRUST",
+  reversibility: "REVERSIBLE",
+  params: { duration_sec: "345600", gross_payment: "1800000", token_id: "1042" },
+  flows: [{ from: "${activeAccount.account}", to: "asset-owner", amount: 1800000, compartment: "WADIAH_DEPOSIT" }],
+});
+
+// 3. Execute ${term("lease")} checkout ($180.00 = 1800000 units)
 const lease = await client.lease.createLease({
   lessor: "asset-owner",
   tokenId: 1042,
@@ -58,14 +72,19 @@ const lease = await client.lease.createLease({
   paymentTokenId: 1,
   preConditionEvidenceHash: "0x" + "c".repeat(64),
   charitySinkAccount: "charity",
+  intentHash: leasePreview.intentHash,
 });
 
-// 3. Trigger 0-key ${term("payrails")} (93% Owner / 4% Reserve / 3% SaaS)
+// 4. Trigger 0-key ${term("payrails")} (93% Owner / 4% Reserve / 3% SaaS <= 500 bps cap)
 await client.payrails.generateSplitIntent({
   leaseId: lease.leaseId,
   railType: "stripe_connect",
   grossAmountCents: 18000,
   lenderAccount: "asset-owner",
+  saasFeeBps: 300,
+  riskPoolFeeBps: 400,
+  settlementTrack: "EXTERNAL_ATTESTED",
+  intentHash: leasePreview.intentHash,
 });`,
         },
         dining: {
@@ -210,9 +229,7 @@ export function LiveLeasesFeed() {
                             @muabase/headless-sdk
                         </code>{" "}
                         TypeScript snippets and inspect all {CANONICAL_TERMINOLOGY.length}{" "}
-                        canonical{" "}
-                        <code className="text-foreground">Branding</code>{" "}
-                        terminology mappings.
+                        canonical dual-locale terminology mappings.
                     </p>
                 </div>
                 <Button
@@ -294,15 +311,15 @@ export function LiveLeasesFeed() {
                 </CardContent>
             </Card>
 
-            {/* 26-Key Canonical Terminology Disambiguation Table */}
+            {/* 30-Key Canonical Terminology Disambiguation Table */}
             <Card>
                 <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                         <div>
                             <CardTitle className="flex items-center gap-2 text-base">
                                 <Layers className="h-4 w-4 text-amber-400" />
-                                On-Chain Dual-Locale Terminology Dictionary (
-                                <code>packages/user/Branding</code>)
+                                Dual-Locale Terminology Dictionary (
+                                <code>@muabase/headless-sdk/i18n</code>)
                             </CardTitle>
                             <CardDescription className="text-xs">
                                 Institutional and Muamalat terms are

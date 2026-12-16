@@ -311,8 +311,7 @@ export const StudioLayout: React.FC = () => {
                                     value={acc.account}
                                     className="bg-zinc-900 text-white"
                                 >
-                                    @{acc.account} (
-                                    {(acc.trustScoreBps / 100).toFixed(1)}%)
+                                    @{acc.account} ({acc.domainBadges[0]})
                                 </option>
                             ))}
                         </select>
@@ -330,7 +329,7 @@ export const StudioLayout: React.FC = () => {
                         size="sm"
                         onClick={toggleLocale}
                         className="gap-1.5 border-amber-500/30 bg-amber-500/10 text-xs text-amber-300 hover:bg-amber-500/20"
-                        title="Toggle Branding Dual-Locale Engine ('institutional' vs 'muamalat')"
+                        title="Toggle SDK Dual-Locale Engine ('institutional' vs 'muamalat')"
                     >
                         <Globe className="h-3.5 w-3.5" />
                         <span className="hidden sm:inline">Locale:</span>
@@ -457,18 +456,15 @@ export const StudioLayout: React.FC = () => {
                             <div className="flex items-center justify-between font-medium">
                                 <span className="flex items-center gap-1.5 text-emerald-400">
                                     <ShieldCheck className="h-3.5 w-3.5" />0
-                                    Operator Keys
+                                    Author Keys
                                 </span>
                                 <span className="font-mono text-[10px]">
                                     {totalRows} rows
                                 </span>
                             </div>
                             <p className="text-muted-foreground leading-tight">
-                                NYDFS BitLicense{" "}
-                                <code className="text-foreground">
-                                    23 NYCRR § 200.2(q)
-                                </code>{" "}
-                                pure software safe harbor.
+                                Software-as-Free-Speech + Continuous Prudential
+                                Proof + Toil Automation.
                             </p>
                         </div>
                     )}
