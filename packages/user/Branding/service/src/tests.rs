@@ -89,5 +89,35 @@ mod unit_tests {
             resolve_term_for_locale("risk_pool", "muamalat"),
             "Takaful (Tabarru‘ & Ta‘awun)"
         );
+        assert_eq!(
+            resolve_term_for_locale("group", "institutional"),
+            "Group / Trade Guild & Cooperative"
+        );
+        assert_eq!(
+            resolve_term_for_locale("group", "muamalat"),
+            "Jama'ah / Niqabah (Sharikah)"
+        );
+        assert_eq!(
+            resolve_term_for_locale("guild", "institutional"),
+            "Group / Trade Guild & Cooperative"
+        );
+        assert_eq!(
+            resolve_term_for_locale("circle", "institutional"),
+            "Decision Circle / Roundtable & Review Panel"
+        );
+        assert_eq!(
+            resolve_term_for_locale("circle", "muamalat"),
+            "Halaqat al-Shura / Majlis"
+        );
+        for alias in ["pod", "guild_pod", "roundtable", "panel", "halaqa", "subgroup"] {
+            assert_eq!(
+                resolve_term_for_locale(alias, "institutional"),
+                "Decision Circle / Roundtable & Review Panel"
+            );
+            assert_eq!(
+                resolve_term_for_locale(alias, "muamalat"),
+                "Halaqat al-Shura / Majlis"
+            );
+        }
     }
 }

@@ -137,9 +137,14 @@ pub mod tables {
                 muamalat: "Wajahah & Hawalah".to_string(),
             },
             TerminologyMapping {
-                key: "pod".to_string(),
-                institutional: "Cooperative Pod & Review Circle".to_string(),
-                muamalat: "Halaqat al-Tijarah / al-Shura".to_string(),
+                key: "group".to_string(),
+                institutional: "Group / Trade Guild & Cooperative".to_string(),
+                muamalat: "Jama'ah / Niqabah (Sharikah)".to_string(),
+            },
+            TerminologyMapping {
+                key: "circle".to_string(),
+                institutional: "Decision Circle / Roundtable & Review Panel".to_string(),
+                muamalat: "Halaqat al-Shura / Majlis".to_string(),
             },
             TerminologyMapping {
                 key: "zakat_tamlik".to_string(),
@@ -209,7 +214,9 @@ pub mod tables {
             "dabt" => "precision_score",
             "tangible_ratio" => "tangible_floor",
             "endowment_policy" => "principal_lock",
-            "guild_pod" => "pod",
+            "guild" | "guilds" | "niqabah" | "jamaah" => "group",
+            "pod" | "guild_pod" | "subgroup" | "subgroups" | "roundtable" | "panel"
+            | "halaqa" => "circle",
             "bayyinah" => "evidence_gate",
             "hawalah" => "liquidity_bridge",
             "zakat_tamlik_vault" => "zakat_tamlik",
