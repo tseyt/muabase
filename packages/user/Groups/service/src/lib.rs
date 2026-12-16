@@ -9,9 +9,9 @@ mod tests;
 #[psibase::service(name = "groups", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
-        apply_delegate_opt_in, apply_delegate_vote, apply_recall_vote, build_circle,
-        build_circle_call, build_dynamic_auth_policy, build_group, build_recall_case,
-        finalize_circle, normalize_binding_scope,
+        apply_delegate_opt_in, apply_delegate_vote, apply_recall_vote, build_auth_policy_binding,
+        build_circle, build_dynamic_auth_policy, build_group, build_recall_case, finalize_circle,
+        normalize_binding_scope,
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
@@ -27,11 +27,7 @@ pub mod service {
         Transact::call().currentBlock().time.seconds().seconds.max(0) as u64
     }
 
-    fn verify_account_credentials(
-        account: AccountNumber,
-        required_domain: Option<&str>,
-        min_trust_score: u32,
-    ) {
+    fn verify_account_credentials(account: AccountNumber, required_domain: Option<&str>) {
         if let Some(domain) = required_domain {
             let clean = domain.trim();
             if !clean.is_empty() {
@@ -42,16 +38,6 @@ pub mod service {
                     clean
                 );
             }
-        }
-        if min_trust_score > 0 {
-            let score = CredentialsSvc::call().trustScoreOf(account);
-            assert!(
-                score >= min_trust_score,
-                "Account '{}' trust_score {} is below required {}",
-                account,
-                score,
-                min_trust_score
-            );
         }
     }
 
@@ -102,7 +88,6 @@ pub mod service {
         add_index("groupCreated", 0);
         add_index("groupMemberUpdated", 0);
         add_index("circleCreated", 0);
-        add_index("circleCallStarted", 0);
         add_index("circleClosed", 0);
         add_index("recallProposed", 0);
         add_index("recallExecuted", 0);
@@ -125,7 +110,6 @@ pub mod service {
         label: String,
         charter_hash: Checksum256,
         required_domain: Option<String>,
-        min_trust_score: u32,
         ends_at: Option<u64>,
     ) -> u64 {
         let founder = get_sender();
@@ -155,7 +139,6 @@ pub mod service {
             label,
             charter_hash,
             required_domain,
-            min_trust_score,
             ends_at,
             now,
         );
@@ -177,7 +160,7 @@ pub mod service {
         group_id
     }
 
-    /// Adds or updates a member inside a `Group`, enforcing credential floors when configured.
+    /// Adds or updates a member inside a `Group`, enforcing `creds` domain badge gates when configured.
     #[action]
     pub fn addGroupMember(group_id: u64, member: AccountNumber, role: String) {
         let sender = get_sender();
@@ -191,18 +174,13 @@ pub mod service {
             assert!(now < end, "Group cohort window has expired");
         }
 
-        let self_join_credentialed =
-            sender == member && (group.required_domain.is_some() || group.min_trust_score > 0);
+        let self_join_credentialed = sender == member && group.required_domain.is_some();
         assert!(
             is_group_steward(&group, sender) || self_join_credentialed,
             "Unauthorized to add member to Group"
         );
 
-        verify_account_credentials(
-            member,
-            group.required_domain.as_deref(),
-            group.min_trust_score,
-        );
+        verify_account_credentials(member, group.required_domain.as_deref());
 
         let clean_role = if role.trim().is_empty() {
             "member".to_string()
@@ -252,7 +230,7 @@ pub mod service {
             .groupMemberUpdated(group_id, member, false);
     }
 
-    /// Creates a bounded multi-call deliberation/stewardship `Circle` (defaults to 3–7 peers; flexible 1..=64).
+    /// Creates a bounded deliberation/stewardship `Circle` (defaults to 3–7 peers; flexible 1..=64).
     #[action]
     pub fn createCircle(
         parent_group_id: Option<u64>,
@@ -265,7 +243,6 @@ pub mod service {
         max_size: u16,
         quorum_threshold: u8,
         required_domain: Option<String>,
-        min_trust_score: u32,
         initial_members: Vec<AccountNumber>,
     ) -> u64 {
         let creator = get_sender();
@@ -336,17 +313,12 @@ pub mod service {
             max_size,
             quorum_threshold,
             required_domain,
-            min_trust_score,
             initial_members,
         );
 
-        if circle.required_domain.is_some() || circle.min_trust_score > 0 {
+        if circle.required_domain.is_some() {
             for &m in &circle.members {
-                verify_account_credentials(
-                    m,
-                    circle.required_domain.as_deref(),
-                    circle.min_trust_score,
-                );
+                verify_account_credentials(m, circle.required_domain.as_deref());
             }
         }
 
@@ -402,11 +374,7 @@ pub mod service {
             );
         }
 
-        verify_account_credentials(
-            member,
-            circle.required_domain.as_deref(),
-            circle.min_trust_score,
-        );
+        verify_account_credentials(member, circle.required_domain.as_deref());
 
         circle.members.push(member);
         table.put(&circle).unwrap();
@@ -488,7 +456,6 @@ pub mod service {
                 norm_max,
                 quorum_threshold,
                 group.required_domain.clone(),
-                group.min_trust_score,
                 slice,
             );
             CircleTable::new().put(&circle).unwrap();
@@ -499,42 +466,6 @@ pub mod service {
         }
 
         created_ids
-    }
-
-    /// Starts an ephemeral encrypted synchronous video deliberation call inside an active `Circle`.
-    #[action]
-    pub fn startCircleCall(
-        circle_id: u64,
-        room_key_hash: Checksum256,
-        encrypted_keys: Vec<Vec<u8>>,
-    ) -> u64 {
-        let initiator = get_sender();
-        let circle = CircleTable::read()
-            .get_index_pk()
-            .get(&circle_id)
-            .expect("Circle DNE");
-
-        let prior_calls = CircleCallTable::read()
-            .get_index_by_circle()
-            .range((circle_id, 0)..=(circle_id, u64::MAX))
-            .count() as u32;
-        let call_number = prior_calls + 1;
-        let call_id = SeqIdRow::next_call();
-
-        let call = build_circle_call(
-            call_id,
-            &circle,
-            call_number,
-            initiator,
-            room_key_hash,
-            encrypted_keys,
-            current_time_sec(),
-        );
-        CircleCallTable::new().put(&call).unwrap();
-        Wrapper::emit()
-            .history()
-            .circleCallStarted(call_id, circle_id, call_number, initiator);
-        call_id
     }
 
     /// Closes an active `Circle` with an immutable 32-byte `decision_receipt_hash`.
@@ -560,6 +491,7 @@ pub mod service {
         service_name: String,
         method_name: String,
         circle_id: u64,
+        intent_hash: Checksum256,
     ) {
         assert_eq!(
             get_sender(),
@@ -570,19 +502,9 @@ pub mod service {
             .get_index_pk()
             .get(&circle_id)
             .expect("Circle DNE");
-        assert_eq!(
-            circle.status, CIRCLE_STATUS_ACTIVE,
-            "Cannot bind auth-dyn policy to a closed Circle"
-        );
-        let (svc, meth) = normalize_binding_scope(&service_name, &method_name);
-        AuthPolicyBindingTable::new()
-            .put(&AuthPolicyBinding {
-                account,
-                service_name: svc,
-                method_name: meth,
-                circle_id,
-            })
-            .unwrap();
+        let binding =
+            build_auth_policy_binding(account, &service_name, &method_name, &circle, &intent_hash);
+        AuthPolicyBindingTable::new().put(&binding).unwrap();
     }
 
     /// `AuthDynIntf::get_policy`: resolves exact `(service, method)` -> `(service, "*")` -> `("*", "*")`.
@@ -758,7 +680,7 @@ pub mod service {
 
     /// Casts a single-delegate vote for an opted-in candidate; sets a term-limited `elected_delegate` on quorum.
     #[action]
-    pub fn voteDelegate(selection_id: u64, candidate: AccountNumber) {
+    pub fn voteDelegate(selection_id: u64, candidate: AccountNumber, intent_hash: Checksum256) {
         let voter = get_sender();
         let sel_table = DelegateSelectionTable::new();
         let selection = sel_table
@@ -771,7 +693,13 @@ pub mod service {
             .get(&selection.circle_id)
             .expect("Circle DNE");
 
-        let (updated, elected) = apply_delegate_vote(selection, &circle, voter, candidate);
+        if circle.required_domain.is_some() {
+            verify_account_credentials(voter, circle.required_domain.as_deref());
+            verify_account_credentials(candidate, circle.required_domain.as_deref());
+        }
+
+        let (updated, elected) =
+            apply_delegate_vote(selection, &circle, voter, candidate, intent_hash);
         let term_end = updated.term_end_sec;
         sel_table.put(&updated).unwrap();
 
@@ -793,15 +721,6 @@ pub mod service {
 
     #[event(history)]
     pub fn circleCreated(circle_id: u64, parent_group_id: u64, namespace: AccountNumber) {}
-
-    #[event(history)]
-    pub fn circleCallStarted(
-        call_id: u64,
-        circle_id: u64,
-        call_number: u32,
-        initiator: AccountNumber,
-    ) {
-    }
 
     #[event(history)]
     pub fn circleClosed(circle_id: u64, decision_receipt_hash: Checksum256) {}
@@ -846,13 +765,6 @@ pub mod service {
 
         async fn circle(&self, circle_id: u64) -> Option<Circle> {
             CircleTable::read().get_index_pk().get(&circle_id)
-        }
-
-        async fn circle_calls(&self, circle_id: u64) -> Vec<CircleCall> {
-            CircleCallTable::read()
-                .get_index_by_circle()
-                .range((circle_id, 0)..=(circle_id, u64::MAX))
-                .collect()
         }
 
         async fn auth_policy(

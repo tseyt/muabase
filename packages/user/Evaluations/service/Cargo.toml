@@ -7,7 +7,6 @@ publish.workspace = true
 
 [package.metadata.psibase]
 server = "r-evaluations"
-plugins = ["evaluations-plugin"]
 data = [{ src = "../ui/dist", dst = "/" }]
 postinstall = [
     { sender = "evals", service = "sites", method = "enablespa", data = { enable = true } },
@@ -20,10 +19,6 @@ psibase_service.workspace = true
 async-graphql.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-rand = "0.9.1"
-ecies = { version = "0.2", default-features = false, features = ["pure"] }
-average = "0.16.0"
-serde-aux.workspace = true
 psibase-user-workspace-hack.workspace = true
 
 [dev-dependencies]

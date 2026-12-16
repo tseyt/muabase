@@ -14,7 +14,6 @@ members = [
     "DiffAdjust/query-service",
     "Evaluations",
     "Evaluations/service",
-    "Evaluations/plugin",
     "Evaluations/query-service",
     "FaucetTok",
     "FaucetTok/service",

@@ -28,7 +28,6 @@ pub mod tables {
     pub struct SeqIdRow {
         pub next_group_id: u64,
         pub next_circle_id: u64,
-        pub next_call_id: u64,
         pub next_recall_id: u64,
         pub next_selection_id: u64,
     }
@@ -52,15 +51,6 @@ pub mod tables {
                 .unwrap_or_else(|e| panic!("{e}"));
             table.put(&row).unwrap();
             row.next_circle_id
-        }
-
-        pub fn next_call() -> u64 {
-            let table = SeqIdTable::new();
-            let mut row = table.get_index_pk().get(&()).unwrap_or_default();
-            row.next_call_id = muabase_core::next_seq_id(row.next_call_id)
-                .unwrap_or_else(|e| panic!("{e}"));
-            table.put(&row).unwrap();
-            row.next_call_id
         }
 
         pub fn next_recall() -> u64 {
@@ -94,7 +84,6 @@ pub mod tables {
         pub label: String,
         pub charter_hash: Checksum256,
         pub required_domain: Option<String>,
-        pub min_trust_score: u32,
         pub ends_at: Option<u64>,
         pub created_at: u64,
     }
@@ -137,7 +126,7 @@ pub mod tables {
         }
     }
 
-    /// Bounded multi-call deliberation, review, and stewardship Circle (default 3–7 peers; Halaqah).
+    /// Bounded deliberation, review, and stewardship Circle (default 3–7 peers; Halaqah).
     #[table(name = "CircleTable", index = 4)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
     pub struct Circle {
@@ -155,7 +144,6 @@ pub mod tables {
         pub max_size: u16,
         pub quorum_threshold: u8,
         pub required_domain: Option<String>,
-        pub min_trust_score: u32,
         pub members: Vec<AccountNumber>,
         pub elected_delegate: Option<AccountNumber>,
         pub delegate_expires_at: Option<u64>,
@@ -183,32 +171,8 @@ pub mod tables {
         }
     }
 
-    /// Ephemeral encrypted video deliberation call anchored to a persistent Circle.
-    #[table(name = "CircleCallTable", index = 5)]
-    #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
-    pub struct CircleCall {
-        pub call_id: u64,
-        pub circle_id: u64,
-        pub call_number: u32,
-        pub initiator: AccountNumber,
-        pub room_key_hash: Checksum256,
-        pub encrypted_keys: Vec<Vec<u8>>,
-        pub started_at: u64,
-    }
-    impl CircleCall {
-        #[primary_key]
-        fn pk(&self) -> u64 {
-            self.call_id
-        }
-
-        #[secondary_key(1)]
-        fn by_circle(&self) -> (u64, u64) {
-            (self.circle_id, self.call_id)
-        }
-    }
-
     /// Action-scoped `auth-dyn` policy binding (`(service, method)` -> `(service, "*")` -> `("*", "*")`).
-    #[table(name = "AuthPolicyBindingTable", index = 6)]
+    #[table(name = "AuthPolicyBindingTable", index = 5)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
     pub struct AuthPolicyBinding {
         pub account: AccountNumber,
@@ -238,7 +202,7 @@ pub mod tables {
     }
 
     /// Evidence-gated binary recall case (zero subjective people-ranking).
-    #[table(name = "RecallCaseTable", index = 7)]
+    #[table(name = "RecallCaseTable", index = 6)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
     pub struct RecallCase {
         pub recall_id: u64,
@@ -264,7 +228,7 @@ pub mod tables {
     }
 
     /// Opt-in single-delegate Shura selection (emits term-limited delegate without rank score).
-    #[table(name = "DelegateSelectionTable", index = 8)]
+    #[table(name = "DelegateSelectionTable", index = 7)]
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
     pub struct DelegateSelection {
         pub selection_id: u64,

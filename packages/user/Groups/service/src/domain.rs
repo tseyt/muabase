@@ -1,8 +1,8 @@
 use crate::tables::tables::{
-    Circle, CircleCall, DelegateSelection, Group, RecallCase, CIRCLE_STATUS_ACTIVE,
+    AuthPolicyBinding, Circle, DelegateSelection, Group, RecallCase, CIRCLE_STATUS_ACTIVE,
     CIRCLE_STATUS_CLOSED,
 };
-use muabase_core::{CircleLifecycle, CircleStatus};
+use muabase_core::CircleLifecycle;
 use psibase::services::auth_dyn::policy::DynamicAuthPolicy;
 use psibase::{AccountNumber, Checksum256};
 
@@ -29,6 +29,7 @@ pub fn normalize_binding_scope(service_name: &str, method_name: &str) -> (String
     (svc.to_string(), meth.to_string())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn build_group(
     group_id: u64,
     account: Option<AccountNumber>,
@@ -38,7 +39,6 @@ pub fn build_group(
     label: String,
     charter_hash: Checksum256,
     required_domain: Option<String>,
-    min_trust_score: u32,
     ends_at: Option<u64>,
     created_at: u64,
 ) -> Group {
@@ -56,7 +56,6 @@ pub fn build_group(
         label: label.trim().to_string(),
         charter_hash,
         required_domain: clean_optional_domain(required_domain),
-        min_trust_score,
         ends_at,
         created_at,
     }
@@ -77,7 +76,6 @@ pub fn build_circle(
     max_size: u16,
     quorum_threshold: u8,
     required_domain: Option<String>,
-    min_trust_score: u32,
     initial_members: Vec<AccountNumber>,
 ) -> Circle {
     let parsed_lifecycle = CircleLifecycle::from_u8(lifecycle).unwrap_or_else(|e| panic!("{e}"));
@@ -108,7 +106,6 @@ pub fn build_circle(
         max_size: norm_max,
         quorum_threshold,
         required_domain: clean_optional_domain(required_domain),
-        min_trust_score,
         members: initial_members,
         elected_delegate: None,
         delegate_expires_at: None,
@@ -116,34 +113,25 @@ pub fn build_circle(
     }
 }
 
-pub fn build_circle_call(
-    call_id: u64,
+pub fn build_auth_policy_binding(
+    account: AccountNumber,
+    service_name: &str,
+    method_name: &str,
     circle: &Circle,
-    call_number: u32,
-    initiator: AccountNumber,
-    room_key_hash: Checksum256,
-    encrypted_keys: Vec<Vec<u8>>,
-    started_at: u64,
-) -> CircleCall {
-    let status = CircleStatus::from_u8(circle.status).unwrap_or_else(|e| panic!("{e}"));
-    let caller_is_member = circle.members.contains(&initiator);
-    muabase_core::validate_circle_call(
-        status,
-        caller_is_member,
-        &room_key_hash.0,
-        encrypted_keys.len(),
-        circle.members.len(),
-    )
-    .unwrap_or_else(|e| panic!("{e}"));
-
-    CircleCall {
-        call_id,
+    intent_hash: &Checksum256,
+) -> AuthPolicyBinding {
+    assert_eq!(
+        circle.status, CIRCLE_STATUS_ACTIVE,
+        "Cannot bind auth-dyn policy to a closed Circle"
+    );
+    muabase_core::validate_non_zero_digest(&intent_hash.0, "intent_hash")
+        .unwrap_or_else(|e| panic!("{e}"));
+    let (svc, meth) = normalize_binding_scope(service_name, method_name);
+    AuthPolicyBinding {
+        account,
+        service_name: svc,
+        method_name: meth,
         circle_id: circle.circle_id,
-        call_number,
-        initiator,
-        room_key_hash,
-        encrypted_keys,
-        started_at,
     }
 }
 
@@ -278,6 +266,7 @@ pub fn apply_delegate_vote(
     circle: &Circle,
     voter: AccountNumber,
     candidate: AccountNumber,
+    intent_hash: Checksum256,
 ) -> (DelegateSelection, Option<AccountNumber>) {
     assert!(
         selection.elected_delegate.is_none(),
@@ -287,6 +276,8 @@ pub fn apply_delegate_vote(
         circle.status, CIRCLE_STATUS_ACTIVE,
         "Delegate selection circle is closed"
     );
+    muabase_core::validate_non_zero_digest(&intent_hash.0, "intent_hash")
+        .unwrap_or_else(|e| panic!("{e}"));
     let active_members: Vec<String> = circle.members.iter().map(|m| m.to_string()).collect();
     let opt_ins: Vec<String> = selection
         .opt_in_candidates

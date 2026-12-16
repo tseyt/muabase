@@ -18,7 +18,6 @@ pub mod service {
         label: String,
         charter_hash: Checksum256,
         required_domain: Option<String>,
-        min_trust_score: u32,
         ends_at: Option<u64>,
     ) -> u64 {
         unimplemented!()
@@ -46,7 +45,6 @@ pub mod service {
         max_size: u16,
         quorum_threshold: u8,
         required_domain: Option<String>,
-        min_trust_score: u32,
         initial_members: Vec<AccountNumber>,
     ) -> u64 {
         unimplemented!()
@@ -70,15 +68,6 @@ pub mod service {
     }
 
     #[action]
-    pub fn startCircleCall(
-        circle_id: u64,
-        room_key_hash: Checksum256,
-        encrypted_keys: Vec<Vec<u8>>,
-    ) -> u64 {
-        unimplemented!()
-    }
-
-    #[action]
     pub fn closeCircle(circle_id: u64, decision_receipt_hash: Checksum256) {
         unimplemented!()
     }
@@ -89,6 +78,7 @@ pub mod service {
         service_name: String,
         method_name: String,
         circle_id: u64,
+        intent_hash: Checksum256,
     ) {
         unimplemented!()
     }
@@ -130,7 +120,7 @@ pub mod service {
     }
 
     #[action]
-    pub fn voteDelegate(selection_id: u64, candidate: AccountNumber) {
+    pub fn voteDelegate(selection_id: u64, candidate: AccountNumber, intent_hash: Checksum256) {
         unimplemented!()
     }
 }
