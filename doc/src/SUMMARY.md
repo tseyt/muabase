@@ -10,6 +10,7 @@
   - [Zero-Fee Humanitarian & Zakat Corridor](blueprints/humanitarian-corridor.md)
   - [Programmable Waqf & Masjid Treasury OS](blueprints/waqf-masjid-treasury.md)
   - [Milestone Escrow & 2-of-3 Arbitration](blueprints/escrow-tahkim.md)
+  - [Amanah Full-Reserve & Shura Co-Custody Cooperative](blueprints/amanah-cooperative.md)
 
 - [Specifications](specifications/README.md)
 

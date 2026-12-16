@@ -1,8 +1,8 @@
 # Programmable *Waqf* & Masjid Treasury OS Quickstart
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
-**Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `groups` (`packages/user/Groups`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `invite`  
-**Regulatory & Fiqh Alignment:** `compliance.md` Invariant 6 (*Hifz Asl al-Waqf* — Immutable Corpus Lock, AAOIFI Standard No. 33) & Board-Quorum Stewardship.
+**Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `groups` (`packages/user/Groups`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `creds`, `payrails`, `custody`, `invite`  
+**Regulatory & Fiqh Alignment:** `compliance.md` Invariant 6 (*Hifz Asl al-Waqf* — Immutable Corpus Lock, AAOIFI Standard No. 33), [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (`WAQF_CORPUS` full-reserve segregation & explicit `intent_hash`), and Board-Quorum Stewardship.
 
 ---
 
@@ -11,9 +11,9 @@
 A *Waqf* or Masjid endowment separates **immutable principal (*asl*)** from **distributable yield**, enforces donor stipulations (*shurut* categories + per-disbursement and periodic caps) deterministically at execution time, requires a **2-of-3 board quorum** (either natively in `waqf` or via `auth-dyn` + `staged-tx`), emits `dwal_merkle`-compatible audit receipts, and supports **board-quorum treasurer key recovery** without risking single-person fund loss or lockout.
 
 > **3-Fund Segregation Pattern (Perpetual Corpus vs. Spendable Operating Treasury vs. Zakat):**
-> - **Perpetual Endowment (`waqf` + `auth-delg`):** `corpus_principal` is permanently locked (`principal_locked == true`); only net yield flows out.
+> - **Perpetual Endowment (`waqf` + `auth-delg`):** `corpus_principal` is permanently locked (`principal_locked == true`); only net yield flows out. Optional institutional custody anchors reserves inside `custody`'s segregated `WAQF_CORPUS` compartment.
 > - **Spendable Operating Treasury (`masjidops` via `auth-dyn` + `staged-tx` + `payrails`):** Day-to-day spendable operating budgets live in a separate multisig account fed by `waqf` via `PeriodPolicy.tranche_sink_account` as a one-way *shurut*-capped yield faucet.
-> - **Restricted Relief (`payrails` `ZAKAT_TAMLIK_100`):** 100% pass-through Zakat disbursements stay separate via zero-fee splits and `staged-tx` dual-witness attestations.
+> - **Restricted Relief (`payrails` `ZAKAT_TAMLIK_100`):** 100% pass-through Zakat disbursements stay separate via zero-fee splits and `staged-tx` dual-witness + *Qabd* attestations.
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,7 @@ psinode ./masjid-db -p masjidprod -l 127.0.0.1:8080 --host muabase.localhost
 
 # 2. Boot system + Waqf packages
 psibase -a http://127.0.0.1:8080 boot -p masjidprod \
-  Accounts AuthSig AuthDelegate AuthDyn AuthRecover StagedTx Invite Events Tokens Waqf Producers
+  Accounts AuthSig AuthDelegate AuthDyn AuthRecover Credentials StagedTx Invite Events Tokens Payrails Custody Waqf Producers
 ```
 
 Create the institutional endowment account and 3 board member accounts (plus a standby replacement seat for key-recovery simulation; pass `-k <pubkey.pem>` or `-i` for local keyless testing):
@@ -68,7 +68,8 @@ Create `waqf-create.json` to (a) lock the `masjid` account's principal policy in
     "data": {
       "account": "masjid",
       "yield_account": "waqf",
-      "approved_investments": ["tokens", "waqf"]
+      "approved_investments": ["tokens", "waqf"],
+      "intent_hash": "1010101010101010101010101010101010101010101010101010101010101010"
     }
   },
   {
@@ -83,7 +84,9 @@ Create `waqf-create.json` to (a) lock the `masjid` account's principal policy in
       "allowed_categories": ["scholarship", "masjid_utilities"],
       "max_single_disbursement": 30000,
       "board_members": ["chair", "treas", "trustee"],
-      "quorum_threshold": 2
+      "quorum_threshold": 2,
+      "custodian_account": null,
+      "intent_hash": "2020202020202020202020202020202020202020202020202020202020202020"
     }
   },
   {
@@ -108,7 +111,7 @@ Verify the immutable `auth-delg` policy via GraphQL (`AuthDelegate` is a C++ ser
 ```bash
 curl -s -X POST http://auth-delg.muabase.localhost:8080/graphql \
   -H "Content-Type: application/json" \
-  -d '{"query":"{ endowmentPolicy(account: \"masjid\") { account distributable_yield_account approved_investment_targets is_endowment } }"}'
+  -d '{"query":"{ endowmentPolicy(account: \"masjid\") { account distributable_yield_account approved_investment_targets intent_hash is_endowment } }"}'
 ```
 
 ---
@@ -116,7 +119,7 @@ curl -s -X POST http://auth-delg.muabase.localhost:8080/graphql \
 ## 4. Step 3 — Execute a 2-of-3 Board Disbursement
 
 ### Option A: Native 2-of-3 Board Quorum (`waqf`)
-1. `chair` proposes a `$200.00` (`20000` cents) `"scholarship"` disbursement backed by a salted invoice commitment hash (keeping student PII off-chain):
+1. `chair` proposes a `\$200.00` (`20000` cents) `"scholarship"` disbursement backed by a salted invoice commitment hash (keeping student PII off-chain; `"include_proposer_approval": true` records `chair`'s vote explicitly from a non-silent `IntentPreview`):
    ```json
    [
      {
@@ -128,7 +131,8 @@ curl -s -X POST http://auth-delg.muabase.localhost:8080/graphql \
          "recipient": "school",
          "category": "scholarship",
          "amount": 20000,
-         "evidence_commitment_hash": "3333333333333333333333333333333333333333333333333333333333333333"
+         "evidence_commitment_hash": "3333333333333333333333333333333333333333333333333333333333333333",
+         "include_proposer_approval": true
        }
      }
    ]
@@ -152,7 +156,7 @@ When `masjid` uses `auth-dyn` (weighted board multisig via `groups` + `staged-tx
 
 ### Step 3B — Periodic Yield Attestation & Two-Account Operating Treasury Faucet (`PeriodPolicy`)
 
-To fund a spendable operating account (`masjidops`, governed by `auth-dyn` + `staged-tx` + `payrails`) from locked endowment yield without ever exposing `corpus_principal`, lock an immutable `PeriodPolicy` (`200 bps` = 2% periodic tranche cap on `masjid_utilities`, `500 bps` anti-inflation yield ceiling), attest the off-chain brokerage statement (`$350.00` gross yield − `$50.00` custody expenses = `$300.00` net yield), co-attest with an accredited `cpa-auditor` (`audit1`, or finalize via a second board member calling `approveYieldAttestation`), and release `$200.00` (`20000` cents) into `masjidops`:
+To fund a spendable operating account (`masjidops`, governed by `auth-dyn` + `staged-tx` + `payrails`) from locked endowment yield without ever exposing `corpus_principal`, lock an immutable `PeriodPolicy` (`200 bps` = 2% periodic tranche cap on `masjid_utilities`, `500 bps` anti-inflation yield ceiling, bound by explicit `intent_hash`), attest the off-chain brokerage statement (`\$350.00` gross yield − `\$50.00` custody expenses = `\$300.00` net yield), co-attest with an accredited `cpa-auditor` (`audit1`, or finalize via a second board member calling `approveYieldAttestation`), and release `\$200.00` (`20000` cents) into `masjidops`:
 
 ```json
 [
@@ -168,7 +172,8 @@ To fund a spendable operating account (`masjidops`, governed by `auth-dyn` + `st
       "tranche_sink_account": "masjidops",
       "auditor_badge_domain": "cpa-auditor",
       "allow_auditor_co_attest": true,
-      "auto_release_on_auditor_attest": false
+      "auto_release_on_auditor_attest": false,
+      "intent_hash": "7777777777777777777777777777777777777777777777777777777777777777"
     }
   },
   {
@@ -209,7 +214,7 @@ To fund a spendable operating account (`masjidops`, governed by `auth-dyn` + `st
 ]
 ```
 
-> Push each action signed by its respective caller key (`masjid` — or a `staged-tx` proposal executed by `masjid` — `chair`, and `audit1` holding an active `"cpa-auditor"` badge in `creds` with `trust_score >= 8000` and `precision_score >= 8000`).
+> Push each action signed by its respective caller key (`masjid` — or a `staged-tx` proposal executed by `masjid` — `chair`, and `audit1` holding an active Circle-governed `"cpa-auditor"` badge in `creds`).
 
 Query the locked `PeriodPolicy` and cumulative `PeriodLedger` via GraphQL:
 

@@ -9,7 +9,7 @@ Social dining apps often face five architectural trade-offs when built on conven
 4. **Multi-Tier Infrastructure Overhead:** Running a relational database, cache, API server, and real-time sync layer adds operational complexity before product validation.
 5. **Payment & Escrow Friction:** Facilitating supper club deposits or tasting-menu reservations directly often creates custodial payment obligations.
 
-Muabase addresses these with embedded Wasm execution over memory-mapped storage (`Triedent` + `libraries/muabase_db`), receipt SHA-256 attestations, Condorcet-consistent pairwise tournaments, and non-custodial 93/4/3 splits.
+Muabase addresses these with embedded Wasm execution over memory-mapped storage (`Triedent` + `libraries/muabase_db`), receipt SHA-256 attestations, Condorcet-consistent pairwise tournaments over 32-byte artifact digests (zero people-ranking), explicit `muabase.intent.v1` previews, and non-custodial 93/4/3 splits.
 
 ---
 
@@ -17,14 +17,14 @@ Muabase addresses these with embedded Wasm execution over memory-mapped storage 
 
 | Dimension | Typical Multi-Tier Review Stack | App Built on Muabase |
 | :--- | :--- | :--- |
-| **Creator Revenue** | **0% built-in split:** Curators typically rely on external monetization tools. | **93% Curator Payout:** Paid guides and supper clubs execute `93/4/3` splits (`93%` host/creator, `4%` mutual risk pool, `3%` operator). |
-| **Visit Verification** | **Self-reported:** Reviews generally lack cryptographic proof of transaction. | **Cryptographic *Bayyinah*:** POS receipt SHA-256 hashes with optional dual-witness attestation (`staged-tx`). |
-| **Identity & Reputation** | Mutable follower counts and platform badges. | **Soulbound Credentials (`creds`):** Non-transferable reliability (`trust_score`) and domain badges (`domain_badge`). |
-| **Pairwise Ranking** | Server-side proprietary scoring in an application database. | **Wasm Condorcet Tournaments (`evals`):** Deterministic Schulze pairwise ranking over artifact digests (never people). |
-| **Supper Clubs & Escrow** | External payment links or manual group settlement. | **Non-Custodial Splits (`payrails`):** Client-authorized Stripe Connect, EVM Safe, or Bitcoin Taproot splits with 0 operator keys. |
-| **Cancellation Handling** | Platform-retained or discretionary cancellation fees. | **Charity Sink Deterrence (`charity_sink`):** Direct prep costs reimburse the kitchen; punitive surcharges route to `"charity"`. |
+| **Creator Revenue** | **0% built-in split:** Curators typically rely on external monetization tools. | **93% Curator Payout:** Paid guides and supper clubs execute governed `93/4/3` splits (`93%` host/creator, `4%` mutual risk pool, `3%` operator, `<= 500 bps` SaaS ceiling). |
+| **Visit Verification** | **Self-reported:** Reviews generally lack cryptographic proof of transaction. | **Cryptographic *Bayyinah*:** POS receipt SHA-256 hashes with dual-witness attestation (`staged-tx`). |
+| **Identity & Accreditation** | Mutable follower counts and platform badges. | **Circle-Governed Domain Badges (`creds`):** Non-transferable, recallable specialization badges (`domain_badge`) without global numeric person-scoring. |
+| **Pairwise Ranking** | Server-side proprietary scoring in an application database. | **Wasm Condorcet Tournaments (`evals`):** Deterministic Schulze pairwise ranking strictly over 32-byte artifact digests (never people). |
+| **Supper Clubs & Escrow** | External payment links or manual group settlement. | **Non-Custodial Splits (`payrails`):** Client-authorized Stripe Connect, EVM Safe, or Bitcoin Taproot splits with 0 operator keys and explicit `intent_hash`. |
+| **Cancellation / Late Handling** | Platform-retained or discretionary cancellation fees. | **Charity Sink Deterrence (`charity_sink`):** Direct prep costs reimburse the kitchen via `processLateReturn`; punitive surcharges route 100% to `"charity"`. |
 | **Backend Topology** | Separate API server, DB, cache, and real-time worker. | **Single-Runtime Wasm + Trie:** Direct GraphQL, reactive SSE, and `/native/proof/state` Merkle proofs from `psinode`. |
-| **Software Design Profile** | Platform-hosted payment flows may trigger money-transmission review. | **Non-Custodial Design Target:** Zero operator keys (`23 NYCRR § 200.2(q)` design target; not legal advice). |
+| **Software Design Profile** | Platform-hosted payment flows may trigger custodial obligations. | **Software-as-Free-Speech & Explicit Custody (`doc/REGULATORY_THESIS.md`):** Zero protocol-author keys (`SELF_CUSTODY` / `EXTERNAL_ATTESTED`; not legal advice). |
 
 ---
 
@@ -62,14 +62,14 @@ export const client = createMuabaseClient({
 > - **Restaurant Profiles:** Mapped to canonical `asset_pool` via `client.tokens.configureAssetPool`.
 > - **Proof-of-Visit Verification:** Mapped to canonical `evidence_gate` via `client.stagedTx.proposeEvidenceAttestation` (emits immutable `AttestationReceipt`).
 > - **Pairwise Tastemaker Rankings:** Mapped to canonical `evals` via `client.evals.recordPairwiseVote`.
-> - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.lease.createLease` and `client.payrails.generateSplitIntent`.
-> - **Zero-Riba Cancellation Guard:** Mapped to canonical `charity_sink` via `client.lease.settleCancellation`.
+> - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.lease.createLease` and `client.payrails.generateSplitIntent` (both gated by explicit `intentHash`).
+> - **Zero-Riba Late/Cancellation Guard:** Mapped to canonical `charity_sink` via `client.lease.processLateReturn`.
 
 ---
 
 ## 3. Register Verified Restaurants into the Registry Pool
 
-Restaurants are registered into the on-chain asset registry (`AssetPoolConfig`) with 100% tangible physical backing (`tangible_ratio_bps: 10000`) and minimum trust score gates to prevent spam:
+Restaurants are registered into the on-chain asset registry (`AssetPoolConfig`) with 100% tangible physical backing (`tangibleRatioBps: 10000`) attested by an accredited `"rwa-appraiser"` in `creds`:
 
 ```typescript
 // actions/registerRestaurant.ts
@@ -77,10 +77,8 @@ import { client } from '@/lib/muabase';
 
 export async function registerRestaurant(params: {
   name: string;
-  cuisine: string;
-  neighborhood: string;
-  city: string;
-  priceTier: 1 | 2 | 3 | 4;
+  appraiserAccount: string;
+  appraiserAttestationHash: string;
 }) {
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -95,7 +93,9 @@ export async function registerRestaurant(params: {
     tokenId: 3001,
     legalWrapperHash,
     maxHolders: 10000,
-    minTrustScore: 6500,     // Minimum 65.00% reliability score to submit official ratings
+    requiredDomainBadge: null,
+    appraiserAccount: params.appraiserAccount,
+    appraiserAttestationHash: params.appraiserAttestationHash,
     tangibleRatioBps: 10000, // 100% physical tangible dining experience (tangible_floor >= 5100)
     priorityWindowSec: 86400,// 24h Right of First Refusal window
     custodianAccount: "restaurant-registry",
@@ -109,7 +109,7 @@ export async function registerRestaurant(params: {
 
 ## 4. Cryptographic Proof-of-Visit (*Bayyinah* Receipt Attestation)
 
-This is your primary weapon against Beli's fake reviews. When a user logs a visit, your app hashes their itemized POS receipt (`receiptDigestHash`) and proposes a tenant-isolated 2-witness *Bayyinah* attestation in `staged-tx`. Once two qualified witnesses attest, `staged-tx` writes an immutable pull-based `AttestationReceipt`:
+When a user logs a visit, your app hashes their itemized POS receipt (`receiptDigest`) and proposes a tenant-isolated 2-witness *Bayyinah* attestation in `staged-tx`. Once two independent witnesses holding the Circle-governed `"verified-diner"` `domain_badge` (and outside `conflictSet`) attest, `staged-tx` writes an immutable pull-based `AttestationReceipt`:
 
 ```typescript
 // actions/logVisit.ts
@@ -126,8 +126,6 @@ export async function logVerifiedDiningExperience(params: {
     namespace: 'dining-guild',
     subjectDigest: receiptDigest,
     requiredDomain: 'verified-diner',
-    minTrustScore: 7000,
-    minPrecisionScore: 7000,
     witnessQuorum: 2, // Hard protocol floor >= 2
     conflictSet: [params.venueAccount], // Venue cannot witness its own review
   });
@@ -136,7 +134,7 @@ export async function logVerifiedDiningExperience(params: {
 
 ---
 
-## 5. Pairwise Condorcet Comparison Engine (Outperforming Beli's Elo)
+## 5. Pairwise Condorcet Comparison Engine
 
 When a diner logs a spot, present them with head-to-head comparisons against places they’ve previously visited. Instead of an opaque black-box Elo, Muabase resolves rankings via **Schulze Condorcet rounds** directly inside `evals` over **32-byte artifact digests** (structurally preventing human ranking) and emits an immutable `RankingReceipt`:
 
@@ -149,7 +147,6 @@ export async function openVenueRankingRound(venueDigests: string[]) {
     namespace: 'dining-guild',
     candidateDigests: venueDigests, // >= 2 distinct 32-byte SHA-256 venue artifact digests
     requiredDomain: 'verified-diner',
-    minTrustScore: 7000,
   });
 }
 
@@ -225,19 +222,12 @@ export function TastemakerFeed() {
 
 ## 7. Launch a Monetized Tastemaker Group (The 93% Creator Moat)
 
-Top food critics and influencers are leaving Beli because Beli does not pay them. On Muabase, tastemakers create exclusive Curation Groups (e.g., *"NYC Natural Wine Syndicate"*, *"Tokyo Omakase Club"*). 
-
-They gate membership via a soulbound domain badge (`creds`), organize member tasting panels via 3–7 peer Circles (`groups`), and collect **93% Direct Payout / 4% Mutual Risk Pool / 3% Platform Ops** via `payrails`:
+Top food critics and curators create Curation Groups (e.g., *"NYC Natural Wine Syndicate"*, *"Tokyo Omakase Club"*), organize member tasting panels via 3–7 peer Circles (`groups`), gate participation via Circle-governed `domain_badge` credentials (`creds`), and collect **93% Direct Payout / 4% Mutual Risk Pool / 3% Platform Ops** via `payrails`:
 
 ```typescript
 // actions/createGroup.ts
 import { computeSha256Hex } from '@muabase/headless-sdk/core';
-import { createDiningRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
-
-const dining = createDiningRecipe(client, {
-  namespace: 'dining-guild',
-});
 
 export async function launchTastemakerGroup(params: {
   groupName: string;
@@ -245,10 +235,13 @@ export async function launchTastemakerGroup(params: {
   curatorBadge: string; // e.g. "sommelier_l3", "michelin_inspector"
 }) {
   const charterHash = await computeSha256Hex(params.charterText);
-  return await dining.createTastemakerGroup({
-    name: params.groupName,
+  return await client.groups.createGroup({
+    account: null,
+    parentGroupId: null,
+    label: params.groupName,
     charterHash,
-    curatorDomainBadge: params.curatorBadge,
+    requiredDomain: params.curatorBadge,
+    endsAt: null,
   });
 }
 ```
@@ -261,13 +254,13 @@ $$
 
 - **93% $\rightarrow$ Tastemaker / Curator:** Autonomous instant payout.
 - **4% $\rightarrow$ Mutual Risk Pool (*Takaful*):** Underwrites chef cancellations, bad reservation experiences, or fraudulent claims.
-- **3% $\rightarrow$ Your App Platform:** Sustainable SaaS fee without advertising extraction.
+- **3% $\rightarrow$ Your App Platform:** Sustainable SaaS fee (`<= 500 bps` governed cap) without advertising extraction.
 
 ---
 
 ## 8. Non-Custodial Supper Club & Group Reservation Escrow
 
-Beli cannot handle commerce. Your app can host intimate Chef's Table dinners and private dining clubs. Payments are split non-custodially via Stripe Connect or native crypto with **zero operator custody liability**:
+Your app can host intimate Chef's Table dinners and private dining clubs. Diners inspect a pre-flight `IntentPreview` (`muabase.intent.v1`) and submit its `intentHash`; payments split non-custodially via Stripe Connect or native crypto with **zero operator custody liability**:
 
 ```typescript
 // actions/bookSupperClub.ts
@@ -277,6 +270,8 @@ export async function reserveSupperClubSeats(params: {
   clubId: number;
   seats: number;
   pricePerSeatCents: number;
+  preConditionEvidenceHash: string;
+  intentHash: string;
 }) {
   const totalAmountCents = params.seats * params.pricePerSeatCents;
 
@@ -287,7 +282,12 @@ export async function reserveSupperClubSeats(params: {
     durationSec: 14400, // 4-hour dining usufruct
     grossPayment: { value: totalAmountCents * 100 },
     paymentTokenId: 1,  // USD stablecoin
+    preConditionEvidenceHash: params.preConditionEvidenceHash,
+    protocolSaasFeeBps: 300,
+    riskPoolFeeBps: 400,
     charitySinkAccount: 'charity',
+    settleImmediately: false,
+    intentHash: params.intentHash,
   });
 
   // 2. Dispatch non-custodial Stripe Connect multi-party split intent
@@ -296,6 +296,10 @@ export async function reserveSupperClubSeats(params: {
     railType: 'stripe_connect',
     grossAmountCents: totalAmountCents,
     lenderAccount: 'host-chef',
+    saasFeeBps: 300,
+    riskPoolFeeBps: 400,
+    settlementTrack: 'EXTERNAL_ATTESTED',
+    intentHash: params.intentHash,
   });
 
   console.log(`Booking confirmed: #${lease.leaseId}`);
@@ -309,13 +313,13 @@ export async function reserveSupperClubSeats(params: {
 
 ---
 
-## 9. Zero-*Riba* Fair Cancellation Guard (Kitchen Restitution + Charity Sink)
+## 9. Zero-*Riba* Fair Late / Cancellation Guard (Kitchen Restitution + Charity Sink)
 
 Late cancellations and no-shows destroy restaurant economics, but Web2 platforms make enemies of their diners by pocketing 100% of cancellation penalties as platform profit.
 
-Muabase hardcodes an ethical invariant:
-1. **Direct Restitution:** The restaurant is compensated for actual perishable food and prep costs incurred.
-2. **Punitive Deterrence:** Any additional penalty is routed 100% to a community food rescue charity sink (`charity_sink_account` / *Masraf al-Sadaqah*). Neither your platform nor the diner profits from misfortune:
+Muabase enforces a hard invariant in `lease::processLateReturn`:
+1. **Direct Restitution:** The restaurant is compensated for actual perishable food and prep costs incurred (verified either by bilateral `lesseeCoSigned: true` or by an approved `claims::getTriageReceipt`).
+2. **Punitive Deterrence:** Any additional penalty routes 100% to a community food rescue charity sink (`charity_sink_account` / *Masraf al-Sadaqah*). Neither your platform nor the host profits from misfortune:
 
 ```typescript
 // actions/cancelBooking.ts
@@ -324,14 +328,19 @@ import { client } from '@/lib/muabase';
 export async function cancelDiningReservation(params: {
   bookingId: string;
   actualKitchenCostCents: number; // Reimbursed to chef for food purchased
-  punitiveLateFeeCents: number;   // Punitive penalty routed to charity sink
+  punitiveLateFeeCents: number;   // Punitive penalty routed 100% to "charity"
+  postConditionEvidenceHash: string;
+  triageCaseId?: number;
+  lesseeCoSigned: boolean;
 }) {
-  // Settle via canonical lease service with zero-creditor enrichment
-  return await client.lease.settleCancellation({
+  // Settle via canonical lease::processLateReturn with zero creditor enrichment
+  return await client.lease.processLateReturn({
     leaseId: parseInt(params.bookingId, 10),
-    actualKitchenRestitution: { value: params.actualKitchenCostCents * 100 },
-    punitivePenalty: { value: params.punitiveLateFeeCents * 100 },
-    charitySinkAccount: 'charity', // Community food pantry / Masraf al-Sadaqah
+    actualCost: { value: params.actualKitchenCostCents * 100 },
+    lateDeterrentPenalty: { value: params.punitiveLateFeeCents * 100 },
+    postConditionEvidenceHash: params.postConditionEvidenceHash,
+    triageCaseId: params.triageCaseId ?? null,
+    lesseeCoSigned: params.lesseeCoSigned,
   });
 }
 ```
@@ -340,7 +349,7 @@ export async function cancelDiningReservation(params: {
 
 ## 10. Dual-Locale Terminology Switcher
 
-Support both modern consumer dining branding and authentic *Fiqh al-Mu‘amalat* terms with a single client toggle:
+Support both modern consumer dining labels and authentic *Fiqh al-Mu‘amalat* terms with an off-chain client toggle (`spec/protocol-manifest.json` + `@muabase/headless-sdk`):
 
 ```tsx
 // components/LocaleToggle.tsx
@@ -376,28 +385,28 @@ export function LocaleToggle() {
 
 | Canonical Concept | Consumer / Institutional Locale (`"institutional"`) | Jurisprudential Locale (`"muamalat"`) |
 | :--- | :--- | :--- |
-| `asset_pool` | Restaurant Registry & Dining Guild | *Sukuk al-Qirad / Musharakah* |
-| `lease` | Table Booking / Supper Club Lease | *Ijarah al-Manafi‘* |
+| `asset_pool` | RWA Asset Series / Series LLC | *Sukuk al-Qirad / Musharakah* |
+| `lease` | Fixed Lease / P2P Rental | *Ijarah al-A‘yan wa al-Manafi‘* |
 | `risk_pool` | Mutual Risk Pool | *Takaful (Tabarru‘ & Ta‘awun)* |
-| `claim_council` | Dining Dispute & Review Committee | *Majlis al-Tahkim & Shura* |
-| `evals` | Pairwise Condorcet Restaurant Ranking | *Ju‘alah Halaqa* |
-| `trust_score` | Diner Reliability Score | *‘Adalah (Probity / Reliability)* |
-| `domain_badge` | Verified Tastemaker / Sommelier Badge | *Ikhtisas (Domain Specialization)* |
-| `charity_sink` | Community Food Kitchen Sink | *Masraf al-Sadaqah* |
-| `tangible_floor` | Physical Meal & Hospitality Floor (100%) | *Nisbat al-‘Ayn al-Haqiqiyyah* |
+| `claim_council` | Peer Triage Committee | *Majlis al-Tahkim & Shura* |
+| `evals` | Objective Bounty & Claim Ranking | *Ju‘alah Halaqa* |
+| `domain_badge` | Domain Competence Credential | *Ikhtisas (Domain Specialization)* |
+| `charity_sink` | Public Endowment Charity Sink | *Masraf al-Sadaqah* |
+| `tangible_floor` | Tangible Asset Backing Floor (>= 51%) | *Nisbat al-‘Ayn al-Haqiqiyyah* |
+| `intent_preview` | Deterministic Pre-Flight Intent Receipt | *Legible Niyyah & Ikhtiyar Summary* |
 
 ---
 
 ## 11. Summary of Architectural Guarantees & Design Profile
 
 1. **Zero Native Speculative Token:** No volatile gas or governance tokens. Bandwidth is governed via `cpu-limit` resource quotas rather than speculative fee markets.
-2. **Non-Custodial Software Design (`23 NYCRR § 200.2(q)` target; not legal advice):** Your app provides non-custodial interfaces to Wasm state machines and multi-party payment rails (Stripe Connect / Taproot / Safe) with **zero operator keys** controlling user funds.
-3. **Sybil Resistance via Soulbound Identity:** `trust_score` and `domain_badge` are non-transferable and bound to account keys, deterring review farms and sybil accounts from diluting rankings.
+2. **Software-as-Free-Speech & Explicit Custody (`doc/REGULATORY_THESIS.md`; not legal advice):** Your app provides non-custodial interfaces (`SELF_CUSTODY` / `EXTERNAL_ATTESTED`) to Wasm state machines and multi-party payment rails (Stripe Connect / Taproot / Safe) with **zero operator keys** controlling user funds—or opts explicitly into full-reserve `custody` when holding deposits.
+3. **Sybil Resistance Without People-Ranking:** `domain_badge` credentials in `creds` are Circle-governed, non-transferable, and recallable via evidence; `evals` ranks 32-byte venue/dish artifact digests only.
 4. **Embedded Memory-Mapped State:** Queries and mutations execute inside Wasm over memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`), exposing direct GraphQL, SSE streams, and offline-verifiable Merkle proofs.
 
 ---
 
 ## Next Steps
 
-- Explore the [P2P Rental Blueprint](fashion-guild.md) or [Cooperative Blueprint](mizanvest.md) for related peer-to-peer and cooperative patterns.
-- Read the complete protocol specification in [MUABASE_SPEC.md](../doc/MUABASE_SPEC.md).
+- Explore the [P2P Rental Blueprint](fashion-guild.md), [Cooperative Blueprint](mizanvest.md), or [Amanah Full-Reserve Cooperative Blueprint](amanah-cooperative.md).
+- Read the complete protocol specification in [MUABASE_SPEC.md](../doc/MUABASE_SPEC.md) and thesis in [REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md).

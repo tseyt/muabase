@@ -2,18 +2,19 @@
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `creds`, `staged-tx`, `netting`, `payrails`, `producers`  
-**Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*), NYDFS `23 NYCRR § 200.2(q)` (Non-Custodial), OFAC GL 6 Personal Remittance.
+**Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*, Verified *Qabd*), [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech + Continuous Prudential Proof across `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST`), and OFAC GL 6 Personal Remittance.
 
 ---
 
 ## 1. Architecture & Data Flow
 
-Plaintext beneficiary PII **never** enters `psinode`. The donor or field coordinator seals PII off-chain inside a selective-disclosure envelope (`sdk/headless-sdk/src/privacy.ts` or `rust/muabase_core`), commits only the 32-byte salted SHA-256 hash on-chain, gathers `>= 2` accredited verifier signatures, executes a zero-fee `ZAKAT_TAMLIK_100` settlement split, and exports an offline-verifiable `dwal_merkle` inclusion proof + `compliance.md` evidence pack.
+Plaintext beneficiary PII **never** enters `psinode`. The donor or field coordinator seals PII off-chain inside a selective-disclosure envelope (`sdk/headless-sdk/src/privacy.ts` or `rust/muabase_core`), commits only the 32-byte salted SHA-256 hash on-chain, gathers `>= 2` accredited verifier signatures plus an independent *Qabd* receipt (`confirmQabdReceipt`), surfaces an explicit `IntentPreview` (`muabase.intent.v1`) bound via `intent_hash`, executes a zero-fee `ZAKAT_TAMLIK_100` settlement split, and exports an offline-verifiable `dwal_merkle` inclusion proof + `compliance.md` evidence pack.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Donor as Donor / Field Ops
+    actor Verif as verif1 / verif2 (Co-Attestors)
     participant Privacy as Selective Privacy (Client)
     participant Cred as creds
     participant Staged as staged-tx
@@ -25,11 +26,12 @@ sequenceDiagram
     Privacy-->>Donor: 32-byte commitmentHash + encrypted envelope
     Donor->>Clear: Query listBridgeCorridors(TR)
     Donor->>Staged: proposeRemittanceAttestation(commitmentHash, TR, FUQARA)
-    Note over Cred,Staged: 2 accredited verifiers (badge=humanitarian-verifier, trust>=8000, precision>=8000)
-    Staged->>Staged: attestBeneficiaryCommitment (verif1, verif2)
-    Donor->>Payrails: createZakatRemittanceSplit(ZAKAT_TAMLIK_100, fee=0)
-    Payrails->>Staged: verifyRemittanceQuorum(attestationId, commitmentHash)
-    Donor->>Payrails: confirmRemittanceSettlement(intentId, externalTxRef)
+    Note over Cred,Staged: 2 accredited verifiers (badge=humanitarian-verifier, Circle-governed)
+    Verif->>Staged: attestBeneficiaryCommitment (verif1, verif2)
+    Verif->>Staged: confirmQabdReceipt(attestationId, commitmentHash, qabdEvidenceHash)
+    Donor->>Payrails: createZakatRemittanceSplit(ZAKAT_TAMLIK_100, EXTERNAL_ATTESTED, fee=0, intentHash)
+    Payrails->>Staged: verifyRemittanceQuorum + verifyQabdConfirmed
+    Verif->>Payrails: confirmRemittanceSettlement(intentId, externalTxRef, settlementProofHash)
     Payrails-->>Payrails: Store double-entry CorridorReceipt + receipt_leaf_hash
     Donor->>Proof: POST /native/proof/state -> AnchoredMerkleProof JSON
     Donor->>Donor: node tools/verify-merkle-proof.mjs proof.json
@@ -47,7 +49,7 @@ psinode ./qirim-db -p qirim -l 127.0.0.1:8080 --host muabase.localhost
 
 # 2. Boot core + corridor packages (in a second terminal)
 psibase -a http://127.0.0.1:8080 boot -p qirim \
-  Accounts AuthSig AuthDelegate Credentials StagedTx Events Branding Tokens Payrails Netting Producers
+  Accounts AuthSig AuthDelegate Credentials StagedTx Events Custody Tokens Payrails Netting Producers
 ```
 
 Verify node readiness:
@@ -60,7 +62,7 @@ curl -s http://127.0.0.1:8080/native/admin/status
 
 ## 3. Step 2 — Accredit an Institutional Issuer & Issue Verifier Credentials
 
-`Credentials` enforces issuer governance via `AuthorizedIssuerTable`. Accredit `majlis` first, create two independent verifiers (`verif1`, `verif2`), and grant each an active `"humanitarian-verifier"` badge with `trust_score >= 8000` and `precision_score >= 8000`:
+`Credentials` enforces issuer governance via `AuthorizedIssuerTable` and Circle-governed revocation (`revokeDomainBadgeByRecall`). Accredit `majlis` first, create two independent verifiers (`verif1`, `verif2`), and grant each an active `"humanitarian-verifier"` badge (Muabase intentionally bans global numeric person-scoring in favor of domain-scoped accredited attestations):
 
 > **Local Dev Tip:** Pass `-k <path/to/pubkey.pem>` (generated via `openssl ecparam -name prime256v1 -genkey -noout -out acct.pem && openssl pkey -in acct.pem -pubout -out acct.pub.pem`), or pass `-i` (`--insecure`) on a local dev chain to create keyless test accounts.
 
@@ -96,36 +98,12 @@ Push the accreditation and credential actions as a JSON action array (`corridor-
   {
     "sender": "majlis",
     "service": "creds",
-    "method": "updateTrustScore",
-    "data": { "account": "verif1", "score": 9200, "is_success": true }
-  },
-  {
-    "sender": "majlis",
-    "service": "creds",
-    "method": "updatePrecisionScore",
-    "data": { "account": "verif1", "domain": "humanitarian-verifier", "score": 9000, "is_accurate": true }
-  },
-  {
-    "sender": "majlis",
-    "service": "creds",
     "method": "issueDomainBadge",
     "data": {
       "account": "verif2",
       "domain": "humanitarian-verifier",
       "cert_hash": "7c8d000000000000000000000000000000000000000000000000000000000002"
     }
-  },
-  {
-    "sender": "majlis",
-    "service": "creds",
-    "method": "updateTrustScore",
-    "data": { "account": "verif2", "score": 8800, "is_success": true }
-  },
-  {
-    "sender": "majlis",
-    "service": "creds",
-    "method": "updatePrecisionScore",
-    "data": { "account": "verif2", "domain": "humanitarian-verifier", "score": 8600, "is_accurate": true }
   }
 ]
 ```
@@ -193,8 +171,8 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
    ]
    ```
 
-2. **Propose attestation & collect 2-of-2 witness co-signatures (`staged-tx`):**
-   *(In production, `donor`, `verif1`, and `verif2` each push their own action with their own `-s` key; locally you can pass all three `-s` flags together.)*
+2. **Propose attestation, collect 2-of-2 witness co-signatures, & confirm *Qabd* receipt (`staged-tx`):**
+   *(In production, `donor`, `verif1`, and `verif2` each push their own action with their own `-s` key; locally you can pass all three `-s` flags together. Replace `recipient_commitment_hash` with `envelope.commitmentHex` from Step 3.)*
    ```json
    [
      {
@@ -202,7 +180,7 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
        "service": "staged-tx",
        "method": "proposeRemittanceAttestation",
        "data": {
-         "recipient_commitment_hash": "<COMMITMENT_HEX_64>",
+         "recipient_commitment_hash": "a3f8c2e100000000000000000000000000000000000000000000000000000001",
          "corridor_jurisdiction": "TR",
          "non_commercial_personal_declaration_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
          "asnaf_category": "FUQARA",
@@ -215,7 +193,7 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
        "method": "attestBeneficiaryCommitment",
        "data": {
          "attestation_id": 1,
-         "recipient_commitment_hash": "<COMMITMENT_HEX_64>",
+         "recipient_commitment_hash": "a3f8c2e100000000000000000000000000000000000000000000000000000001",
          "domain_badge": "humanitarian-verifier"
        }
      },
@@ -225,16 +203,27 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
        "method": "attestBeneficiaryCommitment",
        "data": {
          "attestation_id": 1,
-         "recipient_commitment_hash": "<COMMITMENT_HEX_64>",
+         "recipient_commitment_hash": "a3f8c2e100000000000000000000000000000000000000000000000000000001",
          "domain_badge": "humanitarian-verifier"
+       }
+     },
+     {
+       "sender": "verif1",
+       "service": "staged-tx",
+       "method": "confirmQabdReceipt",
+       "data": {
+         "attestation_id": 1,
+         "recipient_commitment_hash": "a3f8c2e100000000000000000000000000000000000000000000000000000001",
+         "qabd_evidence_hash": "b7e1d49000000000000000000000000000000000000000000000000000000002"
        }
      }
    ]
    ```
 
 3. **Create 100% *Tamlik* split intent & confirm settlement (`payrails`):**
-   - `protocol_fee_deduction` **must be `0`** under `ZAKAT_TAMLIK_100` (any non-zero fee panics with `Tamlik Violation`).
-   - `confirmRemittanceSettlement` enforces caller authorization (`donor` or `payrails`), rejects double-settlement, stores a double-entry `CorridorReceipt` (`CorridorReceiptTable`), and emits `complianceReceipt(intent_id, receipt_leaf_hash)`.
+   - Before signing `createZakatRemittanceSplit`, the UI builds a deterministic pre-flight `IntentPreview` (`muabase.intent.v1`, separating *What the System Guarantees* from *What You Are Choosing*) and binds it via `intent_hash`.
+   - `protocol_fee_deduction` **must be `0`** under `ZAKAT_TAMLIK_100` (any non-zero fee aborts with `Tamlik Violation`). `settlement_track` selects `"EXTERNAL_ATTESTED"` (non-custodial bridge desk) or `"CUSTODIAL_ATOMIC"` (coupled with `custody` `ZAKAT_TRUST` full-reserve compartment).
+   - `confirmRemittanceSettlement` enforces independent co-attestor authorization (`sender != payer`; `donor` cannot self-confirm receipt), verifies both `StagedTx::verifyRemittanceQuorum` and `StagedTx::verifyQabdConfirmed`, rejects double-settlement, stores a double-entry `CorridorReceipt` (`CorridorReceiptTable`), and emits `complianceReceipt(intent_id, receipt_leaf_hash)`.
 
    ```json
    [
@@ -252,16 +241,19 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
          "zakat_principal_amount": 100000,
          "sadaqah_tip_amount": 1500,
          "protocol_fee_deduction": 0,
-         "recipient_commitment_hash": "<COMMITMENT_HEX_64>"
+         "recipient_commitment_hash": "a3f8c2e100000000000000000000000000000000000000000000000000000001",
+         "settlement_track": "EXTERNAL_ATTESTED",
+         "intent_hash": "c9d4e5f600000000000000000000000000000000000000000000000000000003"
        }
      },
      {
-       "sender": "donor",
+       "sender": "verif1",
        "service": "payrails",
        "method": "confirmRemittanceSettlement",
        "data": {
          "intent_id": 1,
-         "external_tx_ref": "0x8a9c00000000000000000000000000000000000000000000000000000000cafe"
+         "external_tx_ref": "0x8a9c00000000000000000000000000000000000000000000000000000000cafe",
+         "settlement_proof_hash": "d1e2f3a400000000000000000000000000000000000000000000000000000004"
        }
      }
    ]
@@ -312,14 +304,14 @@ An external Shariah or regulatory auditor verifies all `compliance.md` Section 7
 
 | Artifact | Source | Invariant Verified |
 |---|---|---|
-| `attestation.json` | `staged-tx` GraphQL `remittanceAttestation(attestationId)` | `witnessQuorum >= 2`, `"humanitarian-verifier"` badge, `trustScore >= 8000`, `precisionScore >= 8000`, 32-byte non-zero commitment hash |
+| `attestation.json` | `staged-tx` GraphQL `remittanceAttestation(attestationId)` | `witnessQuorum >= 2`, Circle-governed `"humanitarian-verifier"` badge, `qabdConfirmed == true`, 32-byte non-zero commitment hash |
 | `receipt.json` | `payrails` GraphQL `corridorReceipt(intentId)` + `corridorConservation("TR")` | `mode == ZAKAT_TAMLIK_100`, `protocolFeeDeducted == 0`, `recipientAmount == zakatPrincipalAmount`, double-entry `receiptLeafHash` |
 | `corridor-proof.json` + `corridor-anchor.json` | `POST /native/proof/state` + `tools/checkpoint-anchor.mjs` | Cryptographic `dwal_merkle` inclusion under signed block header + external checkpoint anchor |
 
 ```bash
 mkdir -p evidence-pack
 curl -s -X POST http://staged-tx.muabase.localhost:8080/graphql -H "Content-Type: application/json" \
-  -d '{"query":"{ remittanceAttestation(attestationId: 1) { attestationId corridorJurisdiction asnafCategory witnessQuorum verifiedWitnesses quorumSatisfied recipientCommitmentHash } }"}' \
+  -d '{"query":"{ remittanceAttestation(attestationId: 1) { attestationId corridorJurisdiction asnafCategory witnessQuorum verifiedWitnesses quorumSatisfied qabdConfirmed qabdEvidenceHash recipientCommitmentHash } }"}' \
   > evidence-pack/attestation.json
 curl -s -X POST http://payrails.muabase.localhost:8080/graphql -H "Content-Type: application/json" \
   -d '{"query":"{ corridorReceipt(intentId: 1) { intentId attestationId recipientAmount sadaqahTipAmount protocolFeeDeducted externalTxRef receiptLeafHash } corridorConservation(corridorJurisdiction: \"TR\") { settledCount totalPrincipalDelivered totalFeesDeducted } }"}' \
@@ -333,7 +325,7 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 
 - **`Unauthorized credential issuer`:** Accredit the issuing account first via `creds::authorizeIssuer` from `producers+3` (or `creds`).
 - **`Tamlik Violation`:** Ensure `protocol_fee_deduction` is `0` under `ZAKAT_TAMLIK_100`; route voluntary FX/ops support via `sadaqah_tip_amount`.
-- **`Unauthorized settlement confirmation`:** Only the original `donor` or `payrails` governance may call `confirmRemittanceSettlement`, and each intent settles at most once.
+- **`Self-confirmation forbidden` / `Qabd not confirmed`:** An independent co-attestor (`sender != donor`, such as `verif1` or `desktr`) must call `staged-tx::confirmQabdReceipt` before calling `payrails::confirmRemittanceSettlement`, and each intent settles at most once.
 - **Account name errors:** Psibase `AccountNumber` names must be lowercase ASCII `a-z`, `0-9`, `-` fitting within 64-bit base-32 compression (e.g., `majlis`, `verif1`, `netting`, `payrails`).
 
 ---

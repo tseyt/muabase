@@ -89,16 +89,18 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_translate_term` | Translate `institutional` ↔ `muamalat` ↔ canonical service slug |
 | Tool | `muabase_compute_split` | Exact integer `COMMERCIAL_93_4_3` and `ZAKAT_TAMLIK_100` math |
 | Tool | `muabase_hash_evidence` | 32-byte `0x`-prefixed SHA-256 Ricardian / salted commitment digest |
+| Tool | `muabase_preview_intent` | Build deterministic pre-flight `muabase.intent.v1` `IntentPreview` and `intentHash` |
+| Tool | `muabase_check_solvency` | Evaluate compartmental custody solvency (`SOLVENT` / `FROZEN_*`) and *Taṭhīr* sweep |
 | Tool | `muabase_validate_action` | Offline pre-flight invariant guard check before sending writes |
 | Tool | `muabase_query_graphql` | Live GraphQL query against `psinode` Triedent tables |
 | Tool | `muabase_call_action` | Guarded Wasm action dispatch (supports `dryRun: true`) |
 | Tool | `muabase_fetch_state_proof` | Fetch `muabase.dwal_merkle.v1` proof from `POST /native/proof/state` |
 | Tool | `muabase_verify_merkle_proof` | Offline cryptographic Merkle proof verification |
 | Tool | `muabase_health` | Check `psinode` connectivity, RTT latency, and active transport |
-| Tool | `muabase_scaffold_app` | Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `blank`) in 1 call |
+| Tool | `muabase_scaffold_app` | Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `amanah`, `blank`) in 1 call |
 | Resource | `muabase://llms.txt` | Full machine context reference |
 | Resource | `muabase://services` | Structured JSON manifest of all 15 services |
-| Resource | `muabase://terminology` | 26-key dual-locale dictionary JSON |
+| Resource | `muabase://terminology` | 30-key dual-locale dictionary JSON |
 | Resource | `muabase://quickstarts/{name}` | Unified reference app blueprints (`blueprints/*.md`) |
 | Prompt | `build-muabase-app` | Guided zero-middleware app scaffolding |
 | Prompt | `audit-muabase-invariants` | Protocol invariant & slug compliance audit |

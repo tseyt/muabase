@@ -1,14 +1,14 @@
 # Escrowed Commercial *Muamalat* + Native *Tahkim* Arbitration Quickstart
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
-**Canonical Wasm Services:** `escrow` (`packages/user/Escrow`), `staged-tx`, `creds`, `auth-dyn`  
-**Regulatory & Fiqh Alignment:** Deterministic *Istisna'* (AAOIFI No. 11) / *Mudarabah* (AAOIFI No. 13) state machine, scholar-attested template pinning, zero-plaintext B2B terms, and 2-of-3 *Tahkim* panel arbitration.
+**Canonical Wasm Services:** `escrow` (`packages/user/Escrow`), `staged-tx`, `creds`, `custody`, `auth-dyn`  
+**Regulatory & Fiqh Alignment:** Deterministic *Istisna'* (AAOIFI No. 11) / *Mudarabah* (AAOIFI No. 13) state machine, scholar-attested template pinning (`"shariah-reviewer"` badge), zero-plaintext B2B terms, transparent custody mode (`SELF_CUSTODY` / `SHURA_CO_CUSTODY` / `WADIAH_TRUST`), explicit `intent_hash`, and 2-of-3 *Tahkim* panel arbitration.
 
 ---
 
 ## 1. Contract State Machine & *Tahkim* Flow
 
-Every commercial contract must reference an active **scholar-attested template hash** (`registerTemplate`), store only a **32-byte commitment hash** of confidential B2B specifications (`terms_commitment_hash`), and designate **3 independent arbitrators**. On a contested milestone, either party freezes the contract into `DISPUTED` (blocking unilateral releases) until a **2-of-3 *tahkim* panel** issues a binding, escrow-conserving award (`AWARD_CONTRACTOR`, `REFUND_FUNDER`, or `SPLIT`).
+Every commercial contract must reference an active **scholar-attested template hash** (`registerTemplate` by an accredited `"shariah-reviewer"`), store only a **32-byte commitment hash** of confidential B2B specifications (`terms_commitment_hash`), declare an explicit `custody_mode` + `intent_hash`, and designate **3 independent arbitrators**. On a contested milestone, either party freezes the contract into `DISPUTED` (blocking unilateral releases) until a **2-of-3 *tahkim* panel** issues a binding, escrow-conserving award (`AWARD_CONTRACTOR`, `REFUND_FUNDER`, or `SPLIT`).
 
 ```mermaid
 stateDiagram-v2
@@ -28,14 +28,15 @@ stateDiagram-v2
 # 1. Start local node
 psinode ./muamalat-db -p tradeprod -l 127.0.0.1:8080 --host muabase.localhost
 
-# 2. Boot system + Escrow packages
+# 2. Boot system + Escrow + Custody packages
 psibase -a http://127.0.0.1:8080 boot -p tradeprod \
-  Accounts AuthSig AuthDyn Credentials StagedTx Events Tokens Escrow Producers
+  Accounts AuthSig AuthDyn Credentials StagedTx Events Tokens Custody Escrow Producers
 ```
 
-Create the scholar, commercial counterparties, and 3-member *tahkim* arbitration panel (pass `-k <pubkey.pem>` or `-i` for local keyless testing):
+Create the issuer council, scholar, commercial counterparties, and 3-member *tahkim* arbitration panel (pass `-k <pubkey.pem>` or `-i` for local keyless testing):
 
 ```bash
+psibase -a http://127.0.0.1:8080 create majlis  -k <MAJLIS_PUBKEY_PEM>
 psibase -a http://127.0.0.1:8080 create scholar -k <SCHOLAR_PUBKEY_PEM>
 psibase -a http://127.0.0.1:8080 create buyer   -k <BUYER_PUBKEY_PEM>
 psibase -a http://127.0.0.1:8080 create builder -k <BUILDER_PUBKEY_PEM>
@@ -46,12 +47,28 @@ psibase -a http://127.0.0.1:8080 create arb3    -k <ARB3_PUBKEY_PEM>
 
 ---
 
-## 3. Step 2 — Register a Scholar-Attested *Istisna'* Contract Template
+## 3. Step 2 — Accredit `"shariah-reviewer"` & Register a Scholar-Attested *Istisna'* Template
 
-`scholar` pins the canonical SHA-256 digest of the AAOIFI Standard No. 11 *Istisna'* legal template and certificate (`register-template.json`):
+`escrow::registerTemplate` checks that the caller holds an active `"shariah-reviewer"` badge in `creds`. First authorize `majlis` to issue `"shariah-reviewer"` credentials to `scholar`, then `scholar` pins the canonical SHA-256 digest of the AAOIFI Standard No. 11 *Istisna'* legal template and certificate (`register-template.json`):
 
 ```json
 [
+  {
+    "sender": "producers+3",
+    "service": "creds",
+    "method": "authorizeIssuer",
+    "data": { "issuer": "majlis", "domain": "shariah-reviewer" }
+  },
+  {
+    "sender": "majlis",
+    "service": "creds",
+    "method": "issueDomainBadge",
+    "data": {
+      "account": "scholar",
+      "domain": "shariah-reviewer",
+      "cert_hash": "9999999999999999999999999999999999999999999999999999999999999999"
+    }
+  },
   {
     "sender": "scholar",
     "service": "escrow",
@@ -67,14 +84,14 @@ psibase -a http://127.0.0.1:8080 create arb3    -k <ARB3_PUBKEY_PEM>
 ```
 
 ```bash
-psibase -a http://127.0.0.1:8080 push register-template.json -s <SCHOLAR_KEY_PEM>
+psibase -a http://127.0.0.1:8080 push register-template.json -s <PRODUCER_KEY_PEM> -s <MAJLIS_KEY_PEM> -s <SCHOLAR_KEY_PEM>
 ```
 
 ---
 
 ## 4. Step 3 — Lock Milestone Escrow (Zero-Plaintext B2B Terms)
 
-Seal the private B2B statement of work off-chain via `sealSelectiveDisclosureEnvelope` (`sdk/headless-sdk/src/privacy.ts`) granting view keys to `buyer`, `builder`, and `arb1`/`arb2`/`arb3`. Commit only `terms_commitment_hash` on-chain (`create-and-fund.json`):
+Seal the private B2B statement of work off-chain via `sealSelectiveDisclosureEnvelope` (`sdk/headless-sdk/src/privacy.ts`) granting view keys to `buyer`, `builder`, and `arb1`/`arb2`/`arb3`, review the pre-flight `IntentPreview` (`muabase.intent.v1`), and commit `terms_commitment_hash` + `intent_hash` on-chain (`create-and-fund.json`). Here we specify `"SELF_CUSTODY"` (`"custodian": null`); regulated institutional deployments choose `"WADIAH_TRUST"` or `"SHURA_CO_CUSTODY"` paired with `custody::lockEscrowBalance`:
 
 ```json
 [
@@ -88,7 +105,11 @@ Seal the private B2B statement of work off-chain via `sealSelectiveDisclosureEnv
       "contractor": "builder",
       "arbitrators": ["arb1", "arb2", "arb3"],
       "milestone_amounts": [40000, 60000],
-      "terms_commitment_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      "terms_commitment_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "payment_token_id": 1,
+      "custody_mode": "SELF_CUSTODY",
+      "custodian": null,
+      "intent_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
     }
   },
   {

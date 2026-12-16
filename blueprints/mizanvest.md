@@ -1,15 +1,15 @@
 # Quickstart: Build a Real Estate & Solar Cooperative on Muabase
 
-This quickstart guides you through building a real-asset cooperative—pooling **Workforce Housing** and **Commercial Solar** assets—using `@muabase/headless-sdk`. Inspired by [MizanVest](https://tseyt.gitlab.io/mizanvest), this design emphasizes transparent asset backing, yield smoothing, and verifiable ledger reads without intermediate API servers.
+This quickstart guides you through building a real-asset cooperative—pooling **Workforce Housing** and **Commercial Solar** assets—using `@muabase/headless-sdk`. Inspired by [MizanVest](https://tseyt.gitlab.io/mizanvest), this design emphasizes transparent asset backing, deterministic `u128` fixed-point yield smoothing, and verifiable ledger reads without intermediate API servers.
 
 Key architectural properties:
-- **Consensus-Hosted UIs (`sites`):** Application frontends, asset registries, and ledgers can run on `psinode` with strict default CSP, reducing third-party hosting tampering surfaces.
-- **Yield Stabilization Fund (*Sanduq al-Mizan / Himayah*):** Distribution smoothing targets a **8–12% annual band** by routing excess cash flow above 12% into a reserve fund (capped at 5% of total portfolio value) and drawing from that reserve during shortfalls below 8%.
+- **Consensus-Hosted Signing & Treasury UIs (`sites`):** Application signing consoles and transparent public-square ledgers run on `psinode` with strict default CSP, reducing third-party CDN tampering surfaces.
+- **Yield Stabilization Fund (*Sanduq al-Mizan / Himayah*):** Distribution smoothing targets an **8–12% annual band** using deterministic `u128` fixed-point integer math (zero `f64`), routing excess cash flow above 12% into a reserve fund and drawing from that reserve during shortfalls below 8%.
 - **Risk-Sharing Without Fixed-Debt Promises:** In accordance with *Musharakah* equity principles, if the Yield Stabilization Fund is depleted, participants receive actual operational returns rather than fixed debt obligations.
-- **Account-Sponsored Resource Quotas (`cpu-limit`):** The Cooperative can absorb `psinode` bandwidth costs via `cpu-limit` quotas so members check balances and receive distributions without per-action gas friction.
-- **Tangible Asset Floor (`tangible_floor >= 5100`):** Digital shares represent physical real estate (*A‘yan*) and solar usufruct rights (*Manafi‘*), enforcing `tangible_ratio_bps >= 5100` (default `10000` / 100%) to bar non-par secondary trading below the floor.
+- **Account-Sponsored Resource Quotas (`cpu-limit` & `creds`):** The Cooperative can absorb `psinode` bandwidth costs via `cpu-limit` and anti-Sybil `SponsorPolicy` quotas so members check balances and receive distributions without per-action gas friction.
+- **Tangible Asset Floor (`tangible_floor >= 5100`):** Digital shares represent physical real estate (*A‘yan*) and solar usufruct rights (*Manafi‘*), attested by an accredited `"rwa-appraiser"` and enforcing `tangible_ratio_bps >= 5100` (default `10000` / 100%).
 - **Co-Owner Right of First Refusal (*Haqq al-Shuf‘ah*):** Co-owners receive an automated pre-emption window (`priority_window_sec: 86400`, 24 hours) before secondary shares can be sold externally.
-- **Dual-Locale Terminology:** Toggle between `"institutional"` labels ("Digital Shares", "Yield Stabilization Reserve") and `"muamalat"` terms (*Musharakah*, *Sukuk al-Ijarah*, *Sanduq al-Himayah*).
+- **Explicit Pre-Flight Intent (`muabase.intent.v1`):** Cooperative funding, custody posture (`SELF_CUSTODY`, `SHURA_CO_CUSTODY`, or `WADIAH_TRUST`), and settlement actions require an explicit caller-supplied `intentHash`.
 
 ---
 
@@ -25,7 +25,7 @@ npm install @muabase/headless-sdk
 
 ## 2. Initialize the Client
 
-Configure the client to connect directly to your local `psinode` or testnet RPC gateway. No centralized backend or intermediate API middleware is required:
+Configure the client to connect directly to your local `psinode` or RPC gateway. No centralized backend or intermediate API middleware is required:
 
 ```typescript
 // lib/muabase.ts
@@ -42,28 +42,30 @@ export const client = createMuabaseClient({
 
 ## 3. Syndicate an Infrastructure Asset Pool (Sponsor Flow)
 
-Cooperative sponsors register real physical assets—such as workforce housing townhomes in Indiana/Florida/Texas and commercial solar arrays with 20-year utility Power Purchase Agreements (PPAs)—into an `AssetPool`:
+Cooperative sponsors register real physical assets—such as workforce housing townhomes and commercial solar arrays with 20-year utility Power Purchase Agreements (PPAs)—into an `AssetPool` backed by an accredited `"rwa-appraiser"` attestation:
 
 ```typescript
 // actions/createPool.ts
-import { createCoopRecipe } from '@muabase/headless-sdk/recipes';
 import { client } from '@/lib/muabase';
-
-const coop = createCoopRecipe(client, {
-  custodianAccount: 'mizan-custodian',
-  targetYieldMinBps: 800,  // 8.00% annual distribution floor
-  targetYieldMaxBps: 1200, // 12.00% annual distribution cap
-});
 
 export async function createInfrastructurePool(params: {
   tokenId: number;
-  legalDeedHash: string; // SHA-256 of Master Series LLC / Trust agreement
+  legalDeedHash: string;          // SHA-256 of Master Series LLC / Trust agreement
+  appraiserAccount: string;       // Holds active "rwa-appraiser" domain_badge in creds
+  appraiserAttestationHash: string;
 }) {
-  return await coop.createPool({
+  return await client.tokens.configureAssetPool({
     tokenId: params.tokenId,
-    tangibleRatioBps: 10000,   // 100% tangible asset backing (no debt packaging)
-    priorityWindowSec: 86400,  // 24h co-owner priority window (Haqq al-Shuf'ah)
     legalWrapperHash: params.legalDeedHash,
+    maxHolders: 499,
+    requiredDomainBadge: null,
+    appraiserAccount: params.appraiserAccount,
+    appraiserAttestationHash: params.appraiserAttestationHash,
+    tangibleRatioBps: 10000,        // 100% tangible asset backing (tangible_floor >= 5100)
+    priorityWindowSec: 86400,       // 24h co-owner priority window (Haqq al-Shuf'ah)
+    custodianAccount: 'mizan-custodian',
+    custodianFeeBps: 200,
+    charitySinkAccount: 'charity',
   });
 }
 ```
@@ -120,27 +122,47 @@ export function TreasuryDashboard() {
 
 ---
 
-## 5. Acquiring Digital Shares (Investor Flow)
+## 5. Acquiring Digital Shares (`custody` & `payrails` Settlement)
 
-Members acquire fractional co-op shares via non-custodial fiat rails (Stripe Connect custom splits) or on-chain USD stablecoins. Network execution fees are absorbed by the Cooperative's CPU quota:
+Depending on the cooperative's declared custody posture (`WADIAH_TRUST` / `SHURA_CO_CUSTODY` via `custody`, or `SELF_CUSTODY` via `payrails`), members inspect a deterministic `IntentPreview` (`muabase.intent.v1`) and submit its `intentHash` when funding their participation:
 
 ```typescript
 // actions/invest.ts
 import { client } from '@/lib/muabase';
 
-export async function investInCooperative(poolId: number, amountUsd: number) {
-  const amountCents = Math.round(amountUsd * 100);
-
-  // Dispatches investment intent without intermediary key custody
-  const result = await client.payrails.generateInvestmentIntent({
-    poolId,
-    amountCents,
-    railType: 'stripe_connect',
-    investorAccount: client.account,
+export async function fundCooperativeParticipation(params: {
+  custodian: string;
+  assetId: number;
+  amountCents: number;
+  intentHash: string; // 64-hex SHA-256 of muabase.intent.v1 IntentPreview
+}) {
+  // Deposits into segregated full-reserve WADIAH_DEPOSIT compartment (blocked automatically if FROZEN_SHORTFALL/FROZEN_STALE)
+  return await client.custody.deposit({
+    custodian: params.custodian,
+    compartment: 'WADIAH_DEPOSIT',
+    assetId: params.assetId,
+    amount: params.amountCents,
+    intentHash: params.intentHash,
   });
+}
 
-  console.log(`Digital Shares Issued: Pool #${poolId}, Value: $${amountUsd}`);
-  return result;
+export async function emitNonCustodialCoopSplit(params: {
+  leaseId: number;
+  grossAmountCents: number;
+  lenderAccount: string;
+  intentHash: string;
+}) {
+  // Or settle non-custodially via Stripe Connect / EVM Safe / Taproot (<= 500 bps SaaS ceiling)
+  return await client.payrails.generateSplitIntent({
+    leaseId: params.leaseId,
+    railType: 'stripe_connect',
+    grossAmountCents: params.grossAmountCents,
+    lenderAccount: params.lenderAccount,
+    saasFeeBps: 300,
+    riskPoolFeeBps: 400,
+    settlementTrack: 'EXTERNAL_ATTESTED',
+    intentHash: params.intentHash,
+  });
 }
 ```
 
@@ -175,7 +197,7 @@ export async function logQuarterlyRevenue(params: {
 
 ## 7. Automated Yield Stabilization Distribution Flow
 
-At the close of each quarter, the distribution protocol computes net operational yield and executes the stabilization formula:
+At the close of each quarter, the distribution protocol computes net operational yield using exact `u128` fixed-point math and executes the stabilization formula:
 
 $$
 \text{Net Yield} = \frac{\text{Rent} + \text{Solar Revenue} - \text{Operating Expenses}}{\text{Portfolio Valuation}}
@@ -230,7 +252,7 @@ export async function runQuarterlyDistribution(params: {
 
 ## 8. Dual-Locale Terminology Switcher
 
-Support both institutional commercial terminology and classical *Fiqh al-Mu‘amalat* terms dynamically:
+Support both institutional commercial terminology and classical *Fiqh al-Mu‘amalat* terms dynamically via `@muabase/headless-sdk`:
 
 ```tsx
 // components/LocaleToggle.tsx
@@ -273,9 +295,9 @@ export function LocaleToggle() {
 
 | Invariant | Canonical Key | Contract / Wasm Mechanism | Regulatory / Jurisprudential Reference |
 | :--- | :--- | :--- | :--- |
-| **Yield Stabilization Range** | `risk_pool` / `Yields` | Cap at 1200 bps; Floor at 800 bps; Reserve capped at 500 bps (5%) | *Ta‘awun* (Mutual Cooperative Assistance); OIC Fiqh Academy Resolution 87 |
-| **No-Debt Guarantee** | `principal_lock` | If reserve is empty, distribution equals actual net yield | Prohibition of guaranteed equity returns (*Riba*); AAOIFI Shariah Std 12 (Sharika) |
-| **100% Tangible Asset Floor** | `tangible_floor` | Non-par trades blocked if `tangible_ratio_bps < 5100` (100% physical) | AAOIFI Standard No. 17 (Investment Sukuk) & No. 21 (Financial Paper); Bay‘ al-Dayn Prohibition |
+| **Yield Stabilization Range** | `risk_pool` / `yields` | Cap at 1200 bps; Floor at 800 bps; pure `u128` fixed-point math | *Ta‘awun* (Mutual Cooperative Assistance); OIC Fiqh Academy Resolution 87 |
+| **No-Debt Guarantee** | `principal_lock` | If reserve is empty, distribution equals actual net yield | Prohibition of guaranteed equity returns (*Riba*); AAOIFI Shariah Std 12 |
+| **100% Tangible Asset Floor** | `tangible_floor` | Non-par trades blocked if `tangible_ratio_bps < 5100` (`rwa-appraiser` attested) | AAOIFI Standard No. 17 & No. 21; Bay‘ al-Dayn Prohibition |
 | **Co-Owner Pre-Emption** | `priority_window` | 24h exclusive co-owner order fill window (`rofr_window_sec: 86400`) | Classical *Haqq al-Shuf‘ah* Pre-emption Right |
-| **Glass Vault Transparency** | `Sites` | Complete frontend SPA and contract bytecode hosted on-ledger | Consensus-hosted static UI with strict default CSP |
-| **Zero Gas Friction** | `cpu_limit` / `Permissions` | Network bandwidth covered via account-sponsored `cpu-limit` quotas | Non-custodial design target (NYDFS `23 NYCRR § 200.2(q)`; not legal advice) |
+| **Glass Vault & Full Reserve** | `amanah_custody` / `solvency_proof` | Signing/treasury UI on `sites` + 7-compartment `custody` solvency proofs | [`doc/REGULATORY_THESIS.md`](../doc/REGULATORY_THESIS.md) (Continuous Prudential Proof) |
+| **Zero Gas Friction** | `cpu_limit` / `creds` | Bandwidth covered via `cpu-limit` and anti-Sybil `SponsorPolicy` quotas | Software-as-Free-Speech (0 author keys, 0 rent; not legal advice) |
