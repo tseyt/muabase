@@ -183,3 +183,80 @@ SCENARIO("AuthDelegate")
       }
    }
 }
+
+SCENARIO("EndowmentPolicy timelocked target migration")
+{
+   GIVEN("An endowment account governed by AuthDelegate")
+   {
+      DefaultTestChain t;
+
+      auto waqf      = t.from(t.addAccount("waqf"_a));
+      auto steward   = t.from(t.addAccount("steward"_a));
+      auto yieldAcct = t.addAccount("yields"_a);
+      auto targetA   = t.addAccount("targeta"_a);
+
+      REQUIRE(waqf.to<AuthDelegate>().setOwner(steward.id).succeeded());
+      REQUIRE(waqf.to<Accounts>().setAuthServ(AuthDelegate::service).succeeded());
+
+      Checksum256 zeroHash{};
+      Checksum256 intentHash{};
+      intentHash.fill(0x11);
+      Checksum256 scholarHash{};
+      scholarHash.fill(0x22);
+      Checksum256 migrationIntentHash{};
+      migrationIntentHash.fill(0x33);
+
+      THEN("setEndowmentPolicy rejects zero intent_hash and empty approved_investments")
+      {
+         REQUIRE(steward.to<AuthDelegate>()
+                     .setEndowmentPolicy(waqf.id, yieldAcct, {targetA}, zeroHash)
+                     .failed("intent_hash must be non-zero"));
+         REQUIRE(steward.to<AuthDelegate>()
+                     .setEndowmentPolicy(waqf.id, yieldAcct, {}, intentHash)
+                     .failed("approved_investments must not be empty"));
+      }
+
+      WHEN("EndowmentPolicy is activated with targetA")
+      {
+         REQUIRE(steward.to<AuthDelegate>()
+                     .setEndowmentPolicy(waqf.id, yieldAcct, {targetA}, intentHash)
+                     .succeeded());
+
+         THEN("Re-configuring EndowmentPolicy is rejected and unapproved Nft mint is blocked")
+         {
+            REQUIRE(steward.to<AuthDelegate>()
+                        .setEndowmentPolicy(waqf.id, yieldAcct, {Nft::service}, intentHash)
+                        .failed("EndowmentPolicy: corpus lock is immutable once activated"));
+
+            REQUIRE(waqf.to<Nft>().mint(std::nullopt).failed(
+                "EndowmentPolicy: principal transfer to unapproved target rejected"));
+         }
+
+         AND_WHEN("A timelocked migration to Nft::service is proposed")
+         {
+            REQUIRE(steward.to<AuthDelegate>()
+                        .proposeTargetMigration(waqf.id, {Nft::service}, scholarHash, 10,
+                                                migrationIntentHash)
+                        .succeeded());
+
+            THEN("Executing before timelock fails, and executing after timelock updates targets")
+            {
+               REQUIRE(steward.to<AuthDelegate>()
+                           .executeTargetMigration(waqf.id)
+                           .failed("Endowment target migration timelock has not expired"));
+
+               t.startBlock(15'000);
+               REQUIRE(steward.to<AuthDelegate>().executeTargetMigration(waqf.id).succeeded());
+
+               // Corpus lock remains active (re-setting policy still fails)
+               REQUIRE(steward.to<AuthDelegate>()
+                           .setEndowmentPolicy(waqf.id, yieldAcct, {targetA}, intentHash)
+                           .failed("EndowmentPolicy: corpus lock is immutable once activated"));
+
+               // Migrated approved target Nft::service is now permitted
+               REQUIRE(waqf.to<Nft>().mint(std::nullopt).succeeded());
+            }
+         }
+      }
+   }
+}

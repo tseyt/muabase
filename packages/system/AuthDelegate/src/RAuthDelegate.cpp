@@ -38,6 +38,15 @@ namespace SystemService
              .get(account);
       }
 
+      /// Get pending or executed endowment target migration for the specified account
+      auto endowmentMigration(AccountNumber account) const
+      {
+         return AuthDelegate::Tables{AuthDelegate::service}
+             .open<EndowmentMigrationTable>()
+             .getIndex<0>()
+             .get(account);
+      }
+
       /// Get registered zero-PII WebAuthn P-256 passkeys for the specified account
       auto passkeys(AccountNumber account) const
       {
@@ -47,12 +56,13 @@ namespace SystemService
              .subindex<AccountNumber>(account);
       }
    };
-   PSIO_REFLECT(Query,                             //
-                method(owned, account),            //
-                method(owner, account),            //
-                method(endowmentPolicy, account),  //
-                method(passkeys, account)          //
-                                                   //
+   PSIO_REFLECT(Query,                               //
+                method(owned, account),              //
+                method(owner, account),              //
+                method(endowmentPolicy, account),    //
+                method(endowmentMigration, account), //
+                method(passkeys, account)            //
+                                                     //
    );
 
    std::optional<HttpReply> RAuthDelegate::serveSys(HttpRequest request)

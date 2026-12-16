@@ -1,5 +1,7 @@
 #include <services/system/AuthDelegate.hpp>
 
+#include <chrono>
+#include <limits>
 #include <psibase/dispatch.hpp>
 #include <services/system/Accounts.hpp>
 #include <services/system/AuthAny.hpp>
@@ -151,24 +153,93 @@ namespace SystemService
       return created;
    }
 
+   static std::uint64_t toEpochSeconds(psibase::TimePointUSec tp)
+   {
+      auto sec = std::chrono::duration_cast<psibase::Seconds>(tp.time_since_epoch()).count();
+      check(sec >= 0, "current block time must be non-negative");
+      return static_cast<std::uint64_t>(sec);
+   }
+
    void AuthDelegate::setEndowmentPolicy(AccountNumber              account,
                                          AccountNumber              yield_account,
-                                         std::vector<AccountNumber> approved_investments)
+                                         std::vector<AccountNumber> approved_investments,
+                                         Checksum256                intent_hash)
    {
       auto sender = getSender();
       check(sender == account || getOwner(account) == sender, "Unauthorized to set endowment policy");
       check(yield_account != AccountNumber{}, "yield_account must be set");
+      check(!approved_investments.empty(), "approved_investments must not be empty");
+      check(isNonZeroChecksum(intent_hash), "intent_hash must be non-zero");
       auto endTable = open<EndowmentPolicyTable>();
       if (auto existing = endTable.getIndex<0>().get(account); existing && existing->is_endowment)
       {
          abortMessage("EndowmentPolicy: corpus lock is immutable once activated");
       }
       endTable.put(EndowmentPolicyRecord{
-         .account = account,
-         .distributable_yield_account = yield_account,
-         .approved_investment_targets = approved_investments,
-         .is_endowment = true
+          .account                     = account,
+          .distributable_yield_account = yield_account,
+          .approved_investment_targets = std::move(approved_investments),
+          .intent_hash                 = intent_hash,
+          .is_endowment                = true,
       });
+   }
+
+   void AuthDelegate::proposeTargetMigration(AccountNumber              account,
+                                             std::vector<AccountNumber> new_approved_investments,
+                                             Checksum256                scholar_attestation_hash,
+                                             std::uint64_t              timelock_sec,
+                                             Checksum256                intent_hash)
+   {
+      auto sender = getSender();
+      check(sender == account || getOwner(account) == sender,
+            "Unauthorized to propose target migration");
+
+      auto endTable  = open<EndowmentPolicyTable>(KvMode::read);
+      auto endPolicy = endTable.getIndex<0>().get(account);
+      check(endPolicy.has_value() && endPolicy->is_endowment,
+            "Active EndowmentPolicy not found");
+      check(!new_approved_investments.empty(), "new_approved_investments must not be empty");
+      check(isNonZeroChecksum(scholar_attestation_hash),
+            "scholar_attestation_hash must be non-zero");
+      check(isNonZeroChecksum(intent_hash), "intent_hash must be non-zero");
+      check(timelock_sec > 0, "timelock_sec must be greater than zero");
+
+      auto now_sec = toEpochSeconds(to<Transact>().currentBlock().time);
+      check(timelock_sec <= std::numeric_limits<std::uint64_t>::max() - now_sec,
+            "timelock_sec overflow");
+
+      auto migTable = open<EndowmentMigrationTable>();
+      migTable.put(EndowmentMigrationRecord{
+          .account                  = account,
+          .new_approved_investments = std::move(new_approved_investments),
+          .scholar_attestation_hash = scholar_attestation_hash,
+          .unlock_at_sec            = now_sec + timelock_sec,
+          .intent_hash              = intent_hash,
+          .executed                 = false,
+      });
+   }
+
+   void AuthDelegate::executeTargetMigration(AccountNumber account)
+   {
+      auto migTable = open<EndowmentMigrationTable>();
+      auto rec      = migTable.getIndex<0>().get(account);
+      check(rec.has_value() && !rec->executed, "No pending target migration found");
+
+      auto now_sec = toEpochSeconds(to<Transact>().currentBlock().time);
+      check(now_sec >= rec->unlock_at_sec,
+            "Endowment target migration timelock has not expired");
+
+      auto endTable  = open<EndowmentPolicyTable>();
+      auto endPolicy = endTable.getIndex<0>().get(account);
+      check(endPolicy.has_value() && endPolicy->is_endowment,
+            "Active EndowmentPolicy not found");
+
+      endPolicy->approved_investment_targets = rec->new_approved_investments;
+      endPolicy->is_endowment                = true;
+      endTable.put(*endPolicy);
+
+      rec->executed = true;
+      migTable.put(*rec);
    }
 
    void AuthDelegate::registerPasskey(AccountNumber              account,

@@ -33,15 +33,38 @@ namespace SystemService
       psibase::AccountNumber              account;
       psibase::AccountNumber              distributable_yield_account;
       std::vector<psibase::AccountNumber> approved_investment_targets;
+      psibase::Checksum256                intent_hash;
       bool                                is_endowment;
    };
    PSIO_REFLECT(EndowmentPolicyRecord,
                 account,
                 distributable_yield_account,
                 approved_investment_targets,
+                intent_hash,
                 is_endowment)
    using EndowmentPolicyTable = psibase::Table<EndowmentPolicyRecord, &EndowmentPolicyRecord::account>;
    PSIO_REFLECT_TYPENAME(EndowmentPolicyTable)
+
+   /// Timelocked, scholar-attested investment target migration for an immutable EndowmentPolicy
+   struct EndowmentMigrationRecord
+   {
+      psibase::AccountNumber              account;
+      std::vector<psibase::AccountNumber> new_approved_investments;
+      psibase::Checksum256                scholar_attestation_hash;
+      std::uint64_t                       unlock_at_sec;
+      psibase::Checksum256                intent_hash;
+      bool                                executed;
+   };
+   PSIO_REFLECT(EndowmentMigrationRecord,
+                account,
+                new_approved_investments,
+                scholar_attestation_hash,
+                unlock_at_sec,
+                intent_hash,
+                executed)
+   using EndowmentMigrationTable =
+       psibase::Table<EndowmentMigrationRecord, &EndowmentMigrationRecord::account>;
+   PSIO_REFLECT_TYPENAME(EndowmentMigrationTable)
 
    /// The `auth-delegate` service is an auth service that can be used to authenticate actions for accounts.
    ///
@@ -51,7 +74,10 @@ namespace SystemService
    {
      public:
       static constexpr auto service = psibase::AccountNumber("auth-delg");
-      using Tables = psibase::ServiceTables<AuthDelegateTable, EndowmentPolicyTable, PasskeyTable>;
+      using Tables                  = psibase::ServiceTables<AuthDelegateTable,
+                                             EndowmentPolicyTable,
+                                             PasskeyTable,
+                                             EndowmentMigrationTable>;
 
       /// This is an implementation of the standard auth service interface defined in [SystemService::AuthInterface]
       ///
@@ -119,7 +145,18 @@ namespace SystemService
       /// Configures an EndowmentPolicy (Waqf Asl) protecting capital principal
       void setEndowmentPolicy(psibase::AccountNumber              account,
                               psibase::AccountNumber              yield_account,
-                              std::vector<psibase::AccountNumber> approved_investments);
+                              std::vector<psibase::AccountNumber> approved_investments,
+                              psibase::Checksum256                intent_hash);
+
+      /// Proposes a timelocked, scholar-attested migration of approved investment targets
+      void proposeTargetMigration(psibase::AccountNumber              account,
+                                  std::vector<psibase::AccountNumber> new_approved_investments,
+                                  psibase::Checksum256                scholar_attestation_hash,
+                                  std::uint64_t                       timelock_sec,
+                                  psibase::Checksum256                intent_hash);
+
+      /// Executes a pending endowment target migration once its timelock has elapsed
+      void executeTargetMigration(psibase::AccountNumber account);
 
       /// Registers a zero-PII WebAuthn P-256 passkey scoped to `allowed_services`
       /// with a mandatory distinct `recovery_account`.
@@ -153,7 +190,14 @@ namespace SystemService
                 method(isRejectSys, sender, rejecters),
                 method(setOwner, owner),
                 method(newAccount, name, owner, mode),
-                method(setEndowmentPolicy, account, yield_account, approved_investments),
+                method(setEndowmentPolicy, account, yield_account, approved_investments, intent_hash),
+                method(proposeTargetMigration,
+                       account,
+                       new_approved_investments,
+                       scholar_attestation_hash,
+                       timelock_sec,
+                       intent_hash),
+                method(executeTargetMigration, account),
                 method(registerPasskey,
                        account,
                        credential_id_hash,

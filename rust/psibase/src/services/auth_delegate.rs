@@ -2,7 +2,8 @@
 #[allow(non_snake_case, unused_variables)]
 mod service {
     use crate::{
-        services::accounts::NewAccountMode, services::transact::ServiceMethod, AccountNumber, Claim,
+        services::accounts::NewAccountMode, services::transact::ServiceMethod, AccountNumber,
+        Checksum256, Claim, Hex,
     };
 
     /// This is an implementation of the standard auth service interface defined in [SystemService::AuthInterface]
@@ -98,6 +99,54 @@ mod service {
     /// Returns true if an account was created
     #[action]
     fn newAccount(name: AccountNumber, owner: AccountNumber, mode: NewAccountMode) -> bool {
+        unimplemented!()
+    }
+
+    /// Configures an EndowmentPolicy (Waqf Asl) protecting capital principal
+    #[action]
+    fn setEndowmentPolicy(
+        account: AccountNumber,
+        yield_account: AccountNumber,
+        approved_investments: Vec<AccountNumber>,
+        intent_hash: Checksum256,
+    ) {
+        unimplemented!()
+    }
+
+    /// Proposes a timelocked, scholar-attested migration of approved investment targets
+    #[action]
+    fn proposeTargetMigration(
+        account: AccountNumber,
+        new_approved_investments: Vec<AccountNumber>,
+        scholar_attestation_hash: Checksum256,
+        timelock_sec: u64,
+        intent_hash: Checksum256,
+    ) {
+        unimplemented!()
+    }
+
+    /// Executes a pending endowment target migration once its timelock has elapsed
+    #[action]
+    fn executeTargetMigration(account: AccountNumber) {
+        unimplemented!()
+    }
+
+    /// Registers a zero-PII WebAuthn P-256 passkey scoped to `allowed_services`
+    #[action]
+    fn registerPasskey(
+        account: AccountNumber,
+        credential_id_hash: Checksum256,
+        rp_id_hash: Checksum256,
+        pubkey_spki: Hex<Vec<u8>>,
+        allowed_services: Vec<AccountNumber>,
+        recovery_account: AccountNumber,
+    ) {
+        unimplemented!()
+    }
+
+    /// Revokes a registered passkey
+    #[action]
+    fn revokePasskey(account: AccountNumber, credential_id_hash: Checksum256) {
         unimplemented!()
     }
 }
