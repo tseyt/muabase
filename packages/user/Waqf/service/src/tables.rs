@@ -60,6 +60,8 @@ pub mod tables {
     pub struct Endowment {
         pub endowment_id: u64,
         pub founder: AccountNumber,
+        pub custodian_account: Option<AccountNumber>,
+        pub intent_hash: Checksum256,
         pub label: String,
         pub corpus_principal: u64,
         pub yield_balance: u64,
@@ -146,6 +148,7 @@ pub mod tables {
         pub auditor_badge_domain: String,
         pub allow_auditor_co_attest: bool,
         pub auto_release_on_auditor_attest: bool,
+        pub intent_hash: Checksum256,
         pub locked: bool,
     }
     impl PeriodPolicyRow {

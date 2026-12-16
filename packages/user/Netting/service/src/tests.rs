@@ -1,5 +1,6 @@
 use crate::domain::{
-    apply_bilateral_netting, calculate_wajahah_limit, validate_bridge_desk_registration,
+    apply_bilateral_netting, authorize_muqassah_clearing, calculate_wajahah_limit,
+    validate_bridge_desk_registration, validate_wajahah_limit_update,
 };
 use crate::tables::tables::B2BInvoice;
 use psibase::{account, Checksum256, TimePointSec};
@@ -19,6 +20,47 @@ fn test_wajahah_limit_quadratic_dispute_decay() {
     assert_eq!(calculate_wajahah_limit(100_000, 20_000, 50_000), 16_000);
     // 100% disputed -> limit collapses to 0
     assert_eq!(calculate_wajahah_limit(100_000, 100_000, 50_000), 0);
+}
+
+#[test]
+fn given_wajahah_limit_update_when_called_by_service_node_b_or_amanah_custodian_then_allowed() {
+    let audit = Checksum256::from([0x77; 32]);
+    let svc = account!("netting");
+    let node_a = account!("custody-a");
+    let node_b = account!("custody-b");
+    let custodian = account!("custodian");
+
+    validate_wajahah_limit_update(svc, svc, node_a, node_b, false, &audit);
+    validate_wajahah_limit_update(node_b, svc, node_a, node_b, false, &audit);
+    validate_wajahah_limit_update(custodian, svc, node_a, node_b, true, &audit);
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+#[should_panic(expected = "PII Guard Violation: clearing_audit_hash must be a non-zero 32-byte SHA-256 digest")]
+fn given_zero_clearing_audit_hash_when_updating_wajahah_limit_then_rejected() {
+    validate_wajahah_limit_update(
+        account!("netting"),
+        account!("netting"),
+        account!("custody-a"),
+        account!("custody-b"),
+        true,
+        &Checksum256::from([0u8; 32]),
+    );
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+#[should_panic(expected = "Unauthorized: caller 'custody-a' must be netting service, corridor node_b 'custody-b', or hold 'amanah-custodian' badge")]
+fn given_unbadged_node_a_when_updating_wajahah_limit_then_rejected() {
+    validate_wajahah_limit_update(
+        account!("custody-a"),
+        account!("netting"),
+        account!("custody-a"),
+        account!("custody-b"),
+        false,
+        &Checksum256::from([0x77; 32]),
+    );
 }
 
 #[test]
@@ -95,6 +137,9 @@ fn given_reciprocal_invoices_when_bilateral_netting_runs_then_cancels_minimum_an
         settled: false,
     };
 
+    authorize_muqassah_clearing(account!("alice"), account!("netting"), &inv1, false);
+    authorize_muqassah_clearing(account!("custodian"), account!("netting"), &inv1, true);
+
     let cancelled = apply_bilateral_netting(&mut inv1, &mut inv2);
     assert_eq!(cancelled, 6_000);
     assert_eq!(inv1.remaining_balance.value, 4_000);
@@ -102,4 +147,22 @@ fn given_reciprocal_invoices_when_bilateral_netting_runs_then_cancels_minimum_an
     assert_eq!(inv2.remaining_balance.value, 0);
     assert!(inv2.settled);
     assert_eq!(calculate_wajahah_limit(0, 0, 50_000), 0);
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+#[should_panic(expected = "Unauthorized: caller 'mallory' must be an invoice counterparty, netting service, or 'amanah-custodian' custodian")]
+fn given_unbadged_third_party_when_clearing_muqassah_then_rejected() {
+    let inv1 = B2BInvoice {
+        invoice_id: 1,
+        creditor: account!("alice"),
+        debtor: account!("bob"),
+        token_id: 1,
+        gross_amount: 10_000.into(),
+        remaining_balance: 10_000.into(),
+        due_date: TimePointSec::from(0),
+        invoice_hash: Checksum256::from([0x11; 32]),
+        settled: false,
+    };
+    authorize_muqassah_clearing(account!("mallory"), account!("netting"), &inv1, false);
 }

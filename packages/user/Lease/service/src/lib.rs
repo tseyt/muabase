@@ -15,6 +15,7 @@ pub mod service {
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
+    use psibase::services::claims::Wrapper as ClaimsSvc;
     use psibase::services::events;
     use psibase::services::tokens::{Quantity, TID, Wrapper as Tokens};
     use psibase::services::transact::Wrapper as Transact;
@@ -48,7 +49,8 @@ pub mod service {
             .expect("lease service not initialized");
     }
 
-    /// Creates a new UsufructLease (P2P rental or progressive buyout)
+    /// Creates a new UsufructLease (P2P rental or progressive buyout) with governed commercial split
+    /// fees, explicit `intent_hash`, and optional immediate settlement.
     #[action]
     pub fn createLease(
         lessor: AccountNumber,
@@ -60,20 +62,27 @@ pub mod service {
         pre_condition_evidence_hash: Checksum256,
         is_progressive_buyout: bool,
         buyout_equity_units: Quantity,
+        protocol_saas_fee_bps: u16,
+        risk_pool_fee_bps: u16,
         custodian_account: AccountNumber,
         custodian_fee_bps: u16,
         charity_sink_account: AccountNumber,
+        settle_immediately: bool,
+        intent_hash: Checksum256,
     ) -> u64 {
         let lessee = get_sender();
-        let _ = validate_lease_creation(
+        let split = validate_lease_creation(
             lessee,
             lessor,
             duration_sec,
             gross_payment.value,
             &pre_condition_evidence_hash,
+            protocol_saas_fee_bps,
+            risk_pool_fee_bps,
             custodian_account,
             custodian_fee_bps,
             charity_sink_account,
+            &intent_hash,
         );
 
         let lease_id = LeaseIdRow::next_id();
@@ -97,9 +106,15 @@ pub mod service {
             status: STATUS_CREATED,
             is_progressive_buyout,
             buyout_equity_units,
-            protocol_saas_fee_bps: DEFAULT_PROTOCOL_SAAS_FEE_BPS,
-            risk_pool_fee_bps: DEFAULT_RISK_POOL_FEE_BPS,
+            protocol_saas_fee_bps,
+            risk_pool_fee_bps,
             custodian_fee_bps,
+            net_owner_amount: split.net_owner_amount.into(),
+            risk_pool_amount: split.risk_pool_amount.into(),
+            saas_amount: split.saas_amount.into(),
+            custodian_amount: split.custodian_amount.into(),
+            settle_immediately,
+            intent_hash,
             custodian_account,
             charity_sink_account,
         };
@@ -109,13 +124,14 @@ pub mod service {
             .history()
             .leaseCreated(lease_id, lessor, lessee, gross_payment);
 
-        // Settle payment immediately upon checkout (transitions STATUS_CREATED -> STATUS_ACTIVE)
-        settleLeasePayment(lease_id);
+        if settle_immediately {
+            settleLeasePayment(lease_id);
+        }
 
         lease_id
     }
 
-    /// Deterministic Multi-Party Revenue Splitter (3% SaaS / 4% Risk Pool / Custodian / 93%+ Owner)
+    /// Deterministic Governed Multi-Party Revenue Splitter (SaaS <= 500 bps / Risk Pool / Custodian / Owner)
     #[action]
     pub fn settleLeasePayment(lease_id: u64) {
         let mut lease = LeaseTable::read()
@@ -212,7 +228,8 @@ pub mod service {
     }
 
     /// Hardcoded Anti-Riba Late Return Penalty Engine:
-    /// - actual_cost reimburses direct documented loss to lessor
+    /// - actual_cost (> 0) requires either `lessee_co_signed == true` (caller == lessee) or a
+    ///   verified `claims::getTriageReceipt(triage_case_id)` approving >= actual_cost
     /// - late_deterrent_penalty routes unconditionally to charity_sink_account (never to lessor)
     #[action]
     pub fn processLateReturn(
@@ -220,12 +237,37 @@ pub mod service {
         actual_cost: Quantity,
         late_deterrent_penalty: Quantity,
         post_condition_evidence_hash: Checksum256,
+        triage_case_id: Option<u64>,
+        lessee_co_signed: bool,
     ) {
         let mut lease = LeaseTable::read()
             .get_index_pk()
             .get(&lease_id)
             .expect("Lease DNE");
-        validate_late_return(&lease, get_sender(), SERVICE, &post_condition_evidence_hash);
+        let sender = get_sender();
+        let triage_receipt = if actual_cost.value > 0 && !lessee_co_signed {
+            let case_id = triage_case_id.expect(
+                "claims::submitTriageCase receipt required when actual_cost > 0 without lessee co-signature",
+            );
+            Some(
+                ClaimsSvc::call()
+                    .getTriageReceipt(case_id)
+                    .expect("Missing triage receipt"),
+            )
+        } else {
+            None
+        };
+
+        validate_late_return(
+            &lease,
+            sender,
+            SERVICE,
+            actual_cost.value,
+            &post_condition_evidence_hash,
+            triage_case_id,
+            lessee_co_signed,
+            triage_receipt.as_ref(),
+        );
 
         let tokens = Tokens::call();
 

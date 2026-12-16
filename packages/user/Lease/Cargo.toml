@@ -13,6 +13,7 @@ package-name = "Lease"
 services = ["lease"]
 
 [package.metadata.psibase.dependencies]
+Claims = "0.29.0"
 Events = "0.29.0"
 HttpServer = "0.29.0"
 RiskPool = "0.29.0"

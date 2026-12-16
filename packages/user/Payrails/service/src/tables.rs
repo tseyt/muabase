@@ -58,12 +58,17 @@ pub mod tables {
         pub lease_id: u64,
         pub payer: AccountNumber,
         pub rail_type: String,
+        pub settlement_track: String,
+        pub intent_hash: Checksum256,
         pub gross_amount_cents: u64,
+        pub saas_fee_bps: u16,
+        pub risk_pool_fee_bps: u16,
         pub lender_amount_cents: u64,
         pub risk_pool_amount_cents: u64,
         pub saas_amount_cents: u64,
         pub payload_json: String,
         pub external_tx_ref: Option<String>,
+        pub settlement_proof_hash: Option<Checksum256>,
         pub settled: bool,
     }
     impl SplitIntent {
@@ -154,6 +159,8 @@ pub mod tables {
         pub donor: AccountNumber,
         pub mode: CorridorSplitMode,
         pub rail_type: String,
+        pub settlement_track: String,
+        pub intent_hash: Checksum256,
         pub corridor_jurisdiction: String,
         pub recipient_bridge_vault: String,
         pub infra_ops_vault: Option<String>,
@@ -164,6 +171,7 @@ pub mod tables {
         pub recipient_commitment_hash: Checksum256,
         pub payload_json: String,
         pub external_tx_ref: Option<String>,
+        pub settlement_proof_hash: Option<Checksum256>,
         pub settled: bool,
     }
     impl ZakatRemittanceIntent {
@@ -192,6 +200,7 @@ pub mod tables {
         pub protocol_fee_deducted: u64,
         pub recipient_commitment_hash: Checksum256,
         pub external_tx_ref: String,
+        pub settlement_proof_hash: Checksum256,
         pub receipt_leaf_hash: Checksum256,
     }
     impl CorridorReceipt {
@@ -222,6 +231,8 @@ pub mod tables {
         pub bounty_id: u64,
         pub payer: AccountNumber,
         pub rail_type: String,
+        pub settlement_track: String,
+        pub intent_hash: Checksum256,
         pub recipient_vault: String,
         pub payout_amount_cents: u64,
         pub deliverable_digest: Checksum256,

@@ -75,6 +75,7 @@ pub mod tables {
         pub waqf_reserve: Quantity,
         pub credit_limit: Quantity,
         pub current_outstanding: Quantity,
+        pub clearing_audit_hash: Checksum256,
         pub last_calculated: TimePointSec,
     }
     impl WajahahCreditLimit {

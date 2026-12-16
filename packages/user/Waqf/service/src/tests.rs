@@ -9,8 +9,8 @@ mod wasm_tests {
 #[cfg(test)]
 mod unit_tests {
     use crate::domain::{
-        apply_disbursement_approval, apply_key_recovery_approval, validate_disbursement_rules,
-        validate_endowment_params, validate_key_recovery_proposal,
+        apply_disbursement_approval, apply_key_recovery_approval, build_disbursement_proposal,
+        validate_disbursement_rules, validate_endowment_params, validate_key_recovery_proposal,
     };
     use crate::tables::tables::{DisbursementProposal, Endowment, KeyRecoveryProposal};
     use psibase::{account, Checksum256};
@@ -19,11 +19,25 @@ mod unit_tests {
         let board = vec![account!("chair"), account!("treas"), account!("trustee")];
         let shurut = Checksum256::from([0x11; 32]);
         let scholar = Checksum256::from([0x22; 32]);
+        let intent = Checksum256::from([0x99; 32]);
+        let custodian = Some(account!("amin"));
         let cats = vec!["scholarship".into(), "masjid_utilities".into()];
-        validate_endowment_params("Al-Noor Waqf", 1_000_000, &shurut, &scholar, &cats, &board, 2);
+        validate_endowment_params(
+            "Al-Noor Waqf",
+            1_000_000,
+            &shurut,
+            &scholar,
+            &cats,
+            &board,
+            2,
+            custodian,
+            &intent,
+        );
         Endowment {
             endowment_id: 1,
             founder: account!("masjid"),
+            custodian_account: custodian,
+            intent_hash: intent,
             label: "Al-Noor Waqf".into(),
             corpus_principal: 1_000_000,
             yield_balance: 50_000,
@@ -41,18 +55,18 @@ mod unit_tests {
     #[test]
     fn given_shurut_locked_endowment_when_two_of_three_board_approve_yield_disbursement_then_corpus_is_preserved_and_receipt_emitted() {
         let mut e = sample_endowment();
-        let mut p = DisbursementProposal {
-            proposal_id: 1,
-            endowment_id: 1,
-            proposer: account!("chair"),
-            recipient: account!("school"),
-            category: "scholarship".into(),
-            amount: 20_000,
-            evidence_commitment_hash: Checksum256::from([0x33; 32]),
-            approvals: vec![account!("chair")],
-            executed: false,
-            receipt_leaf_hash: None,
-        };
+        assert_eq!(e.custodian_account, Some(account!("amin")));
+        let mut p = build_disbursement_proposal(
+            1,
+            &e,
+            account!("chair"),
+            account!("school"),
+            "scholarship".into(),
+            20_000,
+            Checksum256::from([0x33; 32]),
+            true,
+        );
+        assert_eq!(p.approvals, vec![account!("chair")]);
 
         let receipt = apply_disbursement_approval(&mut e, &mut p, account!("treas"));
         assert!(receipt.is_some());
@@ -60,6 +74,78 @@ mod unit_tests {
         assert_eq!(e.corpus_principal, 1_000_000);
         assert_eq!(e.yield_balance, 30_000);
         assert_eq!(e.total_disbursed, 20_000);
+    }
+
+    #[test]
+    fn given_explicit_include_proposer_approval_false_when_proposed_then_no_auto_approval_and_full_quorum_required() {
+        let mut e = sample_endowment();
+        // Founder (non-board) or board member can propose with include_proposer_approval = false
+        let mut p = build_disbursement_proposal(
+            10,
+            &e,
+            account!("masjid"),
+            account!("school"),
+            "scholarship".into(),
+            15_000,
+            Checksum256::from([0x77; 32]),
+            false,
+        );
+        assert!(p.approvals.is_empty());
+        assert!(apply_disbursement_approval(&mut e, &mut p, account!("chair")).is_none());
+        assert!(!p.executed);
+        assert!(apply_disbursement_approval(&mut e, &mut p, account!("treas")).is_some());
+        assert!(p.executed);
+
+        // Board member proposing with include_proposer_approval = false also starts with 0 approvals
+        let mut p2 = build_disbursement_proposal(
+            11,
+            &e,
+            account!("chair"),
+            account!("school"),
+            "scholarship".into(),
+            10_000,
+            Checksum256::from([0x88; 32]),
+            false,
+        );
+        assert!(p2.approvals.is_empty());
+        assert!(apply_disbursement_approval(&mut e, &mut p2, account!("chair")).is_none());
+        assert!(apply_disbursement_approval(&mut e, &mut p2, account!("trustee")).is_some());
+        assert!(p2.executed);
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "Only an active board member may include proposer approval")]
+    fn given_non_board_founder_with_include_proposer_approval_true_when_proposing_then_rejected() {
+        let e = sample_endowment();
+        let _ = build_disbursement_proposal(
+            12,
+            &e,
+            account!("masjid"),
+            account!("school"),
+            "scholarship".into(),
+            10_000,
+            Checksum256::from([0x88; 32]),
+            true,
+        );
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "PII Guard Violation: intent_hash")]
+    fn given_zero_intent_hash_when_creating_endowment_then_rejected() {
+        let board = vec![account!("chair"), account!("treas")];
+        validate_endowment_params(
+            "Al-Noor Waqf",
+            1_000_000,
+            &Checksum256::from([0x11; 32]),
+            &Checksum256::from([0x22; 32]),
+            &["scholarship".into()],
+            &board,
+            2,
+            None,
+            &Checksum256::from([0u8; 32]),
+        );
     }
 
     #[test]
@@ -103,6 +189,8 @@ mod unit_tests {
             &["  ".into()],
             &board,
             2,
+            None,
+            &Checksum256::from([0x99; 32]),
         );
     }
 

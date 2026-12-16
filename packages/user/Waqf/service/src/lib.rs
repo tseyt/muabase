@@ -10,8 +10,9 @@ pub mod waqf_yield;
 #[psibase::service(name = "waqf", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
-        apply_disbursement_approval, apply_key_recovery_approval, settle_disbursement,
-        validate_disbursement_rules, validate_endowment_params, validate_key_recovery_proposal,
+        apply_disbursement_approval, apply_key_recovery_approval, build_disbursement_proposal,
+        settle_disbursement, validate_disbursement_rules, validate_endowment_params,
+        validate_key_recovery_proposal,
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
@@ -59,6 +60,8 @@ pub mod service {
         max_single_disbursement: u64,
         board_members: Vec<AccountNumber>,
         quorum_threshold: u32,
+        custodian_account: Option<AccountNumber>,
+        intent_hash: Checksum256,
     ) -> u64 {
         validate_endowment_params(
             &label,
@@ -68,11 +71,15 @@ pub mod service {
             &allowed_categories,
             &board_members,
             quorum_threshold,
+            custodian_account,
+            &intent_hash,
         );
         let endowment_id = SeqIdRow::next_endowment();
         let row = Endowment {
             endowment_id,
             founder: get_sender(),
+            custodian_account,
+            intent_hash,
             label,
             corpus_principal,
             yield_balance: 0,
@@ -117,6 +124,7 @@ pub mod service {
     }
 
     /// Proposes a yield disbursement subject to immutable *shurut* categories, spending cap, and corpus lock.
+    /// Does not count proposer approval unless `include_proposer_approval == true`.
     #[action]
     pub fn proposeDisbursement(
         endowment_id: u64,
@@ -124,37 +132,24 @@ pub mod service {
         category: String,
         amount: u64,
         evidence_commitment_hash: Checksum256,
+        include_proposer_approval: bool,
     ) -> u64 {
         let sender = get_sender();
         let endowment = EndowmentTable::read()
             .get_index_pk()
             .get(&endowment_id)
             .expect("Endowment DNE");
-        assert!(
-            endowment.board_members.contains(&sender),
-            "Only an active board member may propose a disbursement"
-        );
-        validate_disbursement_rules(
-            &endowment,
-            recipient,
-            &category,
-            amount,
-            &evidence_commitment_hash,
-        );
-
         let proposal_id = SeqIdRow::next_proposal();
-        let prop = DisbursementProposal {
+        let prop = build_disbursement_proposal(
             proposal_id,
-            endowment_id,
-            proposer: sender,
+            &endowment,
+            sender,
             recipient,
             category,
             amount,
             evidence_commitment_hash,
-            approvals: vec![sender],
-            executed: false,
-            receipt_leaf_hash: None,
-        };
+            include_proposer_approval,
+        );
         DisbursementTable::new().put(&prop).unwrap();
         proposal_id
     }
@@ -324,6 +319,7 @@ pub mod service {
             auditor_badge_domain: p.auditor_badge_domain.clone(),
             allow_auditor_co_attest: p.allow_auditor_co_attest,
             auto_release_on_auditor_attest: p.auto_release_on_auditor_attest,
+            intent_hash: p.intent_hash.0,
             locked: p.locked,
         }
     }
@@ -361,6 +357,7 @@ pub mod service {
         auditor_badge_domain: Option<String>,
         allow_auditor_co_attest: bool,
         auto_release_on_auditor_attest: bool,
+        intent_hash: Checksum256,
     ) {
         let sender = get_sender();
         let endowment = EndowmentTable::read()
@@ -390,6 +387,7 @@ pub mod service {
             auditor_badge_domain,
             allow_auditor_co_attest,
             auto_release_on_auditor_attest,
+            intent_hash.0,
         )
         .unwrap_or_else(|e| panic!("{e}"));
 
@@ -403,6 +401,7 @@ pub mod service {
                 auditor_badge_domain: validated.auditor_badge_domain,
                 allow_auditor_co_attest: validated.allow_auditor_co_attest,
                 auto_release_on_auditor_attest: validated.auto_release_on_auditor_attest,
+                intent_hash,
                 locked: validated.locked,
             })
             .unwrap();
@@ -607,7 +606,7 @@ pub mod service {
     }
 
     /// Co-attests a pending yield statement as an accredited independent auditor witness
-    /// (`creds` active `auditor_badge_domain`, `trust_score >= 8000`, `precision_score >= 8000`).
+    /// holding an active `domain_badge` (defaults to `"cpa-auditor"`) in `creds`.
     #[action]
     pub fn attestYieldAsAuditor(attestation_id: u64, domain_badge: String) -> bool {
         let witness = get_sender();
@@ -624,10 +623,7 @@ pub mod service {
             .get(&att_row.endowment_id)
             .expect("PeriodPolicy DNE");
 
-        let creds = CredentialsSvc::call();
-        let has_badge = creds.hasDomainBadge(witness, domain_badge.clone());
-        let trust_score = creds.trustScoreOf(witness);
-        let precision_score = creds.precisionScoreOf(witness, domain_badge.clone());
+        let has_badge = CredentialsSvc::call().hasDomainBadge(witness, domain_badge.clone());
 
         let mut ctx = endowment_to_context(&endowment);
         let policy = policy_to_model(&policy_row);
@@ -642,8 +638,6 @@ pub mod service {
             &witness.to_string(),
             &domain_badge,
             has_badge,
-            trust_score,
-            precision_score,
         )
         .unwrap_or_else(|e| panic!("{e}"));
 

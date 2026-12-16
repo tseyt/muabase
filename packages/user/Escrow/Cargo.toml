@@ -13,8 +13,11 @@ package-name = "Escrow"
 services = ["escrow"]
 
 [package.metadata.psibase.dependencies]
+Credentials = "0.29.0"
+Custody = "0.29.0"
 Events = "0.29.0"
 HttpServer = "0.29.0"
+Tokens = "0.29.0"
 Transact = "0.29.0"
 
 [lib]

@@ -9,6 +9,7 @@ publish.workspace = true
 server = "escrow"
 postinstall = [
     { sender = "escrow", service = "escrow", method = "init", data = {} },
+    { sender = "escrow", service = "tokens", method = "setUserConf", data = { index = 0, enabled = false } },
 ]
 
 [dependencies]

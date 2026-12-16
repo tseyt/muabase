@@ -644,17 +644,17 @@ mod tests {
 #[cfg(test)]
 mod unit_tests {
     #[test]
-    fn test_asset_pool_trust_gate_allows_qualified_receiver() {
-        crate::service::enforce_asset_pool_trust_gate(7000, 7000);
-        crate::service::enforce_asset_pool_trust_gate(7000, 9500);
-        crate::service::enforce_asset_pool_trust_gate(0, 0);
+    fn test_asset_pool_badge_gate_allows_qualified_or_ungated_receiver() {
+        crate::service::enforce_asset_pool_badge_gate(&Some("accredited-lp".to_string()), true);
+        crate::service::enforce_asset_pool_badge_gate(&None, false);
+        crate::service::enforce_asset_pool_badge_gate(&Some("   ".to_string()), false);
     }
 
     #[test]
     #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "Receiver trust_score 5500 is below the asset pool minimum 7000")]
-    fn test_asset_pool_trust_gate_rejects_unqualified_receiver() {
-        crate::service::enforce_asset_pool_trust_gate(7000, 5500);
+    #[should_panic(expected = "Receiver does not hold required active domain badge 'accredited-lp'")]
+    fn test_asset_pool_badge_gate_rejects_unqualified_receiver() {
+        crate::service::enforce_asset_pool_badge_gate(&Some("accredited-lp".to_string()), false);
     }
 
     fn sample_pool_config() -> crate::tables::tables::AssetPoolConfig {
@@ -662,7 +662,9 @@ mod unit_tests {
             token_id: 1,
             legal_wrapper_hash: psibase::Checksum256::from([1u8; 32]),
             max_holders: 99,
-            min_trust_score: 7000,
+            required_domain_badge: Some("accredited-lp".to_string()),
+            appraiser_account: psibase::account!("appraiser"),
+            appraiser_attestation_hash: psibase::Checksum256::from([2u8; 32]),
             tangible_ratio_bps: 7500,
             priority_window_sec: 86_400,
             custodian_account: psibase::account!("custodian"),
@@ -672,8 +674,19 @@ mod unit_tests {
     }
 
     #[test]
-    fn given_valid_asset_pool_config_when_validated_then_passes() {
-        crate::service::validate_asset_pool_config(&sample_pool_config());
+    fn given_valid_asset_pool_config_and_badged_appraiser_when_validated_then_passes() {
+        let cfg = sample_pool_config();
+        crate::service::validate_asset_pool_config(&cfg);
+        crate::service::validate_asset_pool_appraiser(&cfg, true);
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "Tangible ratio must be within 5100..=10000 bps")]
+    fn given_tangible_ratio_below_5100_when_validated_then_rejected() {
+        let mut cfg = sample_pool_config();
+        cfg.tangible_ratio_bps = 5099;
+        crate::service::validate_asset_pool_config(&cfg);
     }
 
     #[test]
@@ -701,5 +714,21 @@ mod unit_tests {
         let mut cfg = sample_pool_config();
         cfg.legal_wrapper_hash = psibase::Checksum256::from([0u8; 32]);
         crate::service::validate_asset_pool_config(&cfg);
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "PII Guard Violation: appraiser_attestation_hash must be a non-zero 32-byte SHA-256 digest")]
+    fn given_zero_appraiser_attestation_hash_when_validated_then_rejected() {
+        let mut cfg = sample_pool_config();
+        cfg.appraiser_attestation_hash = psibase::Checksum256::from([0u8; 32]);
+        crate::service::validate_asset_pool_config(&cfg);
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "Appraiser 'appraiser' does not hold required active domain badge 'rwa-appraiser'")]
+    fn given_appraiser_without_rwa_appraiser_badge_when_validated_then_rejected() {
+        crate::service::validate_asset_pool_appraiser(&sample_pool_config(), false);
     }
 }

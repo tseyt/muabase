@@ -193,9 +193,35 @@ pub fn find_path(
     }
 }
 
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    fracpack::Pack,
+    fracpack::Unpack,
+    fracpack::ToSchema,
+    serde::Serialize,
+    serde::Deserialize,
+    async_graphql::SimpleObject,
+)]
+#[fracpack(fracpack_mod = "fracpack")]
+pub struct PriorityListing {
+    pub listing_id: u64,
+    pub seller: AccountNumber,
+    pub token_id: TID,
+    pub amount: Quantity,
+    pub unit_price_ppm: u64,
+    pub listed_at: crate::TimePointSec,
+    pub priority_until: crate::TimePointSec,
+    pub tangible_ratio_bps: u16,
+    pub active: bool,
+}
+
 #[crate::service(name = "token-swap", dispatch = false, psibase_mod = "crate")]
 #[allow(unused_variables)]
 pub mod Service {
+    use super::PriorityListing;
     use crate::services::nft::NID;
     use crate::services::tokens::Quantity;
     use crate::services::tokens::TID;
@@ -321,6 +347,52 @@ pub mod Service {
     /// * `min_return`  - Minimum acceptable output amount (reverts if result is lower)
     #[action]
     fn swap(pools: Vec<TID>, token_in: TID, amount_in: Quantity, min_return: Quantity) {
+        unimplemented!()
+    }
+
+    /// Lists asset units for sale enforcing authoritative AssetPool Tangible Floor (>= 51%) and priority window (Shuf'ah co-owner priority)
+    #[action]
+    fn listAssetWithPriority(
+        token_id: TID,
+        amount: Quantity,
+        unit_price_ppm: u64,
+        priority_window_sec: u32,
+    ) -> u64 {
+        unimplemented!()
+    }
+
+    /// Backwards-compatible alias for listAssetWithPriority
+    #[action]
+    fn listRwaForSale(
+        token_id: TID,
+        amount: Quantity,
+        unit_price_ppm: u64,
+        rofr_window_sec: u32,
+    ) -> u64 {
+        unimplemented!()
+    }
+
+    /// Fills an asset listing, strictly enforcing priority window (co-owner pre-emption)
+    #[action]
+    fn fillPriorityListing(listing_id: u64, fill_amount: Quantity) {
+        unimplemented!()
+    }
+
+    /// Backwards-compatible alias for fillPriorityListing
+    #[action]
+    fn fillRwaListing(listing_id: u64, fill_amount: Quantity) {
+        unimplemented!()
+    }
+
+    /// Fetches an asset listing
+    #[action]
+    fn getPriorityListing(listing_id: u64) -> Option<PriorityListing> {
+        unimplemented!()
+    }
+
+    /// Backwards-compatible alias for getPriorityListing
+    #[action]
+    fn getRwaListing(listing_id: u64) -> Option<PriorityListing> {
         unimplemented!()
     }
 

@@ -13,6 +13,7 @@ package-name = "Netting"
 services = ["netting"]
 
 [package.metadata.psibase.dependencies]
+Credentials = "0.29.0"
 Events = "0.29.0"
 HttpServer = "0.29.0"
 Tokens = "0.29.0"

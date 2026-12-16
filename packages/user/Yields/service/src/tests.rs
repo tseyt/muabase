@@ -1,6 +1,6 @@
 #![allow(non_snake_case)]
 
-#[cfg(test)]
+#[cfg(all(test, target_family = "wasm"))]
 mod tests {
     use crate::tables::Stream;
     use crate::Wrapper as Yields;
@@ -371,5 +371,62 @@ mod tests {
             "deposit stored {} as already claimable; the unvested remainder must stay locked",
             stored.value
         );
+    }
+}
+
+#[cfg(test)]
+mod unit_tests {
+    use crate::tables::Stream;
+    use psibase::TimePointSec;
+
+    #[test]
+    fn given_stream_when_vesting_across_exact_and_fractional_half_lives_then_is_deterministic_integer_fixed_point(
+    ) {
+        let stream = Stream {
+            nft_id: 1,
+            token_id: 1,
+            half_life_seconds: 10_000,
+            total_deposited: 80_000.into(),
+            total_claimed: 0.into(),
+            last_deposit_timestamp: TimePointSec::from(1_000),
+            claimable_at_last_deposit: 0.into(),
+        };
+
+        // 0 elapsed & pre-deposit timestamps vest 0
+        assert_eq!(stream.vested_at(1_000).value, 0);
+        assert_eq!(stream.vested_at(500).value, 0);
+
+        // Exact half-lives via bit-shift (exact integer division with zero f64)
+        assert_eq!(stream.vested_at(11_000).value, 40_000); // 1 half-life: 80_000 - 40_000
+        assert_eq!(stream.vested_at(21_000).value, 60_000); // 2 half-lives: 80_000 - 20_000
+        assert_eq!(stream.vested_at(31_000).value, 70_000); // 3 half-lives: 80_000 - 10_000
+        assert_eq!(stream.vested_at(41_000).value, 75_000); // 4 half-lives: 80_000 - 5_000
+
+        // >= 64 half-lives saturates to full principal
+        assert_eq!(stream.vested_at(1_000 + 64 * 10_000).value, 80_000);
+
+        // Fractional half-life (400s / 10_000s of 100_000) matches deterministic Taylor series
+        let fractional = Stream {
+            nft_id: 2,
+            token_id: 1,
+            half_life_seconds: 10_000,
+            total_deposited: 100_000.into(),
+            total_claimed: 0.into(),
+            last_deposit_timestamp: TimePointSec::from(1_000),
+            claimable_at_last_deposit: 0.into(),
+        };
+        assert_eq!(fractional.vested_at(1_400).value, 2_735);
+
+        // Preserved prior claimable balance adds cleanly to newly vested principal
+        let stacked = Stream {
+            nft_id: 3,
+            token_id: 1,
+            half_life_seconds: 10_000,
+            total_deposited: 10_000.into(),
+            total_claimed: 0.into(),
+            last_deposit_timestamp: TimePointSec::from(1_000),
+            claimable_at_last_deposit: 2_000.into(),
+        };
+        assert_eq!(stacked.vested_at(11_000).value, 2_000 + 4_000);
     }
 }

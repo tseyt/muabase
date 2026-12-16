@@ -12,7 +12,7 @@ use fracpack::{Pack, ToSchema, Unpack};
 
 use serde::{Deserialize, Serialize};
 
-use crate::AccountNumber;
+use crate::{AccountNumber, Checksum256};
 
 custom_error! { pub TokensError
     InvalidNumber = "Invalid Number",
@@ -21,6 +21,35 @@ custom_error! { pub TokensError
 }
 
 pub type TID = u32;
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Pack,
+    Unpack,
+    ToSchema,
+    Serialize,
+    Deserialize,
+    SimpleObject,
+    InputObject,
+)]
+#[fracpack(fracpack_mod = "fracpack")]
+#[graphql(input_name = "AssetPoolConfigInput")]
+pub struct AssetPoolConfig {
+    pub token_id: TID,
+    pub legal_wrapper_hash: Checksum256,
+    pub max_holders: u16,
+    pub required_domain_badge: Option<String>,
+    pub appraiser_account: AccountNumber,
+    pub appraiser_attestation_hash: Checksum256,
+    pub tangible_ratio_bps: u16,
+    pub priority_window_sec: u32,
+    pub custodian_account: AccountNumber,
+    pub custodian_fee_bps: u16,
+    pub charity_sink_account: AccountNumber,
+}
 
 #[derive(
     Debug, Copy, Clone, Pack, Unpack, ToSchema, Serialize, Deserialize, SimpleObject, InputObject,
@@ -102,7 +131,7 @@ pub fn icon_hash(token_id: TID) -> Option<crate::Checksum256> {
 #[allow(non_snake_case, unused_variables)]
 mod service {
 
-    use super::{Quantity, TokenRecord, TID};
+    use super::{AssetPoolConfig, Quantity, TokenRecord, TID};
     use crate::image_content_type::ImgContentType;
     use crate::{services::tokens::Precision, AccountNumber, Memo};
 
@@ -547,6 +576,18 @@ mod service {
     /// Returns quantity of tokens in the shared balance
     #[action]
     fn getSharedBal(token_id: TID, creditor: AccountNumber, debitor: AccountNumber) -> Quantity {
+        unimplemented!()
+    }
+
+    /// Configures Asset Pool parameters (Tangible floor >= 51%, badge gate, accredited appraiser attestation)
+    #[action]
+    fn configureAssetPool(config: AssetPoolConfig) {
+        unimplemented!()
+    }
+
+    /// Fetches Asset Pool configuration
+    #[action]
+    fn getAssetPool(token_id: TID) -> Option<AssetPoolConfig> {
         unimplemented!()
     }
 

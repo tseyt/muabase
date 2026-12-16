@@ -6,16 +6,24 @@ pub mod tahkim;
 #[cfg(test)]
 mod tests;
 
+#[allow(clippy::too_many_arguments)]
 #[psibase::service(name = "escrow", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
-        apply_milestone_release, apply_raise_dispute, apply_tahkim_vote, build_validated_contract,
-        parse_ruling, validate_contract_kind, STATUS_CREATED, STATUS_FUNDED,
+        apply_fund_escrow, apply_milestone_release, apply_raise_dispute, apply_tahkim_vote,
+        apply_tahkim_vote_outcome, build_validated_contract, parse_ruling,
+        plan_escrow_funding_rail, plan_escrow_release_transfers, validate_contract_kind,
+        validate_template_registration, EscrowSettlementRail, SHARIAH_REVIEWER_BADGE,
+        STATUS_CREATED, STATUS_FUNDED,
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
-    use muabase_core::ReviewerAttestation;
-    use psibase::services::events;
+    use psibase::services::{
+        credentials::Wrapper as CredentialsSvc,
+        custody::Wrapper as CustodySvc,
+        events,
+        tokens::{Quantity, Wrapper as TokensSvc},
+    };
     use psibase::*;
 
     #[action]
@@ -34,6 +42,7 @@ pub mod service {
         };
         add_index("templateRegistered", 0);
         add_index("contractCreated", 0);
+        add_index("escrowFunded", 0);
         add_index("milestoneReleased", 0);
         add_index("disputeRaised", 0);
         add_index("tahkimAwardSettled", 0);
@@ -47,7 +56,8 @@ pub mod service {
             .expect("escrow service not initialized");
     }
 
-    /// Registers a scholar-attested commercial contract template (`ISTISNA` or `MUDARABAH`).
+    /// Registers a scholar-attested commercial contract template (`ISTISNA`, `MUDARABAH`, `MURABAHA_WORK`, etc.).
+    /// Gated by an active `shariah-reviewer` domain badge in `creds`.
     #[action]
     pub fn registerTemplate(
         contract_kind: String,
@@ -55,22 +65,22 @@ pub mod service {
         certificate_hash: Checksum256,
         standard_ref: String,
     ) -> u64 {
-        validate_contract_kind(&contract_kind);
         let scholar = get_sender();
-        let att = ReviewerAttestation {
-            reviewer_account: scholar.to_string(),
-            template_hash: template_hash.0,
-            certificate_hash: certificate_hash.0,
-            standard_ref: standard_ref.clone(),
-            revoked: false,
-        };
-        att.validate_active(&template_hash.0)
-            .expect("Invalid scholar template attestation");
+        let has_reviewer_badge =
+            CredentialsSvc::call().hasDomainBadge(scholar, SHARIAH_REVIEWER_BADGE.to_string());
+        let normalized_kind = validate_template_registration(
+            &contract_kind,
+            scholar,
+            &template_hash,
+            &certificate_hash,
+            &standard_ref,
+            has_reviewer_badge,
+        );
 
         let template_id = SeqIdRow::next_template();
         let row = ContractTemplate {
             template_id,
-            contract_kind,
+            contract_kind: normalized_kind,
             scholar_account: scholar,
             template_hash: template_hash.clone(),
             certificate_hash,
@@ -84,8 +94,8 @@ pub mod service {
         template_id
     }
 
-    /// Creates an escrowed commercial contract pinned to a scholar-attested template hash
-    /// and a 3-arbitrator *tahkim* panel.
+    /// Creates an escrowed commercial contract pinned to a scholar-attested template hash,
+    /// an explicit `custody_mode` + `payment_token_id` + `intent_hash`, and an odd-panel (>= 3) *tahkim* panel.
     #[action]
     pub fn createContract(
         template_id: u64,
@@ -94,6 +104,10 @@ pub mod service {
         arbitrators: Vec<AccountNumber>,
         milestone_amounts: Vec<u64>,
         terms_commitment_hash: Checksum256,
+        payment_token_id: u32,
+        custody_mode: String,
+        custodian: Option<AccountNumber>,
+        intent_hash: Checksum256,
     ) -> u64 {
         let funder = get_sender();
         let tpl = TemplateTable::read()
@@ -110,6 +124,10 @@ pub mod service {
             arbitrators,
             milestone_amounts,
             terms_commitment_hash,
+            payment_token_id,
+            custody_mode,
+            custodian,
+            intent_hash,
         );
         ContractTable::new().put(&row).unwrap();
         Wrapper::emit()
@@ -118,23 +136,95 @@ pub mod service {
         contract_id
     }
 
-    /// Marks the contract escrow funded (`CREATED` -> `FUNDED`).
+    /// Funds the contract escrow (`CREATED` -> `FUNDED`), pulling real tokens via `tokens::debit`
+    /// (`SELF_CUSTODY`) or locking `custody::lockEscrowBalance` (`SHURA_CO_CUSTODY` / `WADIAH_TRUST`).
     #[action]
     pub fn fundEscrow(contract_id: u64) {
+        let sender = get_sender();
         let mut contract = ContractTable::read()
             .get_index_pk()
             .get(&contract_id)
             .expect("MuamalatContract DNE");
-        assert_eq!(get_sender(), contract.funder, "Only funder may fund escrow");
-        assert_eq!(
-            contract.status, STATUS_CREATED,
-            "Contract is not in {STATUS_CREATED} state"
-        );
-        contract.status = STATUS_FUNDED.to_string();
+
+        let rail = apply_fund_escrow(&mut contract, sender);
+        match rail {
+            EscrowSettlementRail::TokensSelfCustody => {
+                let memo = Memo::try_from(format!("Escrow #{} funding", contract.contract_id))
+                    .unwrap();
+                TokensSvc::call().debit(
+                    contract.payment_token_id,
+                    contract.funder,
+                    Quantity::from(contract.total_escrow),
+                    memo,
+                );
+            }
+            EscrowSettlementRail::CustodyAmanah { custodian } => {
+                CustodySvc::call().lockEscrowBalance(
+                    custodian,
+                    contract.payment_token_id,
+                    contract.contract_id,
+                    contract.funder,
+                    contract.total_escrow,
+                );
+            }
+        }
+
         ContractTable::new().put(&contract).unwrap();
+        Wrapper::emit()
+            .history()
+            .escrowFunded(contract_id, contract.funder, contract.total_escrow);
     }
 
-    /// Happy-path milestone escrow release by funder (strictly blocked while `DISPUTED`).
+    fn execute_settlement_transfer(
+        transfer: crate::domain::EscrowSettlementTransfer,
+        reason: &str,
+    ) {
+        match transfer.rail {
+            EscrowSettlementRail::TokensSelfCustody => {
+                let tokens = TokensSvc::call();
+                if let Some((recipient, amount)) = transfer.contractor_recipient {
+                    let memo = Memo::try_from(format!(
+                        "Escrow #{} {reason} contractor",
+                        transfer.contract_id
+                    ))
+                    .unwrap();
+                    tokens.credit(transfer.token_id, recipient, Quantity::from(amount), memo);
+                }
+                if let Some((funder, amount)) = transfer.funder_refund {
+                    let memo = Memo::try_from(format!(
+                        "Escrow #{} {reason} funder",
+                        transfer.contract_id
+                    ))
+                    .unwrap();
+                    tokens.credit(transfer.token_id, funder, Quantity::from(amount), memo);
+                }
+            }
+            EscrowSettlementRail::CustodyAmanah { custodian } => {
+                let custody = CustodySvc::call();
+                if let Some((recipient, amount)) = transfer.contractor_recipient {
+                    custody.releaseEscrowBalance(
+                        custodian,
+                        transfer.token_id,
+                        transfer.contract_id,
+                        recipient,
+                        amount,
+                    );
+                }
+                if let Some((funder, amount)) = transfer.funder_refund {
+                    custody.releaseEscrowBalance(
+                        custodian,
+                        transfer.token_id,
+                        transfer.contract_id,
+                        funder,
+                        amount,
+                    );
+                }
+            }
+        }
+    }
+
+    /// Happy-path milestone escrow release by funder (strictly blocked while `DISPUTED`),
+    /// transferring real tokens or releasing Custody escrow balance to `contractor`.
     #[action]
     pub fn releaseMilestone(
         contract_id: u64,
@@ -147,6 +237,19 @@ pub mod service {
         let leaf = apply_milestone_release(&mut contract, get_sender(), &milestone_evidence_hash);
         let idx = contract.milestones_released;
         let amount = contract.milestone_amounts[(idx - 1) as usize];
+
+        let transfer = plan_escrow_release_transfers(&contract, amount, 0);
+        execute_settlement_transfer(transfer, &format!("m{idx}"));
+
+        MilestoneTable::new()
+            .put(&MilestoneRecord {
+                contract_id,
+                milestone_index: idx,
+                amount,
+                milestone_evidence_hash,
+                receipt_leaf_hash: leaf.clone(),
+            })
+            .unwrap();
         ContractTable::new().put(&contract).unwrap();
         Wrapper::emit()
             .history()
@@ -154,7 +257,7 @@ pub mod service {
         leaf
     }
 
-    /// Freezes a `FUNDED` contract into `DISPUTED` state for 2-of-3 *tahkim* arbitration.
+    /// Freezes a `FUNDED` contract into `DISPUTED` state for odd-panel *tahkim* arbitration.
     #[action]
     pub fn raiseDispute(contract_id: u64, evidence_commitment_hash: Checksum256) {
         let sender = get_sender();
@@ -170,7 +273,7 @@ pub mod service {
             .disputeRaised(contract_id, sender, evidence_commitment_hash);
     }
 
-    /// Casts a *tahkim* arbitrator ruling vote; settles remaining frozen escrow on 2-of-3 quorum.
+    /// Casts a *tahkim* arbitrator ruling vote; settles remaining frozen escrow on strict majority.
     #[action]
     pub fn castTahkimVote(
         contract_id: u64,
@@ -189,17 +292,27 @@ pub mod service {
             .expect("TahkimDispute DNE");
 
         let ruling = parse_ruling(&ruling_kind, funder_amount, contractor_amount);
-        let award_leaf = apply_tahkim_vote(&mut contract, &mut dispute, sender, ruling);
+        let outcome = apply_tahkim_vote_outcome(&mut contract, &mut dispute, sender, ruling);
+        if let Some(ref out) = outcome {
+            let transfer = plan_escrow_release_transfers(
+                &contract,
+                out.contractor_payout,
+                out.funder_refund,
+            );
+            execute_settlement_transfer(transfer, "tahkim");
+        }
         ContractTable::new().put(&contract).unwrap();
         DisputeTable::new().put(&dispute).unwrap();
-        if let Some(leaf) = award_leaf.clone() {
+        if let Some(out) = outcome {
             Wrapper::emit().history().tahkimAwardSettled(
                 contract_id,
                 dispute.final_ruling.clone().unwrap_or_default(),
-                leaf,
+                out.receipt_leaf_hash.clone(),
             );
+            Some(out.receipt_leaf_hash)
+        } else {
+            None
         }
-        award_leaf
     }
 
     #[event(history)]
@@ -218,6 +331,9 @@ pub mod service {
         total_escrow: u64,
     ) {
     }
+
+    #[event(history)]
+    pub fn escrowFunded(contract_id: u64, funder: AccountNumber, total_escrow: u64) {}
 
     #[event(history)]
     pub fn milestoneReleased(
@@ -266,6 +382,23 @@ pub mod service {
 
         async fn dispute(&self, contract_id: u64) -> Option<TahkimDispute> {
             DisputeTable::read().get_index_pk().get(&contract_id)
+        }
+
+        async fn milestone(
+            &self,
+            contract_id: u64,
+            milestone_index: u32,
+        ) -> Option<MilestoneRecord> {
+            MilestoneTable::read()
+                .get_index_pk()
+                .get(&(contract_id, milestone_index))
+        }
+
+        async fn milestones(&self, contract_id: u64) -> Vec<MilestoneRecord> {
+            MilestoneTable::read()
+                .get_index_pk()
+                .range((contract_id, 0)..=(contract_id, u32::MAX))
+                .collect()
         }
     }
 

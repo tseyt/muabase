@@ -1,4 +1,4 @@
-//! Pluggable 2-of-3 Tahkim arbitration panel with exact escrow conservation.
+//! Pluggable odd-panel (>= 3) strict-majority Tahkim arbitration panel with exact escrow conservation.
 
 use serde::{Deserialize, Serialize};
 
@@ -20,20 +20,27 @@ pub struct TahkimVote {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TahkimPanel {
-    pub arbitrators: [String; 3],
+    pub arbitrators: Vec<String>,
     pub votes: Vec<TahkimVote>,
 }
 
 impl TahkimPanel {
-    pub fn new(arbitrators: [String; 3]) -> Result<Self, String> {
-        if arbitrators.iter().any(|a| a.trim().is_empty()) {
-            return Err("All 3 tahkim arbitrators must be non-empty".into());
+    pub fn new(arbitrators: Vec<String>) -> Result<Self, String> {
+        if arbitrators.len() < 3 || arbitrators.len() % 2 == 0 {
+            return Err(format!(
+                "Tahkim panel requires an odd number of arbitrators >= 3, got {}",
+                arbitrators.len()
+            ));
         }
-        if arbitrators[0] == arbitrators[1]
-            || arbitrators[0] == arbitrators[2]
-            || arbitrators[1] == arbitrators[2]
-        {
-            return Err("All 3 tahkim arbitrators must be distinct".into());
+        if arbitrators.iter().any(|a| a.trim().is_empty()) {
+            return Err("All tahkim arbitrators must be non-empty".into());
+        }
+        for (i, a) in arbitrators.iter().enumerate() {
+            for b in &arbitrators[i + 1..] {
+                if a == b {
+                    return Err("All tahkim arbitrators must be distinct".into());
+                }
+            }
         }
         Ok(Self {
             arbitrators,
@@ -41,12 +48,37 @@ impl TahkimPanel {
         })
     }
 
-    /// Returns the winning ruling if at least 2 arbitrators have already agreed.
+    pub fn majority_threshold(&self) -> usize {
+        (self.arbitrators.len() / 2) + 1
+    }
+
+    /// Returns the winning ruling once strict majority (`for_contractor >= majority` for
+    /// `AwardCounterparty`, `against >= majority` for `RefundFunder`, or `>= majority` for an
+    /// identical `Split`) has been reached.
     pub fn resolved_ruling(&self) -> Option<TahkimRuling> {
+        let majority = self.majority_threshold();
+        let for_contractor = self
+            .votes
+            .iter()
+            .filter(|v| v.ruling == TahkimRuling::AwardCounterparty)
+            .count();
+        if for_contractor >= majority {
+            return Some(TahkimRuling::AwardCounterparty);
+        }
+        let against = self
+            .votes
+            .iter()
+            .filter(|v| v.ruling == TahkimRuling::RefundFunder)
+            .count();
+        if against >= majority {
+            return Some(TahkimRuling::RefundFunder);
+        }
         for vote in &self.votes {
-            let count = self.votes.iter().filter(|v| v.ruling == vote.ruling).count();
-            if count >= 2 {
-                return Some(vote.ruling.clone());
+            if matches!(vote.ruling, TahkimRuling::Split { .. }) {
+                let count = self.votes.iter().filter(|v| v.ruling == vote.ruling).count();
+                if count >= majority {
+                    return Some(vote.ruling.clone());
+                }
             }
         }
         None
@@ -58,8 +90,12 @@ impl TahkimPanel {
         ruling: TahkimRuling,
         total_escrow: u64,
     ) -> Result<Option<TahkimRuling>, String> {
+        let majority = self.majority_threshold();
         if self.resolved_ruling().is_some() {
-            return Err("Tahkim panel has already reached a 2-of-3 quorum".into());
+            return Err(format!(
+                "Tahkim panel has already reached a {majority}-of-{} quorum",
+                self.arbitrators.len()
+            ));
         }
         if !self.arbitrators.iter().any(|a| a == arbitrator) {
             return Err(format!(
@@ -80,14 +116,9 @@ impl TahkimPanel {
         }
         self.votes.push(TahkimVote {
             arbitrator: arbitrator.to_string(),
-            ruling: ruling.clone(),
+            ruling,
         });
-        let count = self.votes.iter().filter(|v| v.ruling == ruling).count();
-        if count >= 2 {
-            Ok(Some(ruling))
-        } else {
-            Ok(None)
-        }
+        Ok(self.resolved_ruling())
     }
 }
 
@@ -96,28 +127,59 @@ mod tests {
     use super::*;
 
     #[test]
-    fn given_tahkim_panel_when_two_of_three_agree_then_ruling_resolves_and_rejects_overflow_or_post_quorum_votes() {
-        assert!(TahkimPanel::new(["arb1".into(), "arb1".into(), "arb3".into()]).is_err());
+    fn given_tahkim_panel_when_strict_majority_agrees_then_ruling_resolves_for_3_and_5_arbitrator_panels() {
+        assert!(TahkimPanel::new(vec!["arb1".into(), "arb2".into()]).is_err());
+        assert!(TahkimPanel::new(vec!["arb1".into(), "arb2".into(), "arb3".into(), "arb4".into()]).is_err());
+        assert!(TahkimPanel::new(vec!["arb1".into(), "arb1".into(), "arb3".into()]).is_err());
 
-        let mut panel = TahkimPanel::new(["arb1".into(), "arb2".into(), "arb3".into()]).unwrap();
+        let mut panel3 = TahkimPanel::new(vec!["arb1".into(), "arb2".into(), "arb3".into()]).unwrap();
+        assert_eq!(panel3.majority_threshold(), 2);
         let overflowing_split = TahkimRuling::Split {
             funder_amount: u64::MAX,
             counterparty_amount: 1,
         };
-        assert!(panel.cast_vote("arb1", overflowing_split, u64::MAX).is_err());
+        assert!(panel3.cast_vote("arb1", overflowing_split, u64::MAX).is_err());
 
         let split = TahkimRuling::Split {
             funder_amount: 40_000,
             counterparty_amount: 60_000,
         };
-        assert_eq!(panel.cast_vote("arb1", split.clone(), 100_000).unwrap(), None);
-        assert!(panel.cast_vote("arb1", split.clone(), 100_000).is_err());
-        assert!(panel.cast_vote("outsider", split.clone(), 100_000).is_err());
+        assert_eq!(panel3.cast_vote("arb1", split.clone(), 100_000).unwrap(), None);
+        assert!(panel3.cast_vote("arb1", split.clone(), 100_000).is_err());
+        assert!(panel3.cast_vote("outsider", split.clone(), 100_000).is_err());
         assert_eq!(
-            panel.cast_vote("arb2", split.clone(), 100_000).unwrap(),
+            panel3.cast_vote("arb2", split.clone(), 100_000).unwrap(),
             Some(split.clone())
         );
-        assert!(panel.cast_vote("arb3", split, 100_000).is_err());
+        assert!(panel3.cast_vote("arb3", split, 100_000).is_err());
+
+        // 5-arbitrator panel requires 3-of-5 strict majority
+        let mut panel5 = TahkimPanel::new(vec![
+            "arb1".into(),
+            "arb2".into(),
+            "arb3".into(),
+            "arb4".into(),
+            "arb5".into(),
+        ])
+        .unwrap();
+        assert_eq!(panel5.majority_threshold(), 3);
+        assert_eq!(
+            panel5.cast_vote("arb1", TahkimRuling::AwardCounterparty, 100_000).unwrap(),
+            None
+        );
+        assert_eq!(
+            panel5.cast_vote("arb2", TahkimRuling::AwardCounterparty, 100_000).unwrap(),
+            None
+        );
+        assert_eq!(
+            panel5.cast_vote("arb3", TahkimRuling::RefundFunder, 100_000).unwrap(),
+            None
+        );
+        assert_eq!(
+            panel5.cast_vote("arb4", TahkimRuling::AwardCounterparty, 100_000).unwrap(),
+            Some(TahkimRuling::AwardCounterparty)
+        );
+        assert!(panel5.cast_vote("arb5", TahkimRuling::RefundFunder, 100_000).is_err());
     }
 }
 

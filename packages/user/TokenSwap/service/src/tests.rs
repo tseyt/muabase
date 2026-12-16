@@ -425,18 +425,57 @@ mod tests {
 
 #[cfg(test)]
 mod unit_tests {
+    fn sample_pool(tangible_ratio_bps: u16) -> psibase::services::tokens::AssetPoolConfig {
+        psibase::services::tokens::AssetPoolConfig {
+            token_id: 1,
+            legal_wrapper_hash: psibase::Checksum256::from([1u8; 32]),
+            max_holders: 99,
+            required_domain_badge: None,
+            appraiser_account: psibase::account!("appraiser"),
+            appraiser_attestation_hash: psibase::Checksum256::from([2u8; 32]),
+            tangible_ratio_bps,
+            priority_window_sec: 86_400,
+            custodian_account: psibase::account!("custodian"),
+            custodian_fee_bps: 0,
+            charity_sink_account: psibase::account!("charity"),
+        }
+    }
+
     #[test]
-    fn test_tangible_floor_pricing_allows_premium_or_discount_above_51_percent() {
-        crate::service::validate_tangible_floor_pricing(5100, 1_250_000);
-        crate::service::validate_tangible_floor_pricing(8000, 900_000);
-        crate::service::validate_tangible_floor_pricing(3000, 1_000_000);
+    fn test_authoritative_pool_tangible_floor_allows_5100_to_10000() {
+        assert_eq!(
+            crate::service::validate_authoritative_pool_tangible_floor(Some(&sample_pool(5100))),
+            5100
+        );
+        assert_eq!(
+            crate::service::validate_authoritative_pool_tangible_floor(Some(&sample_pool(8000))),
+            8000
+        );
+        assert_eq!(
+            crate::service::validate_authoritative_pool_tangible_floor(Some(&sample_pool(10_000))),
+            10_000
+        );
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "AssetPoolConfig must be configured for token")]
+    fn test_authoritative_pool_tangible_floor_rejects_unconfigured_pool() {
+        crate::service::validate_authoritative_pool_tangible_floor(None);
     }
 
     #[test]
     #[cfg(not(target_family = "wasm"))]
     #[should_panic(expected = "Bay' al-Dayn Violation")]
-    fn test_tangible_floor_pricing_rejects_non_par_below_51_percent() {
-        crate::service::validate_tangible_floor_pricing(5099, 950_000);
+    fn test_authoritative_pool_tangible_floor_rejects_below_51_percent() {
+        crate::service::validate_authoritative_pool_tangible_floor(Some(&sample_pool(5099)));
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "Bay' al-Dayn Violation")]
+    fn given_tangible_ratio_above_10000_when_validating_pool_then_rejected() {
+        crate::service::validate_authoritative_pool_tangible_floor(Some(&sample_pool(10_001)));
     }
 
     #[test]
@@ -451,12 +490,5 @@ mod unit_tests {
     #[should_panic(expected = "Haqq al-Shuf'ah Violation")]
     fn test_shufah_priority_rejects_outsider_during_priority_window() {
         crate::service::validate_shufah_priority(150, 200, 0);
-    }
-
-    #[test]
-    #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "tangible_ratio_bps must be within 0..=10000 bps")]
-    fn given_tangible_ratio_above_10000_when_validating_pricing_then_rejected() {
-        crate::service::validate_tangible_floor_pricing(10_001, 1_000_000);
     }
 }

@@ -9,11 +9,13 @@ mod tests;
 #[psibase::service(name = "netting", tables = "tables::tables")]
 pub mod service {
     pub use crate::domain::{
-        apply_bilateral_netting, calculate_wajahah_limit, validate_bridge_desk_registration,
-        validate_bridge_spread_and_cap, MAX_BRIDGE_FX_SPREAD_BPS,
+        apply_bilateral_netting, authorize_muqassah_clearing, calculate_wajahah_limit,
+        validate_bridge_desk_registration, validate_bridge_spread_and_cap,
+        validate_wajahah_limit_update, AMANAH_CUSTODIAN_BADGE, MAX_BRIDGE_FX_SPREAD_BPS,
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
+    use psibase::services::credentials::Wrapper as Credentials;
     use psibase::services::events;
     use psibase::services::tokens::{Quantity, TID};
     use psibase::services::transact::Wrapper as Transact;
@@ -87,6 +89,8 @@ pub mod service {
 
     /// Computes inter-chain Wajahah-Hawalah synthetic credit line:
     /// L(A -> B) = min( alpha * V_settled(A)_90d * (1 - D_A)^k,  beta * R_Waqf(A) )
+    /// Restricted to `SERVICE`, corridor `node_b`, or an accredited `"amanah-custodian"` badge holder
+    /// with a non-zero `clearing_audit_hash`.
     #[action]
     pub fn computeWajahahLimit(
         node_a: AccountNumber,
@@ -94,7 +98,23 @@ pub mod service {
         settled_volume_90d: Quantity,
         disputed_volume: Quantity,
         waqf_reserve: Quantity,
+        clearing_audit_hash: Checksum256,
     ) -> Quantity {
+        let caller = get_sender();
+        let caller_is_amanah_custodian = if caller != SERVICE && caller != node_b {
+            Credentials::call().hasDomainBadge(caller, AMANAH_CUSTODIAN_BADGE.to_string())
+        } else {
+            false
+        };
+        validate_wajahah_limit_update(
+            caller,
+            SERVICE,
+            node_a,
+            node_b,
+            caller_is_amanah_custodian,
+            &clearing_audit_hash,
+        );
+
         let credit_limit: u64 = calculate_wajahah_limit(
             settled_volume_90d.value,
             disputed_volume.value,
@@ -110,6 +130,7 @@ pub mod service {
             waqf_reserve,
             credit_limit: credit_limit.into(),
             current_outstanding: 0.into(),
+            clearing_audit_hash,
             last_calculated: Transact::call().currentBlock().time.seconds(),
         };
         table.put(&record).unwrap();
@@ -123,6 +144,10 @@ pub mod service {
     /// Executes bilateral/multilateral set-off (Muqassah), cancelling reciprocal debt obligations
     #[action]
     pub fn executeBilateralNetting(invoice_1_id: u64, invoice_2_id: u64) {
+        assert_ne!(
+            invoice_1_id, invoice_2_id,
+            "Cannot net an invoice against itself"
+        );
         let mut inv1 = InvoiceNettingTable::read()
             .get_index_pk()
             .get(&invoice_1_id)
@@ -131,6 +156,15 @@ pub mod service {
             .get_index_pk()
             .get(&invoice_2_id)
             .expect("Invoice 2 DNE");
+
+        let caller = get_sender();
+        let caller_is_amanah_custodian =
+            if caller != SERVICE && caller != inv1.creditor && caller != inv1.debtor {
+                Credentials::call().hasDomainBadge(caller, AMANAH_CUSTODIAN_BADGE.to_string())
+            } else {
+                false
+            };
+        authorize_muqassah_clearing(caller, SERVICE, &inv1, caller_is_amanah_custodian);
 
         let net_cancel = apply_bilateral_netting(&mut inv1, &mut inv2);
 

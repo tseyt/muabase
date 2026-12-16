@@ -11,12 +11,12 @@ pub mod service {
     pub use crate::domain::{
         build_bounty_payout_payload, build_commercial_split_payload, build_corridor_receipt,
         build_remittance_multisig_payload, compute_bounty_receipt_leaf, compute_corridor_split,
-        compute_split_amounts, validate_rail_type, validate_settlement_caller,
-        validate_zakat_remittance_split,
+        compute_governed_split_amounts, compute_split_amounts, resolve_infra_ops_vault,
+        validate_intent_hash, validate_rail_type, validate_remittance_confirmation,
+        validate_settlement_caller, validate_settlement_track, validate_zakat_remittance_split,
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
-    use muabase_core::CANONICAL_CHARITY_SINK;
     use psibase::services::events;
     use psibase::services::staged_tx::Wrapper as StagedTxSvc;
     use psibase::*;
@@ -75,19 +75,25 @@ pub mod service {
         Wrapper::emit().history().configRegistered(account);
     }
 
-    /// Generates deterministic 93% / 4% / 3% non-custodial multi-party settlement payload
+    /// Generates governed multi-party commercial settlement payload (bounded by 500 bps SaaS ceiling)
     #[action]
     pub fn generateSplitIntent(
         lease_id: u64,
         rail_type: String,
         gross_amount_cents: u64,
         lender_account: AccountNumber,
+        saas_fee_bps: u16,
+        risk_pool_fee_bps: u16,
+        settlement_track: String,
+        intent_hash: Checksum256,
     ) -> u64 {
         let payer = get_sender();
         validate_rail_type(&rail_type);
+        let settlement_track = validate_settlement_track(&settlement_track);
+        validate_intent_hash(&intent_hash);
 
         let (lender_amount_cents, risk_pool_amount_cents, saas_amount_cents) =
-            compute_split_amounts(gross_amount_cents);
+            compute_governed_split_amounts(gross_amount_cents, saas_fee_bps, risk_pool_fee_bps);
 
         let lender_config = VaultConfigTable::read().get_index_pk().get(&lender_account);
         let stripe_acct = lender_config
@@ -98,6 +104,8 @@ pub mod service {
         let payload_json = build_commercial_split_payload(
             lease_id,
             &rail_type,
+            &settlement_track,
+            &intent_hash,
             gross_amount_cents,
             lender_account,
             stripe_acct,
@@ -112,12 +120,17 @@ pub mod service {
             lease_id,
             payer,
             rail_type,
+            settlement_track,
+            intent_hash,
             gross_amount_cents,
+            saas_fee_bps,
+            risk_pool_fee_bps,
             lender_amount_cents,
             risk_pool_amount_cents,
             saas_amount_cents,
             payload_json,
             external_tx_ref: None,
+            settlement_proof_hash: None,
             settled: false,
         };
 
@@ -131,22 +144,30 @@ pub mod service {
 
     fn record_external_settlement(
         external_tx_ref: &str,
-        owner: AccountNumber,
+        settlement_proof_hash: &Checksum256,
+        payer: AccountNumber,
         settled: &mut bool,
         tx_ref_slot: &mut Option<String>,
+        proof_slot: &mut Option<Checksum256>,
     ) {
         assert!(
             !external_tx_ref.trim().is_empty(),
             "external_tx_ref settlement confirmation hash must be non-empty"
         );
-        validate_settlement_caller(get_sender(), owner, SERVICE, *settled);
+        validate_settlement_caller(get_sender(), payer, settlement_proof_hash, *settled);
         *tx_ref_slot = Some(external_tx_ref.to_string());
+        *proof_slot = Some(settlement_proof_hash.clone());
         *settled = true;
     }
 
-    /// Confirms that external non-custodial transaction has settled on-chain or via Stripe
+    /// Confirms that an external settlement has completed via an independent co-attestor (`!= payer`)
+    /// with a non-zero `settlement_proof_hash`.
     #[action]
-    pub fn confirmSettlement(intent_id: u64, external_tx_ref: String) {
+    pub fn confirmSettlement(
+        intent_id: u64,
+        external_tx_ref: String,
+        settlement_proof_hash: Checksum256,
+    ) {
         let mut intent = SplitIntentTable::read()
             .get_index_pk()
             .get(&intent_id)
@@ -154,9 +175,11 @@ pub mod service {
 
         record_external_settlement(
             &external_tx_ref,
+            &settlement_proof_hash,
             intent.payer,
             &mut intent.settled,
             &mut intent.external_tx_ref,
+            &mut intent.settlement_proof_hash,
         );
 
         SplitIntentTable::new().put(&intent).unwrap();
@@ -178,9 +201,13 @@ pub mod service {
         sadaqah_tip_amount: u64,
         protocol_fee_deduction: u64,
         recipient_commitment_hash: Checksum256,
+        settlement_track: String,
+        intent_hash: Checksum256,
     ) -> u64 {
         let donor = get_sender();
         validate_rail_type(&rail_type);
+        let settlement_track = validate_settlement_track(&settlement_track);
+        validate_intent_hash(&intent_hash);
 
         let (recipient_amount, tip_routed_amount, fee_deducted) = validate_zakat_remittance_split(
             mode,
@@ -192,6 +219,9 @@ pub mod service {
             &recipient_commitment_hash,
         );
 
+        let resolved_infra_vault =
+            resolve_infra_ops_vault(tip_routed_amount, infra_ops_vault.as_deref());
+
         let quorum_ok = StagedTxSvc::call()
             .verifyRemittanceQuorum(attestation_id, recipient_commitment_hash.clone());
         assert!(
@@ -199,20 +229,11 @@ pub mod service {
             "Remittance settlement blocked: beneficiary attestation quorum not satisfied"
         );
 
-        let resolved_infra_vault = if tip_routed_amount > 0 {
-            Some(
-                infra_ops_vault
-                    .clone()
-                    .filter(|v| !v.trim().is_empty())
-                    .unwrap_or_else(|| CANONICAL_CHARITY_SINK.to_string()),
-            )
-        } else {
-            infra_ops_vault.filter(|v| !v.trim().is_empty())
-        };
-
         let payload_json = build_remittance_multisig_payload(
             mode,
             &rail_type,
+            &settlement_track,
+            &intent_hash,
             &corridor_jurisdiction,
             &recipient_bridge_vault,
             resolved_infra_vault.as_deref(),
@@ -230,6 +251,8 @@ pub mod service {
             donor,
             mode,
             rail_type,
+            settlement_track,
+            intent_hash,
             corridor_jurisdiction,
             recipient_bridge_vault,
             infra_ops_vault: resolved_infra_vault,
@@ -240,6 +263,7 @@ pub mod service {
             recipient_commitment_hash,
             payload_json,
             external_tx_ref: None,
+            settlement_proof_hash: None,
             settled: false,
         };
 
@@ -256,8 +280,14 @@ pub mod service {
     }
 
     /// Confirms external non-custodial execution of a Zakat / Humanitarian remittance split.
+    /// Requires independent co-attestor (`!= donor`), non-zero `settlement_proof_hash`, witness quorum,
+    /// and confirmed beneficiary Qabd in `staged-tx` for `ZAKAT_TAMLIK_100`.
     #[action]
-    pub fn confirmRemittanceSettlement(intent_id: u64, external_tx_ref: String) {
+    pub fn confirmRemittanceSettlement(
+        intent_id: u64,
+        external_tx_ref: String,
+        settlement_proof_hash: Checksum256,
+    ) {
         let mut intent = RemittanceIntentTable::read()
             .get_index_pk()
             .get(&intent_id)
@@ -265,29 +295,37 @@ pub mod service {
 
         record_external_settlement(
             &external_tx_ref,
+            &settlement_proof_hash,
             intent.donor,
             &mut intent.settled,
             &mut intent.external_tx_ref,
+            &mut intent.settlement_proof_hash,
         );
 
-        if intent.mode == CorridorSplitMode::ZAKAT_TAMLIK_100 {
-            assert!(
-                intent.protocol_fee_deducted == 0
-                    && intent.recipient_amount == intent.zakat_principal_amount,
-                "Tamlik Violation: ZAKAT_TAMLIK_100 intent cannot settle with fee deduction"
-            );
-        }
-
-        let quorum_ok = StagedTxSvc::call().verifyRemittanceQuorum(
+        let staged_tx = StagedTxSvc::call();
+        let quorum_ok = staged_tx.verifyRemittanceQuorum(
             intent.attestation_id,
             intent.recipient_commitment_hash.clone(),
         );
-        assert!(
+        let qabd_confirmed = if intent.mode == CorridorSplitMode::ZAKAT_TAMLIK_100 {
+            staged_tx.verifyQabdConfirmed(
+                intent.attestation_id,
+                intent.recipient_commitment_hash.clone(),
+            )
+        } else {
+            true
+        };
+
+        validate_remittance_confirmation(
+            intent.mode,
+            intent.protocol_fee_deducted,
+            intent.recipient_amount,
+            intent.zakat_principal_amount,
             quorum_ok,
-            "Remittance settlement confirmation blocked: witness quorum not satisfied"
+            qabd_confirmed,
         );
 
-        let receipt = build_corridor_receipt(&intent, &external_tx_ref);
+        let receipt = build_corridor_receipt(&intent, &external_tx_ref, &settlement_proof_hash);
 
         RemittanceIntentTable::new().put(&intent).unwrap();
         CorridorReceiptTable::new().put(&receipt).unwrap();
@@ -310,8 +348,13 @@ pub mod service {
         recipient_vault: String,
         payout_amount_cents: u64,
         deliverable_digest: Checksum256,
+        settlement_track: String,
+        intent_hash: Checksum256,
     ) -> u64 {
         let payer = get_sender();
+        let settlement_track = validate_settlement_track(&settlement_track);
+        validate_intent_hash(&intent_hash);
+
         let replay_table = BountyDigestReplayTable::new();
         let replay_key = (namespace, deliverable_digest.clone());
         let already_paid = replay_table.get_index_pk().get(&replay_key).is_some();
@@ -342,6 +385,8 @@ pub mod service {
             namespace,
             bounty_id,
             &rail_type,
+            &settlement_track,
+            &intent_hash,
             &recipient_vault,
             payout_amount_cents,
             &deliverable_digest,
@@ -362,6 +407,8 @@ pub mod service {
             bounty_id,
             payer,
             rail_type,
+            settlement_track,
+            intent_hash,
             recipient_vault,
             payout_amount_cents,
             deliverable_digest: deliverable_digest.clone(),

@@ -9,7 +9,7 @@ mod tests;
 pub mod service {
     pub use crate::domain::{
         compute_distributable_surplus, validate_contribution, validate_payout,
-        DEFAULT_SURPLUS_REBATE_BPS,
+        validate_triage_receipt_payout, DEFAULT_SURPLUS_REBATE_BPS,
     };
     use crate::tables::tables::*;
     use async_graphql::Object;
@@ -93,7 +93,8 @@ pub mod service {
             .contributionReceived(pool_id, from, amount);
     }
 
-    /// Disburses instant repair / damage payout, strictly authorized by Claims triage
+    /// Disburses instant repair / damage payout, strictly verified via `claims::getTriageReceipt`
+    /// when `triage_case_id` is provided (or directly authorized by `CLAIM_COUNCIL` / `SERVICE`).
     #[action]
     pub fn disbursePayout(
         claim_id: u64,
@@ -101,12 +102,9 @@ pub mod service {
         recipient: AccountNumber,
         amount: Quantity,
         evidence_hash: Checksum256,
+        triage_case_id: Option<u64>,
     ) {
         let sender = get_sender();
-        assert!(
-            sender == CLAIM_COUNCIL || sender == SERVICE,
-            "Only Claims is authorized to disburse risk pool claims"
-        );
         assert!(
             PayoutRecordTable::read()
                 .get_index_pk()
@@ -114,6 +112,35 @@ pub mod service {
                 .is_none(),
             "Payout already disbursed for claim_id"
         );
+
+        if let Some(case_id) = triage_case_id {
+            let receipt = psibase::services::claims::Wrapper::call().getTriageReceipt(case_id);
+            let already_disbursed: u64 = PayoutRecordTable::read()
+                .get_index_by_triage_case()
+                .range((Some(case_id), 0)..=(Some(case_id), u64::MAX))
+                .map(|p| p.amount.value)
+                .fold(0u64, |acc, v| acc.saturating_add(v));
+            validate_triage_receipt_payout(
+                receipt.as_ref(),
+                amount,
+                already_disbursed,
+                &evidence_hash,
+            );
+            let receipt = receipt.unwrap();
+            assert!(
+                sender == CLAIM_COUNCIL
+                    || sender == SERVICE
+                    || sender == recipient
+                    || sender == receipt.namespace,
+                "Unauthorized caller '{}' for triaged risk pool payout",
+                sender
+            );
+        } else {
+            assert!(
+                sender == CLAIM_COUNCIL || sender == SERVICE,
+                "Only Claims or RiskPool governance may disburse without triage_case_id"
+            );
+        }
 
         let mut pool = RiskPoolTable::read()
             .get_index_pk()
@@ -129,6 +156,7 @@ pub mod service {
 
         let payout = PayoutRecord {
             claim_id,
+            triage_case_id,
             pool_id,
             recipient,
             amount,
@@ -149,6 +177,25 @@ pub mod service {
         Wrapper::emit()
             .history()
             .payoutDisbursed(claim_id, recipient, amount);
+    }
+
+    /// Pull-based triaged claim payout unconditionally verified against `claims::getTriageReceipt(triage_case_id)`.
+    #[action]
+    pub fn disburseTriagedPayout(
+        triage_case_id: u64,
+        pool_id: u32,
+        recipient: AccountNumber,
+        amount: Quantity,
+        evidence_hash: Checksum256,
+    ) {
+        disbursePayout(
+            triage_case_id,
+            pool_id,
+            recipient,
+            amount,
+            evidence_hash,
+            Some(triage_case_id),
+        );
     }
 
     /// Distributes underwriting surplus pro-rata back to zero-incident members at epoch end

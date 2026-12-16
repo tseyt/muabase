@@ -54,6 +54,7 @@ pub mod tables {
     #[derive(Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone)]
     pub struct PayoutRecord {
         pub claim_id: u64,
+        pub triage_case_id: Option<u64>,
         pub pool_id: u32,
         pub recipient: AccountNumber,
         pub amount: Quantity,
@@ -65,6 +66,11 @@ pub mod tables {
         #[primary_key]
         fn pk(&self) -> u64 {
             self.claim_id
+        }
+
+        #[secondary_key(1)]
+        fn by_triage_case(&self) -> (Option<u64>, u64) {
+            (self.triage_case_id, self.claim_id)
         }
     }
 }

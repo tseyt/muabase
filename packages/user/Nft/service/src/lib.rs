@@ -249,12 +249,17 @@ pub mod tables {
                 .expect("Receiver DNE");
 
             if let Some(asset) = NftAssetConfig::get(nft_id) {
-                let score = if asset.min_trust_score > 0 {
-                    psibase::services::credentials::Wrapper::call().trustScoreOf(debitor)
-                } else {
-                    0
+                let holder_has_badge = match asset.required_domain_badge.as_deref().map(str::trim) {
+                    Some(badge) if !badge.is_empty() => {
+                        psibase::services::credentials::Wrapper::call()
+                            .hasDomainBadge(debitor, badge.to_string())
+                    }
+                    _ => false,
                 };
-                super::service::enforce_nft_trust_gate(asset.min_trust_score, score);
+                super::service::enforce_nft_badge_gate(
+                    &asset.required_domain_badge,
+                    holder_has_badge,
+                );
             }
 
             let new_instance = Self::new(nft_id, creditor, debitor);
@@ -421,13 +426,13 @@ pub mod tables {
         }
     }
 
-    /// Asset Pool Physical Asset NFT metadata and trust gating
+    /// Asset Pool Physical Asset NFT metadata and badge gating
     #[table(name = "NftAssetConfigTable", index = 6)]
     #[derive(Pack, Unpack, ToSchema, Serialize, Deserialize, Debug, Clone, SimpleObject)]
     pub struct NftAssetConfig {
         pub nft_id: NID,
         pub legal_wrapper_hash: psibase::Checksum256,
-        pub min_trust_score: u32,
+        pub required_domain_badge: Option<String>,
         pub tangible_ratio_bps: u16,
         pub custodian_account: AccountNumber,
         pub charity_sink_account: AccountNumber,
@@ -579,18 +584,28 @@ pub mod service {
             MIN_TANGIBLE_RATIO_BPS,
             MAX_BPS
         );
-        assert!(
-            config.min_trust_score <= psibase::services::credentials::MAX_TRUST_SCORE,
-            "min_trust_score must be within 0..={} bps",
-            psibase::services::credentials::MAX_TRUST_SCORE
-        );
+        if let Some(ref badge) = config.required_domain_badge {
+            assert!(
+                !badge.trim().is_empty(),
+                "required_domain_badge must be non-empty when provided"
+            );
+        }
     }
 
-    /// Configures RWA NFT physical asset metadata and trust thresholds
+    /// Configures RWA NFT physical asset metadata and badge gating
     #[action]
     pub fn configureRwaNft(config: NftRwaConfig) {
+        let mut config = config;
         let nft = Nft::get_assert(config.nft_id);
         nft.check_is_owner(get_sender());
+        config.required_domain_badge = config.required_domain_badge.and_then(|d| {
+            let trimmed = d.trim().to_string();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed)
+            }
+        });
         validate_nft_asset_config(&config);
         NftRwaConfigTable::read_write().put(&config).unwrap();
     }
@@ -611,39 +626,40 @@ pub mod service {
     ) {
     }
 
-    pub fn enforce_nft_trust_gate(min_trust_score: u32, receiver_score: u32) {
-        if min_trust_score > 0 {
-            assert!(
-                min_trust_score <= psibase::services::credentials::MAX_TRUST_SCORE,
-                "Invalid trust score threshold"
-            );
-            assert!(
-                receiver_score >= min_trust_score,
-                "Receiver trust_score {} is below the asset minimum {}",
-                receiver_score,
-                min_trust_score
-            );
+    pub fn enforce_nft_badge_gate(
+        required_domain_badge: &Option<String>,
+        holder_has_badge: bool,
+    ) {
+        if let Some(badge) = required_domain_badge {
+            let clean = badge.trim();
+            if !clean.is_empty() {
+                assert!(
+                    holder_has_badge,
+                    "Receiver does not hold required active domain badge '{}'",
+                    clean
+                );
+            }
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::service::{enforce_nft_trust_gate, validate_nft_asset_config};
+    use super::service::{enforce_nft_badge_gate, validate_nft_asset_config};
     use super::tables::NftAssetConfig;
 
     #[test]
-    fn test_nft_trust_gate_allows_qualified_receiver() {
-        enforce_nft_trust_gate(7500, 7500);
-        enforce_nft_trust_gate(7500, 9200);
-        enforce_nft_trust_gate(0, 0);
+    fn test_nft_badge_gate_allows_qualified_or_ungated_receiver() {
+        enforce_nft_badge_gate(&Some("rwa-custodian".to_string()), true);
+        enforce_nft_badge_gate(&None, false);
+        enforce_nft_badge_gate(&Some("   ".to_string()), false);
     }
 
     #[test]
     #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "Receiver trust_score 6500 is below the asset minimum 7500")]
-    fn test_nft_trust_gate_rejects_unqualified_receiver() {
-        enforce_nft_trust_gate(7500, 6500);
+    #[should_panic(expected = "Receiver does not hold required active domain badge 'rwa-custodian'")]
+    fn test_nft_badge_gate_rejects_unqualified_receiver() {
+        enforce_nft_badge_gate(&Some("rwa-custodian".to_string()), false);
     }
 
     #[test]
@@ -651,7 +667,7 @@ mod tests {
         let cfg = NftAssetConfig {
             nft_id: 1,
             legal_wrapper_hash: psibase::Checksum256::from([2u8; 32]),
-            min_trust_score: 7500,
+            required_domain_badge: Some("rwa-custodian".to_string()),
             tangible_ratio_bps: 10_000,
             custodian_account: psibase::account!("custodian"),
             charity_sink_account: psibase::account!("waqf-sink"),
@@ -666,7 +682,7 @@ mod tests {
         let cfg = NftAssetConfig {
             nft_id: 1,
             legal_wrapper_hash: psibase::Checksum256::from([2u8; 32]),
-            min_trust_score: 7500,
+            required_domain_badge: Some("rwa-custodian".to_string()),
             tangible_ratio_bps: 10_001,
             custodian_account: psibase::account!("custodian"),
             charity_sink_account: psibase::account!("waqf-sink"),

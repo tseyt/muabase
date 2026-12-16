@@ -6,6 +6,7 @@ use psibase::{AccountNumber, Checksum256};
 
 pub const RECEIPT_KEY_PREFIX: &str = "receipt/waqf";
 
+#[allow(clippy::too_many_arguments)]
 pub fn validate_endowment_params(
     label: &str,
     corpus_principal: u64,
@@ -14,6 +15,8 @@ pub fn validate_endowment_params(
     allowed_categories: &[String],
     board_members: &[AccountNumber],
     quorum_threshold: u32,
+    custodian_account: Option<AccountNumber>,
+    intent_hash: &Checksum256,
 ) {
     assert!(!label.trim().is_empty(), "Endowment label must be non-empty");
     assert!(
@@ -23,6 +26,13 @@ pub fn validate_endowment_params(
     validate_non_zero_digest(&shurut_hash.0, "shurut_hash").unwrap_or_else(|e| panic!("{e}"));
     validate_non_zero_digest(&scholar_attestation_hash.0, "scholar_attestation_hash")
         .unwrap_or_else(|e| panic!("{e}"));
+    validate_non_zero_digest(&intent_hash.0, "intent_hash").unwrap_or_else(|e| panic!("{e}"));
+    if let Some(custodian) = custodian_account {
+        assert!(
+            custodian.value != 0,
+            "custodian_account cannot be empty when Some"
+        );
+    }
     assert!(
         !allowed_categories.is_empty() && allowed_categories.iter().all(|c| !c.trim().is_empty()),
         "allowed_categories (shurut) must contain at least one non-empty category"
@@ -65,6 +75,53 @@ pub fn validate_disbursement_rules(
     policy
         .validate_disbursement(&recipient.to_string(), category, amount, 0)
         .expect("Shurut policy check failed");
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn build_disbursement_proposal(
+    proposal_id: u64,
+    endowment: &Endowment,
+    proposer: AccountNumber,
+    recipient: AccountNumber,
+    category: String,
+    amount: u64,
+    evidence_commitment_hash: Checksum256,
+    include_proposer_approval: bool,
+) -> DisbursementProposal {
+    assert!(
+        proposer == endowment.founder || endowment.board_members.contains(&proposer),
+        "Only founder or an active board member may propose a disbursement"
+    );
+    if include_proposer_approval {
+        assert!(
+            endowment.board_members.contains(&proposer),
+            "Only an active board member may include proposer approval"
+        );
+    }
+    validate_disbursement_rules(
+        endowment,
+        recipient,
+        &category,
+        amount,
+        &evidence_commitment_hash,
+    );
+    let approvals = if include_proposer_approval {
+        vec![proposer]
+    } else {
+        Vec::new()
+    };
+    DisbursementProposal {
+        proposal_id,
+        endowment_id: endowment.endowment_id,
+        proposer,
+        recipient,
+        category,
+        amount,
+        evidence_commitment_hash,
+        approvals,
+        executed: false,
+        receipt_leaf_hash: None,
+    }
 }
 
 pub fn validate_key_recovery_proposal(

@@ -27,5 +27,7 @@ crate-type = ["rlib"]
 [dependencies]
 yields = { path = "service", version = "0.29.0" }
 r-yields = { path = "query-service", version = "0.29.0" }
-yields-plugin = { path = "plugin", version = "0.29.0" }
 psibase-user-workspace-hack.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+yields-plugin = { path = "plugin", version = "0.29.0" }

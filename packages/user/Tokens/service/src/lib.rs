@@ -446,10 +446,14 @@ pub mod service {
         let creditor = get_sender();
 
         if let Some(pool) = AssetPoolConfig::get(token_id) {
-            if pool.min_trust_score > 0 {
-                let score = psibase::services::credentials::Wrapper::call().trustScoreOf(debitor);
-                enforce_asset_pool_trust_gate(pool.min_trust_score, score);
-            }
+            let holder_has_badge = match pool.required_domain_badge.as_deref().map(str::trim) {
+                Some(badge) if !badge.is_empty() => {
+                    psibase::services::credentials::Wrapper::call()
+                        .hasDomainBadge(debitor, badge.to_string())
+                }
+                _ => false,
+            };
+            enforce_asset_pool_badge_gate(&pool.required_domain_badge, holder_has_badge);
             if pool.max_holders > 0 {
                 let has_bal = BalanceTable::read()
                     .get_index_pk()
@@ -487,20 +491,31 @@ pub mod service {
 
     pub const MIN_TANGIBLE_RATIO_BPS: u16 = muabase_core::MIN_TANGIBLE_RATIO_BPS;
     pub const MAX_BPS: u16 = muabase_core::BPS_DENOMINATOR as u16;
+    pub const RWA_APPRAISER_BADGE: &str = "rwa-appraiser";
 
-    /// Pure domain guard for AssetPoolConfig invariants (tangible backing floor, bps bounds, custodian, legal wrapper digest).
+    /// Pure domain guard for AssetPoolConfig invariants (tangible backing floor, bps bounds, custodian, legal wrapper digest, appraiser attestation).
     pub fn validate_asset_pool_config(config: &AssetPoolConfig) {
         assert!(
             (MIN_TANGIBLE_RATIO_BPS..=MAX_BPS).contains(&config.tangible_ratio_bps),
-            "Tangible ratio must be within {}..={} bps (51%..=100% tangible backing required)",
+            "Tangible ratio must be within {}..={} bps (Bay' al-Dayn floor: 51%..=100% tangible backing required)",
             MIN_TANGIBLE_RATIO_BPS,
             MAX_BPS
         );
+        if let Some(ref badge) = config.required_domain_badge {
+            assert!(
+                !badge.trim().is_empty(),
+                "required_domain_badge must be non-empty when provided"
+            );
+        }
         assert!(
-            config.min_trust_score <= psibase::services::credentials::MAX_TRUST_SCORE,
-            "min_trust_score must be within 0..={} bps",
-            psibase::services::credentials::MAX_TRUST_SCORE
+            config.appraiser_account.value != 0,
+            "appraiser_account must be set"
         );
+        muabase_core::validate_non_zero_digest(
+            &config.appraiser_attestation_hash.0,
+            "appraiser_attestation_hash",
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
         assert!(
             config.custodian_fee_bps <= MAX_BPS,
             "custodian_fee_bps must be within 0..={} bps",
@@ -518,35 +533,61 @@ pub mod service {
         .unwrap_or_else(|e| panic!("{e}"));
     }
 
-    /// Configures Asset Pool parameters (Tangible floor >= 51%, max holders, Priority window)
+    /// Pure domain guard enforcing that the pool's appraiser holds an active `rwa-appraiser` domain badge.
+    pub fn validate_asset_pool_appraiser(config: &AssetPoolConfig, appraiser_has_badge: bool) {
+        validate_asset_pool_config(config);
+        assert!(
+            appraiser_has_badge,
+            "Appraiser '{}' does not hold required active domain badge '{}'",
+            config.appraiser_account,
+            RWA_APPRAISER_BADGE
+        );
+    }
+
+    /// Configures Asset Pool parameters (Tangible floor >= 51%, max holders, Priority window, accredited appraiser attestation)
     #[action]
-    fn configureAssetPool(config: AssetPoolConfig) {
+    pub fn configureAssetPool(config: AssetPoolConfig) {
+        let mut config = config;
         let sender = get_sender();
         let token = Token::get_assert(config.token_id);
-        let nft = psibase::services::nft::Wrapper::call().getNft(token.nft_id).expect("NFT DNE");
+        let nft = psibase::services::nft::Wrapper::call()
+            .getNft(token.nft_id)
+            .expect("NFT DNE");
         assert_eq!(sender, nft.owner, "Only token owner can configure Asset Pool");
+        config.required_domain_badge = config.required_domain_badge.and_then(|d| {
+            let trimmed = d.trim().to_string();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed)
+            }
+        });
         validate_asset_pool_config(&config);
+        let appraiser_has_badge = psibase::services::credentials::Wrapper::call()
+            .hasDomainBadge(config.appraiser_account, RWA_APPRAISER_BADGE.to_string());
+        validate_asset_pool_appraiser(&config, appraiser_has_badge);
         AssetPoolConfigTable::read_write().put(&config).unwrap();
     }
 
     /// Fetches Asset Pool configuration
     #[action]
-    fn getAssetPool(token_id: TID) -> Option<AssetPoolConfig> {
+    pub fn getAssetPool(token_id: TID) -> Option<AssetPoolConfig> {
         AssetPoolConfig::get(token_id)
     }
 
-    pub fn enforce_asset_pool_trust_gate(min_trust_score: u32, receiver_score: u32) {
-        if min_trust_score > 0 {
-            assert!(
-                min_trust_score <= psibase::services::credentials::MAX_TRUST_SCORE,
-                "Invalid trust score threshold"
-            );
-            assert!(
-                receiver_score >= min_trust_score,
-                "Receiver trust_score {} is below the asset pool minimum {}",
-                receiver_score,
-                min_trust_score
-            );
+    pub fn enforce_asset_pool_badge_gate(
+        required_domain_badge: &Option<String>,
+        holder_has_badge: bool,
+    ) {
+        if let Some(badge) = required_domain_badge {
+            let clean = badge.trim();
+            if !clean.is_empty() {
+                assert!(
+                    holder_has_badge,
+                    "Receiver does not hold required active domain badge '{}'",
+                    clean
+                );
+            }
         }
     }
 

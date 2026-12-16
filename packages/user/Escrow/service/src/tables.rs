@@ -42,7 +42,7 @@ pub mod tables {
         }
     }
 
-    /// Scholar-attested commercial contract template (`ISTISNA` or `MUDARABAH`).
+    /// Scholar-attested commercial contract template (`ISTISNA`, `MUDARABAH`, `MURABAHA_WORK`, etc.).
     #[table(name = "TemplateTable", index = 2)]
     #[derive(
         Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
@@ -76,10 +76,15 @@ pub mod tables {
         pub funder: AccountNumber,
         pub contractor: AccountNumber,
         pub arbitrators: Vec<AccountNumber>,
+        pub payment_token_id: u32,
+        pub custody_mode: String,
+        pub custodian: Option<AccountNumber>,
+        pub intent_hash: Checksum256,
         pub total_escrow: u64,
         pub released_amount: u64,
         pub refunded_amount: u64,
         pub milestone_amounts: Vec<u64>,
+        pub milestone_evidence_hashes: Vec<Checksum256>,
         pub milestones_released: u32,
         pub terms_commitment_hash: Checksum256,
         pub status: String,
@@ -92,7 +97,7 @@ pub mod tables {
         }
     }
 
-    /// Active or resolved 2-of-3 Tahkim arbitration dispute record.
+    /// Active or resolved odd-panel (>= 3) strict-majority Tahkim arbitration dispute record.
     #[table(name = "DisputeTable", index = 4)]
     #[derive(
         Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
@@ -110,6 +115,25 @@ pub mod tables {
         #[primary_key]
         fn pk(&self) -> u64 {
             self.contract_id
+        }
+    }
+
+    /// Per-milestone verified release record pinning `milestone_evidence_hash` and receipt leaf.
+    #[table(name = "MilestoneTable", index = 5)]
+    #[derive(
+        Serialize, Deserialize, SimpleObject, ToSchema, Pack, Unpack, Debug, Clone, PartialEq, Eq,
+    )]
+    pub struct MilestoneRecord {
+        pub contract_id: u64,
+        pub milestone_index: u32,
+        pub amount: u64,
+        pub milestone_evidence_hash: Checksum256,
+        pub receipt_leaf_hash: Checksum256,
+    }
+    impl MilestoneRecord {
+        #[primary_key]
+        fn pk(&self) -> (u64, u32) {
+            (self.contract_id, self.milestone_index)
         }
     }
 }

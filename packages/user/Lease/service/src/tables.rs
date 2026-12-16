@@ -65,6 +65,12 @@ pub mod tables {
         pub protocol_saas_fee_bps: u16,
         pub risk_pool_fee_bps: u16,
         pub custodian_fee_bps: u16,
+        pub net_owner_amount: Quantity,
+        pub risk_pool_amount: Quantity,
+        pub saas_amount: Quantity,
+        pub custodian_amount: Quantity,
+        pub settle_immediately: bool,
+        pub intent_hash: Checksum256,
         pub custodian_account: AccountNumber,
         pub charity_sink_account: AccountNumber,
     }

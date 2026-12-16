@@ -9,6 +9,7 @@ pub mod auth_recover;
 pub mod auth_sig;
 pub mod brotli_svc;
 pub mod chainmail;
+pub mod claims;
 pub mod common_api;
 pub mod cpu_limit;
 pub mod credentials;

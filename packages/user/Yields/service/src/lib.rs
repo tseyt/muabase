@@ -97,10 +97,6 @@ pub mod tables {
             );
         }
 
-        fn decay_rate(&self) -> f64 {
-            std::f64::consts::LN_2 / self.half_life_seconds as f64
-        }
-
         /// Total available to be claimed now (vested - already claimed)
         fn balance_claimable(&self) -> Quantity {
             self.total_vested()
@@ -141,22 +137,33 @@ pub mod tables {
                 .into()
         }
 
-        fn total_vested(&self) -> Quantity {
+        /// Deterministic integer fixed-point vesting calculation at an explicit block timestamp (zero `f64`).
+        pub fn vested_at(&self, now_seconds: i64) -> Quantity {
             if self.total_deposited.value == 0 {
                 return self.claimable_at_last_deposit;
             }
-            let now = TransactSvc::call().currentBlock().time.seconds().seconds;
-            let delta_seconds = (now - self.last_deposit_timestamp.seconds) as f64;
-            let factor = (-self.decay_rate() * delta_seconds).exp();
+            let delta_seconds = now_seconds
+                .saturating_sub(self.last_deposit_timestamp.seconds)
+                .max(0) as u64;
             let new_principal = self
                 .total_deposited
                 .value
                 .saturating_sub(self.claimable_at_last_deposit.value);
-            let still_vesting = ((new_principal as f64) * factor).floor() as u64;
+            let newly_vested = muabase_core::compute_fixed_point_vested(
+                new_principal,
+                delta_seconds,
+                self.half_life_seconds,
+            )
+            .unwrap_or_else(|e| panic!("{e}"));
             self.claimable_at_last_deposit
                 .value
-                .saturating_add(new_principal.saturating_sub(still_vesting))
+                .saturating_add(newly_vested)
                 .into()
+        }
+
+        fn total_vested(&self) -> Quantity {
+            let now = TransactSvc::call().currentBlock().time.seconds().seconds;
+            self.vested_at(now)
         }
 
         fn save(&self) {

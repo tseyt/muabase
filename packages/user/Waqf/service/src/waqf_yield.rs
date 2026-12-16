@@ -7,8 +7,7 @@
 
 use muabase_core::{
     record_active_member_approval, validate_non_zero_digest, validate_witness_credentials,
-    JournalEntry, BPS_DENOMINATOR, DEFAULT_MIN_WITNESS_PRECISION_BPS,
-    DEFAULT_MIN_WITNESS_TRUST_BPS,
+    JournalEntry, BPS_DENOMINATOR,
 };
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +34,7 @@ pub struct PeriodPolicy {
     /// Opt-in: allows auditor-attested yield to auto-release the period tranche;
     /// when `false`, auditor attestation credits `yield_balance` while board quorum still releases spend.
     pub auto_release_on_auditor_attest: bool,
+    pub intent_hash: [u8; 32],
     pub locked: bool,
 }
 
@@ -122,10 +122,12 @@ pub fn configure_period_policy(
     auditor_badge_domain: Option<String>,
     allow_auditor_co_attest: bool,
     auto_release_on_auditor_attest: bool,
+    intent_hash: [u8; 32],
 ) -> Result<PeriodPolicy, String> {
     if !endowment.principal_locked {
         return Err("Waqf Corpus Lock Violation: principal_lock must be active".into());
     }
+    validate_non_zero_digest(&intent_hash, "intent_hash")?;
     compute_shurut_bps_cap(endowment.corpus_principal, period_cap_bps)?;
     compute_shurut_bps_cap(endowment.corpus_principal, max_period_yield_bps)?;
 
@@ -162,6 +164,7 @@ pub fn configure_period_policy(
         auditor_badge_domain,
         allow_auditor_co_attest,
         auto_release_on_auditor_attest,
+        intent_hash,
         locked: true,
     })
 }
@@ -342,8 +345,8 @@ pub fn approve_yield_attestation_board(
 }
 
 /// Allows an accredited external Auditor witness (`domain_badge == policy.auditor_badge_domain`,
-/// `trust_score >= 8000`, `precision_score >= 8000`, not on the endowment board) to co-attest
-/// alongside the proposing board member when `policy.allow_auditor_co_attest` is enabled.
+/// active badge in `creds`, not on the endowment board) to co-attest alongside the proposing board
+/// member when `policy.allow_auditor_co_attest` is enabled.
 ///
 /// To preserve trustee sovereignty, auto-release into `tranche_sink_account` only triggers when
 /// `policy.auto_release_on_auditor_attest` is ALSO explicitly enabled.
@@ -356,8 +359,6 @@ pub fn attest_yield_as_auditor(
     auditor_witness: &str,
     domain_badge: &str,
     has_active_badge: bool,
-    trust_score: u32,
-    precision_score: u32,
 ) -> Result<bool, String> {
     if att.finalized {
         return Err("YieldAttestation already finalized".into());
@@ -376,10 +377,6 @@ pub fn attest_yield_as_auditor(
         domain_badge,
         has_active_badge,
         true,
-        trust_score,
-        DEFAULT_MIN_WITNESS_TRUST_BPS,
-        precision_score,
-        DEFAULT_MIN_WITNESS_PRECISION_BPS,
     )?;
 
     att.auditor_witness = Some(auditor_witness.to_string());
@@ -459,11 +456,14 @@ mod tests {
             quorum_threshold: 2,
             principal_locked: true,
         };
+        let intent = sha256_bytes(b"waqf-period-policy-intent");
 
-        assert!(configure_period_policy(&endowment, 200, 500, "luxury", "evals", None, false, false).is_err());
-        assert!(configure_period_policy(&endowment, 200, 500, "bounties", "evals", None, false, true).is_err());
+        assert!(configure_period_policy(&endowment, 200, 500, "bounties", "evals", None, false, false, [0u8; 32]).is_err());
+        assert!(configure_period_policy(&endowment, 200, 500, "luxury", "evals", None, false, false, intent).is_err());
+        assert!(configure_period_policy(&endowment, 200, 500, "bounties", "evals", None, false, true, intent).is_err());
 
-        let policy = configure_period_policy(&endowment, 200, 500, "bounties", "evals", None, true, false).unwrap();
+        let policy = configure_period_policy(&endowment, 200, 500, "bounties", "evals", None, true, false, intent).unwrap();
+        assert_eq!(policy.auditor_badge_domain, DEFAULT_AUDITOR_BADGE_DOMAIN);
         let stmt = sha256_bytes(b"sukuk-statement-2026-Q4");
 
         assert!(propose_yield_attestation(1, &endowment, &policy, "treas", "2026-Q4", stmt, 300_000, 10_000, 280_000, true, false, None, 0).is_err());
@@ -491,9 +491,11 @@ mod tests {
         let mut att2 = propose_yield_attestation(2, &endowment, &policy, "treas", "2027-Q1", stmt_q1, 150_000, 0, 150_000, true, false, None, 0).unwrap();
         let mut ledger_q1 = PeriodLedger::new(1, "2027-Q1", cap_q4);
 
-        assert!(attest_yield_as_auditor(&mut endowment, &policy, &mut att2, &mut ledger_q1, "chair", "cpa-auditor", true, 9000, 9000).is_err());
-        assert!(attest_yield_as_auditor(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "cpa-auditor", true, 7500, 9000).is_err());
-        assert!(attest_yield_as_auditor(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "cpa-auditor", true, 9200, 8800).unwrap());
+        // Board member, inactive badge, or wrong badge domain must fail
+        assert!(attest_yield_as_auditor(&mut endowment, &policy, &mut att2, &mut ledger_q1, "chair", "cpa-auditor", true).is_err());
+        assert!(attest_yield_as_auditor(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "cpa-auditor", false).is_err());
+        assert!(attest_yield_as_auditor(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "other-badge", true).is_err());
+        assert!(attest_yield_as_auditor(&mut endowment, &policy, &mut att2, &mut ledger_q1, "cpa-firm", "cpa-auditor", true).unwrap());
         assert!(att2.finalized);
         assert_eq!(att2.tranche_released, 0);
         assert_eq!(endowment.yield_balance, 230_000);

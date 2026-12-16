@@ -1085,12 +1085,16 @@ pub mod tables {
 
     /// Asset Pool Configuration for physical asset tokenization and fractional co-ownership
     #[table(name = "AssetPoolConfigTable", index = 10)]
-    #[derive(Pack, Unpack, ToSchema, SimpleObject, Serialize, Deserialize, Debug, Clone)]
+    #[derive(
+        Pack, Unpack, ToSchema, SimpleObject, Serialize, Deserialize, Debug, Clone, PartialEq, Eq,
+    )]
     pub struct AssetPoolConfig {
         pub token_id: u32,
         pub legal_wrapper_hash: Checksum256, // Series LLC / Trust / Co-Buy Agreement hash
         pub max_holders: u16,                // e.g., 99 for private Series LLC exemption
-        pub min_trust_score: u32,            // Minimum trust score to hold or rent
+        pub required_domain_badge: Option<String>, // Optional Ikhtisas badge required to hold
+        pub appraiser_account: AccountNumber, // Accredited RWA appraiser ("rwa-appraiser")
+        pub appraiser_attestation_hash: Checksum256, // Appraisal attestation SHA-256 digest (0 PII)
         pub tangible_ratio_bps: u16,         // Must be >= 5100 (51% real tangible assets)
         pub priority_window_sec: u32,        // Right of First Refusal window for co-owners
         pub custodian_account: AccountNumber,// Active operator / Mudarib (e.g. closet custodian)

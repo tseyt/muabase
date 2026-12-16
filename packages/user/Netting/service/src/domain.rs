@@ -1,8 +1,53 @@
 use crate::tables::tables::B2BInvoice;
-use psibase::Checksum256;
+use psibase::{AccountNumber, Checksum256};
 
 /// Maximum allowed bridge FX spread (10.00% = 1000 bps) to prevent predatory corridor pricing
 pub const MAX_BRIDGE_FX_SPREAD_BPS: u32 = 1000;
+
+/// Ikhtisas badge authorizing accredited custodians to manage Wajahah clearing limits and Muqassah set-offs
+pub const AMANAH_CUSTODIAN_BADGE: &str = "amanah-custodian";
+
+/// Pure domain guard for `computeWajahahLimit`: requires non-zero `clearing_audit_hash`
+/// and restricts updates to `SERVICE`, `node_b`, or an accredited `amanah-custodian` badge holder.
+pub fn validate_wajahah_limit_update(
+    caller: AccountNumber,
+    service_account: AccountNumber,
+    node_a: AccountNumber,
+    node_b: AccountNumber,
+    caller_is_amanah_custodian: bool,
+    clearing_audit_hash: &Checksum256,
+) {
+    assert_ne!(node_a, node_b, "Corridor node_a and node_b must be distinct");
+    muabase_core::validate_non_zero_digest(&clearing_audit_hash.0, "clearing_audit_hash")
+        .unwrap_or_else(|e| panic!("{e}"));
+    let authorized = caller == service_account || caller == node_b || caller_is_amanah_custodian;
+    assert!(
+        authorized,
+        "Unauthorized: caller '{}' must be netting service, corridor node_b '{}', or hold '{}' badge",
+        caller,
+        node_b,
+        AMANAH_CUSTODIAN_BADGE
+    );
+}
+
+/// Pure domain guard for inter-custodian or bilateral Muqassah clearing authorization.
+pub fn authorize_muqassah_clearing(
+    caller: AccountNumber,
+    service_account: AccountNumber,
+    inv1: &B2BInvoice,
+    caller_is_amanah_custodian: bool,
+) {
+    let authorized = caller == service_account
+        || caller == inv1.creditor
+        || caller == inv1.debtor
+        || caller_is_amanah_custodian;
+    assert!(
+        authorized,
+        "Unauthorized: caller '{}' must be an invoice counterparty, netting service, or '{}' custodian",
+        caller,
+        AMANAH_CUSTODIAN_BADGE
+    );
+}
 
 /// Computes inter-chain Wajahah-Hawalah synthetic credit line:
 /// L(A -> B) = min( alpha * V_settled(A)_90d * (1 - D_A)^k,  beta * R_Waqf(A) )

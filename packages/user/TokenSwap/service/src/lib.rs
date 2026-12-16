@@ -207,22 +207,22 @@ pub mod service {
         );
     }
 
-    /// Lists asset units for sale enforcing Tangible Floor (>= 51%) and priority window (Shuf'ah co-owner priority)
+    /// Lists asset units for sale enforcing authoritative AssetPool Tangible Floor (>= 51%) and priority window (Shuf'ah co-owner priority)
     #[action]
     fn listAssetWithPriority(
         token_id: TID,
         amount: Quantity,
         unit_price_ppm: u64,
         priority_window_sec: u32,
-        tangible_ratio_bps: u16,
     ) -> u64 {
         let seller = get_sender();
         assert!(amount.value > 0, "Amount must be positive");
         assert!(unit_price_ppm > 0, "Unit price must be positive");
 
-        // Tangible asset floor enforcement (Bay' al-Dayn Prevention):
-        // If tangible_ratio_bps < 5100, price cannot deviate from par value (1_000_000 ppm = 1.0)
-        validate_tangible_floor_pricing(tangible_ratio_bps, unit_price_ppm);
+        // Authoritative tangible asset floor enforcement (Bay' al-Dayn Prevention):
+        // Never trust caller-supplied tangible_ratio_bps; fetch configured AssetPoolConfig from Tokens.
+        let pool = psibase::services::tokens::Wrapper::call().getAssetPool(token_id);
+        let tangible_ratio_bps = validate_authoritative_pool_tangible_floor(pool.as_ref());
 
         // Debit tokens to escrow
         psibase::services::tokens::Wrapper::call().debit(
@@ -262,15 +262,8 @@ pub mod service {
         amount: Quantity,
         unit_price_ppm: u64,
         rofr_window_sec: u32,
-        tangible_ratio_bps: u16,
     ) -> u64 {
-        listAssetWithPriority(
-            token_id,
-            amount,
-            unit_price_ppm,
-            rofr_window_sec,
-            tangible_ratio_bps,
-        )
+        listAssetWithPriority(token_id, amount, unit_price_ppm, rofr_window_sec)
     }
 
     /// Fills an asset listing, strictly enforcing priority window (co-owner pre-emption)
@@ -334,20 +327,19 @@ pub mod service {
 
     pub const MIN_TANGIBLE_RATIO_BPS: u16 = 5_100;
     pub const MAX_BPS: u16 = 10_000;
-    pub const PAR_PRICE_PPM: u64 = 1_000_000;
 
-    pub fn validate_tangible_floor_pricing(tangible_ratio_bps: u16, unit_price_ppm: u64) {
+    pub fn validate_authoritative_pool_tangible_floor(
+        pool: Option<&psibase::services::tokens::AssetPoolConfig>,
+    ) -> u16 {
+        let pool = pool.expect("AssetPoolConfig must be configured for token");
         assert!(
-            tangible_ratio_bps <= MAX_BPS,
-            "tangible_ratio_bps must be within 0..={} bps",
+            (MIN_TANGIBLE_RATIO_BPS..=MAX_BPS).contains(&pool.tangible_ratio_bps),
+            "Bay' al-Dayn Violation: tangible_ratio_bps ({}) must be within {}..={} bps (51%..=100% tangible backing required)",
+            pool.tangible_ratio_bps,
+            MIN_TANGIBLE_RATIO_BPS,
             MAX_BPS
         );
-        if tangible_ratio_bps < MIN_TANGIBLE_RATIO_BPS {
-            assert_eq!(
-                unit_price_ppm, PAR_PRICE_PPM,
-                "Bay' al-Dayn Violation: Assets with < 51% tangible backing can only trade at exact par value"
-            );
-        }
+        pool.tangible_ratio_bps
     }
 
     pub fn validate_shufah_priority(
