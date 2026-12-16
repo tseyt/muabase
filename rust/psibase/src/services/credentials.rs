@@ -1,30 +1,13 @@
-use crate::{self as psibase, account, AccountNumber};
-use fracpack::{Pack, ToSchema, Unpack};
-use serde::{Deserialize, Serialize};
+use crate::{self as psibase, AccountNumber};
 
-pub const CREDENTIAL_SENDER: AccountNumber = account!("cred-sys");
-
-/// Upper bound for `trust_score` values (basis points, 10000 = 100.00%)
-pub const MAX_TRUST_SCORE: u32 = 10000;
-
-/// Soulbound reliability record (`trust_score` / Adalah) as stored by the credential service
-#[derive(Debug, Clone, Pack, Unpack, Serialize, Deserialize, ToSchema)]
-#[fracpack(fracpack_mod = "fracpack")]
-pub struct TrustScoreRecord {
-    pub account: AccountNumber,
-    pub score: u32,
-    pub total_audits: u32,
-    pub successful_audits: u32,
-    pub disputes_involved: u32,
-    pub last_updated: crate::TimePointSec,
-}
+pub const CREDENTIAL_SENDER: AccountNumber = psibase::account!("cred-sys");
 
 #[crate::service(name = "creds", dispatch = false, psibase_mod = "crate")]
 #[allow(unused_variables)]
 pub mod service {
     use crate::{
         services::{tokens::Quantity, transact::ServiceMethod},
-        AccountNumber, Claim, MethodNumber, TimePointSec,
+        AccountNumber, Checksum256, Claim, MethodNumber, TimePointSec,
     };
 
     #[action]
@@ -67,89 +50,69 @@ pub mod service {
         unimplemented!()
     }
 
-    /// Issues a credential
-    ///
-    /// Parameters:
-    /// - `pubkey_fingerprint`: The fingerprint of the credential public key
-    /// - `expires`: The number of seconds until the credential expires
-    /// - `allowed_actions`: The actions that the credential is allowed to call on the issuer service
-    ///
-    /// This action is meant to be called inline by another service.
-    /// The caller service is the credential issuer.
-    ///
-    /// A transaction sent from the CREDENTIAL_SENDER account must include a proof for a claim
-    /// that matches the specified public key.
     #[action]
     fn issue(
-        pubkey_fingerprint: crate::Checksum256,
+        pubkey_fingerprint: Checksum256,
         expires: Option<u32>,
         allowed_actions: Vec<MethodNumber>,
     ) -> u32 {
         unimplemented!()
     }
 
-    /// Notifies the credentials service that tokens have been credited to a credential
-    ///
-    /// This notification must be called after crediting the credential's service, or else
-    /// the credited tokens will not be aplied to a particular credential.
     #[action]
     fn resource(id: u32, amount: Quantity) {
         unimplemented!()
     }
 
-    /// Gets the fingerprint of the specified credential pubkey
     #[allow(non_snake_case)]
     #[action]
-    fn getFingerprint(id: u32) -> crate::Checksum256 {
+    fn getFingerprint(id: u32) -> Checksum256 {
         unimplemented!()
     }
 
-    /// Gets the `expiry_date` of the specified credential
     #[action]
     fn get_expiry_date(id: u32) -> Option<TimePointSec> {
         unimplemented!()
     }
 
-    /// Gets the `id` of the active credential
     #[action]
     fn get_active() -> Option<u32> {
         unimplemented!()
     }
 
-    /// Deletes the specified credential.
-    /// Can only be called by the credential's issuer.
     #[action]
     fn consume(id: u32) {
         unimplemented!()
     }
 
-    /// Updates or initializes a soulbound trust score (Adalah) reliability record.
-    /// The caller is the reporter and may not report on itself.
     #[action]
     #[allow(non_snake_case)]
-    fn updateTrustScore(account: AccountNumber, score: u32, is_success: bool) {
+    fn authorizeIssuer(issuer: AccountNumber, domain: String) {
         unimplemented!()
     }
 
-    /// Fetches the trust score reliability record for an account
     #[action]
     #[allow(non_snake_case)]
-    fn getTrustScore(account: AccountNumber) -> Option<super::TrustScoreRecord> {
+    fn authorizeIssuerCircle(circle_id: u64, domain: String) {
         unimplemented!()
     }
 
-    /// Returns the account's current trust score, or 0 if it has no record
     #[action]
     #[allow(non_snake_case)]
-    fn trustScoreOf(account: AccountNumber) -> u32 {
+    fn revokeIssuer(issuer: AccountNumber, domain: String) {
+        unimplemented!()
+    }
+
+    #[action]
+    #[allow(non_snake_case)]
+    fn isAuthorizedIssuer(issuer: AccountNumber, domain: String) -> bool {
         unimplemented!()
     }
 
     /// Issues a non-transferable domain competence badge (Ikhtisas).
-    /// The caller is the issuer and may not issue a badge to itself.
     #[action]
     #[allow(non_snake_case)]
-    fn issueDomainBadge(account: AccountNumber, domain: String, cert_hash: crate::Checksum256) {
+    fn issueDomainBadge(account: AccountNumber, domain: String, cert_hash: Checksum256) {
         unimplemented!()
     }
 
@@ -160,29 +123,21 @@ pub mod service {
         unimplemented!()
     }
 
-    /// Checks whether an account holds an active domain badge
+    /// Revokes a domain competence badge following an evidence-backed recall
     #[action]
     #[allow(non_snake_case)]
-    fn hasDomainBadge(account: AccountNumber, domain: String) -> bool {
-        unimplemented!()
-    }
-
-    /// Updates the domain-scoped execution accuracy score (precision_score / Dabt) on an active badge
-    #[action]
-    #[allow(non_snake_case)]
-    fn updatePrecisionScore(
+    fn revokeDomainBadgeByRecall(
         account: AccountNumber,
         domain: String,
-        score: u32,
-        is_accurate: bool,
+        recall_evidence_digest: Checksum256,
     ) {
         unimplemented!()
     }
 
-    /// Returns the account's current domain-scoped precision_score (Dabt), or 0 if inactive/missing
+    /// Checks whether an account holds an active domain badge
     #[action]
     #[allow(non_snake_case)]
-    fn precisionScoreOf(account: AccountNumber, domain: String) -> u32 {
+    fn hasDomainBadge(account: AccountNumber, domain: String) -> bool {
         unimplemented!()
     }
 }

@@ -141,8 +141,6 @@ pub mod tables {
     pub struct WitnessAttestation {
         pub id: u32,
         pub witness: AccountNumber,
-        pub trust_score: u32,
-        pub precision_score: u32,
         pub domain_badge: String,
         pub timestamp: TimePointUSec,
     }
@@ -171,8 +169,6 @@ pub mod tables {
         pub proposer: AccountNumber,
         pub ricardian_hash: Option<Checksum256>,
         pub witness: AccountNumber,
-        pub trust_score: u32,
-        pub precision_score: u32,
         pub domain_badge: String,
         pub attested_at: TimePointUSec,
         pub executed_at: TimePointUSec,
@@ -283,10 +279,14 @@ pub mod tables {
         pub witness_quorum: u8,
         /// Required soulbound verifier domain credential ("humanitarian-verifier")
         pub required_domain: String,
-        /// Verified witnesses holding active domain_badge and trust_score >= 8000
+        /// Verified witnesses holding an active humanitarian-verifier domain_badge
         pub verified_witnesses: Vec<AccountNumber>,
         /// True once verified_witnesses.len() >= witness_quorum
         pub quorum_satisfied: bool,
+        /// Optional 32-byte SHA-256 Qabd (actual possession/delivery) evidence digest
+        pub qabd_evidence_hash: Option<Checksum256>,
+        /// True once actual beneficiary Qabd receipt has been confirmed
+        pub qabd_confirmed: bool,
         pub created_at: TimePointUSec,
     }
     impl PersonalRemittanceAttestation {
@@ -338,8 +338,6 @@ pub mod tables {
         pub subject_digest: Checksum256,
         pub schema_hash: Option<Checksum256>,
         pub required_domain: Option<String>,
-        pub min_trust_score: u32,
-        pub min_precision_score: u32,
         pub witness_quorum: u8,
         pub conflict_set: Vec<AccountNumber>,
         pub verified_witnesses: Vec<AccountNumber>,
@@ -449,8 +447,6 @@ pub mod impls {
             proposer: staged_tx.proposer,
             ricardian_hash: staged_tx.ricardian_hash.clone(),
             witness: attestation.witness,
-            trust_score: attestation.trust_score,
-            precision_score: attestation.precision_score,
             domain_badge: attestation.domain_badge.clone(),
             attested_at: attestation.timestamp,
             executed_at,

@@ -92,6 +92,46 @@ mod tests {
         Ok(())
     }
 
+    #[psibase::test_case(packages("StagedTx", "Nft", "AuthSig"))]
+    fn test_propose_explicit_respects_accept_on_propose_and_intent_hash(
+        chain: psibase::Chain,
+    ) -> Result<(), psibase::Error> {
+        Wrapper::push(&chain).init();
+
+        let alice = account!("alice");
+        chain.new_account(alice).unwrap();
+
+        let mint_action = vec![Action {
+            sender: alice,
+            service: Nft::SERVICE,
+            method: MethodNumber::from("mint"),
+            rawData: Nft::action_structs::mint { nftId: None }.packed().into(),
+        }];
+
+        // Zero intent_hash must fail
+        let zero_res = Wrapper::push_from(&chain, alice).proposeExplicit(
+            mint_action.clone(),
+            true,
+            false,
+            Checksum256::default(),
+        );
+        assert!(zero_res.trace().error.is_some());
+
+        // accept_on_propose = false must NOT execute even when proposer == action.sender
+        let intent_hash = Checksum256::from([0xab; 32]);
+        let id = Wrapper::push_from(&chain, alice)
+            .proposeExplicit(mint_action, true, false, intent_hash)
+            .get()?;
+        assert_eq!(get_nr_nfts(&chain, alice)?, 0);
+
+        // Explicit accept executes the staged transaction
+        let txid = Wrapper::push(&chain).get_staged_tx(id).get()?.txid;
+        Wrapper::push_from(&chain, alice).accept(id, txid).get()?;
+        assert_eq!(get_nr_nfts(&chain, alice)?, 1);
+
+        Ok(())
+    }
+
     struct TestTransaction<'a> {
         chain: &'a Chain,
         id: u32,
@@ -291,7 +331,7 @@ mod unit_tests {
     use psibase::{account, Checksum256, TimePointUSec};
 
     #[test]
-    fn test_witness_eligibility_requires_valid_score_and_badge() {
+    fn test_witness_eligibility_requires_active_badge() {
         let proposer = account!("alice");
         let lessee = account!("bob");
         let witness = account!("nour");
@@ -303,46 +343,6 @@ mod unit_tests {
             Some("master_appraiser"),
             "master_appraiser",
             true,
-            9500,
-            9100,
-        );
-    }
-
-    #[test]
-    #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "Witness trust_score 7999 is below the required 8000")]
-    fn test_witness_rejected_when_trust_score_below_threshold() {
-        let proposer = account!("alice");
-        let witness = account!("nour");
-
-        crate::service::validate_witness_eligibility(
-            witness,
-            proposer,
-            &[proposer],
-            None,
-            "master_appraiser",
-            true,
-            7999,
-            9100,
-        );
-    }
-
-    #[test]
-    #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "Witness precision_score 7999 is below the required 8000")]
-    fn test_witness_rejected_when_precision_score_below_threshold() {
-        let proposer = account!("alice");
-        let witness = account!("nour");
-
-        crate::service::validate_witness_eligibility(
-            witness,
-            proposer,
-            &[proposer],
-            Some("master_appraiser"),
-            "master_appraiser",
-            true,
-            9500,
-            7999,
         );
     }
 
@@ -360,8 +360,6 @@ mod unit_tests {
             None,
             "master_appraiser",
             false,
-            9500,
-            9100,
         );
     }
 
@@ -379,8 +377,6 @@ mod unit_tests {
             Some("master_appraiser"),
             "sommelier_l3",
             true,
-            9500,
-            9100,
         );
     }
 
@@ -397,8 +393,6 @@ mod unit_tests {
             None,
             "master_appraiser",
             true,
-            9900,
-            9500,
         );
     }
 
@@ -416,8 +410,6 @@ mod unit_tests {
             None,
             "master_appraiser",
             true,
-            9900,
-            9500,
         );
     }
 
@@ -446,8 +438,6 @@ mod unit_tests {
         let attestation = WitnessAttestation {
             id: 42,
             witness,
-            trust_score: 9400,
-            precision_score: 9100,
             domain_badge: "rust_consensus".to_string(),
             timestamp: TimePointUSec { microseconds: 2_000_000 },
         };
@@ -463,8 +453,6 @@ mod unit_tests {
         assert_eq!(archived.parent_txid, Some(parent_txid));
         assert_eq!(archived.ricardian_hash, Some(ricardian_hash));
         assert_eq!(archived.witness, witness);
-        assert_eq!(archived.trust_score, 9400);
-        assert_eq!(archived.precision_score, 9100);
         assert_eq!(archived.domain_badge, "rust_consensus");
     }
 
@@ -518,8 +506,6 @@ mod unit_tests {
             &commitment,
             "humanitarian-verifier",
             true,
-            9200,
-            8800,
         );
         assert!(!partial.quorum_satisfied);
         assert_eq!(partial.verified_witnesses.len(), 1);
@@ -555,8 +541,6 @@ mod unit_tests {
             &commitment,
             "humanitarian-verifier",
             false,
-            9500,
-            9100,
         );
     }
 
@@ -588,54 +572,23 @@ mod unit_tests {
             &commitment,
             "master_appraiser",
             true,
-            9500,
-            9100,
         );
     }
 
     #[test]
-    #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "Witness trust_score 7999 is below the required 8000")]
-    fn test_remittance_attestation_rejects_witness_below_8000_trust_score() {
-        let proposer = account!("donor");
-        let witness = account!("verifier1");
-        let commitment = Checksum256::from([0x88; 32]);
-        let declaration = Checksum256::from([0x99; 32]);
-
-        let att = crate::service::build_remittance_attestation(
-            10,
-            proposer,
-            commitment.clone(),
-            "UZ".to_string(),
-            declaration,
-            Some(crate::db::tables::AsnafCategory::FUQARA),
-            2,
-            TimePointUSec { microseconds: 1_000_000 },
-        );
-
-        crate::service::apply_remittance_witness_attestation(
-            att,
-            witness,
-            &commitment,
-            "humanitarian-verifier",
-            true,
-            7999,
-            9000,
-        );
-    }
-
-    #[test]
-    fn test_remittance_attestation_unlocks_quorum_with_two_verified_humanitarian_witnesses() {
+    fn test_remittance_attestation_unlocks_quorum_and_qabd_receipt_with_two_verified_witnesses() {
         use psibase::fracpack::{Pack, Unpack};
 
         let proposer = account!("donor");
         let witness_one = account!("qirimv1");
         let witness_two = account!("qirimv2");
+        let desk = account!("qirimdesk");
         let digest_bytes = crate::service::validate_32_byte_commitment_hex(
             "0x9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         );
         let commitment = Checksum256::from(digest_bytes);
         let declaration = Checksum256::from([0xaa; 32]);
+        let qabd_hash = Checksum256::from([0xbb; 32]);
 
         let att = crate::service::build_remittance_attestation(
             11,
@@ -647,6 +600,9 @@ mod unit_tests {
             2,
             TimePointUSec { microseconds: 1_500_000 },
         );
+        assert_eq!(att.qabd_evidence_hash, None);
+        assert!(!att.qabd_confirmed);
+        assert!(!crate::service::is_qabd_confirmed(&att, &commitment));
 
         let att = crate::service::apply_remittance_witness_attestation(
             att,
@@ -654,8 +610,6 @@ mod unit_tests {
             &commitment,
             "humanitarian-verifier",
             true,
-            9100,
-            8900,
         );
         assert!(!att.quorum_satisfied);
 
@@ -665,19 +619,103 @@ mod unit_tests {
             &commitment,
             "humanitarian-verifier",
             true,
-            8450,
-            8200,
         );
         assert!(att.quorum_satisfied);
         assert_eq!(att.verified_witnesses, vec![witness_one, witness_two]);
 
         crate::service::assert_remittance_quorum_satisfied(&att, &commitment);
+        assert!(!crate::service::is_qabd_confirmed(&att, &commitment));
 
-        // Verify fracpack round-trip of AsnafCategory + PersonalRemittanceAttestation
+        let att = crate::service::apply_qabd_receipt_confirmation(
+            att,
+            desk,
+            &commitment,
+            qabd_hash.clone(),
+            true,
+        );
+        assert!(att.qabd_confirmed);
+        assert_eq!(att.qabd_evidence_hash, Some(qabd_hash));
+        assert!(crate::service::is_qabd_confirmed(&att, &commitment));
+        assert!(!crate::service::is_qabd_confirmed(
+            &att,
+            &Checksum256::from([0x99; 32]),
+        ));
+
+        // Verify fracpack round-trip of AsnafCategory + PersonalRemittanceAttestation + Qabd fields
         let packed = att.packed();
         let unpacked =
             crate::db::tables::PersonalRemittanceAttestation::unpacked(&packed).unwrap();
         assert_eq!(unpacked, att);
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "Qabd receipt blocked: witness quorum not yet satisfied")]
+    fn test_qabd_receipt_rejected_before_witness_quorum_satisfied() {
+        let proposer = account!("donor");
+        let commitment = Checksum256::from([0x44; 32]);
+        let declaration = Checksum256::from([0x55; 32]);
+
+        let att = crate::service::build_remittance_attestation(
+            13,
+            proposer,
+            commitment.clone(),
+            "TR".to_string(),
+            declaration,
+            None,
+            2,
+            TimePointUSec { microseconds: 1_000_000 },
+        );
+
+        let _ = crate::service::apply_qabd_receipt_confirmation(
+            att,
+            account!("qirimv1"),
+            &commitment,
+            Checksum256::from([0xef; 32]),
+            true,
+        );
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "Conflict recusal violation: proposer cannot confirm Qabd receipt")]
+    fn test_qabd_receipt_rejected_when_proposer_attempts_self_confirmation() {
+        let proposer = account!("donor");
+        let commitment = Checksum256::from([0x44; 32]);
+        let declaration = Checksum256::from([0x55; 32]);
+
+        let att = crate::service::build_remittance_attestation(
+            14,
+            proposer,
+            commitment.clone(),
+            "TR".to_string(),
+            declaration,
+            None,
+            2,
+            TimePointUSec { microseconds: 1_000_000 },
+        );
+        let att = crate::service::apply_remittance_witness_attestation(
+            att,
+            account!("qirimv1"),
+            &commitment,
+            "humanitarian-verifier",
+            true,
+        );
+        let att = crate::service::apply_remittance_witness_attestation(
+            att,
+            account!("qirimv2"),
+            &commitment,
+            "humanitarian-verifier",
+            true,
+        );
+
+        let _ = crate::service::apply_qabd_receipt_confirmation(
+            att,
+            proposer,
+            &commitment,
+            Checksum256::from([0xef; 32]),
+            true,
+        );
     }
 
     #[test]

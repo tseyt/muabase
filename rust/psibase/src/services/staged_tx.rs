@@ -44,14 +44,27 @@ mod service {
         unimplemented!()
     }
 
-    /// Proposes a new staged transaction with Ricardian legal hash and witness quorum
+    /// Explicit staged transaction proposal separating proposal from optional acceptance and requiring intent_hash
+    #[action]
+    fn proposeExplicit(
+        actions: Vec<Action>,
+        auto_exec: bool,
+        accept_on_propose: bool,
+        intent_hash: Checksum256,
+    ) -> u32 {
+        unimplemented!()
+    }
+
+    /// Proposes a new staged transaction with Ricardian legal hash, witness quorum, explicit accept flag, and intent_hash
     #[action]
     fn proposeRicardian(
         actions: Vec<Action>,
         auto_exec: bool,
+        accept_on_propose: bool,
         ricardian_hash: Option<Checksum256>,
         required_witnesses: u8,
         required_domain: Option<String>,
+        intent_hash: Checksum256,
     ) -> u32 {
         unimplemented!()
     }
@@ -61,10 +74,12 @@ mod service {
     fn proposeChainedRicardian(
         actions: Vec<Action>,
         auto_exec: bool,
+        accept_on_propose: bool,
         ricardian_hash: Option<Checksum256>,
         required_witnesses: u8,
         required_domain: Option<String>,
         parent_txid: Option<Checksum256>,
+        intent_hash: Checksum256,
     ) -> u32 {
         unimplemented!()
     }
@@ -204,6 +219,8 @@ mod service {
         pub required_domain: String,
         pub verified_witnesses: Vec<AccountNumber>,
         pub quorum_satisfied: bool,
+        pub qabd_evidence_hash: Option<Checksum256>,
+        pub qabd_confirmed: bool,
         pub created_at: TimePointUSec,
     }
 
@@ -235,9 +252,28 @@ mod service {
         unimplemented!()
     }
 
+    /// Confirms actual beneficiary Qabd (possession) with a non-zero evidence digest
+    #[action]
+    fn confirmQabdReceipt(
+        attestation_id: u64,
+        recipient_commitment_hash: Checksum256,
+        qabd_evidence_hash: Checksum256,
+    ) {
+        unimplemented!()
+    }
+
     /// Verifies witness_quorum >= 2 before Payrails settlement execution
     #[action]
     fn verifyRemittanceQuorum(
+        attestation_id: u64,
+        recipient_commitment_hash: Checksum256,
+    ) -> bool {
+        unimplemented!()
+    }
+
+    /// Verifies actual beneficiary Qabd has been confirmed for a remittance attestation
+    #[action]
+    fn verifyQabdConfirmed(
         attestation_id: u64,
         recipient_commitment_hash: Checksum256,
     ) -> bool {

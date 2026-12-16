@@ -190,6 +190,65 @@ mod service {
             .query()
             .await
         }
+
+        /// Lists badge-gated Bayyinah witness attestations for a staged transaction
+        async fn witness_attestations(&self, id: u32) -> Vec<WitnessAttestation> {
+            WitnessAttestationTable::with_service(staged_tx::SERVICE)
+                .get_index_pk()
+                .range((id, AccountNumber::MIN)..=(id, AccountNumber::MAX))
+                .collect()
+        }
+
+        /// Lists archived Bayyinah attestations for an executed staged transaction
+        async fn executed_attestations(&self, id: u32) -> Vec<ExecutedAttestation> {
+            ExecutedAttestationTable::with_service(staged_tx::SERVICE)
+                .get_index_pk()
+                .range((id, AccountNumber::MIN)..=(id, AccountNumber::MAX))
+                .collect()
+        }
+
+        /// Fetches a single tenant-isolated EvidenceAttestation by ID
+        async fn evidence_attestation(&self, attestation_id: u64) -> Option<EvidenceAttestation> {
+            EvidenceAttestationTable::with_service(staged_tx::SERVICE)
+                .get_index_pk()
+                .get(&attestation_id)
+        }
+
+        /// Paginated GraphQL connection for tenant-isolated EvidenceAttestations
+        async fn evidence_attestations(
+            &self,
+            namespace: Option<AccountNumber>,
+            first: Option<i32>,
+            last: Option<i32>,
+            before: Option<String>,
+            after: Option<String>,
+        ) -> async_graphql::Result<Connection<RawKey, EvidenceAttestation>> {
+            let table = EvidenceAttestationTable::with_service(staged_tx::SERVICE);
+            if let Some(ns) = namespace {
+                TableQuery::subindex::<u64>(table.get_index_by_namespace(), &ns)
+                    .first(first)
+                    .last(last)
+                    .before(before)
+                    .after(after)
+                    .query()
+                    .await
+            } else {
+                TableQuery::new(table.get_index_pk())
+                    .first(first)
+                    .last(last)
+                    .before(before)
+                    .after(after)
+                    .query()
+                    .await
+            }
+        }
+
+        /// Fetches an immutable AttestationReceipt by attestation ID
+        async fn attestation_receipt(&self, attestation_id: u64) -> Option<AttestationReceipt> {
+            AttestationReceiptTable::with_service(staged_tx::SERVICE)
+                .get_index_pk()
+                .get(&attestation_id)
+        }
     }
 
     #[action]

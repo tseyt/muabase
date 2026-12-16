@@ -9,53 +9,11 @@ mod tests {
 #[cfg(test)]
 mod unit_tests {
     use crate::service::{
-        apply_precision_score_update, apply_trust_score_update, validate_domain_badge_issuance,
-        validate_trust_score_update, DEFAULT_INITIAL_PRECISION_SCORE,
+        apply_domain_badge_recall, enforce_issuer_policy, validate_authorized_issuer,
+        validate_domain_badge_issuance, SERVICE,
     };
-    use crate::tables::tables::DomainBadgeRecord;
+    use crate::tables::tables::{AuthorizedIssuerCircleRecord, DomainBadgeRecord};
     use psibase::{account, Checksum256, TimePointSec};
-
-    #[test]
-    fn test_new_account_trust_score_initializes_from_zero_and_tracks_audits() {
-        let alice = account!("alice");
-        let auditor = account!("auditor");
-        validate_trust_score_update(auditor, alice, 8500);
-
-        let rec1 = apply_trust_score_update(None, alice, 8500, true, TimePointSec { seconds: 100 });
-        assert_eq!(rec1.score, 8500);
-        assert_eq!(rec1.total_audits, 1);
-        assert_eq!(rec1.successful_audits, 1);
-        assert_eq!(rec1.disputes_involved, 0);
-
-        let rec2 = apply_trust_score_update(
-            Some(rec1),
-            alice,
-            8000,
-            false,
-            TimePointSec { seconds: 200 },
-        );
-        assert_eq!(rec2.score, 8000);
-        assert_eq!(rec2.total_audits, 2);
-        assert_eq!(rec2.successful_audits, 1);
-        assert_eq!(rec2.disputes_involved, 1);
-    }
-
-    #[test]
-    #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "Cannot report on your own trust score")]
-    fn test_self_reporting_trust_score_is_rejected() {
-        let alice = account!("alice");
-        validate_trust_score_update(alice, alice, 9900);
-    }
-
-    #[test]
-    #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "trust_score must be within 0..=10000 bps")]
-    fn test_out_of_bounds_trust_score_is_rejected() {
-        let alice = account!("alice");
-        let auditor = account!("auditor");
-        validate_trust_score_update(auditor, alice, 10001);
-    }
 
     #[test]
     #[cfg(not(target_family = "wasm"))]
@@ -75,81 +33,155 @@ mod unit_tests {
     }
 
     #[test]
-    fn test_domain_badge_precision_score_tracks_accurate_deliveries_and_regressions() {
+    fn test_domain_badge_and_issuer_circle_records_are_badge_only() {
         let alice = account!("alice");
-        let verifier = account!("verifier");
+        let majlis = account!("majlis");
+        let cert_hash = Checksum256::from([0x22; 32]);
+        validate_domain_badge_issuance(majlis, alice, "humanitarian-verifier");
+        muabase_core::validate_non_zero_digest(&cert_hash.0, "cert_hash").unwrap();
+
         let badge = DomainBadgeRecord {
             account: alice,
-            domain: "rust_consensus".to_string(),
-            issuer: verifier,
+            domain: "humanitarian-verifier".to_string(),
+            issuer: majlis,
             issued_at: TimePointSec { seconds: 100 },
-            cert_hash: Checksum256::default(),
+            cert_hash,
             active: true,
-            precision_score: DEFAULT_INITIAL_PRECISION_SCORE,
-            accurate_deliveries: 0,
-            regressions_recorded: 0,
         };
+        assert!(badge.active);
+        assert_eq!(badge.domain, "humanitarian-verifier");
 
-        let after_pass = apply_precision_score_update(verifier, badge, 9200, true);
-        assert_eq!(after_pass.precision_score, 9200);
-        assert_eq!(after_pass.accurate_deliveries, 1);
-        assert_eq!(after_pass.regressions_recorded, 0);
-
-        let after_regression = apply_precision_score_update(verifier, after_pass, 7600, false);
-        assert_eq!(after_regression.precision_score, 7600);
-        assert_eq!(after_regression.accurate_deliveries, 1);
-        assert_eq!(after_regression.regressions_recorded, 1);
+        let circle = AuthorizedIssuerCircleRecord {
+            circle_id: 7,
+            domain: "humanitarian-verifier".to_string(),
+            authorized_at: TimePointSec { seconds: 100 },
+        };
+        assert_eq!(circle.circle_id, 7);
     }
 
     #[test]
-    #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "Cannot report on your own precision score")]
-    fn test_self_reporting_precision_score_is_rejected() {
-        let alice = account!("alice");
-        let badge = DomainBadgeRecord {
-            account: alice,
-            domain: "rust_consensus".to_string(),
-            issuer: account!("guild"),
-            issued_at: TimePointSec { seconds: 100 },
-            cert_hash: Checksum256::default(),
-            active: true,
-            precision_score: DEFAULT_INITIAL_PRECISION_SCORE,
-            accurate_deliveries: 0,
-            regressions_recorded: 0,
-        };
-        let _ = apply_precision_score_update(alice, badge, 9900, true);
-    }
-
-    #[test]
-    fn given_accredited_issuer_registry_when_issuing_badges_then_only_accredited_or_governance_callers_pass() {
-        use crate::service::validate_authorized_issuer;
+    fn given_accredited_issuer_or_circle_when_issuing_badges_then_bootstrap_is_closed_and_only_accredited_pass() {
         let majlis = account!("majlis");
         let sybil = account!("sybil");
+        let groups = account!("groups");
         let prods_strong = account!("producers+3");
 
-        assert!(validate_authorized_issuer(majlis, true, false, true));
-        assert!(validate_authorized_issuer(majlis, true, true, false));
-        assert!(validate_authorized_issuer(prods_strong, true, false, false));
-        assert!(!validate_authorized_issuer(sybil, true, false, false));
-        // Unconfigured bootstrap mode remains open
-        assert!(validate_authorized_issuer(majlis, false, false, false));
+        // Closed bootstrap: unconfigured registry no longer permits arbitrary callers
+        assert!(!validate_authorized_issuer(majlis, false, false, false));
+        assert!(!validate_authorized_issuer(sybil, false, false, false));
+        assert!(!validate_authorized_issuer(groups, false, false, false));
+
+        // Explicit issuer accreditation (domain or global) and governance callers pass
+        assert!(validate_authorized_issuer(majlis, false, true, false));
+        assert!(validate_authorized_issuer(majlis, true, false, false));
+        assert!(validate_authorized_issuer(SERVICE, false, false, false));
+        assert!(validate_authorized_issuer(prods_strong, false, false, false));
+
+        // Circle-backed `groups` service passes only when `AuthorizedIssuerCircleTable` matches
+        assert!(validate_authorized_issuer(groups, false, false, true));
     }
 
     #[test]
     #[cfg(not(target_family = "wasm"))]
-    #[should_panic(expected = "Cannot update precision_score on an inactive domain badge")]
-    fn given_revoked_domain_badge_when_updating_precision_score_then_rejected() {
+    #[should_panic(expected = "Unauthorized credential issuer")]
+    fn given_empty_issuer_registry_when_non_governance_issues_badge_then_rejected() {
+        enforce_issuer_policy(
+            account!("sybil"),
+            Some("humanitarian-verifier"),
+            false,
+            false,
+            false,
+        );
+    }
+
+    #[test]
+    fn given_valid_recall_evidence_when_revoking_badge_then_marks_badge_inactive() {
+        let alice = account!("alice");
+        let majlis = account!("majlis");
+        let badge = DomainBadgeRecord {
+            account: alice,
+            domain: "humanitarian-verifier".to_string(),
+            issuer: majlis,
+            issued_at: TimePointSec { seconds: 100 },
+            cert_hash: Checksum256::from([0x11; 32]),
+            active: true,
+        };
+        let recall_digest = Checksum256::from([0xab; 32]);
+
+        let revoked = apply_domain_badge_recall(
+            majlis,
+            badge,
+            &recall_digest,
+            false,
+            true,
+            false,
+        );
+        assert!(!revoked.active);
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "recall_evidence_digest must be a non-zero 32-byte SHA-256 digest")]
+    fn given_zero_recall_digest_when_revoking_badge_then_rejected() {
         let badge = DomainBadgeRecord {
             account: account!("alice"),
-            domain: "humanitarian_verifier".to_string(),
+            domain: "humanitarian-verifier".to_string(),
+            issuer: account!("majlis"),
+            issued_at: TimePointSec { seconds: 100 },
+            cert_hash: Checksum256::from([0x11; 32]),
+            active: true,
+        };
+        let _ = apply_domain_badge_recall(
+            SERVICE,
+            badge,
+            &Checksum256::default(),
+            false,
+            false,
+            false,
+        );
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "Unauthorized credential issuer")]
+    fn given_unaccredited_caller_when_recalling_badge_then_rejected() {
+        let badge = DomainBadgeRecord {
+            account: account!("alice"),
+            domain: "humanitarian-verifier".to_string(),
+            issuer: account!("majlis"),
+            issued_at: TimePointSec { seconds: 100 },
+            cert_hash: Checksum256::from([0x11; 32]),
+            active: true,
+        };
+        let _ = apply_domain_badge_recall(
+            account!("sybil"),
+            badge,
+            &Checksum256::from([0xcd; 32]),
+            false,
+            false,
+            false,
+        );
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
+    #[should_panic(expected = "Domain badge is already inactive")]
+    fn given_inactive_badge_when_recalling_then_rejected() {
+        let badge = DomainBadgeRecord {
+            account: account!("alice"),
+            domain: "humanitarian-verifier".to_string(),
             issuer: account!("majlis"),
             issued_at: TimePointSec { seconds: 100 },
             cert_hash: Checksum256::from([0x11; 32]),
             active: false,
-            precision_score: DEFAULT_INITIAL_PRECISION_SCORE,
-            accurate_deliveries: 0,
-            regressions_recorded: 0,
         };
-        let _ = apply_precision_score_update(account!("majlis"), badge, 9000, true);
+        let _ = apply_domain_badge_recall(
+            account!("majlis"),
+            badge,
+            &Checksum256::from([0xef; 32]),
+            false,
+            true,
+            false,
+        );
     }
 }

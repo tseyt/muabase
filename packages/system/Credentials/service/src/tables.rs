@@ -113,42 +113,16 @@ pub mod tables {
         }
     }
 
-    /// Soulbound (non-transferable) reliability/audit score (trust_score / Adalah)
-    #[table(name = "TrustScoreTable", index = 3)]
-    #[derive(Pack, Unpack, ToSchema, Serialize, Deserialize, Debug, Clone)]
-    pub struct TrustScoreRecord {
-        pub account: AccountNumber,
-        pub score: u32,             // 0 - 10,000 (bps basis, e.g. 8500 = 85.00%)
-        pub total_audits: u32,
-        pub successful_audits: u32,
-        pub disputes_involved: u32,
-        pub last_updated: TimePointSec,
-    }
-    impl TrustScoreRecord {
-        #[primary_key]
-        fn pk(&self) -> AccountNumber {
-            self.account
-        }
-    }
-    #[allow(dead_code)]
-    pub type AdalahRecord = TrustScoreRecord;
-    #[allow(dead_code)]
-    pub type AdalahTable = TrustScoreTable;
-
     /// Soulbound (non-transferable) domain competence credential (domain_badge / Ikhtisas)
-    /// paired with domain-scoped execution accuracy (precision_score / Dabt)
-    #[table(name = "DomainBadgeTable", index = 4)]
+    #[table(name = "DomainBadgeTable", index = 3)]
     #[derive(Pack, Unpack, ToSchema, Serialize, Deserialize, Debug, Clone)]
     pub struct DomainBadgeRecord {
         pub account: AccountNumber,
-        pub domain: String,         // e.g. "luxury_fashion", "commercial_equipment", "real_estate"
+        pub domain: String, // e.g. "luxury_fashion", "commercial_equipment", "real_estate"
         pub issuer: AccountNumber,
         pub issued_at: TimePointSec,
         pub cert_hash: Checksum256,
         pub active: bool,
-        pub precision_score: u32,   // 0 - 10,000 bps (Dabt: domain-specific execution accuracy)
-        pub accurate_deliveries: u32,
-        pub regressions_recorded: u32,
     }
     impl DomainBadgeRecord {
         #[primary_key]
@@ -166,9 +140,9 @@ pub mod tables {
     #[allow(dead_code)]
     pub type IkhtisasTable = DomainBadgeTable;
 
-    /// Accredited institutional issuers authorized to grant domain badges and update scores.
+    /// Accredited institutional issuers authorized to grant domain badges.
     /// `domain == "*"` grants global accreditation across all domains.
-    #[table(name = "AuthorizedIssuerTable", index = 5)]
+    #[table(name = "AuthorizedIssuerTable", index = 4)]
     #[derive(Pack, Unpack, ToSchema, Serialize, Deserialize, Debug, Clone)]
     pub struct AuthorizedIssuerRecord {
         pub issuer: AccountNumber,
@@ -185,6 +159,27 @@ pub mod tables {
         #[secondary_key(1)]
         fn by_domain(&self) -> (String, AccountNumber) {
             (self.domain.clone(), self.issuer)
+        }
+    }
+
+    /// Accredited Circle governance entries authorized to issue domain badges.
+    /// `domain == "*"` grants global accreditation across all domains.
+    #[table(name = "AuthorizedIssuerCircleTable", index = 5)]
+    #[derive(Pack, Unpack, ToSchema, Serialize, Deserialize, Debug, Clone)]
+    pub struct AuthorizedIssuerCircleRecord {
+        pub circle_id: u64,
+        pub domain: String,
+        pub authorized_at: TimePointSec,
+    }
+    impl AuthorizedIssuerCircleRecord {
+        #[primary_key]
+        fn pk(&self) -> (u64, String) {
+            (self.circle_id, self.domain.clone())
+        }
+
+        #[secondary_key(1)]
+        fn by_domain(&self) -> (String, u64) {
+            (self.domain.clone(), self.circle_id)
         }
     }
 

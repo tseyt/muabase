@@ -35,15 +35,6 @@ pub mod service {
 
     const ENABLE_PRINT: bool = false;
 
-    /// Minimum `trust_score` (bps) a witness needs to attest. Matches the documented
-    /// adjudicator floor used by Groups / Claims evaluators (80.00%).
-    pub const MIN_WITNESS_TRUST_SCORE: u32 =
-        muabase_core::DEFAULT_MIN_WITNESS_TRUST_BPS;
-
-    /// Minimum domain-scoped `precision_score` (Dabt, in bps) a witness needs to attest (80.00%).
-    pub const MIN_WITNESS_PRECISION_SCORE: u32 =
-        muabase_core::DEFAULT_MIN_WITNESS_PRECISION_BPS;
-
     /// Canonical soulbound domain badge required to verify humanitarian / Zakat beneficiaries.
     pub const HUMANITARIAN_VERIFIER_BADGE: &str = "humanitarian-verifier";
 
@@ -71,12 +62,8 @@ pub mod service {
             .unwrap_or_else(|e| panic!("{e}"));
     }
 
-    fn fetch_witness_credentials(witness: AccountNumber, domain_badge: &str) -> (bool, u32, u32) {
-        let credentials = Credentials::call();
-        let has_badge = credentials.hasDomainBadge(witness, domain_badge.to_string());
-        let trust_score = credentials.trustScoreOf(witness);
-        let precision_score = credentials.precisionScoreOf(witness, domain_badge.to_string());
-        (has_badge, trust_score, precision_score)
+    fn fetch_witness_badge(witness: AccountNumber, domain_badge: &str) -> bool {
+        Credentials::call().hasDomainBadge(witness, domain_badge.to_string())
     }
 
     pub fn is_humanitarian_verifier_badge(domain_badge: &str) -> bool {
@@ -117,6 +104,8 @@ pub mod service {
             required_domain: HUMANITARIAN_VERIFIER_BADGE.to_string(),
             verified_witnesses: Vec::new(),
             quorum_satisfied: false,
+            qabd_evidence_hash: None,
+            qabd_confirmed: false,
             created_at,
         }
     }
@@ -132,8 +121,6 @@ pub mod service {
             subject_digest: att.recipient_commitment_hash.0,
             schema_hash: Some(att.non_commercial_personal_declaration_hash.0),
             required_domain: Some(required_domain.to_string()),
-            min_trust_score: MIN_WITNESS_TRUST_SCORE,
-            min_precision_score: MIN_WITNESS_PRECISION_SCORE,
             witness_quorum: att.witness_quorum,
             conflict_set: vec![att.proposer.to_string()],
             verified_witnesses: att
@@ -151,8 +138,6 @@ pub mod service {
         expected_commitment: &Checksum256,
         domain_badge: &str,
         has_active_badge: bool,
-        trust_score: u32,
-        precision_score: u32,
     ) -> PersonalRemittanceAttestation {
         assert!(
             is_humanitarian_verifier_badge(domain_badge),
@@ -173,8 +158,6 @@ pub mod service {
             &expected_commitment.0,
             domain_badge,
             has_active_badge,
-            trust_score,
-            precision_score,
         )
         .unwrap_or_else(|e| panic!("{e}"));
 
@@ -202,6 +185,57 @@ pub mod service {
             });
     }
 
+    pub fn apply_qabd_receipt_confirmation(
+        mut attestation: PersonalRemittanceAttestation,
+        caller: AccountNumber,
+        expected_commitment: &Checksum256,
+        qabd_evidence_hash: Checksum256,
+        caller_is_accredited: bool,
+    ) -> PersonalRemittanceAttestation {
+        validate_non_zero_digest(expected_commitment, "recipientCommitmentHash");
+        validate_non_zero_digest(&qabd_evidence_hash, "qabdEvidenceHash");
+        assert_eq!(
+            attestation.recipient_commitment_hash,
+            *expected_commitment,
+            "Recipient commitment hash mismatch against PersonalRemittanceAttestation"
+        );
+        assert!(
+            attestation.quorum_satisfied,
+            "Qabd receipt blocked: witness quorum not yet satisfied"
+        );
+        assert!(
+            !attestation.qabd_confirmed,
+            "Qabd receipt has already been confirmed"
+        );
+        assert!(
+            caller != attestation.proposer,
+            "Conflict recusal violation: proposer cannot confirm Qabd receipt"
+        );
+        assert!(
+            caller_is_accredited || attestation.verified_witnesses.contains(&caller),
+            "Unauthorized Qabd confirmation: caller '{}' is not an accredited {} or attested witness",
+            caller,
+            HUMANITARIAN_VERIFIER_BADGE
+        );
+
+        attestation.qabd_evidence_hash = Some(qabd_evidence_hash);
+        attestation.qabd_confirmed = true;
+        attestation
+    }
+
+    pub fn is_qabd_confirmed(
+        attestation: &PersonalRemittanceAttestation,
+        expected_commitment: &Checksum256,
+    ) -> bool {
+        attestation.recipient_commitment_hash == *expected_commitment
+            && attestation.quorum_satisfied
+            && attestation.qabd_confirmed
+            && attestation
+                .qabd_evidence_hash
+                .as_ref()
+                .is_some_and(|h| h.0 != [0u8; 32])
+    }
+
     pub fn validate_witness_eligibility(
         witness: AccountNumber,
         proposer: AccountNumber,
@@ -209,8 +243,6 @@ pub mod service {
         required_domain: Option<&str>,
         domain_badge: &str,
         has_active_badge: bool,
-        trust_score: u32,
-        precision_score: u32,
     ) {
         assert!(
             witness != proposer,
@@ -226,10 +258,6 @@ pub mod service {
             domain_badge,
             has_active_badge,
             true,
-            trust_score,
-            MIN_WITNESS_TRUST_SCORE,
-            precision_score,
-            MIN_WITNESS_PRECISION_SCORE,
         )
         .unwrap_or_else(|e| panic!("{e}"));
     }
@@ -307,6 +335,28 @@ pub mod service {
         new_tx.id
     }
 
+    /// Explicit staged transaction proposal separating proposal from optional acceptance and requiring intent_hash
+    #[action]
+    #[allow(non_snake_case)]
+    fn proposeExplicit(
+        actions: Vec<Action>,
+        auto_exec: bool,
+        accept_on_propose: bool,
+        intent_hash: Checksum256,
+    ) -> u32 {
+        validate_non_zero_digest(&intent_hash, "intent_hash");
+        ensure_not_rejected(&actions);
+        let new_tx = StagedTx::add(actions, auto_exec);
+
+        emit_update(new_tx.txid.clone(), StagedTxEvent::PROPOSED);
+
+        if accept_on_propose {
+            accept(new_tx.id, new_tx.txid);
+        }
+
+        new_tx.id
+    }
+
     fn try_auto_execute(staged_tx: StagedTx) {
         if staged_tx.auto_exec && staged_tx.can_witness_execute() {
             let authorized = staged_tx
@@ -324,19 +374,30 @@ pub mod service {
         }
     }
 
-    /// Proposes a new staged transaction with Ricardian legal hash and witness quorum
+    /// Proposes a new staged transaction with Ricardian legal hash, witness quorum, explicit accept flag, and intent_hash
     ///
-    /// * `required_witnesses`: Number of qualified witnesses that must attest before execution
+    /// * `required_witnesses`: Number of qualified witnesses that must attest before execution (`0` or `>= 2`)
     /// * `required_domain`: Domain badge every witness must hold (`None` = any active badge)
     #[action]
     #[allow(non_snake_case)]
     fn proposeRicardian(
         actions: Vec<Action>,
         auto_exec: bool,
+        accept_on_propose: bool,
         ricardian_hash: Option<Checksum256>,
         required_witnesses: u8,
         required_domain: Option<String>,
+        intent_hash: Checksum256,
     ) -> u32 {
+        validate_non_zero_digest(&intent_hash, "intent_hash");
+        if required_witnesses > 0 {
+            assert!(
+                required_witnesses >= muabase_core::MIN_EVIDENCE_WITNESS_QUORUM,
+                "Bayyinah Violation: required_witnesses ({}) must be 0 or >= {}",
+                required_witnesses,
+                muabase_core::MIN_EVIDENCE_WITNESS_QUORUM
+            );
+        }
         ensure_not_rejected(&actions);
         let new_tx = StagedTx::add_with_ricardian(
             actions,
@@ -348,8 +409,9 @@ pub mod service {
 
         emit_update(new_tx.txid.clone(), StagedTxEvent::PROPOSED);
 
-        // A proposal is also an implicit accept
-        accept(new_tx.id, new_tx.txid);
+        if accept_on_propose {
+            accept(new_tx.id, new_tx.txid);
+        }
 
         new_tx.id
     }
@@ -357,15 +419,26 @@ pub mod service {
     /// Proposes a new staged transaction linked to a parent staged transaction txid
     /// to preserve chain continuity (Ittisal al-Sanad) across multi-step operations.
     #[action]
-    #[allow(non_snake_case)]
+    #[allow(non_snake_case, clippy::too_many_arguments)]
     fn proposeChainedRicardian(
         actions: Vec<Action>,
         auto_exec: bool,
+        accept_on_propose: bool,
         ricardian_hash: Option<Checksum256>,
         required_witnesses: u8,
         required_domain: Option<String>,
         parent_txid: Option<Checksum256>,
+        intent_hash: Checksum256,
     ) -> u32 {
+        validate_non_zero_digest(&intent_hash, "intent_hash");
+        if required_witnesses > 0 {
+            assert!(
+                required_witnesses >= muabase_core::MIN_EVIDENCE_WITNESS_QUORUM,
+                "Bayyinah Violation: required_witnesses ({}) must be 0 or >= {}",
+                required_witnesses,
+                muabase_core::MIN_EVIDENCE_WITNESS_QUORUM
+            );
+        }
         ensure_not_rejected(&actions);
         let new_tx = StagedTx::add_with_provenance(
             actions,
@@ -378,29 +451,29 @@ pub mod service {
 
         emit_update(new_tx.txid.clone(), StagedTxEvent::PROPOSED);
 
-        accept(new_tx.id, new_tx.txid);
+        if accept_on_propose {
+            accept(new_tx.id, new_tx.txid);
+        }
 
         new_tx.id
     }
 
     /// Attests to a staged transaction as a qualified witness.
     ///
-    /// The witness's `trust_score`, `precision_score`, and `domain_badge` are read from the
-    /// credential service (never supplied by the caller) and snapshotted into the attestation.
     /// The witness must:
-    /// * not be the proposer or a party to the staged actions,
-    /// * hold a trust score of at least `MIN_WITNESS_TRUST_SCORE`,
-    /// * hold a domain precision score of at least `MIN_WITNESS_PRECISION_SCORE`, and
+    /// * not be the proposer or a party to the staged actions, and
     /// * hold an active `domain_badge`, matching `required_domain` if one was set.
     #[action]
     #[allow(non_snake_case)]
     fn attestWitness(id: u32, txid: Checksum256, domain_badge: String) {
         let staged_tx = StagedTx::get(id, txid);
-        assert!(staged_tx.required_witnesses > 0, "This staged tx does not require witnesses");
+        assert!(
+            staged_tx.required_witnesses > 0,
+            "This staged tx does not require witnesses"
+        );
         let witness = get_sender();
 
-        let (has_badge, trust_score, precision_score) =
-            fetch_witness_credentials(witness, &domain_badge);
+        let has_badge = fetch_witness_badge(witness, &domain_badge);
         let parties: Vec<AccountNumber> = staged_tx
             .action_list
             .actions
@@ -415,8 +488,6 @@ pub mod service {
             staged_tx.required_domain.as_deref(),
             &domain_badge,
             has_badge,
-            trust_score,
-            precision_score,
         );
 
         let table = WitnessAttestationTable::new();
@@ -428,8 +499,6 @@ pub mod service {
         let attestation = WitnessAttestation {
             id,
             witness,
-            trust_score,
-            precision_score,
             domain_badge,
             timestamp: Transact::call().currentBlock().time,
         };
@@ -603,7 +672,7 @@ pub mod service {
     }
 
     /// Co-signs a `PersonalRemittanceAttestation` as an independent witness holding an active
-    /// soulbound `domain_badge` (`"humanitarian-verifier"`) and `trust_score >= 8000`.
+    /// soulbound `domain_badge` (`"humanitarian-verifier"`).
     #[action]
     #[allow(non_snake_case)]
     fn attestBeneficiaryCommitment(
@@ -617,8 +686,7 @@ pub mod service {
             .expect("Unknown PersonalRemittanceAttestation");
         let witness = get_sender();
 
-        let (has_badge, trust_score, precision_score) =
-            fetch_witness_credentials(witness, &domain_badge);
+        let has_badge = fetch_witness_badge(witness, &domain_badge);
 
         let updated_record = apply_remittance_witness_attestation(
             existing,
@@ -626,8 +694,6 @@ pub mod service {
             &recipient_commitment_hash,
             &domain_badge,
             has_badge,
-            trust_score,
-            precision_score,
         );
 
         let quorum_met = updated_record.quorum_satisfied;
@@ -645,6 +711,34 @@ pub mod service {
         );
     }
 
+    /// Confirms actual beneficiary Qabd (possession) with a non-zero evidence digest
+    #[action]
+    #[allow(non_snake_case)]
+    fn confirmQabdReceipt(
+        attestation_id: u64,
+        recipient_commitment_hash: Checksum256,
+        qabd_evidence_hash: Checksum256,
+    ) {
+        let existing = RemittanceAttestationTable::new()
+            .get_index_pk()
+            .get(&attestation_id)
+            .expect("Unknown PersonalRemittanceAttestation");
+        let caller = get_sender();
+        let caller_is_accredited = fetch_witness_badge(caller, HUMANITARIAN_VERIFIER_BADGE)
+            || fetch_witness_badge(caller, "humanitarian_verifier");
+
+        let updated = apply_qabd_receipt_confirmation(
+            existing,
+            caller,
+            &recipient_commitment_hash,
+            qabd_evidence_hash,
+            caller_is_accredited,
+        );
+        RemittanceAttestationTable::new().put(&updated).unwrap();
+
+        emit_update(recipient_commitment_hash, StagedTxEvent::EXECUTED);
+    }
+
     /// Enforces `witness_quorum >= 2` for `Payrails` before settlement execution or confirmation.
     /// Aborts state execution if quorum is unmet or commitment hash mismatches.
     #[action]
@@ -660,6 +754,21 @@ pub mod service {
 
         assert_remittance_quorum_satisfied(&attestation, &recipient_commitment_hash);
         true
+    }
+
+    /// Verifies actual beneficiary Qabd has been confirmed for a remittance attestation
+    #[action]
+    #[allow(non_snake_case)]
+    fn verifyQabdConfirmed(
+        attestation_id: u64,
+        recipient_commitment_hash: Checksum256,
+    ) -> bool {
+        let attestation = RemittanceAttestationTable::new()
+            .get_index_pk()
+            .get(&attestation_id)
+            .expect("Unknown PersonalRemittanceAttestation");
+
+        is_qabd_confirmed(&attestation, &recipient_commitment_hash)
     }
 
     /// Fetches a `PersonalRemittanceAttestation` by ID.
@@ -680,8 +789,6 @@ pub mod service {
         subject_digest: Checksum256,
         schema_hash: Option<Checksum256>,
         required_domain: Option<String>,
-        min_trust_score: u32,
-        min_precision_score: u32,
         witness_quorum: u8,
         conflict_set: Vec<AccountNumber>,
     ) -> u64 {
@@ -704,8 +811,6 @@ pub mod service {
             subject_digest.0,
             schema_hash.as_ref().map(|h| h.0),
             required_domain,
-            min_trust_score,
-            min_precision_score,
             witness_quorum,
             conflict_set.iter().map(|a| a.to_string()).collect(),
         )
@@ -726,8 +831,6 @@ pub mod service {
             subject_digest: subject_digest.clone(),
             schema_hash,
             required_domain: validated.required_domain,
-            min_trust_score: validated.min_trust_score,
-            min_precision_score: validated.min_precision_score,
             witness_quorum: validated.witness_quorum,
             conflict_set: normalized_conflicts,
             verified_witnesses: Vec::new(),
@@ -755,8 +858,6 @@ pub mod service {
             subject_digest: existing.subject_digest.0,
             schema_hash: existing.schema_hash.as_ref().map(|h| h.0),
             required_domain: existing.required_domain.clone(),
-            min_trust_score: existing.min_trust_score,
-            min_precision_score: existing.min_precision_score,
             witness_quorum: existing.witness_quorum,
             conflict_set: existing.conflict_set.iter().map(|a| a.to_string()).collect(),
             verified_witnesses: existing
@@ -783,8 +884,14 @@ pub mod service {
             .expect("Unknown EvidenceAttestation");
         let witness = get_sender();
 
-        let (has_badge, trust_score, precision_score) =
-            fetch_witness_credentials(witness, &domain_badge);
+        let has_badge = fetch_witness_badge(witness, &domain_badge);
+        muabase_core::validate_witness_credentials(
+            existing.required_domain.as_deref(),
+            &domain_badge,
+            has_badge,
+            true,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
 
         let model = evidence_to_model(&existing);
 
@@ -794,8 +901,6 @@ pub mod service {
             &subject_digest.0,
             &domain_badge,
             has_badge,
-            trust_score,
-            precision_score,
         )
         .unwrap_or_else(|e| panic!("{e}"));
 

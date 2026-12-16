@@ -15,9 +15,6 @@ pub mod service {
 
     const VSERVER: AccountNumber = VirtualServer::SERVICE;
 
-    /// Initial `precision_score` (Dabt, in bps) assigned when a domain badge is first issued.
-    pub const DEFAULT_INITIAL_PRECISION_SCORE: u32 = 8500;
-
     #[action]
     fn init() {
         InitRow::init();
@@ -249,27 +246,43 @@ pub mod service {
         (global_ok, domain_ok)
     }
 
-    fn enforce_issuer_policy(sender: AccountNumber, domain: Option<&str>) {
+    fn lookup_circle_accreditation(
+        table: &AuthorizedIssuerCircleTable,
+        domain: Option<&str>,
+    ) -> bool {
+        let by_domain = table.get_index_by_domain();
+        let global_ok = by_domain
+            .range(
+                (GLOBAL_ISSUER_DOMAIN.to_string(), 0)
+                    ..=(GLOBAL_ISSUER_DOMAIN.to_string(), u64::MAX),
+            )
+            .next()
+            .is_some();
+        if global_ok {
+            return true;
+        }
+        if let Some(d) = domain {
+            return by_domain
+                .range((d.to_string(), 0)..=(d.to_string(), u64::MAX))
+                .next()
+                .is_some();
+        }
+        false
+    }
+
+    fn check_runtime_issuer_policy(sender: AccountNumber, domain: Option<&str>) {
         if sender == SERVICE || sender == PRODS_STRONG {
             return;
         }
-        let table = AuthorizedIssuerTable::read();
-        let any_configured = table.get_index_pk().iter().any(|r| r.active);
-        if !any_configured {
-            // Uninitialized governance bootstrap mode
-            return;
-        }
-        let (global_ok, domain_ok) = lookup_issuer_accreditation(&table, sender, domain);
-        assert!(
-            validate_authorized_issuer(sender, any_configured, global_ok, domain_ok),
-            "Unauthorized credential issuer: sender '{}' is not accredited for domain '{}'",
-            sender,
-            domain.unwrap_or(GLOBAL_ISSUER_DOMAIN)
-        );
+        let issuer_table = AuthorizedIssuerTable::read();
+        let (global_ok, domain_ok) = lookup_issuer_accreditation(&issuer_table, sender, domain);
+        let circle_table = AuthorizedIssuerCircleTable::read();
+        let circle_ok = lookup_circle_accreditation(&circle_table, domain);
+        enforce_issuer_policy(sender, domain, global_ok, domain_ok, circle_ok);
     }
 
     /// Accredits an institutional issuer for a specific domain (or `"*"` for all domains).
-    /// Callable by `credential` service itself or `producers+3` strong consensus.
+    /// Callable by `creds` service itself or `producers+3` strong consensus.
     #[action]
     #[allow(non_snake_case)]
     fn authorizeIssuer(issuer: AccountNumber, domain: String) {
@@ -285,6 +298,27 @@ pub mod service {
                 domain,
                 active: true,
                 authorized_by: sender,
+            })
+            .unwrap();
+    }
+
+    /// Accredits a Circle (`groups`) to issue domain competence badges for `domain` (or `"*"` for all domains).
+    /// Callable by `creds` governance service or `producers+3` strong consensus.
+    #[action]
+    #[allow(non_snake_case)]
+    fn authorizeIssuerCircle(circle_id: u64, domain: String) {
+        let sender = get_sender();
+        assert!(
+            sender == SERVICE || sender == PRODS_STRONG,
+            "Only credential governance or producers+3 may accredit issuer circles"
+        );
+        assert!(circle_id > 0, "circle_id must be strictly positive");
+        assert!(!domain.is_empty(), "Domain must not be empty");
+        AuthorizedIssuerCircleTable::read_write()
+            .put(&AuthorizedIssuerCircleRecord {
+                circle_id,
+                domain,
+                authorized_at: now(),
             })
             .unwrap();
     }
@@ -311,47 +345,18 @@ pub mod service {
     fn isAuthorizedIssuer(issuer: AccountNumber, domain: String) -> bool {
         let table = AuthorizedIssuerTable::read();
         let (global_ok, domain_ok) = lookup_issuer_accreditation(&table, issuer, Some(&domain));
-        global_ok || domain_ok
-    }
-
-    /// Updates or initializes a soulbound trust score (Adalah) reliability record
-    #[action]
-    #[allow(non_snake_case)]
-    fn updateTrustScore(account: AccountNumber, score: u32, is_success: bool) {
-        enforce_issuer_policy(get_sender(), None);
-        validate_trust_score_update(get_sender(), account, score);
-
-        let table = TrustScoreTable::read_write();
-        let current = table.get_index_pk().get(&account);
-        let record = apply_trust_score_update(current, account, score, is_success, now());
-
-        table.put(&record).unwrap();
-    }
-
-    /// Fetches the trust score reliability record for an account
-    #[action]
-    #[allow(non_snake_case)]
-    fn getTrustScore(account: AccountNumber) -> Option<TrustScoreRecord> {
-        TrustScoreTable::read().get_index_pk().get(&account)
-    }
-
-    /// Returns the account's current trust score, or 0 if it has no record.
-    /// Accounts with no audit history are untrusted by default.
-    #[action]
-    #[allow(non_snake_case)]
-    fn trustScoreOf(account: AccountNumber) -> u32 {
-        TrustScoreTable::read()
-            .get_index_pk()
-            .get(&account)
-            .map(|r| r.score)
-            .unwrap_or(0)
+        let circle_table = AuthorizedIssuerCircleTable::read();
+        let circle_ok = lookup_circle_accreditation(&circle_table, Some(&domain));
+        global_ok
+            || domain_ok
+            || (issuer == psibase::services::groups::SERVICE && circle_ok)
     }
 
     /// Issues a non-transferable domain competence badge (Ikhtisas)
     #[action]
     #[allow(non_snake_case)]
     fn issueDomainBadge(account: AccountNumber, domain: String, cert_hash: Checksum256) {
-        enforce_issuer_policy(get_sender(), Some(&domain));
+        check_runtime_issuer_policy(get_sender(), Some(&domain));
         validate_domain_badge_issuance(get_sender(), account, &domain);
         muabase_core::validate_non_zero_digest(&cert_hash.0, "cert_hash")
             .unwrap_or_else(|e| panic!("{e}"));
@@ -363,42 +368,8 @@ pub mod service {
             issued_at: now(),
             cert_hash,
             active: true,
-            precision_score: DEFAULT_INITIAL_PRECISION_SCORE,
-            accurate_deliveries: 0,
-            regressions_recorded: 0,
         };
         table.put(&record).unwrap();
-    }
-
-    /// Updates the domain-scoped execution accuracy score (precision_score / Dabt) on an active badge
-    #[action]
-    #[allow(non_snake_case)]
-    fn updatePrecisionScore(
-        account: AccountNumber,
-        domain: String,
-        score: u32,
-        is_accurate: bool,
-    ) {
-        enforce_issuer_policy(get_sender(), Some(&domain));
-        let table = DomainBadgeTable::read_write();
-        let existing = table
-            .get_index_pk()
-            .get(&(account, domain.clone()))
-            .expect("Domain badge DNE");
-        let updated = apply_precision_score_update(get_sender(), existing, score, is_accurate);
-        table.put(&updated).unwrap();
-    }
-
-    /// Returns the account's current domain-scoped precision_score (Dabt), or 0 if inactive/missing
-    #[action]
-    #[allow(non_snake_case)]
-    fn precisionScoreOf(account: AccountNumber, domain: String) -> u32 {
-        DomainBadgeTable::read()
-            .get_index_pk()
-            .get(&(account, domain))
-            .filter(|r| r.active)
-            .map(|r| r.precision_score)
-            .unwrap_or(0)
     }
 
     /// Revokes a domain competence badge
@@ -413,6 +384,50 @@ pub mod service {
             );
             record.active = false;
             table.put(&record).unwrap();
+        }
+    }
+
+    /// Revokes a domain competence badge following an evidence-backed recall
+    #[action]
+    #[allow(non_snake_case)]
+    fn revokeDomainBadgeByRecall(
+        account: AccountNumber,
+        domain: String,
+        recall_evidence_digest: Checksum256,
+    ) {
+        assert!(!domain.is_empty(), "Domain must not be empty");
+        let sender = get_sender();
+        let table = DomainBadgeTable::read_write();
+        let existing = table
+            .get_index_pk()
+            .get(&(account, domain.clone()))
+            .expect("Domain badge DNE");
+        let issuer_table = AuthorizedIssuerTable::read();
+        let (global_ok, domain_ok) =
+            lookup_issuer_accreditation(&issuer_table, sender, Some(&domain));
+        let circle_table = AuthorizedIssuerCircleTable::read();
+        let circle_ok = lookup_circle_accreditation(&circle_table, Some(&domain));
+        let updated = apply_domain_badge_recall(
+            sender,
+            existing,
+            &recall_evidence_digest,
+            global_ok,
+            domain_ok,
+            circle_ok,
+        );
+        table.put(&updated).unwrap();
+
+        if psibase::services::accounts::Wrapper::call().exists(psibase::services::events::SERVICE) {
+            psibase::services::events::Wrapper::call().event(
+                EventDb::HistoryEvent,
+                MethodNumber::from("domainBadgeRecalled"),
+                psibase::fracpack::Pack::packed(&(
+                    account,
+                    domain,
+                    recall_evidence_digest,
+                    sender,
+                )),
+            );
         }
     }
 
@@ -590,42 +605,6 @@ pub mod service {
             .unwrap();
     }
 
-    pub fn validate_trust_score_update(sender: AccountNumber, account: AccountNumber, score: u32) {
-        // A soulbound reputation is only meaningful if it is attested by someone else
-        assert!(sender != account, "Cannot report on your own trust score");
-        assert!(
-            score <= psibase::services::credentials::MAX_TRUST_SCORE,
-            "trust_score must be within 0..=10000 bps"
-        );
-    }
-
-    pub fn apply_trust_score_update(
-        existing: Option<TrustScoreRecord>,
-        account: AccountNumber,
-        score: u32,
-        is_success: bool,
-        timestamp: TimePointSec,
-    ) -> TrustScoreRecord {
-        let mut record = existing.unwrap_or(TrustScoreRecord {
-            account,
-            score: 0,
-            total_audits: 0,
-            successful_audits: 0,
-            disputes_involved: 0,
-            last_updated: timestamp,
-        });
-
-        record.total_audits += 1;
-        if is_success {
-            record.successful_audits += 1;
-        } else {
-            record.disputes_involved += 1;
-        }
-        record.score = score;
-        record.last_updated = timestamp;
-        record
-    }
-
     pub fn validate_domain_badge_issuance(
         sender: AccountNumber,
         account: AccountNumber,
@@ -635,44 +614,60 @@ pub mod service {
         assert!(!domain.is_empty(), "Domain must not be empty");
     }
 
-    pub fn apply_precision_score_update(
-        sender: AccountNumber,
-        mut record: DomainBadgeRecord,
-        score: u32,
-        is_accurate: bool,
-    ) -> DomainBadgeRecord {
-        assert!(
-            sender != record.account,
-            "Cannot report on your own precision score"
-        );
-        assert!(
-            record.active,
-            "Cannot update precision_score on an inactive domain badge"
-        );
-        assert!(
-            score <= psibase::services::credentials::MAX_TRUST_SCORE,
-            "precision_score must be within 0..=10000 bps"
-        );
-
-        if is_accurate {
-            record.accurate_deliveries += 1;
-        } else {
-            record.regressions_recorded += 1;
-        }
-        record.precision_score = score;
-        record
-    }
-
     pub fn validate_authorized_issuer(
         sender: AccountNumber,
-        any_configured: bool,
         global_ok: bool,
         domain_ok: bool,
+        circle_ok: bool,
     ) -> bool {
-        if sender == SERVICE || sender == PRODS_STRONG || !any_configured {
+        if sender == SERVICE || sender == PRODS_STRONG {
+            return true;
+        }
+        if sender == psibase::services::groups::SERVICE && circle_ok {
             return true;
         }
         global_ok || domain_ok
+    }
+
+    pub fn enforce_issuer_policy(
+        sender: AccountNumber,
+        domain: Option<&str>,
+        global_ok: bool,
+        domain_ok: bool,
+        circle_ok: bool,
+    ) {
+        assert!(
+            validate_authorized_issuer(sender, global_ok, domain_ok, circle_ok),
+            "Unauthorized credential issuer: sender '{}' is not accredited for domain '{}'",
+            sender,
+            domain.unwrap_or(GLOBAL_ISSUER_DOMAIN)
+        );
+    }
+
+    pub fn apply_domain_badge_recall(
+        sender: AccountNumber,
+        mut record: DomainBadgeRecord,
+        recall_evidence_digest: &Checksum256,
+        global_ok: bool,
+        domain_ok: bool,
+        circle_ok: bool,
+    ) -> DomainBadgeRecord {
+        assert!(!record.domain.is_empty(), "Domain must not be empty");
+        muabase_core::validate_non_zero_digest(
+            &recall_evidence_digest.0,
+            "recall_evidence_digest",
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        enforce_issuer_policy(
+            sender,
+            Some(&record.domain),
+            global_ok,
+            domain_ok,
+            circle_ok,
+        );
+        assert!(record.active, "Domain badge is already inactive");
+        record.active = false;
+        record
     }
 }
 
