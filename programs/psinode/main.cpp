@@ -945,8 +945,15 @@ veritrie::SyncPolicy parse_sync_policy(std::string_view s, veritrie::NodeExecuti
 {
    if (s.empty())
    {
-      return mode == veritrie::NodeExecutionMode::Bft ? veritrie::SyncPolicy::Full
-                                                      : veritrie::SyncPolicy::None;
+      switch (mode)
+      {
+         case veritrie::NodeExecutionMode::Bft:
+            return veritrie::SyncPolicy::Full;
+         case veritrie::NodeExecutionMode::Anchor:
+            return veritrie::SyncPolicy::Flush;
+         case veritrie::NodeExecutionMode::Standalone:
+            return veritrie::SyncPolicy::None;
+      }
    }
    if (s == "none")
       return veritrie::SyncPolicy::None;
@@ -1056,9 +1063,23 @@ struct PsinodeConfig
    static bool isNative(std::string_view name)
    {
       constexpr std::string_view opts[] = {
-          "producer", "pkcs11-modules",      "listen",       "tls-key",
-          "tls-cert", "tls-trustfile",       "http-timeout", "service-threads",
-          "key",      "database-cache-size", "mount",        "passphrase-file"};
+          "producer",
+          "pkcs11-modules",
+          "listen",
+          "tls-key",
+          "tls-cert",
+          "tls-trustfile",
+          "http-timeout",
+          "service-threads",
+          "key",
+          "mode",
+          "anchor-interval",
+          "database-sync",
+          "database-cache-size",
+          "database-delta-quota",
+          "database-auto-compact",
+          "mount",
+          "passphrase-file"};
       return std::ranges::find(opts, name) != std::end(opts) || name.starts_with("logger.") ||
              name.starts_with("service.");
    }
@@ -1127,7 +1148,12 @@ void to_config(const PsinodeConfig& config, ConfigFile& file)
    // because it's probably a bad idea to reveal the
    // private keys.
    file.keep("", "key");
+   file.keep("", "mode");
+   file.keep("", "anchor-interval");
+   file.keep("", "database-sync");
    file.keep("", "database-cache-size");
+   file.keep("", "database-delta-quota");
+   file.keep("", "database-auto-compact");
    file.keep("", "mount");
    file.keep("", "passphrase-file");
    //
@@ -1220,6 +1246,8 @@ struct ShutdownTimer
 void run(const std::string&              db_path,
          const std::string&              db_template,
          const veritrie::StoreConfig&    db_conf,
+         veritrie::NodeExecutionMode     node_mode,
+         std::uint64_t                   anchor_interval,
          AccountNumber                   producer,
          std::shared_ptr<CompoundProver> prover,
          std::string_view                passphrase,
@@ -1477,6 +1505,32 @@ void run(const std::string&              db_path,
 
    // The callback is *not* posted to chainContext. It can run concurrently.
    node.chain().onChangeRunQueue([&] { runQueue.notify(); });
+
+   auto commitSeq = std::make_shared<std::atomic<std::uint64_t>>(0);
+   node.chain().onCommit(
+       [sharedState, node_mode, anchor_interval, commitSeq](BlockHeaderState* state)
+       {
+          if (!state || !state->revision)
+             return;
+          const auto seq = commitSeq->fetch_add(1, std::memory_order_relaxed) + 1;
+          const bool emit_checkpoint =
+              (node_mode == veritrie::NodeExecutionMode::Bft) ||
+              (node_mode == veritrie::NodeExecutionMode::Anchor && anchor_interval > 0 &&
+               (seq % anchor_interval) == 0);
+          if (!emit_checkpoint)
+             return;
+
+          auto          sys = sharedState->getSystemContext();
+          psio::finally returnSys{[&]() { sharedState->addSystemContext(std::move(sys)); }};
+          const auto    root =
+              sys->sharedDatabase.computeStateRoot(state->revision, DbId::service);
+          const auto hex = veritrie::bytes_to_hex(
+              {reinterpret_cast<const std::byte*>(root.data()), root.size()});
+          PSIBASE_LOG(psibase::loggers::generic::get(), info)
+              << "Anchored Merkle checkpoint mode=" << veritrie::node_mode_to_string(node_mode)
+              << " commit=" << seq << " block=" << state->info.header.blockNum
+              << " state_root=" << hex;
+       });
 
    // This needs to be declared so the host config change handler can reference it,
    // but we can't safely start any threads until after all the node state
@@ -2126,7 +2180,7 @@ int main(int argc, char* argv[])
 
    std::string              db_template;
    std::string              producer        = {};
-   std::string              mode_str        = "standalone";
+   std::string              mode_str        = "anchor";
    std::uint64_t            anchor_interval = 64;
    auto                     keys            = std::make_shared<CompoundProver>();
    std::string              passphrase;
@@ -2138,6 +2192,8 @@ int main(int argc, char* argv[])
    std::string              tls_key;
    std::string              db_sync_str;
    byte_size                db_cache_size;
+   byte_size                db_delta_quota;
+   byte_size                db_auto_compact;
    byte_size                db_size;
    Timeout                  http_timeout;
    std::size_t              service_threads;
@@ -2148,7 +2204,7 @@ int main(int argc, char* argv[])
    po::options_description desc("psinode");
    po::options_description common_opts("Options");
    auto                    opt = common_opts.add_options();
-   opt("mode", po::value<std::string>(&mode_str)->default_value("standalone")->value_name("mode"),
+   opt("mode", po::value<std::string>(&mode_str)->default_value("anchor")->value_name("mode"),
        "Execution mode: standalone | anchor | bft");
    opt("anchor-interval",
        po::value<std::uint64_t>(&anchor_interval)->default_value(64)->value_name("commits"),
@@ -2194,12 +2250,19 @@ int main(int argc, char* argv[])
        "Template to install when initializing a new database");
    opt("database-sync",
        po::value<std::string>(&db_sync_str)->default_value("")->value_name("policy"),
-       "VeriTrie persistence sync policy: none | flush | full (defaults to full in bft mode, none "
-       "otherwise)");
+       "VeriTrie persistence sync policy: none | flush | full (defaults to full in bft mode, flush "
+       "in anchor mode, none in standalone)");
    opt("database-cache-size",
        po::value(&db_cache_size)->default_value({std::size_t(1) << 33}, "8 GiB"),
        "Maximum resident hot-tier segment RAM budget in bytes before spilling sealed segments to "
        "segments.cold (0 = unbounded).");
+   opt("database-delta-quota",
+       po::value(&db_delta_quota)->default_value({std::size_t(64) << 20}, "64 MiB"),
+       "Maximum speculative Delta overlay byte quota per write session (0 = unbounded).");
+   opt("database-auto-compact",
+       po::value(&db_auto_compact)->default_value({std::size_t(256) << 20}, "256 MiB"),
+       "VeriTrie WAL byte threshold triggering automatic checkpointing and compaction (0 = "
+       "manual).");
 #ifdef PSIBASE_ENABLE_SSL
    opt("tls-trustfile", po::value(&root_ca)->default_value({}, "")->value_name("path"),
        "A list of trusted Certification Authorities in PEM format");
@@ -2347,17 +2410,19 @@ int main(int argc, char* argv[])
           << "Starting psinode in " << veritrie::node_mode_to_string(*parsed_mode)
           << " mode (anchor_interval=" << anchor_interval << ")";
       veritrie::StoreConfig store_cfg{
-          .segment_bytes          = 32ull * 1024 * 1024,
-          .sync                   = sync_policy,
-          .hot_cache_budget_bytes = db_cache_size.value,
+          .segment_bytes             = 32ull * 1024 * 1024,
+          .sync                      = sync_policy,
+          .default_delta_quota_bytes = db_delta_quota.value,
+          .hot_cache_budget_bytes    = db_cache_size.value,
+          .auto_compact_bytes        = db_auto_compact.value,
       };
       RestartInfo restart;
       while (true)
       {
          restart.args.reset();
-         run(db_path, db_template, store_cfg, AccountNumber{producer}, keys, passphrase,
-             pkcs11_modules, listen, mountpoints, http_timeout, service_threads, root_ca, tls_cert,
-             tls_key, extra_options, restart);
+         run(db_path, db_template, store_cfg, *parsed_mode, anchor_interval,
+             AccountNumber{producer}, keys, passphrase, pkcs11_modules, listen, mountpoints,
+             http_timeout, service_threads, root_ca, tls_cert, tls_key, extra_options, restart);
          if (!restart.args || !restart.args->restart)
          {
             PSIBASE_LOG(psibase::loggers::generic::get(), info) << "Shutdown";

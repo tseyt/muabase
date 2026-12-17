@@ -1487,7 +1487,11 @@ namespace psibase
                   setBlockData(id, *pos->second->auxConsensusData());
                }
             }
-            onCommitFn(state);
+            for (auto& fn : onCommitFns)
+            {
+               if (fn)
+                  fn(state);
+            }
          }
          // ensure that only descendants of the committed block
          // are considered when searching for the best block.
@@ -2052,7 +2056,10 @@ namespace psibase
          }
       }
 
-      void onCommit(std::function<void(BlockHeaderState*)> fn) { onCommitFn = std::move(fn); }
+      void onCommit(std::function<void(BlockHeaderState*)> fn)
+      {
+         onCommitFns.push_back(std::move(fn));
+      }
 
       bool isProducing() const { return !!blockContext; }
 
@@ -2235,8 +2242,8 @@ namespace psibase
       std::map<decltype(std::declval<BlockHeaderState>().order()), Checksum256> byOrderIndex;
       std::map<BlockNum, Checksum256>                                           byBlocknumIndex;
 
-      std::function<void(BlockHeaderState*)> onCommitFn;
-      DatabaseCallbacks                      dbCallbacks;
+      std::vector<std::function<void(BlockHeaderState*)>> onCommitFns;
+      DatabaseCallbacks                                 dbCallbacks;
 
       loggers::common_logger logger;
       loggers::common_logger blockLogger;
