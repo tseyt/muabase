@@ -1,6 +1,6 @@
 //! Shared vertical-agnostic protocol primitives and composable governance engines
 //! reused across all Muabase Wasm services:
-//! - Kernel primitives: cryptographic digests & `dwal_merkle` leaf hashing (`codec`),
+//! - Kernel primitives: cryptographic digests & VeriTrie leaf hashing (`codec`),
 //!   zero-PII commitment guards & exact integer splits (`validation`), double-entry
 //!   conservation ledger (`ledger`), selective-disclosure envelopes (`privacy`),
 //!   private-by-default table view gates & ABI schemas (`views`), WebAuthn P-256
@@ -31,8 +31,8 @@ pub use attestation::{
     verify_evidence_quorum, AttestationReceipt, EvidenceAttestation, MIN_EVIDENCE_WITNESS_QUORUM,
 };
 pub use codec::{
-    dwal_merkle_leaf_hash, from_hex, from_hex_fixed, sha256_bytes, to_hex, DWAL_LEAF_DOMAIN_TAG,
-    DWAL_VALUE_TAG_BYTES,
+    from_hex, from_hex_fixed, sha256_bytes, to_hex, veritrie_leaf_hash, VERITRIE_LEAF_DOMAIN_TAG,
+    VERITRIE_VALUE_TAG_BYTES,
 };
 pub use compliance::{record_active_member_approval, CompliancePolicy, ReviewerAttestation};
 pub use condorcet::{
@@ -151,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn given_double_entry_journal_when_balanced_then_conserves_and_emits_dwal_receipt_hash() {
+    fn given_double_entry_journal_when_balanced_then_conserves_and_emits_veritrie_receipt_hash() {
         let entry = JournalEntry::transfer(
             7,
             "zakat_fuqara",

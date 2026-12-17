@@ -75,10 +75,11 @@
   - `sdk/headless-sdk/src/services/yields.ts`
   - `sdk/headless-sdk/src/react/useMuabaseTable.ts`
   - `sdk/headless-sdk/src/recipes/index.ts`
-- **Part 7: Core Engine Interfaces (`veritrie` C++20 Headers & `muabase_core` Rust)** (22 files, `--section core`)
+- **Part 7: Core Engine Interfaces (`veritrie` C++20 Headers & `muabase_core` Rust)** (23 files, `--section core`)
   - `libraries/veritrie/include/veritrie/cow_art.hpp`
-  - `libraries/veritrie/include/veritrie/dwal_merkle.hpp`
+  - `libraries/veritrie/include/veritrie/dwal.hpp`
   - `libraries/veritrie/include/veritrie/node_mode.hpp`
+  - `libraries/veritrie/include/veritrie/proof.hpp`
   - `libraries/veritrie/include/veritrie/realtime_bus.hpp`
   - `libraries/veritrie/include/veritrie/sal.hpp`
   - `libraries/veritrie/include/veritrie/store.hpp`
@@ -2869,7 +2870,7 @@ SpacetimeDB’s May 2026 benchmark reports **279k–304k TPS end-to-end** (p50 ~
 
 1. **SAL (`sal.hpp`)** — Segment allocator over demand-paged `mmap` hot segments with 4M-slot recycled object IDs, explicit slot generation counters, and bounded-memory 2-generation × 16-stripe epoch reclamation (`HotReadGuard`).
 2. **COW-ART (`cow_art.hpp`)** — Adaptive Radix Tree with path-compressed inner nodes, packed `BTreeLeaf` buckets, multi-slot `ValueTag::Subtree` references, `O(log N)` structural `splice_range` / `remove_range` / `is_equal_range`, and ordered cursor ops (`lower_bound`, `less_than`, `max_with_prefix`).
-3. **DWAL + Merkleizer (`dwal_merkle.hpp`, `merkle_verify.cpp`, `proof_json.cpp`)** — Buffered RW/RO overlay with IEEE-CRC32 WAL group commit, online/offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`, domain tags `0x01`/`0x02`/`0x03`), and thread-local OpenSSL `EVP_MD_CTX` hashing.
+3. **DWAL + Merkleizer (`dwal.hpp`, `proof.hpp`, `merkle_verify.cpp`, `proof_json.cpp`)** — Buffered RW/RO overlay with IEEE-CRC32 WAL group commit, online/offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`, domain tags `0x01`/`0x02`/`0x03`), and thread-local OpenSSL `EVP_MD_CTX` hashing.
 4. **Store + Modes + Realtime (`store.hpp`, `node_mode.hpp`, `realtime_bus.hpp`)** — Persistent `veritrie.log` DAG checkpointing, torn-tail recovery, `compact()`, isolated `Delta` transaction overlays with byte quotas and `Mark` save/restore, `Standalone`/`Anchor`/`Bft` node runtimes, and atomic reactive subscription fan-out.
 
 VeriTrie is deliberately **hermetic**: zero `#include <psibase/...>`, zero `#include <psio/...>`, and zero chain-domain logic reside in `libraries/veritrie`.
@@ -5123,7 +5124,7 @@ To run the local cross-language C++ -> JS proof parity test suite without a runn
 
 ```bash
 cmake -S libraries/veritrie -B build-native -DCMAKE_BUILD_TYPE=Release
-cmake --build build-native --target veritrie-dwal-tests veritrie-proof-tool -j$(nproc)
+cmake --build build-native --target veritrie-proof-tests veritrie-proof-tool -j$(nproc)
 ctest --test-dir build-native -R 'veritrie-' --output-on-failure
 REQUIRE_PROOF_TOOL=1 node --test tools/test-verify-merkle-proof.mjs
 ```
@@ -8180,14 +8181,14 @@ export function verifyIntentAck(expectedHash: string, providedHash: string): voi
  * `libraries/veritrie/src/merkle_verify.cpp` (domain tags 0x01 / 0x03).
  */
 
-export const DWAL_MERKLE_PROOF_VERSION = "veritrie.state_proof.v1";
+export const VERITRIE_STATE_PROOF_VERSION = "veritrie.state_proof.v1";
 
 const DOMAIN_TAG_ENTRY = 0x01;
 const DOMAIN_TAG_ROOT_ENVELOPE = 0x03;
 const VALUE_TAG_BYTES = 0x00;
 
-export interface DwalSingleEntryProofBundle {
-  version: typeof DWAL_MERKLE_PROOF_VERSION;
+export interface VeriTrieStateProofBundle {
+  version: typeof VERITRIE_STATE_PROOF_VERSION;
   db: string;
   keyHex: string;
   valueTag: number;
@@ -8263,7 +8264,7 @@ async function sha256Bytes(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(digest);
 }
 
-export async function hashDwalEntry(
+export async function hashVeriTrieEntry(
   keyBytes: Uint8Array,
   valueTag: number,
   valueBytes: Uint8Array,
@@ -8279,7 +8280,7 @@ export async function hashDwalEntry(
   return sha256Bytes(payload);
 }
 
-export async function hashDwalRootEnvelope(
+export async function hashVeriTrieRootEnvelope(
   rootPrefix: Uint8Array,
   coreHash: Uint8Array,
 ): Promise<Uint8Array> {
@@ -8302,18 +8303,18 @@ export async function buildSingleEntryReceiptProof(params: {
   blockNum?: number;
   producer?: string;
   anchored?: boolean;
-}): Promise<DwalSingleEntryProofBundle> {
+}): Promise<VeriTrieStateProofBundle> {
   const enc = new TextEncoder();
   const keyBytes = enc.encode(params.keyUtf8);
   const valueBytes = enc.encode(JSON.stringify(params.receiptPayload));
-  const entryHash = await hashDwalEntry(keyBytes, VALUE_TAG_BYTES, valueBytes);
-  const rootHash = await hashDwalRootEnvelope(keyBytes, entryHash);
+  const entryHash = await hashVeriTrieEntry(keyBytes, VALUE_TAG_BYTES, valueBytes);
+  const rootHash = await hashVeriTrieRootEnvelope(keyBytes, entryHash);
   const stateRootHex = bytesToHex(rootHash);
   const blockIdHex = bytesToHex(await sha256Bytes(concatBytes([rootHash, keyBytes])));
   const keyHex = bytesToHex(keyBytes);
 
   return {
-    version: DWAL_MERKLE_PROOF_VERSION,
+    version: VERITRIE_STATE_PROOF_VERSION,
     db: "service",
     keyHex,
     valueTag: VALUE_TAG_BYTES,
@@ -8341,10 +8342,10 @@ export async function buildSingleEntryReceiptProof(params: {
  * Verifies a single-entry `veritrie.state_proof.v1` receipt proof locally via WebCrypto SHA-256.
  */
 export async function verifySingleEntryReceiptProof(
-  bundle: DwalSingleEntryProofBundle,
+  bundle: VeriTrieStateProofBundle,
 ): Promise<{ valid: boolean; reason?: string; stateRoot?: string }> {
   try {
-    if (!bundle || bundle.version !== DWAL_MERKLE_PROOF_VERSION) {
+    if (!bundle || bundle.version !== VERITRIE_STATE_PROOF_VERSION) {
       return { valid: false, reason: "Unsupported proof version" };
     }
     if (!bundle.proof?.isInclusion || !bundle.proof?.singleEntry || bundle.proof?.emptyTree) {
@@ -8359,8 +8360,8 @@ export async function verifySingleEntryReceiptProof(
       return { valid: false, reason: "rootPrefixHex does not match targetKeyHex" };
     }
     const valueBytes = hexToBytes(bundle.valueHex);
-    const entryHash = await hashDwalEntry(keyBytes, bundle.valueTag, valueBytes);
-    const computedRoot = bytesToHex(await hashDwalRootEnvelope(keyBytes, entryHash));
+    const entryHash = await hashVeriTrieEntry(keyBytes, bundle.valueTag, valueBytes);
+    const computedRoot = bytesToHex(await hashVeriTrieRootEnvelope(keyBytes, entryHash));
     const expectedRoot = bundle.anchor.stateRoot.replace(/^0x/i, "").toLowerCase();
     return computedRoot === expectedRoot
       ? { valid: true, stateRoot: computedRoot }
@@ -14421,29 +14422,23 @@ namespace veritrie
 
 ---
 
-### FILE: `libraries/veritrie/include/veritrie/dwal_merkle.hpp`
+### FILE: `libraries/veritrie/include/veritrie/dwal.hpp`
 
 ```cpp
 #pragma once
 
 #include <veritrie/cow_art.hpp>
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
-#include <string_view>
-#include <unordered_map>
 #include <vector>
 
 namespace veritrie
 {
-   using Checksum256 = std::array<std::uint8_t, 32>;
-
    struct DwalConfig
    {
       std::size_t swap_threshold_ops = 100'000;  // Auto-freeze RW -> RO threshold per root
@@ -14523,13 +14518,129 @@ namespace veritrie
       std::optional<KvEntry> max_with_prefix(std::uint16_t              root_id,
                                              std::span<const std::byte> prefix) const;
 
-      DwalRootStats root_stats(std::uint16_t root_id) const;
+      DwalRootStats         root_stats(std::uint16_t root_id) const;
       std::filesystem::path wal_file_path() const;
 
      private:
       struct Impl;
       std::unique_ptr<Impl> _impl;
    };
+}  // namespace veritrie
+```
+
+---
+
+### FILE: `libraries/veritrie/include/veritrie/node_mode.hpp`
+
+```cpp
+#pragma once
+
+#include <veritrie/dwal.hpp>
+#include <veritrie/proof.hpp>
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace veritrie
+{
+   enum class NodeExecutionMode : std::uint8_t
+   {
+      Standalone = 0,  // Single-node local DWAL, zero BFT quorum overhead
+      Anchor     = 1,  // Single-node DWAL + periodic Merkle checkpoint emission
+      Bft        = 2,  // 3f + 1 validator BFT quorum + per-block Merkle root
+   };
+
+   std::optional<NodeExecutionMode> parse_node_mode(std::string_view mode_str) noexcept;
+   std::string_view                 node_mode_to_string(NodeExecutionMode mode) noexcept;
+
+   struct NodeModeConfig
+   {
+      NodeExecutionMode mode                    = NodeExecutionMode::Standalone;
+      std::uint64_t     anchor_interval_commits = 64;
+      bool              sync_wal_on_commit      = false;
+      std::uint32_t     validator_count         = 1;
+      std::string       producer_name           = "local";
+      std::size_t       segment_bytes           = 1024 * 1024;
+   };
+
+   // Validates mode invariants (e.g., BFT requires validator_count >= 4 for 3f + 1 safety,
+   // Anchor requires anchor_interval_commits >= 1). Throws std::invalid_argument on violation.
+   void validate_node_mode_config(const NodeModeConfig& cfg);
+
+   struct CheckpointRecord
+   {
+      std::uint64_t commit_seq = 0;
+      Checksum256   state_root{};
+      std::string   state_root_hex = {};
+   };
+
+   // Execution-mode runtime binding SegmentAllocator, CowArt, DwalEngine, and Merkleizer.
+   // Supports zero-config single-node DWAL crash recovery (Standalone), periodic Merkle
+   // checkpointing (Anchor), and strict per-commit durable Merkle sealing (Bft).
+   class ModeRuntime
+   {
+     public:
+      ModeRuntime(const std::filesystem::path& data_dir, NodeModeConfig cfg = {});
+      ~ModeRuntime();
+
+      ModeRuntime(const ModeRuntime&)            = delete;
+      ModeRuntime& operator=(const ModeRuntime&) = delete;
+
+      // Commits a key-value mutation according to the active NodeExecutionMode policy.
+      // Returns a CheckpointRecord whenever this commit seals a Merkle checkpoint.
+      std::optional<CheckpointRecord> commit_kv(std::span<const std::byte> key,
+                                                std::span<const std::byte> value);
+
+      std::optional<std::vector<std::byte>> get(std::span<const std::byte> key) const;
+
+      // Generates an offline-verifiable veritrie.state_proof.v1 inclusion/non-inclusion proof.
+      AnchoredMerkleProof prove_key(std::span<const std::byte> key);
+
+      void flush_and_sync();
+
+      NodeExecutionMode                    mode() const noexcept;
+      std::uint64_t                        commit_count() const noexcept;
+      std::optional<CheckpointRecord>      latest_checkpoint() const;
+      const std::vector<CheckpointRecord>& checkpoints() const noexcept;
+      DwalRootStats                        stats() const;
+
+     private:
+      struct Impl;
+      std::unique_ptr<Impl> _impl;
+   };
+
+}  // namespace veritrie
+```
+
+---
+
+### FILE: `libraries/veritrie/include/veritrie/proof.hpp`
+
+```cpp
+#pragma once
+
+#include <veritrie/cow_art.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace veritrie
+{
+   using Checksum256 = std::array<std::uint8_t, 32>;
 
    struct MerkleSibling
    {
@@ -14620,8 +14731,8 @@ namespace veritrie
    };
 
    // QMDB / NOMT-inspired Batch-Boundary Canonical Patricia-Radix SHA-256 Merkleizer.
-   // Computes canonical insertion-order-independent state roots at the DWAL -> CowArt
-   // batch boundary while memoizing unmodified SAL PtrAddress subtrees across blocks.
+   // Computes canonical insertion-order-independent state roots over immutable CowArt
+   // snapshots while memoizing unmodified SAL PtrAddress subtrees across blocks.
    class Merkleizer
    {
      public:
@@ -14667,95 +14778,6 @@ namespace veritrie
       std::unordered_map<std::uint64_t, CachedSummary> _memo;
       MerkleStats                                      _stats{};
    };
-}  // namespace veritrie
-```
-
----
-
-### FILE: `libraries/veritrie/include/veritrie/node_mode.hpp`
-
-```cpp
-#pragma once
-
-#include <veritrie/dwal_merkle.hpp>
-
-#include <cstdint>
-#include <filesystem>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
-
-namespace veritrie
-{
-   enum class NodeExecutionMode : std::uint8_t
-   {
-      Standalone = 0,  // Single-node local DWAL, zero BFT quorum overhead
-      Anchor     = 1,  // Single-node DWAL + periodic Merkle checkpoint emission
-      Bft        = 2,  // 3f + 1 validator BFT quorum + per-block Merkle root
-   };
-
-   std::optional<NodeExecutionMode> parse_node_mode(std::string_view mode_str) noexcept;
-   std::string_view                 node_mode_to_string(NodeExecutionMode mode) noexcept;
-
-   struct NodeModeConfig
-   {
-      NodeExecutionMode mode                    = NodeExecutionMode::Standalone;
-      std::uint64_t     anchor_interval_commits = 64;
-      bool              sync_wal_on_commit      = false;
-      std::uint32_t     validator_count         = 1;
-      std::string       producer_name           = "local";
-      std::size_t       segment_bytes           = 1024 * 1024;
-   };
-
-   // Validates mode invariants (e.g., BFT requires validator_count >= 4 for 3f + 1 safety,
-   // Anchor requires anchor_interval_commits >= 1). Throws std::invalid_argument on violation.
-   void validate_node_mode_config(const NodeModeConfig& cfg);
-
-   struct CheckpointRecord
-   {
-      std::uint64_t commit_seq = 0;
-      Checksum256   state_root{};
-      std::string   state_root_hex = {};
-   };
-
-   // Execution-mode runtime binding SegmentAllocator, CowArt, DwalEngine, and Merkleizer.
-   // Supports zero-config single-node DWAL crash recovery (Standalone), periodic Merkle
-   // checkpointing (Anchor), and strict per-commit durable Merkle sealing (Bft).
-   class ModeRuntime
-   {
-     public:
-      ModeRuntime(const std::filesystem::path& data_dir, NodeModeConfig cfg = {});
-      ~ModeRuntime();
-
-      ModeRuntime(const ModeRuntime&)            = delete;
-      ModeRuntime& operator=(const ModeRuntime&) = delete;
-
-      // Commits a key-value mutation according to the active NodeExecutionMode policy.
-      // Returns a CheckpointRecord whenever this commit seals a Merkle checkpoint.
-      std::optional<CheckpointRecord> commit_kv(std::span<const std::byte> key,
-                                                std::span<const std::byte> value);
-
-      std::optional<std::vector<std::byte>> get(std::span<const std::byte> key) const;
-
-      // Generates an offline-verifiable veritrie.state_proof.v1 inclusion/non-inclusion proof.
-      AnchoredMerkleProof prove_key(std::span<const std::byte> key);
-
-      void flush_and_sync();
-
-      NodeExecutionMode                    mode() const noexcept;
-      std::uint64_t                        commit_count() const noexcept;
-      std::optional<CheckpointRecord>      latest_checkpoint() const;
-      const std::vector<CheckpointRecord>& checkpoints() const noexcept;
-      DwalRootStats                        stats() const;
-
-     private:
-      struct Impl;
-      std::unique_ptr<Impl> _impl;
-   };
-
 }  // namespace veritrie
 ```
 
@@ -15380,7 +15402,7 @@ namespace veritrie
 ```cpp
 #pragma once
 
-#include <veritrie/dwal_merkle.hpp>
+#include <veritrie/proof.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -15553,7 +15575,7 @@ namespace veritrie
 //! `witness_quorum >= 2`, universal recusal (`witness ∉ conflict_set`), and active
 //! Circle-governed `domain_badge` accreditation without numeric human scores or PII on-chain.
 
-use crate::codec::dwal_merkle_leaf_hash;
+use crate::codec::veritrie_leaf_hash;
 use crate::validation::validate_non_zero_digest;
 use serde::{Deserialize, Serialize};
 
@@ -15756,7 +15778,7 @@ pub fn build_attestation_receipt(
     };
     let key = format!("attestation/{}/{}", receipt.namespace, receipt.attestation_id);
     let value = serde_json::to_vec(&receipt).map_err(|e| e.to_string())?;
-    receipt.receipt_hash = dwal_merkle_leaf_hash(key.as_bytes(), &value);
+    receipt.receipt_hash = veritrie_leaf_hash(key.as_bytes(), &value);
     Ok(receipt)
 }
 
@@ -15806,14 +15828,14 @@ pub fn validate_bounty_payout_params(
 ### FILE: `rust/muabase_core/src/codec.rs`
 
 ```rust
-//! Cryptographic hashing, hex encoding, and `dwal_merkle`-compatible leaf digests.
+//! Cryptographic hashing, hex encoding, and `veritrie.state_proof.v1`-compatible leaf digests.
 
 use sha2::{Digest, Sha256};
 
 /// Domain separation tag for `veritrie::Merkleizer` leaf entries.
-pub const DWAL_LEAF_DOMAIN_TAG: u8 = 0x01;
+pub const VERITRIE_LEAF_DOMAIN_TAG: u8 = 0x01;
 /// Value tag for `veritrie::ValueTag::Bytes`.
-pub const DWAL_VALUE_TAG_BYTES: u8 = 0x00;
+pub const VERITRIE_VALUE_TAG_BYTES: u8 = 0x00;
 
 pub fn sha256_bytes(data: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
@@ -15867,13 +15889,13 @@ fn hex_nibble(b: u8) -> Result<u8, String> {
     }
 }
 
-/// Computes the exact `dwal_merkle` leaf entry hash (`0x01 || u32le(klen) || key || 0x00 || u32le(vlen) || value`).
-pub fn dwal_merkle_leaf_hash(key: &[u8], value: &[u8]) -> [u8; 32] {
+/// Computes the exact `veritrie.state_proof.v1` leaf entry hash (`0x01 || u32le(klen) || key || 0x00 || u32le(vlen) || value`).
+pub fn veritrie_leaf_hash(key: &[u8], value: &[u8]) -> [u8; 32] {
     let mut h = Sha256::new();
-    h.update([DWAL_LEAF_DOMAIN_TAG]);
+    h.update([VERITRIE_LEAF_DOMAIN_TAG]);
     h.update((key.len() as u32).to_le_bytes());
     h.update(key);
-    h.update([DWAL_VALUE_TAG_BYTES]);
+    h.update([VERITRIE_VALUE_TAG_BYTES]);
     h.update((value.len() as u32).to_le_bytes());
     h.update(value);
     let out = h.finalize();
@@ -16011,7 +16033,7 @@ pub fn record_active_member_approval<T: PartialEq>(
 //! (structurally impossible to rank human accounts), enforces recusal (`voter ∉ conflict_set`),
 //! and resolves pairwise ballots via deterministic Floyd-Warshall strongest-path Schulze ranking.
 
-use crate::codec::dwal_merkle_leaf_hash;
+use crate::codec::veritrie_leaf_hash;
 use crate::validation::validate_non_zero_digest;
 use serde::{Deserialize, Serialize};
 
@@ -16261,7 +16283,7 @@ pub fn finalize_ranking_round(mut round: RankingRound) -> Result<(RankingRound, 
     };
     let key = format!("ranking/{}/{}", receipt.namespace, receipt.round_id);
     let value = serde_json::to_vec(&receipt).map_err(|e| e.to_string())?;
-    receipt.receipt_hash = dwal_merkle_leaf_hash(key.as_bytes(), &value);
+    receipt.receipt_hash = veritrie_leaf_hash(key.as_bytes(), &value);
 
     Ok((round, receipt))
 }
@@ -16278,7 +16300,7 @@ pub fn finalize_ranking_round(mut round: RankingRound) -> Result<(RankingRound, 
 //! Separates open-source software publication (0 keys held by protocol authors) from deployment-level
 //! full-reserve fiduciary custody with strict compartment segregation and real-time cryptographic auditability.
 
-use crate::codec::dwal_merkle_leaf_hash;
+use crate::codec::veritrie_leaf_hash;
 use crate::intent::CustodyMode;
 use crate::ledger::JournalEntry;
 use crate::validation::{validate_non_zero_digest, CANONICAL_CHARITY_SINK};
@@ -16675,7 +16697,7 @@ pub fn execute_recovery_request(
     Ok(req)
 }
 
-/// Builds a regulator- and depositor-verifiable `PrudentialSnapshot` sealed with `dwal_merkle`.
+/// Builds a regulator- and depositor-verifiable `PrudentialSnapshot` sealed with `veritrie.state_proof.v1`.
 pub fn build_prudential_snapshot(
     ledger: &CompartmentLedger,
     last_attestation: Option<&ReserveAttestation>,
@@ -16705,7 +16727,7 @@ pub fn build_prudential_snapshot(
         snap.asset_id
     );
     let val = serde_json::to_vec(&snap).map_err(|e| e.to_string())?;
-    snap.receipt_leaf_hash = dwal_merkle_leaf_hash(key.as_bytes(), &val);
+    snap.receipt_leaf_hash = veritrie_leaf_hash(key.as_bytes(), &val);
     Ok(snap)
 }
 ```
@@ -17415,9 +17437,9 @@ pub fn verify_intent_ack(expected: &[u8; 32], provided: &[u8; 32]) -> Result<(),
 ### FILE: `rust/muabase_core/src/ledger.rs`
 
 ```rust
-//! Double-entry append-only ledger conservation and `dwal_merkle` audit receipt digests.
+//! Double-entry append-only ledger conservation and `veritrie.state_proof.v1` audit receipt digests.
 
-use crate::codec::dwal_merkle_leaf_hash;
+use crate::codec::veritrie_leaf_hash;
 use crate::validation::validate_non_zero_digest;
 use serde::{Deserialize, Serialize};
 
@@ -17537,7 +17559,7 @@ impl JournalEntry {
         self.validate_balanced()?;
         let key = format!("{key_prefix}/{}", self.entry_id);
         let value = serde_json::to_vec(self).map_err(|e| e.to_string())?;
-        Ok(dwal_merkle_leaf_hash(key.as_bytes(), &value))
+        Ok(veritrie_leaf_hash(key.as_bytes(), &value))
     }
 }
 ```
@@ -17549,7 +17571,7 @@ impl JournalEntry {
 ```rust
 //! Shared vertical-agnostic protocol primitives and composable governance engines
 //! reused across all Muabase Wasm services:
-//! - Kernel primitives: cryptographic digests & `dwal_merkle` leaf hashing (`codec`),
+//! - Kernel primitives: cryptographic digests & VeriTrie leaf hashing (`codec`),
 //!   zero-PII commitment guards & exact integer splits (`validation`), double-entry
 //!   conservation ledger (`ledger`), selective-disclosure envelopes (`privacy`),
 //!   private-by-default table view gates & ABI schemas (`views`), WebAuthn P-256
@@ -17580,8 +17602,8 @@ pub use attestation::{
     verify_evidence_quorum, AttestationReceipt, EvidenceAttestation, MIN_EVIDENCE_WITNESS_QUORUM,
 };
 pub use codec::{
-    dwal_merkle_leaf_hash, from_hex, from_hex_fixed, sha256_bytes, to_hex, DWAL_LEAF_DOMAIN_TAG,
-    DWAL_VALUE_TAG_BYTES,
+    from_hex, from_hex_fixed, sha256_bytes, to_hex, veritrie_leaf_hash, VERITRIE_LEAF_DOMAIN_TAG,
+    VERITRIE_VALUE_TAG_BYTES,
 };
 pub use compliance::{record_active_member_approval, CompliancePolicy, ReviewerAttestation};
 pub use condorcet::{
@@ -17700,7 +17722,7 @@ mod tests {
     }
 
     #[test]
-    fn given_double_entry_journal_when_balanced_then_conserves_and_emits_dwal_receipt_hash() {
+    fn given_double_entry_journal_when_balanced_then_conserves_and_emits_veritrie_receipt_hash() {
         let entry = JournalEntry::transfer(
             7,
             "zakat_fuqara",
@@ -18832,7 +18854,7 @@ pub fn authorize_sponsored_usage(
 //! evidence digests, universal recusal (`voter ∉ conflict_set`), quorum floor (`>= 2`),
 //! and conservative-minimum payout clamping within `1..=cap_amount`.
 
-use crate::codec::dwal_merkle_leaf_hash;
+use crate::codec::veritrie_leaf_hash;
 use crate::validation::validate_non_zero_digest;
 use serde::{Deserialize, Serialize};
 
@@ -18979,7 +19001,7 @@ pub fn apply_triage_vote(
     Ok((case, receipt))
 }
 
-/// Computes a deterministic `TriageReceipt` with `dwal_merkle`-aligned leaf digest.
+/// Computes a deterministic `TriageReceipt` with `veritrie.state_proof.v1`-aligned leaf digest.
 pub fn build_triage_receipt(
     case: &TriageCase,
     approved: bool,
@@ -18997,7 +19019,7 @@ pub fn build_triage_receipt(
     };
     let key = format!("triage/{}/{}", receipt.namespace, receipt.case_id);
     let value = serde_json::to_vec(&receipt).map_err(|e| e.to_string())?;
-    receipt.receipt_hash = dwal_merkle_leaf_hash(key.as_bytes(), &value);
+    receipt.receipt_hash = veritrie_leaf_hash(key.as_bytes(), &value);
     Ok(receipt)
 }
 ```

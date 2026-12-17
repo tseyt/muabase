@@ -4,7 +4,7 @@
 //! `witness_quorum >= 2`, universal recusal (`witness ∉ conflict_set`), and active
 //! Circle-governed `domain_badge` accreditation without numeric human scores or PII on-chain.
 
-use crate::codec::dwal_merkle_leaf_hash;
+use crate::codec::veritrie_leaf_hash;
 use crate::validation::validate_non_zero_digest;
 use serde::{Deserialize, Serialize};
 
@@ -207,7 +207,7 @@ pub fn build_attestation_receipt(
     };
     let key = format!("attestation/{}/{}", receipt.namespace, receipt.attestation_id);
     let value = serde_json::to_vec(&receipt).map_err(|e| e.to_string())?;
-    receipt.receipt_hash = dwal_merkle_leaf_hash(key.as_bytes(), &value);
+    receipt.receipt_hash = veritrie_leaf_hash(key.as_bytes(), &value);
     Ok(receipt)
 }
 

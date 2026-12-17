@@ -4,7 +4,7 @@
 //! (structurally impossible to rank human accounts), enforces recusal (`voter ∉ conflict_set`),
 //! and resolves pairwise ballots via deterministic Floyd-Warshall strongest-path Schulze ranking.
 
-use crate::codec::dwal_merkle_leaf_hash;
+use crate::codec::veritrie_leaf_hash;
 use crate::validation::validate_non_zero_digest;
 use serde::{Deserialize, Serialize};
 
@@ -254,7 +254,7 @@ pub fn finalize_ranking_round(mut round: RankingRound) -> Result<(RankingRound, 
     };
     let key = format!("ranking/{}/{}", receipt.namespace, receipt.round_id);
     let value = serde_json::to_vec(&receipt).map_err(|e| e.to_string())?;
-    receipt.receipt_hash = dwal_merkle_leaf_hash(key.as_bytes(), &value);
+    receipt.receipt_hash = veritrie_leaf_hash(key.as_bytes(), &value);
 
     Ok((round, receipt))
 }

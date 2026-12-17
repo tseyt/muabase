@@ -1,4 +1,4 @@
-#include <veritrie/dwal_merkle.hpp>
+#include <veritrie/proof.hpp>
 #include <veritrie/node_mode.hpp>
 #include <veritrie/realtime_bus.hpp>
 #include <psibase/ConfigFile.hpp>

@@ -291,7 +291,7 @@ To run the local cross-language C++ -> JS proof parity test suite without a runn
 
 ```bash
 cmake -S libraries/veritrie -B build-native -DCMAKE_BUILD_TYPE=Release
-cmake --build build-native --target veritrie-dwal-tests veritrie-proof-tool -j$(nproc)
+cmake --build build-native --target veritrie-proof-tests veritrie-proof-tool -j$(nproc)
 ctest --test-dir build-native -R 'veritrie-' --output-on-failure
 REQUIRE_PROOF_TOOL=1 node --test tools/test-verify-merkle-proof.mjs
 ```

@@ -4,7 +4,7 @@
 //! Separates open-source software publication (0 keys held by protocol authors) from deployment-level
 //! full-reserve fiduciary custody with strict compartment segregation and real-time cryptographic auditability.
 
-use crate::codec::dwal_merkle_leaf_hash;
+use crate::codec::veritrie_leaf_hash;
 use crate::intent::CustodyMode;
 use crate::ledger::JournalEntry;
 use crate::validation::{validate_non_zero_digest, CANONICAL_CHARITY_SINK};
@@ -401,7 +401,7 @@ pub fn execute_recovery_request(
     Ok(req)
 }
 
-/// Builds a regulator- and depositor-verifiable `PrudentialSnapshot` sealed with `dwal_merkle`.
+/// Builds a regulator- and depositor-verifiable `PrudentialSnapshot` sealed with `veritrie.state_proof.v1`.
 pub fn build_prudential_snapshot(
     ledger: &CompartmentLedger,
     last_attestation: Option<&ReserveAttestation>,
@@ -431,6 +431,6 @@ pub fn build_prudential_snapshot(
         snap.asset_id
     );
     let val = serde_json::to_vec(&snap).map_err(|e| e.to_string())?;
-    snap.receipt_leaf_hash = dwal_merkle_leaf_hash(key.as_bytes(), &val);
+    snap.receipt_leaf_hash = veritrie_leaf_hash(key.as_bytes(), &val);
     Ok(snap)
 }

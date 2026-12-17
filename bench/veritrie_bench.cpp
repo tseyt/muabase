@@ -15,7 +15,8 @@
 //   /tmp/veritrie_bench [--json] [--fast]
 
 #include <veritrie/cow_art.hpp>
-#include <veritrie/dwal_merkle.hpp>
+#include <veritrie/dwal.hpp>
+#include <veritrie/proof.hpp>
 #include <veritrie/sal.hpp>
 #include <veritrie/tx_session.hpp>
 

@@ -3,7 +3,7 @@
 //! Enforces strict integer conservation (`gross_yield == net_yield + custody_expenses`),
 //! immutable `principal_lock` (`corpus_principal` never mutated), anti-inflation per-period
 //! yield bounds, cumulative periodic *shurut* tranche caps, opt-in auditor co-attestation,
-//! unanimous-board statement restatements, and `dwal_merkle` receipt leaves.
+//! unanimous-board statement restatements, and `veritrie.state_proof.v1` receipt leaves.
 
 use muabase_core::{
     record_active_member_approval, validate_non_zero_digest, validate_witness_credentials,

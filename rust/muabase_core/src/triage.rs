@@ -4,7 +4,7 @@
 //! evidence digests, universal recusal (`voter ∉ conflict_set`), quorum floor (`>= 2`),
 //! and conservative-minimum payout clamping within `1..=cap_amount`.
 
-use crate::codec::dwal_merkle_leaf_hash;
+use crate::codec::veritrie_leaf_hash;
 use crate::validation::validate_non_zero_digest;
 use serde::{Deserialize, Serialize};
 
@@ -151,7 +151,7 @@ pub fn apply_triage_vote(
     Ok((case, receipt))
 }
 
-/// Computes a deterministic `TriageReceipt` with `dwal_merkle`-aligned leaf digest.
+/// Computes a deterministic `TriageReceipt` with `veritrie.state_proof.v1`-aligned leaf digest.
 pub fn build_triage_receipt(
     case: &TriageCase,
     approved: bool,
@@ -169,6 +169,6 @@ pub fn build_triage_receipt(
     };
     let key = format!("triage/{}/{}", receipt.namespace, receipt.case_id);
     let value = serde_json::to_vec(&receipt).map_err(|e| e.to_string())?;
-    receipt.receipt_hash = dwal_merkle_leaf_hash(key.as_bytes(), &value);
+    receipt.receipt_hash = veritrie_leaf_hash(key.as_bytes(), &value);
     Ok(receipt)
 }

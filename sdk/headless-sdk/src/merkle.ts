@@ -4,14 +4,14 @@
  * `libraries/veritrie/src/merkle_verify.cpp` (domain tags 0x01 / 0x03).
  */
 
-export const DWAL_MERKLE_PROOF_VERSION = "veritrie.state_proof.v1";
+export const VERITRIE_STATE_PROOF_VERSION = "veritrie.state_proof.v1";
 
 const DOMAIN_TAG_ENTRY = 0x01;
 const DOMAIN_TAG_ROOT_ENVELOPE = 0x03;
 const VALUE_TAG_BYTES = 0x00;
 
-export interface DwalSingleEntryProofBundle {
-  version: typeof DWAL_MERKLE_PROOF_VERSION;
+export interface VeriTrieStateProofBundle {
+  version: typeof VERITRIE_STATE_PROOF_VERSION;
   db: string;
   keyHex: string;
   valueTag: number;
@@ -87,7 +87,7 @@ async function sha256Bytes(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(digest);
 }
 
-export async function hashDwalEntry(
+export async function hashVeriTrieEntry(
   keyBytes: Uint8Array,
   valueTag: number,
   valueBytes: Uint8Array,
@@ -103,7 +103,7 @@ export async function hashDwalEntry(
   return sha256Bytes(payload);
 }
 
-export async function hashDwalRootEnvelope(
+export async function hashVeriTrieRootEnvelope(
   rootPrefix: Uint8Array,
   coreHash: Uint8Array,
 ): Promise<Uint8Array> {
@@ -126,18 +126,18 @@ export async function buildSingleEntryReceiptProof(params: {
   blockNum?: number;
   producer?: string;
   anchored?: boolean;
-}): Promise<DwalSingleEntryProofBundle> {
+}): Promise<VeriTrieStateProofBundle> {
   const enc = new TextEncoder();
   const keyBytes = enc.encode(params.keyUtf8);
   const valueBytes = enc.encode(JSON.stringify(params.receiptPayload));
-  const entryHash = await hashDwalEntry(keyBytes, VALUE_TAG_BYTES, valueBytes);
-  const rootHash = await hashDwalRootEnvelope(keyBytes, entryHash);
+  const entryHash = await hashVeriTrieEntry(keyBytes, VALUE_TAG_BYTES, valueBytes);
+  const rootHash = await hashVeriTrieRootEnvelope(keyBytes, entryHash);
   const stateRootHex = bytesToHex(rootHash);
   const blockIdHex = bytesToHex(await sha256Bytes(concatBytes([rootHash, keyBytes])));
   const keyHex = bytesToHex(keyBytes);
 
   return {
-    version: DWAL_MERKLE_PROOF_VERSION,
+    version: VERITRIE_STATE_PROOF_VERSION,
     db: "service",
     keyHex,
     valueTag: VALUE_TAG_BYTES,
@@ -165,10 +165,10 @@ export async function buildSingleEntryReceiptProof(params: {
  * Verifies a single-entry `veritrie.state_proof.v1` receipt proof locally via WebCrypto SHA-256.
  */
 export async function verifySingleEntryReceiptProof(
-  bundle: DwalSingleEntryProofBundle,
+  bundle: VeriTrieStateProofBundle,
 ): Promise<{ valid: boolean; reason?: string; stateRoot?: string }> {
   try {
-    if (!bundle || bundle.version !== DWAL_MERKLE_PROOF_VERSION) {
+    if (!bundle || bundle.version !== VERITRIE_STATE_PROOF_VERSION) {
       return { valid: false, reason: "Unsupported proof version" };
     }
     if (!bundle.proof?.isInclusion || !bundle.proof?.singleEntry || bundle.proof?.emptyTree) {
@@ -183,8 +183,8 @@ export async function verifySingleEntryReceiptProof(
       return { valid: false, reason: "rootPrefixHex does not match targetKeyHex" };
     }
     const valueBytes = hexToBytes(bundle.valueHex);
-    const entryHash = await hashDwalEntry(keyBytes, bundle.valueTag, valueBytes);
-    const computedRoot = bytesToHex(await hashDwalRootEnvelope(keyBytes, entryHash));
+    const entryHash = await hashVeriTrieEntry(keyBytes, bundle.valueTag, valueBytes);
+    const computedRoot = bytesToHex(await hashVeriTrieRootEnvelope(keyBytes, entryHash));
     const expectedRoot = bundle.anchor.stateRoot.replace(/^0x/i, "").toLowerCase();
     return computedRoot === expectedRoot
       ? { valid: true, stateRoot: computedRoot }

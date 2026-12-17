@@ -1,11 +1,11 @@
-//! Cryptographic hashing, hex encoding, and `dwal_merkle`-compatible leaf digests.
+//! Cryptographic hashing, hex encoding, and `veritrie.state_proof.v1`-compatible leaf digests.
 
 use sha2::{Digest, Sha256};
 
 /// Domain separation tag for `veritrie::Merkleizer` leaf entries.
-pub const DWAL_LEAF_DOMAIN_TAG: u8 = 0x01;
+pub const VERITRIE_LEAF_DOMAIN_TAG: u8 = 0x01;
 /// Value tag for `veritrie::ValueTag::Bytes`.
-pub const DWAL_VALUE_TAG_BYTES: u8 = 0x00;
+pub const VERITRIE_VALUE_TAG_BYTES: u8 = 0x00;
 
 pub fn sha256_bytes(data: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
@@ -59,13 +59,13 @@ fn hex_nibble(b: u8) -> Result<u8, String> {
     }
 }
 
-/// Computes the exact `dwal_merkle` leaf entry hash (`0x01 || u32le(klen) || key || 0x00 || u32le(vlen) || value`).
-pub fn dwal_merkle_leaf_hash(key: &[u8], value: &[u8]) -> [u8; 32] {
+/// Computes the exact `veritrie.state_proof.v1` leaf entry hash (`0x01 || u32le(klen) || key || 0x00 || u32le(vlen) || value`).
+pub fn veritrie_leaf_hash(key: &[u8], value: &[u8]) -> [u8; 32] {
     let mut h = Sha256::new();
-    h.update([DWAL_LEAF_DOMAIN_TAG]);
+    h.update([VERITRIE_LEAF_DOMAIN_TAG]);
     h.update((key.len() as u32).to_le_bytes());
     h.update(key);
-    h.update([DWAL_VALUE_TAG_BYTES]);
+    h.update([VERITRIE_VALUE_TAG_BYTES]);
     h.update((value.len() as u32).to_le_bytes());
     h.update(value);
     let out = h.finalize();

@@ -1,6 +1,6 @@
-//! Double-entry append-only ledger conservation and `dwal_merkle` audit receipt digests.
+//! Double-entry append-only ledger conservation and `veritrie.state_proof.v1` audit receipt digests.
 
-use crate::codec::dwal_merkle_leaf_hash;
+use crate::codec::veritrie_leaf_hash;
 use crate::validation::validate_non_zero_digest;
 use serde::{Deserialize, Serialize};
 
@@ -120,6 +120,6 @@ impl JournalEntry {
         self.validate_balanced()?;
         let key = format!("{key_prefix}/{}", self.entry_id);
         let value = serde_json::to_vec(self).map_err(|e| e.to_string())?;
-        Ok(dwal_merkle_leaf_hash(key.as_bytes(), &value))
+        Ok(veritrie_leaf_hash(key.as_bytes(), &value))
     }
 }
