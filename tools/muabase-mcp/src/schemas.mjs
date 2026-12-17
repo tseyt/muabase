@@ -245,6 +245,30 @@ export const TOOLS = [
     },
   },
   {
+    name: "muabase_query_sql",
+    description:
+      "Validate and execute a bounded read-only muabase.live_sql.v1 SELECT query against public VeriTrie tables, bounded INNER JOINs, or caller-scoped #[view] functions (zero SQL RLS) with automatic GraphQL fallback or dryRun inspection.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        service: { type: "string", description: "Canonical Wasm service slug (e.g. 'lease', 'tokens', 'custody', 'netting')." },
+        sql: { type: "string", description: "Read-only SELECT query conforming to muabase.live_sql.v1." },
+        params: {
+          type: "array",
+          description: "Optional positional $1..$N parameter bindings (exact integers, strings, booleans, or null).",
+        },
+        dryRun: {
+          type: "boolean",
+          description: "If true, validate SQL and return AST summary, boundSql, target URL, sseUrl, and GraphQL fallback without sending HTTP.",
+        },
+        endpoint: { type: "string", description: "Optional psinode endpoint override." },
+        transport: { type: "string", enum: ["gateway", "subdomain"], description: "Optional transport override." },
+        account: { type: "string", description: "Optional caller account override for #[view] queries." },
+      },
+      required: ["service", "sql"],
+    },
+  },
+  {
     name: "muabase_call_action",
     description:
       "Pre-flight validate commercial invariants and dispatch a Wasm service action to psinode. Set dryRun=true to inspect the resolved URL and invariant checks without sending.",

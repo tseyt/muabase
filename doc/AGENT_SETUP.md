@@ -93,6 +93,7 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_check_solvency` | Evaluate compartmental custody solvency (`SOLVENT` / `FROZEN_*`) and *Taṭhīr* sweep |
 | Tool | `muabase_validate_action` | Offline pre-flight invariant guard check before sending writes |
 | Tool | `muabase_query_graphql` | Live GraphQL query against `psinode` VeriTrie tables |
+| Tool | `muabase_query_sql` | Bounded read-only `muabase.live_sql.v1` query over public tables or `#[view]`s (zero SQL RLS) |
 | Tool | `muabase_call_action` | Guarded Wasm action dispatch (supports `dryRun: true`) |
 | Tool | `muabase_fetch_state_proof` | Fetch `veritrie.state_proof.v1` proof from `POST /native/proof/state` |
 | Tool | `muabase_verify_merkle_proof` | Offline cryptographic Merkle proof verification |

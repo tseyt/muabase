@@ -18,10 +18,28 @@ test("GIVEN muabase CLI WHEN running doctor, services, split, hash, preview, and
   assert.equal(doctor.ok, true);
   assert.equal(doctor.canonicalServices, 15);
   assert.equal(doctor.canonicalTerminologyKeys, 30);
-  assert.equal(doctor.mcp.toolCount, 14);
+  assert.equal(doctor.mcp.toolCount, 15);
 
   const services = JSON.parse(runCli(["services", "--json"]));
   assert.equal(services.count, 15);
+
+  const sqlDry = JSON.parse(
+    runCli([
+      "sql",
+      "lease",
+      "SELECT id, rent_cents FROM LeaseTable WHERE lessee = $1 AND rent_cents >= $2",
+      "--params",
+      '["alice",15000]',
+      "--dry-run",
+      "--json",
+    ]),
+  );
+  assert.equal(sqlDry.dryRun, true);
+  assert.equal(sqlDry.version, "muabase.live_sql.v1");
+  assert.equal(
+    sqlDry.boundSql,
+    "SELECT id, rent_cents FROM LeaseTable WHERE lessee = 'alice' AND rent_cents >= 15000",
+  );
 
   const split = JSON.parse(
     runCli(["split", "--mode", "COMMERCIAL_93_4_3", "--amount", "18000", "--json"]),

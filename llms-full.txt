@@ -1,7 +1,7 @@
 # Muabase — Complete Repository Context (`llms-full.txt`)
 
 > **Single-file full-context reference for large-context LLMs (Gemini, Claude, ChatGPT, etc.).**
-> Muabase is a verifiable, real-time backend—fusing a deterministic WebAssembly application runtime, verifiable storage engine (`VeriTrie` / `libraries/veritrie`), GraphQL/SSE subscriptions, verifiable on-chain frontends (`sites`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`), and `3f + 1` BFT consensus into one runtime with zero backend middleware.
+> Muabase is a verifiable, real-time backend—fusing a deterministic WebAssembly application runtime, verifiable storage engine (`VeriTrie` / `libraries/veritrie`), live SQL-style/GraphQL/SSE subscriptions (`muabase.live_sql.v1`, zero SQL RLS), verifiable on-chain frontends (`sites`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`), and `3f + 1` BFT consensus into one runtime with zero backend middleware.
 >
 > - Compact machine index: `llms.txt`
 > - Included authoritative sources: 86 files across 7 parts
@@ -107,11 +107,11 @@
 
 | Layer | Path | Purpose |
 | :--- | :--- | :--- |
-| Storage & Merkle Engine (C++20) | `libraries/veritrie/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `veritrie.state_proof.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |
-| Core Rust Invariants | `rust/muabase_core/` | Shared validation, attestation, triage, Schulze Condorcet, privacy commitments, `#[view]` gates, WebAuthn P-256 |
-| In-Process Test Harness | `rust/muabase_test/` | Atomic rollback `TestContext`, private table enforcement, deterministic clock/RNG |
-| Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, React `useMuabaseTable`, offline Merkle verification |
-| Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli`, `@muabase/mcp` (14 tools / 11 resources / 2 prompts), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |
+| Storage & Merkle Engine (C++20) | `libraries/veritrie/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `live_sql` (`muabase.live_sql.v1`), `veritrie.state_proof.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |
+| Core Rust Invariants | `rust/muabase_core/` | Shared validation, attestation, triage, Schulze Condorcet, privacy commitments, `#[view]` & zero-RLS live SQL gates, WebAuthn P-256 |
+| In-Process Test Harness | `rust/muabase_test/` | Atomic rollback `TestContext`, private table & live SQL enforcement, deterministic clock/RNG |
+| Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, live SQL (`querySql` / `useMuabaseSql`) & GraphQL (`useMuabaseTable`), offline Merkle verification |
+| Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli`, `@muabase/mcp` (15 tools / 11 resources / 2 prompts), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |
 | Studio UI | `packages/user/Studio/ui/` | Browser-based table inspector, Wasm action playground, invariant simulator, Agents & MCP Hub |
 | Specs & Blueprints | `spec/`, `blueprints/`, `doc/` | Single-source `protocol-manifest.json`, `blueprints/manifest.json`, 8 reference app blueprints, mdBook docs |
 | Reproducible Benchmarks | `bench/` | C++20 `veritrie_bench` (vs SQLite WAL) and `realtime_fanout_bench` |
@@ -2907,6 +2907,7 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_check_solvency` | Evaluate compartmental custody solvency (`SOLVENT` / `FROZEN_*`) and *Taṭhīr* sweep |
 | Tool | `muabase_validate_action` | Offline pre-flight invariant guard check before sending writes |
 | Tool | `muabase_query_graphql` | Live GraphQL query against `psinode` VeriTrie tables |
+| Tool | `muabase_query_sql` | Bounded read-only `muabase.live_sql.v1` query over public tables or `#[view]`s (zero SQL RLS) |
 | Tool | `muabase_call_action` | Guarded Wasm action dispatch (supports `dryRun: true`) |
 | Tool | `muabase_fetch_state_proof` | Fetch `veritrie.state_proof.v1` proof from `POST /native/proof/state` |
 | Tool | `muabase_verify_merkle_proof` | Offline cryptographic Merkle proof verification |
@@ -3387,6 +3388,7 @@ node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/genera
 | `invariants` | Print hardcoded basis-point floors, unit scales, split formulas, and zero-PII rules |
 | `translate [query]` | Translate between `institutional`, `muamalat`, and canonical Wasm service slugs |
 | `query <svc> <gql>` | Run a GraphQL query against `psinode` VeriTrie tables |
+| `sql <svc> "<SELECT>"` | Validate or run a read-only `muabase.live_sql.v1` query (`--params`, `--dry-run`) |
 | `preview <svc> <act> <json>` | Generate deterministic `muabase.intent.v1` `IntentPreview` & SHA-256 `intentHash` |
 | `call <svc> <act> <json>` | Validate invariants and dispatch a Wasm action (`--dry-run` supported) |
 | `split` | Compute exact integer splits (`COMMERCIAL_93_4_3`, `COMMERCIAL_GOVERNED` <= 500 bps SaaS, or `ZAKAT_TAMLIK_100`) |
@@ -3413,7 +3415,7 @@ node tools/muabase-mcp/bin/muabase-mcp.mjs --endpoint http://localhost:8080
 
 ## Capabilities
 
-- **14 Tools**: `muabase_list_services`, `muabase_get_invariants`, `muabase_translate_term`, `muabase_compute_split`, `muabase_hash_evidence`, `muabase_preview_intent`, `muabase_check_solvency`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_call_action`, `muabase_fetch_state_proof`, `muabase_verify_merkle_proof`, `muabase_health`, `muabase_scaffold_app`.
+- **15 Tools**: `muabase_list_services`, `muabase_get_invariants`, `muabase_translate_term`, `muabase_compute_split`, `muabase_hash_evidence`, `muabase_preview_intent`, `muabase_check_solvency`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_query_sql`, `muabase_call_action`, `muabase_fetch_state_proof`, `muabase_verify_merkle_proof`, `muabase_health`, `muabase_scaffold_app`.
 - **11 Resources**: `muabase://llms.txt`, `muabase://services`, `muabase://terminology`, `muabase://quickstarts/*` (8 blueprint guides).
 - **2 Prompts**: `build-muabase-app`, `audit-muabase-invariants`.
 

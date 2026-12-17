@@ -50,6 +50,7 @@ Commands:
   invariants              Print hardcoded mathematical invariants and unit conventions
   translate [query]       Translate institutional <-> muamalat <-> canonical Wasm service slug
   query <service> <gql>   Run a GraphQL query against psinode VeriTrie tables
+  sql <svc> <SELECT...>   Validate or execute a read-only muabase.live_sql.v1 query (--params '[...]' --dry-run)
   preview <svc> <act> <json> Build deterministic muabase.intent.v1 IntentPreview + SHA-256 intentHash
                           --custody-mode <SELF_CUSTODY|SHURA_CO_CUSTODY|WADIAH_TRUST>
                           --reversibility <REVERSIBLE|TIMELOCKED_MIGRATION|IRREVERSIBLE_CORPUS_LOCK|DISPUTE_FREEZABLE>
@@ -105,6 +106,7 @@ function parseFlags(argv) {
       "risk-pool-bps": { type: "string" },
       "custodian-bps": { type: "string" },
       salt: { type: "string" },
+      params: { type: "string" },
     },
   });
 
@@ -422,6 +424,39 @@ async function main() {
         locale: flags.locale,
       });
       const out = await srv.callTool("muabase_query_graphql", { service, query });
+      const parsed = JSON.parse(out.content[0].text);
+      if (out.isError) {
+        process.stderr.write(JSON.stringify(parsed, null, 2) + "\n");
+        process.exit(1);
+      }
+      emit(parsed, true);
+      return;
+    }
+
+    case "sql": {
+      const [service, sqlText] = rest;
+      if (!service || !sqlText) {
+        throw new Error('Usage: muabase sql <service> "<SELECT ...>" [--params \'[...]\'] [--dry-run] [--json]');
+      }
+      let params = [];
+      if (flags.params) {
+        params = JSON.parse(flags.params);
+        if (!Array.isArray(params)) {
+          throw new Error("--params must be a JSON array");
+        }
+      }
+      const srv = createMuabaseMcpServer({
+        endpoint: flags.endpoint,
+        transport: flags.transport,
+        account: flags.account,
+        locale: flags.locale,
+      });
+      const out = await srv.callTool("muabase_query_sql", {
+        service,
+        sql: sqlText,
+        params,
+        dryRun: flags.dryRun,
+      });
       const parsed = JSON.parse(out.content[0].text);
       if (out.isError) {
         process.stderr.write(JSON.stringify(parsed, null, 2) + "\n");

@@ -19,9 +19,10 @@ test("GIVEN Muabase MCP server WHEN initialized and listing tools/resources/prom
 
   const tools = await server.handleMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" });
   const names = tools.result.tools.map((t) => t.name);
-  assert.equal(names.length, 14);
+  assert.equal(names.length, 15);
   assert.ok(names.includes("muabase_list_services"));
   assert.ok(names.includes("muabase_query_graphql"));
+  assert.ok(names.includes("muabase_query_sql"));
   assert.ok(names.includes("muabase_call_action"));
   assert.ok(names.includes("muabase_compute_split"));
   assert.ok(names.includes("muabase_preview_intent"));
@@ -238,6 +239,89 @@ test("GIVEN muabase_verify_merkle_proof WHEN bundle is valid, key-mismatched, or
   assert.equal(wrongRootJson.valid, false);
 });
 
+test("GIVEN muabase_query_sql WHEN invoked with dryRun, unsafe SQL, or mock fetch THEN validates muabase.live_sql.v1 and dispatches cleanly", async () => {
+  const dryServer = createMuabaseMcpServer({ endpoint: "http://localhost:8080" });
+  const dry = await dryServer.callTool("muabase_query_sql", {
+    service: "lease",
+    sql: "SELECT id, rent_cents FROM LeaseTable WHERE lessee = $1 AND rent_cents >= $2 LIMIT 5",
+    params: ["alice", 15000],
+    dryRun: true,
+  });
+  assert.equal(dry.isError, undefined);
+  const dryJson = JSON.parse(dry.content[0].text);
+  assert.equal(dryJson.dryRun, true);
+  assert.equal(dryJson.version, "muabase.live_sql.v1");
+  assert.equal(
+    dryJson.boundSql,
+    "SELECT id, rent_cents FROM LeaseTable WHERE lessee = 'alice' AND rent_cents >= 15000 LIMIT 5",
+  );
+  assert.equal(dryJson.sqlUrl, "http://localhost:8080/api/lease/sql");
+  assert.match(dryJson.sseUrl, /events\/sse\?service=lease&table=LeaseTable/);
+  assert.equal(dryJson.graphqlFallback.length, 1);
+
+  for (const badSql of [
+    "CREATE POLICY p ON LeaseTable USING (true)",
+    "DROP TABLE LeaseTable",
+    "SELECT * FROM LeaseTable WHERE rent_cents = 12.5",
+    "SELECT * FROM LeaseTable CROSS JOIN AssetPoolTable",
+  ]) {
+    const errRes = await dryServer.callTool("muabase_query_sql", { service: "lease", sql: badSql });
+    assert.equal(errRes.isError, true, `Expected rejection for: ${badSql}`);
+  }
+
+  const mockServer = createMuabaseMcpServer({
+    endpoint: "http://localhost:8080",
+    account: "alice",
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.endsWith("/api/lease/sql")) {
+        return new Response("Not Found", { status: 404, headers: { "Content-Type": "text/plain" } });
+      }
+      if (u.endsWith("/api/lease/graphql")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              leaseTable: [
+                { id: 1, lessee: "alice", rent_cents: 18000 },
+                { id: 2, lessee: "bob", rent_cents: 25000 },
+              ],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (u.endsWith("/api/lease/view/myLeases")) {
+        return new Response(
+          JSON.stringify([
+            { id: 1, lessee: "alice", rent_cents: 12000 },
+            { id: 2, lessee: "alice", rent_cents: 22000 },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    },
+  });
+
+  const fb = await mockServer.callTool("muabase_query_sql", {
+    service: "lease",
+    sql: "SELECT id, rent_cents FROM LeaseTable WHERE lessee = 'alice'",
+  });
+  assert.equal(fb.isError, undefined);
+  const fbJson = JSON.parse(fb.content[0].text);
+  assert.equal(fbJson.mode, "graphql-fallback");
+  assert.deepEqual(fbJson.rows, [{ id: 1, rent_cents: 18000 }]);
+
+  const viewRes = await mockServer.callTool("muabase_query_sql", {
+    service: "lease",
+    sql: "SELECT id, rent_cents FROM myLeases() WHERE rent_cents >= 20000",
+  });
+  assert.equal(viewRes.isError, undefined);
+  const viewJson = JSON.parse(viewRes.content[0].text);
+  assert.equal(viewJson.mode, "view");
+  assert.deepEqual(viewJson.rows, [{ id: 2, rent_cents: 22000 }]);
+});
+
 test("GIVEN Muabase MCP stdio binary WHEN spawned with newline JSON-RPC THEN responds cleanly to initialize and tools/list", async () => {
   const res = await verifyMcpServer({
     endpoint: "http://localhost:8080",
@@ -246,5 +330,5 @@ test("GIVEN Muabase MCP stdio binary WHEN spawned with newline JSON-RPC THEN res
   });
   assert.equal(res.ok, true);
   assert.equal(res.serverInfo.name, "muabase-mcp");
-  assert.ok(res.toolCount >= 10);
+  assert.ok(res.toolCount >= 15);
 });

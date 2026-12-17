@@ -18,6 +18,17 @@ import {
   resolveGraphqlUrl,
   resolveActionUrl,
 } from "../../lib/invariants.mjs";
+import {
+  LIVE_SQL_VERSION,
+  buildLiveSqlGraphqlFallback,
+  buildSqlSseUrl,
+  evaluateLiveSql,
+  extractGraphqlRows,
+  normalizeSqlInput,
+  resolveSqlLiteralValue,
+  resolveSqlUrl,
+  resolveViewUrl,
+} from "../../lib/live-sql.mjs";
 import { fetchJsonWithTiming, fetchStateProof, checkNodeHealth } from "../../lib/http.mjs";
 import { REPO_ROOT } from "../../lib/agent-targets.mjs";
 import { generateScaffoldFiles } from "../../lib/scaffold.mjs";
@@ -253,6 +264,186 @@ export function createMuabaseMcpServer(config = {}) {
           return errResult(`Failed to reach psinode at ${url}: ${err.message}`, {
             url,
             hint: "Ensure psinode is running or pass a custom endpoint.",
+          });
+        }
+      }
+
+      case "muabase_query_sql": {
+        if (!CANONICAL_SERVICE_SLUGS.has(args.service)) {
+          return errResult(
+            `Non-canonical service slug '${args.service}'. Call muabase_list_services for exact slugs.`,
+          );
+        }
+        const params = Array.isArray(args.params) ? args.params : [];
+        let normalized;
+        try {
+          normalized = normalizeSqlInput(args.sql, params);
+        } catch (err) {
+          return errResult(err.message);
+        }
+        const { boundSql, ast } = normalized;
+        const ep = (args.endpoint || state.endpoint).replace(/\/$/, "");
+        const tr = args.transport || state.transport;
+        const sender = args.account || state.account;
+
+        let targetUrl;
+        let gqlUrl;
+        try {
+          targetUrl =
+            ast.source.kind === "view"
+              ? resolveViewUrl(ep, args.service, ast.source.name, tr)
+              : resolveSqlUrl(ep, args.service, tr);
+          gqlUrl = resolveGraphqlUrl(ep, args.service, tr);
+        } catch (err) {
+          return errResult(err.message);
+        }
+
+        const sseUrl = buildSqlSseUrl(ep, args.service, boundSql);
+        const graphqlFallback = buildLiveSqlGraphqlFallback(ast);
+
+        if (args.dryRun) {
+          const safeSource =
+            ast.source.kind === "view"
+              ? {
+                  ...ast.source,
+                  args: ast.source.args.map((lit) =>
+                    lit.kind === "int" ? { ...lit, value: lit.value.toString() } : lit,
+                  ),
+                }
+              : ast.source;
+          return okResult({
+            dryRun: true,
+            version: LIVE_SQL_VERSION,
+            service: args.service,
+            astSummary: {
+              source: safeSource,
+              joins: ast.joins.map((j) => j.table),
+              hasWhere: Boolean(ast.where),
+              orderBy: ast.orderBy.length,
+              limit: ast.limit ?? null,
+              offset: ast.offset ?? null,
+            },
+            boundSql,
+            sqlUrl: targetUrl,
+            sseUrl,
+            graphqlFallback,
+          });
+        }
+
+        if (ast.source.kind === "view") {
+          const viewArgs = ast.source.args.map((lit) => {
+            const v = resolveSqlLiteralValue(lit, []);
+            return typeof v === "bigint" ? v.toString() : v;
+          });
+          const headers = { "Content-Type": "application/json" };
+          if (sender && sender !== "anonymous") {
+            headers["X-Psibase-Account"] = sender;
+          }
+          try {
+            const res = await fetchJsonWithTiming(
+              targetUrl,
+              {
+                method: "POST",
+                headers,
+                body: JSON.stringify(viewArgs.length > 0 ? { args: viewArgs } : {}),
+              },
+              state.fetchImpl,
+            );
+            if (!res.ok) {
+              return errResult(`View ${args.service}::${ast.source.name} HTTP ${res.status}`, {
+                status: res.status,
+                elapsedMs: res.elapsedMs,
+                response: res.parsed,
+              });
+            }
+            const rawRows = Array.isArray(res.parsed)
+              ? res.parsed
+              : Array.isArray(res.parsed?.rows)
+                ? res.parsed.rows
+                : extractGraphqlRows(res.parsed, ast.source.name);
+            const rows = evaluateLiveSql(ast, { [ast.source.name]: rawRows });
+            return okResult({
+              url: targetUrl,
+              version: LIVE_SQL_VERSION,
+              mode: "view",
+              elapsedMs: res.elapsedMs,
+              rows,
+            });
+          } catch (err) {
+            return errResult(`Failed to reach psinode at ${targetUrl}: ${err.message}`, {
+              url: targetUrl,
+            });
+          }
+        }
+
+        try {
+          const headers = { "Content-Type": "application/json" };
+          if (sender && sender !== "anonymous") {
+            headers["X-Psibase-Account"] = sender;
+          }
+          const res = await fetchJsonWithTiming(
+            targetUrl,
+            {
+              method: "POST",
+              headers,
+              body: JSON.stringify({ version: LIVE_SQL_VERSION, sql: boundSql }),
+            },
+            state.fetchImpl,
+          );
+          if (res.ok) {
+            const rows = Array.isArray(res.parsed)
+              ? res.parsed
+              : Array.isArray(res.parsed?.rows)
+                ? res.parsed.rows
+                : extractGraphqlRows(res.parsed, ast.source.name);
+            return okResult({
+              url: targetUrl,
+              version: LIVE_SQL_VERSION,
+              mode: "sql",
+              elapsedMs: res.elapsedMs,
+              rows,
+            });
+          }
+          if ((res.status === 404 || res.status === 405 || res.status === 501) && graphqlFallback) {
+            const sources = {};
+            let totalMs = res.elapsedMs;
+            for (const fb of graphqlFallback) {
+              const gqlRes = await fetchJsonWithTiming(
+                gqlUrl,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ query: fb.graphql }),
+                },
+                state.fetchImpl,
+              );
+              totalMs += gqlRes.elapsedMs;
+              if (!gqlRes.ok) {
+                return errResult(`GraphQL fallback HTTP ${gqlRes.status} from ${gqlUrl}`, {
+                  status: gqlRes.status,
+                  response: gqlRes.parsed,
+                });
+              }
+              sources[fb.table] = extractGraphqlRows(gqlRes.parsed, fb.gqlField);
+            }
+            const rows = evaluateLiveSql(ast, sources);
+            return okResult({
+              url: gqlUrl,
+              version: LIVE_SQL_VERSION,
+              mode: "graphql-fallback",
+              elapsedMs: totalMs,
+              rows,
+            });
+          }
+          return errResult(`SQL HTTP ${res.status} from ${targetUrl}`, {
+            status: res.status,
+            elapsedMs: res.elapsedMs,
+            response: res.parsed,
+          });
+        } catch (err) {
+          return errResult(`Failed to reach psinode at ${targetUrl}: ${err.message}`, {
+            url: targetUrl,
+            hint: "Ensure psinode is running or pass dryRun: true to inspect the validated query.",
           });
         }
       }

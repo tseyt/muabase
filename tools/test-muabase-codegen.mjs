@@ -76,8 +76,10 @@ test("GIVEN a muabase.service_abi.v1 schema with private and public tables WHEN 
     assert.ok(existsSync(out.outputFile));
 
     const code = readFileSync(out.outputFile, "utf8");
-    // Public table gets direct client query accessor; private table does NOT
+    // Public table gets direct client query/SQL accessors; private table does NOT
     assert.match(code, /tables:\s*\{\s*FlavorTable:/s);
+    assert.match(code, /async select\(whereAndTail\?: string\): Promise<FlavorTableRow\[\]>/);
+    assert.match(code, /sqlSseUrl\(whereAndTail\?: string, lastEventId\?: number\): string/);
     assert.doesNotMatch(code, /tables:\s*\{[^}]*OrderTable:/s);
     // Private row interface is still emitted for the typed view return
     assert.match(code, /export interface OrderTableRow/);
@@ -93,6 +95,8 @@ test("GIVEN a muabase.service_abi.v1 schema with private and public tables WHEN 
           `const t: GeneratedTransport = { endpoint: "http://localhost:8080", account: "alice", query: async () => ({} as never), transact: async () => 1 };\n` +
           `const c = createColdFlowerClient(t);\n` +
           `void c.tables.FlavorTable.list();\n` +
+          `void c.tables.FlavorTable.select("WHERE price_cents >= 1000 ORDER BY price_cents DESC");\n` +
+          `void c.tables.FlavorTable.sqlSseUrl("WHERE price_cents >= 1000", 5);\n` +
           `void c.views.myOrders();\n` +
           `void c.actions.reservePint({ slug: "bastani", qty: 2, max_price_cents: cents(3000) });\n`,
         "utf8",

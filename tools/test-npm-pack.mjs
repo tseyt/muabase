@@ -66,7 +66,7 @@ test("GIVEN @muabase/cli packed via npm pack WHEN extracted outside the repo THE
     assert.equal(doctor.canonicalTerminologyKeys, 30);
     assert.equal(doctor.agents.skillsCount, 3);
     assert.equal(doctor.mcp.ok, true);
-    assert.equal(doctor.mcp.toolCount, 14);
+    assert.equal(doctor.mcp.toolCount, 15);
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }
@@ -121,7 +121,7 @@ test("GIVEN @muabase/mcp packed via npm pack WHEN extracted outside the repo THE
       .map((line) => JSON.parse(line));
 
     assert.equal(responses[0].result.serverInfo.name, "muabase-mcp");
-    assert.equal(responses[1].result.tools.length, 14);
+    assert.equal(responses[1].result.tools.length, 15);
     assert.match(responses[2].result.contents[0].text, /Muabase/i);
     assert.doesNotMatch(responses[2].result.contents[0].text, /not found/i);
     assert.match(responses[3].result.contents[0].text, /Fashion Guild|Rental/i);

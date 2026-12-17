@@ -157,6 +157,7 @@ export function generateTypeScriptClient(rawAbi) {
     `  readonly endpoint: string;`,
     `  readonly account?: string;`,
     `  query<T = unknown>(service: string, queryStr: string, variables?: Record<string, unknown>): Promise<T>;`,
+    `  querySql?<T = unknown>(service: string, sqlStr: string): Promise<T[]>;`,
     `  transact(service: string, method: string, args: Record<string, unknown>): Promise<unknown>;`,
     `}`,
     ``,
@@ -199,7 +200,9 @@ export function generateTypeScriptClient(rawAbi) {
   lines.push(`    tables: {`);
   for (const t of publicTables) {
     const rowType = `${sanitizeIdent(t.name)}Row`;
-    const fieldSelection = t.fields.map((f) => sanitizeIdent(f.name)).join(" ");
+    const fieldNames = t.fields.map((f) => sanitizeIdent(f.name));
+    const fieldSelection = fieldNames.join(" ");
+    const commaFields = fieldNames.join(", ");
     const gqlField = toCamelCase(t.name);
     lines.push(`      ${sanitizeIdent(t.name)}: {`);
     lines.push(`        async list(): Promise<${rowType}[]> {`);
@@ -208,8 +211,44 @@ export function generateTypeScriptClient(rawAbi) {
     );
     lines.push(`          return data.${gqlField} ?? [];`);
     lines.push(`        },`);
+    lines.push(`        async select(whereAndTail?: string): Promise<${rowType}[]> {`);
+    lines.push(`          const tail = whereAndTail ? whereAndTail.trim() : "";`);
+    lines.push(
+      `          if (/;\\s*\\S/.test(tail) || /\\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|POLICY|GRANT|REVOKE)\\b/i.test(tail)) {`,
+    );
+    lines.push(`            throw new Error("Only read-only SELECT clauses are allowed in muabase.live_sql.v1");`);
+    lines.push(`          }`);
+    lines.push(`          const sqlStr = \`SELECT ${commaFields} FROM ${t.name}\${tail ? " " + tail : ""}\`;`);
+    lines.push(`          if (typeof transport.querySql === "function") {`);
+    lines.push(`            return await transport.querySql<${rowType}>(SERVICE_SLUG, sqlStr);`);
+    lines.push(`          }`);
+    lines.push(`          const headers: Record<string, string> = { "Content-Type": "application/json" };`);
+    lines.push(`          if (transport.account) headers["X-Psibase-Account"] = transport.account;`);
+    lines.push(`          const res = await fetch(\`\${base}/api/\${SERVICE_SLUG}/sql\`, {`);
+    lines.push(`            method: "POST",`);
+    lines.push(`            headers,`);
+    lines.push(`            body: JSON.stringify({ version: "muabase.live_sql.v1", sql: sqlStr }),`);
+    lines.push(`          });`);
+    lines.push(`          if (res.ok) {`);
+    lines.push(`            const body = await res.json();`);
+    lines.push(`            return (Array.isArray(body) ? body : (body?.rows ?? [])) as ${rowType}[];`);
+    lines.push(`          }`);
+    lines.push(`          if (!tail && (res.status === 404 || res.status === 405 || res.status === 501)) {`);
+    lines.push(`            return await this.list();`);
+    lines.push(`          }`);
+    lines.push(`          throw new Error(\`SQL query failed [\${res.status}]: \${await res.text()}\`);`);
+    lines.push(`        },`);
     lines.push(`        sseUrl(lastEventId?: number): string {`);
     lines.push(`          const q = new URLSearchParams({ service: SERVICE_SLUG, table: ${JSON.stringify(t.name)} });`);
+    lines.push(`          if (lastEventId !== undefined) q.set("lastEventId", String(lastEventId));`);
+    lines.push(`          return \`\${base}/events/sse?\${q.toString()}\`;`);
+    lines.push(`        },`);
+    lines.push(`        sqlSseUrl(whereAndTail?: string, lastEventId?: number): string {`);
+    lines.push(`          const tail = whereAndTail ? whereAndTail.trim() : "";`);
+    lines.push(`          const sqlStr = \`SELECT ${commaFields} FROM ${t.name}\${tail ? " " + tail : ""}\`;`);
+    lines.push(
+      `          const q = new URLSearchParams({ service: SERVICE_SLUG, table: ${JSON.stringify(t.name)}, sql: sqlStr });`,
+    );
     lines.push(`          if (lastEventId !== undefined) q.set("lastEventId", String(lastEventId));`);
     lines.push(`          return \`\${base}/events/sse?\${q.toString()}\`;`);
     lines.push(`        },`);

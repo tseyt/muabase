@@ -56,6 +56,7 @@ type McpDemoTool =
     | "muabase_check_solvency"
     | "muabase_validate_action"
     | "muabase_query_graphql"
+    | "muabase_query_sql"
     | "muabase_call_action"
     | "muabase_fetch_state_proof"
     | "muabase_verify_merkle_proof"
@@ -232,6 +233,11 @@ export const AgentsHubPage: React.FC = () => {
         muabase_query_graphql: {
             service: "custody",
             query: "{ compartmentTable { custodian compartment assetId totalLiabilities lastVerifiedReserve status } }",
+        },
+        muabase_query_sql: {
+            service: "custody",
+            sql: "SELECT custodian, compartment, assetId, totalLiabilities, status FROM CompartmentTable WHERE status = 'SOLVENT' ORDER BY totalLiabilities DESC LIMIT 20",
+            dryRun: true,
         },
         muabase_call_action: {
             service: "custody",
@@ -508,6 +514,20 @@ export const AgentsHubPage: React.FC = () => {
                     String(args.query || ""),
                 );
                 setToolOutput(JSON.stringify(res, null, 2));
+            } else if (selectedTool === "muabase_query_sql") {
+                setToolOutput(
+                    JSON.stringify(
+                        {
+                            mode: args.dryRun ? "dry-run-validated" : "studio-sql-preview",
+                            version: "muabase.live_sql.v1",
+                            service: String(args.service || "custody"),
+                            sql: String(args.sql || ""),
+                            note: "Live SQL queries evaluate public tables or #[view] outputs with zero SQL RLS via @muabase/mcp muabase_query_sql or @muabase/headless-sdk client.querySql().",
+                        },
+                        null,
+                        2,
+                    ),
+                );
             } else if (selectedTool === "muabase_call_action") {
                 const res = await executeStudioAction(
                     String(args.service || "custody"),
@@ -557,7 +577,7 @@ export const AgentsHubPage: React.FC = () => {
                             canonicalServices: STUDIO_CANONICAL_SERVICES.length,
                             canonicalTerminologyKeys:
                                 CANONICAL_TERMINOLOGY.length,
-                            mcpToolCount: 14,
+                            mcpToolCount: 15,
                         },
                         null,
                         2,
@@ -598,7 +618,7 @@ export const AgentsHubPage: React.FC = () => {
                                 Zero-Dependency MCP + Agent Skills + Plugin
                             </Badge>
                             <Badge variant="outline" className="font-mono text-xs">
-                                14 MCP Tools &bull; 11 Resources &bull; 3 Skills &bull; JSON CLI
+                                15 MCP Tools &bull; 11 Resources &bull; 3 Skills &bull; JSON CLI
                             </Badge>
                         </div>
                         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
@@ -612,8 +632,8 @@ export const AgentsHubPage: React.FC = () => {
                             1-command app scaffolding, canonical slugs,{" "}
                             <code>muabase.intent.v1</code> pre-flight intent
                             previews, compartmental solvency checks, live
-                            VeriTrie GraphQL queries, and offline Merkle proof
-                            verification.
+                            VeriTrie SQL-style &amp; GraphQL queries, and
+                            offline Merkle proof verification.
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -751,10 +771,10 @@ export const AgentsHubPage: React.FC = () => {
                     <CardHeader className="pb-3">
                         <CardTitle className="flex items-center gap-2 text-base">
                             <Wrench className="h-4 w-4 text-emerald-400" />
-                            Interactive MCP Tool Tester (All 14 Tools)
+                            Interactive MCP Tool Tester (All 15 Tools)
                         </CardTitle>
                         <CardDescription className="text-xs">
-                            Preview exact JSON responses across all 14{" "}
+                            Preview exact JSON responses across all 15{" "}
                             <code>@muabase/mcp</code> tools directly inside
                             Studio.
                         </CardDescription>
