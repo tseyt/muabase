@@ -9,9 +9,9 @@
 
 ## 1. Executive Summary & Foundational Tenets
 
-Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
+Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1` incl. 3-Zone `valueRedacted` commitments, `veritrie.range_proof.v1`, and `veritrie.diff_proof.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
 
-Services execute business logic, table indexing, and caller-scoped `#[view]` access controls directly inside WebAssembly over memory-mapped storage, exposing GraphQL queries, reactive event streams, and `POST /native/proof/state` inclusion proofs (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency and explicit scope boundaries).
+Services execute business logic, table indexing, and caller-scoped `#[view]` access controls directly inside WebAssembly over memory-mapped storage with cold-segment spill (`--database-cache-size`), exposing GraphQL queries, reactive diff-proof streams, and direct `O(log N)` `POST /native/proof/state` point and range proofs (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency and explicit scope boundaries).
 
 Muabase is governed by the Four-Pillar Thesis (**Constrain the Machine, Free the Human** — [`OPINIONS.md`](../OPINIONS.md) and [`doc/REGULATORY_THESIS.md`](./REGULATORY_THESIS.md)):
 1. **Epistemic Hygiene (*Ḥawāss*, *Khabar*, *ʿAql*) & 3-Zone Boundary:** Legible signing consoles (*ḥawāss*), Circle-governed accredited testimony (*khabar* via `domain_badge` and 2-witness *Bayyinah*), and deterministic Wasm math (*ʿaql* via `muabase_core`), keeping KYC/PII, physical appraisals, WebRTC calls, and analytics off-chain (Zone 3).
@@ -100,7 +100,7 @@ graph TD
 ```
 
 ### 3.1 Layer 1: Native `psinode` Execution Modes (`standalone` → `anchor` → `bft`)
-- **`anchor` (default production):** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `veritrie.state_proof.v1` proofs suitable for external checkpoint anchoring without 4-node cluster ceremony.
+- **`anchor` (default production):** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `veritrie.state_proof.v1` (incl. 3-Zone `valueRedacted` commitments), `veritrie.range_proof.v1`, and `veritrie.diff_proof.v1` proofs suitable for external checkpoint anchoring without 4-node cluster ceremony.
 - **`standalone` (local dev):** Single-node DWAL execution with zero peer configuration (`127.0.0.1:8080`, producer `"local"`) and automatic crash recovery on restart.
 - **`bft` (adversarial opt-in):** Full $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
 - Across all three modes, state transactions execute directly in Wasm against verifiable trie storage (`VeriTrie` / `libraries/veritrie`) with deterministic `cpu-limit` resource accounting (see [`bench/README.md`](../bench/README.md)).
@@ -108,7 +108,7 @@ graph TD
 ### 3.2 Layer 2: Prudential Custody, *Wajahah* Limits & External State Anchors
 - **Sybil Resistance without Volatile Tokens:** Resource capacity comes from `cpu-limit` quotas and anti-Sybil sponsor policies (`creds::configureSponsorPolicy`), never volatile gas coins.
 - **Full-Reserve Custody & Non-Custodial Settlement:** Deployments choose explicitly among `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST`, verified continuously by `"cpa-auditor"` attestations (`custody::attestReserve`) and `PrudentialSnapshot` Merkle leaves.
-- **Cross-Chain State Anchoring:** Operators fetch sealed state-root proofs from `POST /native/proof/state`, commit them to Bitcoin (`OP_RETURN`) or EVM L2s using `tools/checkpoint-anchor.mjs`, and record the resulting external checkpoint via `Producers::recordExternalAnchor`.
+- **Cross-Chain State Anchoring:** Operators fetch sealed `O(log N)` point and range proofs from `POST /native/proof/state` (verifying offline via `tools/verify-merkle-proof.mjs`), commit them to Bitcoin (`OP_RETURN`) or EVM L2s using `tools/checkpoint-anchor.mjs`, and record the resulting external checkpoint via `Producers::recordExternalAnchor`.
 
 ### 3.3 Layer 3: *Halaqa* Composable Verifiable-Object Primitives
 - **Strict Ban on People-Ranking / Numeric Person-Scoring:** Global human leaderboards and numeric scores (`trust_score` / `precision_score`) are prohibited. Domain authority uses Circle-governed soulbound `domain_badge` credentials (`creds`) with evidence-backed recall (`creds::revokeDomainBadgeByRecall`, `groups::proposeRecall`/`voteRecall`, `quorum >= 2`, target recused) and opt-in single-delegate *Shura* selection (`groups::openDelegateSelection`).

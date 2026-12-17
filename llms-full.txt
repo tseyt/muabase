@@ -144,7 +144,7 @@
 # Muabase: AI Agent Developer Reference & Machine Context (llms.txt)
 
 > **Context for AI Coding Assistants:**  
-> Muabase is a verifiable, real-time backend fusing a deterministic Wasm runtime (`psibase`), verifiable ordered copy-on-write trie storage (`VeriTrie` + `libraries/veritrie`), offline Merkle proofs (`veritrie.state_proof.v1`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in).  
+> Muabase is a verifiable, real-time backend fusing a deterministic Wasm runtime (`psibase`), verifiable ordered copy-on-write trie storage (`VeriTrie` + `libraries/veritrie`), offline Merkle proofs (`veritrie.state_proof.v1`, `veritrie.range_proof.v1`, `veritrie.diff_proof.v1`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in).  
 > Frontend apps (Next.js, Vite, React Native) and AI agents connect directly to `psinode` via GraphQL, reactive SSE streams, and actions without intermediate application servers.  
 > Grounded in the Four-Pillar Architectural Thesis (**Constrain the Machine, Free the Human** — [`OPINIONS.md`](./OPINIONS.md) & [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md)): epistemic hygiene (*Ḥawāss*/*Khabar*/*ʿAql* 3-Zone boundary), *Amānah* custody + Continuous Prudential Proof, preserved moral agency (`muabase.intent.v1` `IntentPreview` + `intent_hash`), and toil automation protecting human *waqt* and *ʿaql*.
 
@@ -152,7 +152,7 @@
 
 Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, custody ledgers, or split webhooks from scratch, use Muabase's built-in primitives:
 1. **Zero Backend Middleware & 3-Zone Epistemic Hygiene**: VeriTrie-backed Wasm services expose native GraphQL + SSE/WebSocket subscriptions directly to `@muabase/headless-sdk`, plus typed `muabase gen` clients over private-by-default (`#[view]`-gated) tables. Deterministic invariants stay in Wasm (Zone 1), accredited testimony uses Circle-governed badges (Zone 2), and PII/appraisals/WebRTC/BI stay off-chain (Zone 3).
-2. **Cryptographic State Proofs**: Rows can be proven via `POST /native/proof/state` (`veritrie.state_proof.v1`) and anchored to Bitcoin/EVM checkpoints (`tools/checkpoint-anchor.mjs`).
+2. **Cryptographic State, Range & Diff Proofs**: Rows and ordered ranges can be proven in `O(log N)` directly against live state via `POST /native/proof/state` (`veritrie.state_proof.v1` incl. 3-Zone `valueRedacted` commitments and `veritrie.range_proof.v1`), streamed via `veritrie.diff_proof.v1` SSE transitions, verified offline via `tools/verify-merkle-proof.mjs`, and anchored to Bitcoin/EVM checkpoints (`tools/checkpoint-anchor.mjs`).
 3. **Software-as-Free-Speech + Transparent *Amānah* Custody**: Protocol authors hold **0 keys** and extract **0 rent**. Deployments choose explicitly among `SELF_CUSTODY` (0-key `payrails` splits & `tokens`), `SHURA_CO_CUSTODY` (2-of-3 User + *Amin* Custodian + Guardian Circle with timelocked *Mīrāth* recovery and unilateral user exit), and `WADIAH_TRUST` (100% full-reserve segregated custody via `"custody"` with 7 anti-commingling compartments, live CPA Merkle Proof of Solvency, automatic shortfall/stale inflow circuit breakers keeping user exits open, and *Taṭhīr* 100% float purification to `"charity"`). See [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md).
 4. **Preserved Moral Agency (*Niyyah* / *Ikhtiyār*) & Hard Invariants**: Every consequential action requires a deterministic `muabase.intent.v1` `IntentPreview` and explicit caller-supplied `intent_hash` (zero pre-checked opt-ins or silent defaults), `tangibleRatioBps >= 5100` (`rwa-appraiser` attested), `witnessQuorum >= 2` (badge-only Circle-governed accreditation; zero global numeric person-scoring), `protocolSaasFeeBps <= 500`, `ZAKAT_TAMLIK_100` (`protocolFeeDeduction === 0` + verified *Qabd*), zero-PII SHA-256 commitments, Schulze Condorcet artifact-only ranking, and charity sink deterrence (`"charity"`).
 5. **1-Command Agent Tooling (Zero Runtime Deps)**:
@@ -1690,9 +1690,9 @@ Muabase is released under the [MIT License](LICENSE).
 
 ## 1. Executive Summary & Foundational Tenets
 
-Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
+Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1` incl. 3-Zone `valueRedacted` commitments, `veritrie.range_proof.v1`, and `veritrie.diff_proof.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
 
-Services execute business logic, table indexing, and caller-scoped `#[view]` access controls directly inside WebAssembly over memory-mapped storage, exposing GraphQL queries, reactive event streams, and `POST /native/proof/state` inclusion proofs (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency and explicit scope boundaries).
+Services execute business logic, table indexing, and caller-scoped `#[view]` access controls directly inside WebAssembly over memory-mapped storage with cold-segment spill (`--database-cache-size`), exposing GraphQL queries, reactive diff-proof streams, and direct `O(log N)` `POST /native/proof/state` point and range proofs (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency and explicit scope boundaries).
 
 Muabase is governed by the Four-Pillar Thesis (**Constrain the Machine, Free the Human** — [`OPINIONS.md`](../OPINIONS.md) and [`doc/REGULATORY_THESIS.md`](./REGULATORY_THESIS.md)):
 1. **Epistemic Hygiene (*Ḥawāss*, *Khabar*, *ʿAql*) & 3-Zone Boundary:** Legible signing consoles (*ḥawāss*), Circle-governed accredited testimony (*khabar* via `domain_badge` and 2-witness *Bayyinah*), and deterministic Wasm math (*ʿaql* via `muabase_core`), keeping KYC/PII, physical appraisals, WebRTC calls, and analytics off-chain (Zone 3).
@@ -1781,7 +1781,7 @@ graph TD
 ```
 
 ### 3.1 Layer 1: Native `psinode` Execution Modes (`standalone` → `anchor` → `bft`)
-- **`anchor` (default production):** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `veritrie.state_proof.v1` proofs suitable for external checkpoint anchoring without 4-node cluster ceremony.
+- **`anchor` (default production):** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `veritrie.state_proof.v1` (incl. 3-Zone `valueRedacted` commitments), `veritrie.range_proof.v1`, and `veritrie.diff_proof.v1` proofs suitable for external checkpoint anchoring without 4-node cluster ceremony.
 - **`standalone` (local dev):** Single-node DWAL execution with zero peer configuration (`127.0.0.1:8080`, producer `"local"`) and automatic crash recovery on restart.
 - **`bft` (adversarial opt-in):** Full $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
 - Across all three modes, state transactions execute directly in Wasm against verifiable trie storage (`VeriTrie` / `libraries/veritrie`) with deterministic `cpu-limit` resource accounting (see [`bench/README.md`](../bench/README.md)).
@@ -1789,7 +1789,7 @@ graph TD
 ### 3.2 Layer 2: Prudential Custody, *Wajahah* Limits & External State Anchors
 - **Sybil Resistance without Volatile Tokens:** Resource capacity comes from `cpu-limit` quotas and anti-Sybil sponsor policies (`creds::configureSponsorPolicy`), never volatile gas coins.
 - **Full-Reserve Custody & Non-Custodial Settlement:** Deployments choose explicitly among `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST`, verified continuously by `"cpa-auditor"` attestations (`custody::attestReserve`) and `PrudentialSnapshot` Merkle leaves.
-- **Cross-Chain State Anchoring:** Operators fetch sealed state-root proofs from `POST /native/proof/state`, commit them to Bitcoin (`OP_RETURN`) or EVM L2s using `tools/checkpoint-anchor.mjs`, and record the resulting external checkpoint via `Producers::recordExternalAnchor`.
+- **Cross-Chain State Anchoring:** Operators fetch sealed `O(log N)` point and range proofs from `POST /native/proof/state` (verifying offline via `tools/verify-merkle-proof.mjs`), commit them to Bitcoin (`OP_RETURN`) or EVM L2s using `tools/checkpoint-anchor.mjs`, and record the resulting external checkpoint via `Producers::recordExternalAnchor`.
 
 ### 3.3 Layer 3: *Halaqa* Composable Verifiable-Object Primitives
 - **Strict Ban on People-Ranking / Numeric Person-Scoring:** Global human leaderboards and numeric scores (`trust_score` / `precision_score`) are prohibited. Domain authority uses Circle-governed soulbound `domain_badge` credentials (`creds`) with evidence-backed recall (`creds::revokeDomainBadgeByRecall`, `groups::proposeRecall`/`voteRecall`, `quorum >= 2`, target recused) and opt-in single-delegate *Shura* selection (`groups::openDelegateSelection`).
@@ -2868,10 +2868,10 @@ SpacetimeDB’s May 2026 benchmark reports **279k–304k TPS end-to-end** (p50 ~
 
 **VeriTrie** is Muabase's hermetic, ordered, copy-on-write verifiable storage engine built from four composable layers:
 
-1. **SAL (`sal.hpp`)** — Segment allocator over demand-paged `mmap` hot segments with 4M-slot recycled object IDs, explicit slot generation counters, and bounded-memory 2-generation × 16-stripe epoch reclamation (`HotReadGuard`).
+1. **SAL (`sal.hpp`)** — Segment allocator over demand-paged `mmap` hot segments with `64M` virtual object slots (`MAP_NORESERVE`), explicit per-slot generation counters, `O(1)` `free_bitmap` 16-slot cacheline-group co-location, bounded-memory 2-generation × 16-stripe epoch reclamation (`HotReadGuard`), `hot_cache_budget_bytes` spilling sealed segments to `segments.cold` (`io_uring` / `pread` + `1/N^2` MFU promotion), and unlinked `/tmp` ephemeral cold spill (`ephemeral_cold_file`) for `ReadOnly` opens.
 2. **COW-ART (`cow_art.hpp`)** — Adaptive Radix Tree with path-compressed inner nodes, packed `BTreeLeaf` buckets, multi-slot `ValueTag::Subtree` references, `O(log N)` structural `splice_range` / `remove_range` / `is_equal_range`, and ordered cursor ops (`lower_bound`, `less_than`, `max_with_prefix`).
-3. **DWAL + Merkleizer (`dwal.hpp`, `proof.hpp`, `merkle_verify.cpp`, `proof_json.cpp`)** — Buffered RW/RO overlay with IEEE-CRC32 WAL group commit, online/offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`, domain tags `0x01`/`0x02`/`0x03`), and thread-local OpenSSL `EVP_MD_CTX` hashing.
-4. **Store + Modes + Realtime (`store.hpp`, `node_mode.hpp`, `realtime_bus.hpp`)** — Persistent `veritrie.log` DAG checkpointing, torn-tail recovery, `compact()`, isolated `Delta` transaction overlays with byte quotas and `Mark` save/restore, `Standalone`/`Anchor`/`Bft` node runtimes, and atomic reactive subscription fan-out.
+3. **DWAL + Merkleizer + TxSession (`dwal.hpp`, `proof.hpp`, `tx_session.hpp`, `merkle_verify.cpp`, `proof_json.cpp`)** — Buffered RW/RO overlay with IEEE-CRC32 WAL group commit, generation-safe `(PtrAddress, slot_generation, path_hash, path_len)` Merkle memoization, three offline-verifiable SHA-256 proof schemas (domain tags `0x01`/`0x02`/`0x03`: `veritrie.state_proof.v1` including 3-Zone `valueRedacted` commitments, `veritrie.range_proof.v1` omission-resistant ordered completeness + pagination, and `veritrie.diff_proof.v1` sparse `Opaque`-skeleton state transitions), thread-local OpenSSL `EVP_MD_CTX` hashing, and deterministic Block-STM-style wave-parallel `execute_parallel_batch`.
+4. **Store + Modes + Realtime (`store.hpp`, `node_mode.hpp`, `realtime_bus.hpp`)** — Exclusive `veritrie.lock` (`flock`) writer coordination, `veritrie.ckpt` fast tail recovery, persistent `veritrie.log` DAG checkpointing, `auto_compact_bytes` + `Store::compact()`, isolated `Delta` transaction overlays with byte quotas and `Mark` save/restore, `Standalone`/`Anchor`/`Bft` node runtimes, and `RealtimeEventBus::publish_diff_commit` SSE/WS fan-out.
 
 VeriTrie is deliberately **hermetic**: zero `#include <psibase/...>`, zero `#include <psio/...>`, and zero chain-domain logic reside in `libraries/veritrie`.
 
@@ -2879,11 +2879,11 @@ VeriTrie is deliberately **hermetic**: zero `#include <psibase/...>`, zero `#inc
 
 ## Improvements Over Legacy Triedent
 
-- **Path-compressed ART vs. fixed 64-way `mmap` trie tiers:** Triedent stored nodes in a fixed 4-tier ring (`hot`/`warm`/`cool`/`cold`) with 64-way branching that amplified storage on long structured keys (accounts, indices, prefixes). VeriTrie compresses shared prefixes in `ArtInner` and packs small subtrees into `BTreeLeaf`.
-- **Bounded memory reclamation without stop-the-world stalls:** Replaced ad-hoc unpinned buffers with 2-generation × 16-stripe `HotReadGuard` epochs, reclaiming sealed segments immediately after draining one read generation.
-- **Native byte-metered `Delta` overlays:** Pushes write buffering, quota enforcement (`DeltaQuotaExceeded`), and nested savepoint rollbacks cleanly below `psibase::Database`, avoiding copy-on-write tree allocation per intermediate KV mutation inside Wasm execution.
-- **Built-in verifiable proof pipeline (`veritrie.state_proof.v1`):** Produces standalone offline-verifiable inclusion and non-inclusion proofs anchored to checkpoint commitments without requiring external indexers.
-- **Self-healing snapshot log + compaction:** `veritrie.log` deduplicates unchanged shared DAG nodes across commits via monotonic persistent IDs, automatically truncates torn crash tails on `ReadWrite` open (while `ReadOnly` rejects corrupt tails), and compacts unreachable history via `Store::compact()`.
+- **Path-compressed ART vs. fixed 64-way `mmap` trie tiers:** Triedent stored nodes in a fixed 4-tier ring (`hot`/`warm`/`cool`/`cold`) with 64-way branching that amplified storage on long structured keys (accounts, indices, prefixes). VeriTrie compresses shared prefixes in `ArtInner`, packs small subtrees into `BTreeLeaf`, and bounds hot RAM via `hot_cache_budget_bytes` spilling sealed segments to `segments.cold`.
+- **Bounded memory reclamation without stop-the-world stalls:** Replaced ad-hoc unpinned buffers with 2-generation × 16-stripe `HotReadGuard` epochs, reclaiming or demoting sealed segments immediately after draining one read generation.
+- **Native byte-metered `Delta` overlays & deterministic parallel batches:** Pushes write buffering, quota enforcement (`DeltaQuotaExceeded`), and nested savepoint rollbacks cleanly below `psibase::Database`, while `execute_parallel_batch` speculatively executes disjoint transactions across threads with exact sequential conflict validation and deterministic root equivalence.
+- **Built-in `O(log N)` proof suite (`state_proof.v1`, `range_proof.v1`, `diff_proof.v1`):** `psibase::SharedDatabase` (`computeStateRoot`, `proveState`, `proveRange`) and `psinode` (`POST /native/proof/state`) serve direct `O(log N)` point, 3-Zone redacted, paginated ordered-range, and incremental diff proofs without table scans.
+- **Exclusive writer safety, fast checkpoint tails & self-healing compaction:** `veritrie.lock` (`flock`) prevents concurrent multi-process corruption; `veritrie.ckpt` accelerates reopen tail replay; `veritrie.log` deduplicates shared DAG nodes across commits, truncates torn crash tails on `ReadWrite` open (rejecting corrupt tails on `ReadOnly`), and compacts unreachable history via `Store::compact()` or `auto_compact_bytes`.
 
 ---
 
@@ -2892,12 +2892,12 @@ VeriTrie is deliberately **hermetic**: zero `#include <psibase/...>`, zero `#inc
 | Dimension | VeriTrie (in-tree) | PsiTri (upstream psibase direction) | LMDB / MDBX | SQLite |
 | :--- | :--- | :--- | :--- | :--- |
 | **Data Model & Cursors** | Ordered byte-key ART + multi-root `Subtree` pointers | Ordered copy-on-write B+-tree + multi-root trie | Ordered B+-tree named sub-DBs | Relational tables / B-tree |
-| **Verifiable State Proofs** | Native (`veritrie.state_proof.v1`, anchored inclusion + non-inclusion) | Designed around native trie hashing | None built-in | None built-in |
-| **RAM vs. >100 GB Cold State** | **Trade-off:** Working set resides in demand-paged anonymous segments recovered from `veritrie.log` on open; fast for multi-GB state, higher startup cost & RSS once active DB exceeds physical RAM until file-backed cold paging is added to SAL | Disk-paged block allocator supports multi-hundred-GB databases cleanly beyond RAM | Zero-copy OS file mmap scales cleanly past RAM when IO-bound, fragile under cross-process write locking | Mature file-backed page cache |
-| **Write Concurrency & Footprints** | Thread-safe readers (`ArtRoot` snapshots + `HotReadGuard`) + `Delta` buffering + DWAL | Optimized single-writer / multi-reader MVCC | Single writer / lock-free readers | File/WAL lock; SQL overhead |
-| **Operational Modes** | Single binary supports `Standalone`, `Anchor`, and `Bft` (`3f+1`) modes | Consensus-coupled chain store | Embedded library only | Embedded library only |
+| **Verifiable State Proofs** | Native (`veritrie.state_proof.v1` incl. 3-Zone `valueRedacted`, `range_proof.v1`, `diff_proof.v1`) | Designed around native trie hashing | None built-in | None built-in |
+| **RAM vs. >100 GB Cold State** | **Trade-off:** `hot_cache_budget_bytes` spills sealed segments to `segments.cold` (`io_uring`/`pread` + MFU promotion), keeping hot RSS bounded; however, `MAP_NORESERVE` control/generation tables still scale with object count and unsealed segments / `veritrie.log` DAG recovery remain memory-oriented compared to pure disk page-tree engines | Disk-paged block allocator supports multi-hundred-GB databases natively from disk pages | Zero-copy OS file mmap scales past RAM when IO-bound, fragile under cross-process write locking | Mature file-backed page cache |
+| **Write Concurrency & Footprints** | Wait-free readers (`ArtRoot` snapshots + `HotReadGuard`), `Delta` buffering, DWAL group commit, and `execute_parallel_batch` wave parallelism | Single-writer / multi-reader MVCC | Single writer / lock-free readers | File/WAL lock; SQL overhead |
+| **Operational Modes** | Single binary supports `Standalone`, `Anchor`, and `Bft` (`3f+1`) modes with exclusive `veritrie.lock` | Consensus-coupled chain store | Embedded library only | Embedded library only |
 
-**Bottom line:** Choose **VeriTrie** when ordered snapshot isolation, bounded delta metering, multi-root composition, and cryptographic Merkle proofs are primary requirements. Revisit SAL disk-backed cold segments if Muabase node state grows substantially past host physical memory.
+**Bottom line:** Choose **VeriTrie** when ordered snapshot isolation, bounded delta metering, deterministic wave-parallel batches, multi-root composition, and compact offline-verifiable point/range/diff Merkle proofs are primary requirements. Pure disk-resident page-tree engines still win on minimal startup metadata footprint for cold multi-terabyte stores where control-slot virtual tables would consume significant metadata RAM.
 
 ---
 
@@ -8176,12 +8176,14 @@ export function verifyIntentAck(expectedHash: string, providedHash: string): voi
 
 ```typescript
 /**
- * Zero-dependency WebCrypto `veritrie.state_proof.v1` receipt proof codec.
+ * Zero-dependency WebCrypto `veritrie.*` proof codecs (`state_proof.v1`, `range_proof.v1`, `diff_proof.v1`).
  * Cryptographically mirrors `tools/verify-merkle-proof.mjs` and
- * `libraries/veritrie/src/merkle_verify.cpp` (domain tags 0x01 / 0x03).
+ * `libraries/veritrie/src/merkle_verify.cpp` (domain tags 0x01 / 0x02 / 0x03).
  */
 
 export const VERITRIE_STATE_PROOF_VERSION = "veritrie.state_proof.v1";
+export const VERITRIE_RANGE_PROOF_VERSION = "veritrie.range_proof.v1";
+export const VERITRIE_DIFF_PROOF_VERSION = "veritrie.diff_proof.v1";
 
 const DOMAIN_TAG_ENTRY = 0x01;
 const DOMAIN_TAG_ROOT_ENVELOPE = 0x03;
@@ -8193,6 +8195,8 @@ export interface VeriTrieStateProofBundle {
   keyHex: string;
   valueTag: number;
   valueHex: string;
+  valueRedacted?: boolean;
+  entryHash?: string;
   anchor: {
     blockNum: number;
     blockId: string;
@@ -8296,6 +8300,7 @@ export async function hashVeriTrieRootEnvelope(
 /**
  * Builds a deterministic, offline-verifiable single-entry `veritrie.state_proof.v1` receipt proof
  * compatible with `node tools/verify-merkle-proof.mjs`.
+ * Set `redactValue: true` to emit a 3-Zone commitment-only proof withholding raw `valueHex`.
  */
 export async function buildSingleEntryReceiptProof(params: {
   keyUtf8: string;
@@ -8303,6 +8308,7 @@ export async function buildSingleEntryReceiptProof(params: {
   blockNum?: number;
   producer?: string;
   anchored?: boolean;
+  redactValue?: boolean;
 }): Promise<VeriTrieStateProofBundle> {
   const enc = new TextEncoder();
   const keyBytes = enc.encode(params.keyUtf8);
@@ -8312,13 +8318,15 @@ export async function buildSingleEntryReceiptProof(params: {
   const stateRootHex = bytesToHex(rootHash);
   const blockIdHex = bytesToHex(await sha256Bytes(concatBytes([rootHash, keyBytes])));
   const keyHex = bytesToHex(keyBytes);
+  const redact = Boolean(params.redactValue);
 
   return {
     version: VERITRIE_STATE_PROOF_VERSION,
     db: "service",
     keyHex,
     valueTag: VALUE_TAG_BYTES,
-    valueHex: bytesToHex(valueBytes),
+    valueHex: redact ? "" : bytesToHex(valueBytes),
+    ...(redact ? { valueRedacted: true, entryHash: bytesToHex(entryHash) } : {}),
     anchor: {
       blockNum: params.blockNum ?? 1,
       blockId: blockIdHex,
@@ -8340,6 +8348,7 @@ export async function buildSingleEntryReceiptProof(params: {
 
 /**
  * Verifies a single-entry `veritrie.state_proof.v1` receipt proof locally via WebCrypto SHA-256.
+ * Supports both full-value proofs and 3-Zone commitment-only (`valueRedacted: true`) proofs.
  */
 export async function verifySingleEntryReceiptProof(
   bundle: VeriTrieStateProofBundle,
@@ -8359,8 +8368,22 @@ export async function verifySingleEntryReceiptProof(
     if (bytesToHex(keyBytes) !== bytesToHex(rootPrefix)) {
       return { valid: false, reason: "rootPrefixHex does not match targetKeyHex" };
     }
-    const valueBytes = hexToBytes(bundle.valueHex);
-    const entryHash = await hashVeriTrieEntry(keyBytes, bundle.valueTag, valueBytes);
+    let entryHash: Uint8Array;
+    if (bundle.valueRedacted) {
+      if ((bundle.valueHex ?? "") !== "") {
+        return { valid: false, reason: "Redacted proof must have empty valueHex" };
+      }
+      if (!bundle.entryHash) {
+        return { valid: false, reason: "Redacted proof requires entryHash" };
+      }
+      entryHash = hexToBytes(bundle.entryHash);
+      if (entryHash.length !== 32 || /^0+$/.test(bytesToHex(entryHash))) {
+        return { valid: false, reason: "Redacted proof requires non-zero 32-byte entryHash" };
+      }
+    } else {
+      const valueBytes = hexToBytes(bundle.valueHex);
+      entryHash = await hashVeriTrieEntry(keyBytes, bundle.valueTag, valueBytes);
+    }
     const computedRoot = bytesToHex(await hashVeriTrieRootEnvelope(keyBytes, entryHash));
     const expectedRoot = bundle.anchor.stateRoot.replace(/^0x/i, "").toLowerCase();
     return computedRoot === expectedRoot
@@ -14681,15 +14704,149 @@ namespace veritrie
       std::string   header_signature;
    };
 
-   inline constexpr std::string_view kAnchoredProofVersion = "veritrie.state_proof.v1";
+   inline constexpr std::string_view kAnchoredProofVersion      = "veritrie.state_proof.v1";
+   inline constexpr std::string_view kAnchoredRangeProofVersion = "veritrie.range_proof.v1";
+   inline constexpr std::string_view kAnchoredDiffProofVersion  = "veritrie.diff_proof.v1";
 
    struct AnchoredMerkleProof
    {
-      std::string            version   = std::string(kAnchoredProofVersion);
+      std::string            version        = std::string(kAnchoredProofVersion);
       BlockHeaderAnchor      anchor{};
-      ValueTag               value_tag = ValueTag::Bytes;
-      std::vector<std::byte> value     = {};
+      ValueTag               value_tag      = ValueTag::Bytes;
+      std::vector<std::byte> value          = {};
+      bool                   value_redacted = false;  // 3-Zone commitment-only proof: value withheld, entry_hash verified
+      Checksum256            entry_hash{};
       MerkleProof            proof{};
+   };
+
+   // -------------------------------------------------------------------------
+   // Omission-Resistant Ordered Range Completeness Proofs (`veritrie.range_proof.v1`)
+   // -------------------------------------------------------------------------
+
+   struct RangeProofEntry
+   {
+      std::vector<std::byte> key            = {};
+      ValueTag               value_tag      = ValueTag::Bytes;
+      std::vector<std::byte> value          = {};
+      bool                   value_redacted = false;
+      Checksum256            entry_hash{};
+   };
+
+   struct RangeProofNode;
+
+   struct RangeProofChild
+   {
+      std::uint8_t                    branch_byte = 0;
+      std::unique_ptr<RangeProofNode> node        = {};
+
+      RangeProofChild() noexcept = default;
+      RangeProofChild(std::uint8_t b, RangeProofNode n);
+      ~RangeProofChild();
+      RangeProofChild(RangeProofChild&&) noexcept            = default;
+      RangeProofChild& operator=(RangeProofChild&&) noexcept = default;
+      RangeProofChild(const RangeProofChild& other);
+      RangeProofChild& operator=(const RangeProofChild& other);
+   };
+
+   struct RangeProofNode
+   {
+      std::vector<std::byte>       edge_prefix         = {};
+      bool                         has_pruned_terminal = false;
+      Checksum256                  pruned_terminal_hash{};
+      std::vector<MerkleSibling>   pruned_siblings     = {};  // Strictly sorted, outside [lower_key, effective_upper)
+      std::vector<RangeProofChild> expanded_children   = {};  // Strictly sorted, disjoint from pruned_siblings
+   };
+
+   struct MerkleRangeProof
+   {
+      std::vector<std::byte>        lower_key    = {};
+      std::vector<std::byte>        upper_key    = {};  // Empty denotes +infinity
+      std::size_t                   limit        = 0;   // 0 denotes unbounded
+      bool                          empty_tree   = false;
+      bool                          single_entry = false;
+      bool                          pruned_root  = false;
+      bool                          has_more     = false;
+      std::vector<std::byte>        next_key     = {};  // Pagination boundary witness iff has_more
+      Checksum256                   next_entry_hash{};
+      std::vector<std::byte>        root_prefix  = {};  // Sole/pruned root witness prefix
+      Checksum256                   root_core_hash{};
+      std::optional<RangeProofNode> root_node    = std::nullopt;
+      std::vector<RangeProofEntry>  entries      = {};
+   };
+
+   struct AnchoredRangeProof
+   {
+      std::string       version = std::string(kAnchoredRangeProofVersion);
+      BlockHeaderAnchor anchor{};
+      MerkleRangeProof  proof{};
+   };
+
+   // -------------------------------------------------------------------------
+   // Incremental State-Transition Proofs (`veritrie.diff_proof.v1`)
+   // -------------------------------------------------------------------------
+
+   enum class DiffOp : std::uint8_t
+   {
+      Upsert = 1,
+      Remove = 2,
+   };
+
+   struct DiffMutation
+   {
+      DiffOp                 op             = DiffOp::Upsert;
+      std::vector<std::byte> key            = {};
+      ValueTag               value_tag      = ValueTag::Bytes;
+      std::vector<std::byte> value          = {};
+      bool                   value_redacted = false;
+      Checksum256            entry_hash{};
+   };
+
+   struct DiffProofNode;
+
+   struct DiffProofChild
+   {
+      std::uint8_t                   branch_byte = 0;
+      std::unique_ptr<DiffProofNode> node        = {};
+
+      DiffProofChild() noexcept = default;
+      DiffProofChild(std::uint8_t b, DiffProofNode n);
+      ~DiffProofChild();
+      DiffProofChild(DiffProofChild&&) noexcept            = default;
+      DiffProofChild& operator=(DiffProofChild&&) noexcept = default;
+      DiffProofChild(const DiffProofChild& other);
+      DiffProofChild& operator=(const DiffProofChild& other);
+   };
+
+   struct DiffProofNode
+   {
+      enum class Kind : std::uint8_t
+      {
+         Empty  = 0,  // Allowed only at root when pre_state_root == 0x00...00
+         Leaf   = 1,  // Single key with suffix edge_prefix; core_hash = entry digest
+         Opaque = 2,  // Untouched split subtree (>= 2 keys); mutations must never enter edge_prefix
+         Split  = 3,  // Expanded canonical split node (>= 2 total branches)
+      };
+
+      Kind                        kind        = Kind::Empty;
+      std::vector<std::byte>      edge_prefix = {};
+      Checksum256                 core_hash{};
+      bool                        has_terminal = false;
+      Checksum256                 terminal_hash{};
+      std::vector<DiffProofChild> children    = {};
+   };
+
+   struct MerkleDiffProof
+   {
+      Checksum256               pre_state_root{};
+      DiffProofNode             pre_skeleton{};
+      std::vector<DiffMutation> mutations = {};
+   };
+
+   struct AnchoredDiffProof
+   {
+      std::string       version = std::string(kAnchoredDiffProofVersion);
+      BlockHeaderAnchor anchor{};  // anchor.state_root is post_state_root
+      MerkleDiffProof   proof{};
    };
 
    std::string                           bytes_to_hex(std::span<const std::byte> data);
@@ -14700,6 +14857,14 @@ namespace veritrie
    std::string                        anchored_proof_to_json(const AnchoredMerkleProof& bundle);
    std::optional<AnchoredMerkleProof> anchored_proof_from_json(std::string_view json);
    bool                               verify_anchored_proof(const AnchoredMerkleProof& bundle);
+
+   std::string                       anchored_range_proof_to_json(const AnchoredRangeProof& bundle);
+   std::optional<AnchoredRangeProof> anchored_range_proof_from_json(std::string_view json);
+   bool                              verify_anchored_range_proof(const AnchoredRangeProof& bundle);
+
+   std::string                      anchored_diff_proof_to_json(const AnchoredDiffProof& bundle);
+   std::optional<AnchoredDiffProof> anchored_diff_proof_from_json(std::string_view json);
+   bool                             verify_anchored_diff_proof(const AnchoredDiffProof& bundle);
 
    // Non-leaky RAII helper for building anchored inclusion/non-inclusion proofs over an
    // ephemeral snapshot without exposing temp-dir, SAL, CowArt, or Merkleizer plumbing.
@@ -14730,9 +14895,9 @@ namespace veritrie
       std::uint64_t cache_hits   = 0;
    };
 
-   // QMDB / NOMT-inspired Batch-Boundary Canonical Patricia-Radix SHA-256 Merkleizer.
-   // Computes canonical insertion-order-independent state roots over immutable CowArt
-   // snapshots while memoizing unmodified SAL PtrAddress subtrees across blocks.
+   // Canonical Patricia-Radix SHA-256 Merkleizer.
+   // Computes insertion-order-independent state roots and compact proofs over immutable CowArt
+   // snapshots while memoizing unmodified SAL (PtrAddress, slot_generation, path) subtrees.
    class Merkleizer
    {
      public:
@@ -14740,12 +14905,28 @@ namespace veritrie
 
       Checksum256 compute_root(const ArtRoot& root);
 
-      MerkleProof prove_inclusion(const ArtRoot& root, std::span<const std::byte> key);
-      MerkleProof prove_non_inclusion(const ArtRoot& root, std::span<const std::byte> key);
+      MerkleProof      prove_inclusion(const ArtRoot& root, std::span<const std::byte> key);
+      MerkleProof      prove_non_inclusion(const ArtRoot& root, std::span<const std::byte> key);
+      MerkleRangeProof prove_range(const ArtRoot&             root,
+                                   std::span<const std::byte> lower_key,
+                                   std::span<const std::byte> upper_key     = {},
+                                   std::size_t                limit         = 0,
+                                   bool                       redact_values = false);
+      MerkleDiffProof  prove_diff(const ArtRoot&                pre_root,
+                                  std::span<const DiffMutation> sorted_mutations);
+      AnchoredDiffProof prove_diff_roots(const ArtRoot&    pre_root,
+                                         const ArtRoot&    post_root,
+                                         BlockHeaderAnchor post_anchor,
+                                         bool              redact_values = false);
 
       static Checksum256 hash_entry(std::span<const std::byte> key,
                                     ValueTag                   tag,
                                     std::span<const std::byte> value);
+
+      static bool verify_inclusion_digest(const Checksum256&         expected_root,
+                                          std::span<const std::byte> key,
+                                          const Checksum256&         entry_hash,
+                                          const MerkleProof&         proof);
 
       static bool verify_inclusion(const Checksum256&         expected_root,
                                    std::span<const std::byte> key,
@@ -14756,6 +14937,13 @@ namespace veritrie
       static bool verify_non_inclusion(const Checksum256&         expected_root,
                                        std::span<const std::byte> key,
                                        const MerkleProof&         proof);
+
+      static bool verify_range(const Checksum256&      expected_root,
+                               const MerkleRangeProof& proof);
+
+      static bool verify_diff(const Checksum256&     pre_root,
+                              const Checksum256&     post_root,
+                              const MerkleDiffProof& proof);
 
       MerkleStats stats() const noexcept { return _stats; }
       void        clear_cache() noexcept;
@@ -14768,15 +14956,39 @@ namespace veritrie
          Checksum256            core_hash{};
       };
 
+      // Mix slot_generation into cache keys so SAL PtrAddress recycling after deletions never
+      // serves stale cached subtree digests across long-lived incremental block runs.
+      struct MemoKey
+      {
+         std::uint32_t addr      = 0;
+         std::uint64_t slot_gen  = 0;
+         std::uint64_t path_hash = 0;
+         std::uint32_t path_len  = 0;
+
+         bool operator==(const MemoKey&) const noexcept = default;
+      };
+
+      struct MemoKeyHash
+      {
+         std::size_t operator()(const MemoKey& k) const noexcept
+         {
+            std::uint64_t h = k.slot_gen * 0x9E3779B97F4A7C15ull;
+            h ^= static_cast<std::uint64_t>(k.addr) * 0xBF58476D1CE4E5B9ull;
+            h ^= k.path_hash * 0x94D049BB133111EBull;
+            h ^= static_cast<std::uint64_t>(k.path_len) << 32;
+            return static_cast<std::size_t>(h ^ (h >> 31));
+         }
+      };
+
       Checksum256 hash_logical_entry(std::span<const std::byte> key,
                                      ValueTag                   tag,
                                      std::span<const std::byte> value);
 
       CachedSummary summarize_node(PtrAddress addr, std::vector<std::byte>& path_buf);
 
-      CowArt&                                          _art;
-      std::unordered_map<std::uint64_t, CachedSummary> _memo;
-      MerkleStats                                      _stats{};
+      CowArt&                                                   _art;
+      std::unordered_map<MemoKey, CachedSummary, MemoKeyHash>   _memo;
+      MerkleStats                                               _stats{};
    };
 }  // namespace veritrie
 ```
@@ -14902,6 +15114,18 @@ namespace veritrie
                                                   std::string      state_root_hex = {},
                                                   std::string      proof_json     = {});
 
+      // Builds an offline-verifiable `veritrie.diff_proof.v1` transition bundle between pre_root
+      // and post_root (if writes exist) and publishes it to subscribers.
+      std::optional<std::uint64_t> publish_diff_commit(std::uint64_t     block_num,
+                                                       std::string       service,
+                                                       std::string       table,
+                                                       const ChangeSet&  changes,
+                                                       Merkleizer&       merkle,
+                                                       const ArtRoot&    pre_root,
+                                                       const ArtRoot&    post_root,
+                                                       BlockHeaderAnchor anchor        = {},
+                                                       bool              redact_values = false);
+
       // Returns buffered matching events with seq_id > filter.last_event_id (or all buffered if unset).
       std::vector<TableChangeEvent> poll_since(const SubscriptionFilter& filter) const;
 
@@ -15019,16 +15243,20 @@ namespace veritrie
 
    struct SalConfig
    {
-      std::size_t   segment_bytes       = 32ull * 1024 * 1024;  // 32 MiB default (tunable in tests)
-      std::size_t   initial_control_cap = 1024;
-      std::uint32_t mfu_difficulty  = 1;  // Promotion probability = 1 / (difficulty^2) after mark
-      bool          enable_io_uring = true;
+      std::size_t   segment_bytes          = 32ull * 1024 * 1024;  // 32 MiB default (tunable in tests)
+      std::size_t   initial_control_cap    = 1024;
+      std::size_t   max_control_slots      = 1u << 26;             // 67M virtual slots (demand-paged via MAP_NORESERVE)
+      std::size_t   hot_cache_budget_bytes = 0;                    // 0 = unbounded hot RAM tier
+      std::uint32_t mfu_difficulty         = 1;  // Promotion probability = 1 / (difficulty^2) after mark
+      bool          enable_io_uring        = true;
+      bool          ephemeral_cold_file    = false;  // True for ReadOnly stores: never writes dir/segments.cold
    };
 
    struct SalStats
    {
       std::size_t   live_objects         = 0;
       std::size_t   hot_segments         = 0;
+      std::uint64_t hot_segment_bytes    = 0;
       std::size_t   cold_segments        = 0;
       std::uint64_t cold_file_bytes      = 0;
       std::uint64_t cold_reads           = 0;
@@ -15093,7 +15321,11 @@ namespace veritrie
          return std::forward<Fn>(visitor)(kind, view);
       }
 
-      // Demote a sealed hot segment (or all non-active hot segments) to the cold segment file,
+      // Demote sealed non-active hot segments to cold storage until resident hot segment RAM
+      // fits within `max_hot_bytes` (0 = demote all sealed hot segments unconditionally).
+      std::size_t demote_to_budget(std::size_t max_hot_bytes);
+
+      // Demote all sealed non-active hot segments to the cold segment file,
       // clearing the pinned bit atomically on live ControlBlocks and unmapping hot RAM.
       std::size_t demote_sealed_hot_segments();
 
@@ -15177,6 +15409,8 @@ namespace veritrie
       std::size_t segment_bytes             = 32ull * 1024 * 1024;
       SyncPolicy  sync                      = SyncPolicy::None;
       std::size_t default_delta_quota_bytes = 0;  // 0 = unbounded
+      std::size_t hot_cache_budget_bytes    = 0;  // 0 = unbounded; >0 spills sealed segments to cold file
+      std::size_t auto_compact_bytes        = 0;  // 0 = manual only; >0 checkpoints at threshold, compacts at 4x
    };
 
    struct DeltaQuotaExceeded : public std::runtime_error
@@ -15386,7 +15620,9 @@ namespace veritrie
       const StoreConfig&           config() const noexcept;
 
       std::vector<std::span<const char>> memory_spans() const;
+      void                               checkpoint();
       void                               compact();
+      std::size_t                        last_recovery_offset() const noexcept;
 
      private:
       explicit Store(std::shared_ptr<Impl> impl) noexcept : _impl(std::move(impl)) {}
@@ -15406,6 +15642,7 @@ namespace veritrie
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -15520,7 +15757,8 @@ namespace veritrie
       void        abort_frame();
 
       // Materializes all dirty subtrees into the root and returns a sealable CommittedTx
-      CommittedTx commit();
+      CommittedTx      commit();
+      const ChangeSet& changes() const noexcept;
 
      private:
       friend class SubtreeHandle;
@@ -15561,6 +15799,42 @@ namespace veritrie
                                   const CommittedTx& tx_a,
                                   const CommittedTx& tx_b,
                                   Merkleizer*        merkle = nullptr);
+
+   // Transaction functor returning `true` to commit its TxSession mutations or `false` to
+   // deterministically abort/roll back (still validating its recorded access set against prior
+   // wave writes so conditional aborts preserve strict sequential equivalence).
+   using ParallelTxFn = std::function<bool(TxSession&)>;
+
+   struct ParallelBatchConfig
+   {
+      std::size_t worker_threads = 0;  // 0 = clamp(hardware_concurrency, 1, 8); 1 = single-threaded
+   };
+
+   struct ParallelBatchStats
+   {
+      std::size_t total_txs       = 0;
+      std::size_t committed_txs   = 0;
+      std::size_t aborted_txs     = 0;
+      std::size_t conflict_reruns = 0;
+      std::size_t parallel_waves  = 0;
+   };
+
+   struct ParallelBatchResult
+   {
+      ArtRoot            post_root;
+      ChangeSet          combined_changes;
+      Checksum256        merkle_root{};
+      ParallelBatchStats stats{};
+   };
+
+   // Deterministic wave-parallel optimistic batch executor over an immutable CowArt snapshot.
+   // Guarantees bit-for-bit logical state and canonical Merkle-root equivalence with sequential
+   // execution regardless of thread count or OS scheduling order.
+   ParallelBatchResult execute_parallel_batch(CowArt&                       art,
+                                              const ArtRoot&                base_root,
+                                              std::span<const ParallelTxFn> txs,
+                                              ParallelBatchConfig           cfg    = {},
+                                              Merkleizer*                   merkle = nullptr);
 }  // namespace veritrie
 ```
 
