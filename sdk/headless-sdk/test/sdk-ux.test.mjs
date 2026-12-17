@@ -416,6 +416,9 @@ test("GIVEN buildSingleEntryReceiptProof WHEN verified by SDK and tools/verify-m
     receiptPayload: { mode: "ZAKAT_TAMLIK_100", principalCents: 100_000, protocolFeeDeduction: 0 },
   });
 
+  assert.equal(bundle.version, "veritrie.state_proof.v1");
+  assert.equal(bundle.valueTag, 0);
+
   const sdkCheck = await verifySingleEntryReceiptProof(bundle);
   assert.equal(sdkCheck.valid, true);
 

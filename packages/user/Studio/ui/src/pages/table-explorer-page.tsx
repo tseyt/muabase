@@ -250,7 +250,7 @@ export const TableExplorerPage: React.FC = () => {
                     keyUtf8,
                 });
                 setProofPreview(JSON.stringify(proof, null, 2));
-                toast.success("Fetched live muabase.dwal_merkle.v1 proof");
+                toast.success("Fetched live veritrie.state_proof.v1 proof");
                 return;
             } catch {
                 // fall through to sandbox preview
@@ -259,7 +259,7 @@ export const TableExplorerPage: React.FC = () => {
         setProofPreview(
             JSON.stringify(
                 {
-                    version: "muabase.dwal_merkle.v1",
+                    version: "veritrie.state_proof.v1",
                     mode: "sandbox-preview",
                     endpoint: `${client.endpoint}/native/proof/state`,
                     request: { db: "service", keyUtf8 },

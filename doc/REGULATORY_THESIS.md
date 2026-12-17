@@ -27,7 +27,7 @@ Muabase takes a third path grounded in **Hanafi-Maturidi epistemology** (*Ḥaw�
 Sound institutional and personal judgment rests on three calibrated channels of knowledge:
 - **Unmanipulated Perception (*Ḥawāss*):** Frontends and signing consoles (`sites` + `@muabase/headless-sdk`) must surface truthful, legible state—never dark patterns, hidden fee sliders, or synthetic engagement feeds.
 - **Accredited, Recallable Testimony (*Khabar*):** Real-world facts outside deterministic arithmetic (physical condition, beneficiary eligibility, CPA reserve audits, Shariah contract review) enter the system through Circle-governed `domain_badge` credentials (`creds`), dual-witness *Bayyinah* (`staged-tx`), and evidence-gated binary recall (`groups`).
-- **Deterministic Mathematical Verification (*ʿAql*):** Consensus Wasm enforces arithmetic conservation, custody segregation, integer splits, and `dwal_merkle` proofs so neither operators nor AI agents can quietly mutate financial invariants.
+- **Deterministic Mathematical Verification (*ʿAql*):** Consensus Wasm enforces arithmetic conservation, custody segregation, integer splits, and `veritrie.state_proof.v1` proofs so neither operators nor AI agents can quietly mutate financial invariants.
 
 Muabase draws a strict **3-Zone Boundary** so consensus storage is never polluted with PII or subjective noise:
 
@@ -72,7 +72,7 @@ Ethical compliance cannot exist without informed human intention (*niyyah*), fre
 In Islamic legal and ethical thought, preserving a person's time (*waqt*) and intellect (*ʿaql*) is essential so human beings can devote themselves to worship, stewardship (*khilāfah*), family, and productive craft rather than administrative friction. Software that forces people to manually reconcile ledgers, audit opaque fee percentages, manage brittle privacy rituals, or maintain multi-tier backend plumbing consumes *waqt* and erodes real *ikhtiyār*.
 
 Deterministic Wasm eliminates that friction automatically:
-- Exact `u128` split math, double-entry conservation checks, and `dwal_merkle` receipt leaf generation run unconditionally at state transition.
+- Exact `u128` split math, double-entry conservation checks, and `VeriTrie` Merkle receipt leaf generation run unconditionally at state transition.
 - Privacy commitments (`AES-256-GCM` selective-disclosure envelopes + 32-byte salted SHA-256 digests) and *Taṭhīr* purification entries happen structurally rather than through quarterly spreadsheet exercises.
 - The machine absorbs the mechanical, evidentiary, and compliance drudgery so humans exercise deliberate judgment where moral agency matters.
 
@@ -124,7 +124,7 @@ Inside [`packages/user/Custody`](../packages/user/Custody/service/src/lib.rs) an
    - `OPERATOR_OPS`: Custodian operating fees; fee withdrawals are **blocked** whenever the compartment enters `FROZEN_SHORTFALL` or `FROZEN_STALE`.
    - `CHARITY_SINK`: Irrevocable *Taṭhīr* and punitive-penalty sink withdrawable solely by the canonical `"charity"` account.
 2. **Real-Time Prudential Snapshots:**
-   `custody::prudential_snapshot(custodian, compartment, asset_id)` computes live `solvency_status` (`SOLVENT`, `FROZEN_SHORTFALL`, or `FROZEN_STALE`), `total_liabilities`, `verified_reserve`, `total_purified_to_charity`, and a `dwal_merkle` `receipt_leaf_hash` verifiable offline with zero network connection via `node tools/verify-merkle-proof.mjs`.
+   `custody::prudential_snapshot(custodian, compartment, asset_id)` computes live `solvency_status` (`SOLVENT`, `FROZEN_SHORTFALL`, or `FROZEN_STALE`), `total_liabilities`, `verified_reserve`, `total_purified_to_charity`, and a `VeriTrie` Merkle `receipt_leaf_hash` verifiable offline with zero network connection via `node tools/verify-merkle-proof.mjs`.
 
 ---
 

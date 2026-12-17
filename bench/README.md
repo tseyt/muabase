@@ -98,5 +98,5 @@ SpacetimeDB’s May 2026 benchmark reports **279k–304k TPS end-to-end** (p50 ~
 | :--- | :--- | :--- |
 | **Execution model** | In-process V8/Wasm reducers over in-memory tables | Deterministic Wasm services over ordered VeriTrie COW-ART storage (`libraries/veritrie`) |
 | **Consensus / Replication** | Single-node (Standalone) or CFT replication (Cloud) | `3f + 1` Byzantine Fault Tolerant (BFT) consensus |
-| **Cryptographic state proofs** | Not provided | Per-block canonical SHA-256 Merkle roots + offline inclusion/non-inclusion proofs (`muabase.dwal_merkle.v1`) |
+| **Cryptographic state proofs** | Not provided | Per-block canonical SHA-256 Merkle roots + offline inclusion/non-inclusion proofs (`veritrie.state_proof.v1`) |
 | **Primary optimization target** | Maximum mutable real-time throughput (games, chat, live state) | Verifiable, non-custodial multi-party state transitions with consensus-enforced invariants |

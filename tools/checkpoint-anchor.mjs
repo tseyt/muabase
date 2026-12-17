@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Lightweight federated checkpoint-anchoring tool for Muabase.
-// Exports a signed block header + dwal_merkle state root into deterministic external anchor
+// Exports a signed block header + veritrie.state_proof.v1 state root into deterministic external anchor
 // payloads (Bitcoin OP_RETURN, EVM calldata, transparency log entry) and emits the exact
 // `psibase push` action array for `producers::recordExternalAnchor`.
 

@@ -1,8 +1,8 @@
-// Browser/Node WebCrypto muabase.dwal_merkle.v1 codec (mirrors tools/verify-merkle-proof.mjs)
-export const PROOF_VERSION = "muabase.dwal_merkle.v1";
+// Browser/Node WebCrypto veritrie.state_proof.v1 codec (mirrors tools/verify-merkle-proof.mjs)
+export const PROOF_VERSION = "veritrie.state_proof.v1";
 const DOMAIN_TAG_ENTRY = 0x01;
 const DOMAIN_TAG_ROOT_ENVELOPE = 0x03;
-const VALUE_TAG_BYTES = 0x01;
+const VALUE_TAG_BYTES = 0x00;
 
 function bytesToHex(bytes) {
   return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");

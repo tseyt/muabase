@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Foundational Tenets
 
-Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
+Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
 
 Services execute business logic, table indexing, and caller-scoped `#[view]` access controls directly inside WebAssembly over memory-mapped storage, exposing GraphQL queries, reactive event streams, and `POST /native/proof/state` inclusion proofs (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency and explicit scope boundaries).
 
@@ -100,7 +100,7 @@ graph TD
 ```
 
 ### 3.1 Layer 1: Native `psinode` Execution Modes (`standalone` → `anchor` → `bft`)
-- **`anchor` (default production):** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `muabase.dwal_merkle.v1` proofs suitable for external checkpoint anchoring without 4-node cluster ceremony.
+- **`anchor` (default production):** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `veritrie.state_proof.v1` proofs suitable for external checkpoint anchoring without 4-node cluster ceremony.
 - **`standalone` (local dev):** Single-node DWAL execution with zero peer configuration (`127.0.0.1:8080`, producer `"local"`) and automatic crash recovery on restart.
 - **`bft` (adversarial opt-in):** Full $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
 - Across all three modes, state transactions execute directly in Wasm against verifiable trie storage (`VeriTrie` / `libraries/veritrie`) with deterministic `cpu-limit` resource accounting (see [`bench/README.md`](../bench/README.md)).

@@ -8,7 +8,7 @@ import {
   verifyCheckpointAnchorBundle,
 } from './checkpoint-anchor.mjs';
 
-test('GIVEN a signed block header and dwal_merkle root WHEN building a checkpoint anchor THEN OP_RETURN stays <= 80 bytes, verifies cleanly, and rejects tampering', () => {
+test('GIVEN a signed block header and veritrie.state_proof.v1 root WHEN building a checkpoint anchor THEN OP_RETURN stays <= 80 bytes, verifies cleanly, and rejects tampering', () => {
   const bundle = buildCheckpointAnchorBundle({
     chainId: 'muabase-corridor-1',
     blockNum: 3600,

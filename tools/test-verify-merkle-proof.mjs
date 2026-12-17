@@ -10,6 +10,7 @@ import {
   hashRootEnvelope,
   verifyAnchoredProof,
 } from './verify-merkle-proof.mjs';
+import { buildReceiptProof } from './lib/merkle-receipt.mjs';
 
 const toolsDir = dirname(fileURLToPath(import.meta.url));
 const proofToolPath =
@@ -17,7 +18,7 @@ const proofToolPath =
   process.env.MUABASE_PROOF_TOOL ||
   resolve(toolsDir, '../build-native/veritrie-proof-tool');
 
-test('GIVEN live C++ dwal_merkle proofs WHEN verified offline in JS THEN leaf, terminal, subtree, single-entry, and non-inclusion proofs pass and tampering fails', (t) => {
+test('GIVEN live C++ veritrie.state_proof.v1 proofs WHEN verified offline in JS THEN leaf, terminal, subtree, single-entry, and non-inclusion proofs pass and tampering fails', (t) => {
   const requireBinary = Boolean(
     process.env.REQUIRE_PROOF_TOOL ||
       process.env.VERITRIE_PROOF_TOOL ||
@@ -114,4 +115,14 @@ test('GIVEN offline empty-tree, single-entry non-inclusion, and option-mismatch 
 
   // Missing anchor/proof objects must fail gracefully
   assert.equal(verifyAnchoredProof({ version: PROOF_VERSION }).valid, false);
+});
+
+test('GIVEN buildReceiptProof WHEN verified by verifyAnchoredProof THEN version and ValueTag::Bytes=0 match C++ parity', async () => {
+  const receipt = await buildReceiptProof({
+    keyUtf8: 'receipt/veritrie/parity/1',
+    receiptPayload: { amount: 1000, currency: 'USD' },
+  });
+  assert.equal(receipt.version, 'veritrie.state_proof.v1');
+  assert.equal(receipt.valueTag, 0);
+  assert.equal(verifyAnchoredProof(receipt).valid, true);
 });

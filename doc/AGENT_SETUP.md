@@ -94,7 +94,7 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_validate_action` | Offline pre-flight invariant guard check before sending writes |
 | Tool | `muabase_query_graphql` | Live GraphQL query against `psinode` VeriTrie tables |
 | Tool | `muabase_call_action` | Guarded Wasm action dispatch (supports `dryRun: true`) |
-| Tool | `muabase_fetch_state_proof` | Fetch `muabase.dwal_merkle.v1` proof from `POST /native/proof/state` |
+| Tool | `muabase_fetch_state_proof` | Fetch `veritrie.state_proof.v1` proof from `POST /native/proof/state` |
 | Tool | `muabase_verify_merkle_proof` | Offline cryptographic Merkle proof verification |
 | Tool | `muabase_health` | Check `psinode` connectivity, RTT latency, and active transport |
 | Tool | `muabase_scaffold_app` | Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `amanah`, `blank`) in 1 call |

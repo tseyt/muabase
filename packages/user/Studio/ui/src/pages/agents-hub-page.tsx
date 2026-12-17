@@ -523,7 +523,7 @@ export const AgentsHubPage: React.FC = () => {
                             service: args.service || "custody",
                             table: args.table || "CompartmentTable",
                             key: args.key || "custody:WADIAH_DEPOSIT:1",
-                            hint: "Live VeriTrie Merkle proofs (muabase.dwal_merkle.v1) are fetched from psinode POST /native/proof/state via @muabase/mcp.",
+                            hint: "Live VeriTrie Merkle proofs (veritrie.state_proof.v1) are fetched from psinode POST /native/proof/state via @muabase/mcp.",
                         },
                         null,
                         2,
@@ -536,7 +536,7 @@ export const AgentsHubPage: React.FC = () => {
                 setToolOutput(
                     JSON.stringify(
                         {
-                            algorithm: "SHA-256 VeriTrie DWAL-Merkle (muabase.dwal_merkle.v1)",
+                            algorithm: "SHA-256 VeriTrie Radix-Merkle (veritrie.state_proof.v1)",
                             emptyProofRootMatch:
                                 Array.isArray(args.proof) &&
                                 args.proof.length === 0

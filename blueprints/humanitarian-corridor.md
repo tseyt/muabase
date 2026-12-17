@@ -8,7 +8,7 @@
 
 ## 1. Architecture & Data Flow
 
-Plaintext beneficiary PII **never** enters `psinode`. The donor or field coordinator seals PII off-chain inside a selective-disclosure envelope (`sdk/headless-sdk/src/privacy.ts` or `rust/muabase_core`), commits only the 32-byte salted SHA-256 hash on-chain, gathers `>= 2` accredited verifier signatures plus an independent *Qabd* receipt (`confirmQabdReceipt`), surfaces an explicit `IntentPreview` (`muabase.intent.v1`) bound via `intent_hash`, executes a zero-fee `ZAKAT_TAMLIK_100` settlement split, and exports an offline-verifiable `dwal_merkle` inclusion proof + `compliance.md` evidence pack.
+Plaintext beneficiary PII **never** enters `psinode`. The donor or field coordinator seals PII off-chain inside a selective-disclosure envelope (`sdk/headless-sdk/src/privacy.ts` or `rust/muabase_core`), commits only the 32-byte salted SHA-256 hash on-chain, gathers `>= 2` accredited verifier signatures plus an independent *Qabd* receipt (`confirmQabdReceipt`), surfaces an explicit `IntentPreview` (`muabase.intent.v1`) bound via `intent_hash`, executes a zero-fee `ZAKAT_TAMLIK_100` settlement split, and exports an offline-verifiable `veritrie.state_proof.v1` inclusion proof + `compliance.md` evidence pack.
 
 ```mermaid
 sequenceDiagram
@@ -268,9 +268,9 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
 
 ---
 
-## 6. Step 5 — Verify a Disbursement Receipt Offline via `dwal_merkle` Proof
+## 6. Step 5 — Verify a Disbursement Receipt Offline via `veritrie.state_proof.v1` Proof
 
-Fetch an anchored `muabase.dwal_merkle.v1` JSON inclusion proof directly from `psinode`'s native proof endpoint, then verify it offline with zero node connection:
+Fetch an anchored `veritrie.state_proof.v1` JSON inclusion proof directly from `psinode`'s native proof endpoint, then verify it offline with zero node connection:
 
 ```bash
 # 1. Fetch anchored state proof from psinode (use the fracpack KV key hex for CorridorReceiptTable / intent_id=1)
@@ -306,7 +306,7 @@ An external Shariah or regulatory auditor verifies all `compliance.md` Section 7
 |---|---|---|
 | `attestation.json` | `staged-tx` GraphQL `remittanceAttestation(attestationId)` | `witnessQuorum >= 2`, Circle-governed `"humanitarian-verifier"` badge, `qabdConfirmed == true`, 32-byte non-zero commitment hash |
 | `receipt.json` | `payrails` GraphQL `corridorReceipt(intentId)` + `corridorConservation("TR")` | `mode == ZAKAT_TAMLIK_100`, `protocolFeeDeducted == 0`, `recipientAmount == zakatPrincipalAmount`, double-entry `receiptLeafHash` |
-| `corridor-proof.json` + `corridor-anchor.json` | `POST /native/proof/state` + `tools/checkpoint-anchor.mjs` | Cryptographic `dwal_merkle` inclusion under signed block header + external checkpoint anchor |
+| `corridor-proof.json` + `corridor-anchor.json` | `POST /native/proof/state` + `tools/checkpoint-anchor.mjs` | Cryptographic `veritrie.state_proof.v1` inclusion under signed block header + external checkpoint anchor |
 
 ```bash
 mkdir -p evidence-pack

@@ -8,7 +8,7 @@
 
 ## 1. Architecture & Governance Flow
 
-A *Waqf* or Masjid endowment separates **immutable principal (*asl*)** from **distributable yield**, enforces donor stipulations (*shurut* categories + per-disbursement and periodic caps) deterministically at execution time, requires a **2-of-3 board quorum** (either natively in `waqf` or via `auth-dyn` + `staged-tx`), emits `dwal_merkle`-compatible audit receipts, and supports **board-quorum treasurer key recovery** without risking single-person fund loss or lockout.
+A *Waqf* or Masjid endowment separates **immutable principal (*asl*)** from **distributable yield**, enforces donor stipulations (*shurut* categories + per-disbursement and periodic caps) deterministically at execution time, requires a **2-of-3 board quorum** (either natively in `waqf` or via `auth-dyn` + `staged-tx`), emits `VeriTrie` Merkle audit receipts, and supports **board-quorum treasurer key recovery** without risking single-person fund loss or lockout.
 
 > **3-Fund Segregation Pattern (Perpetual Corpus vs. Spendable Operating Treasury vs. Zakat):**
 > - **Perpetual Endowment (`waqf` + `auth-delg`):** `corpus_principal` is permanently locked (`principal_locked == true`); only net yield flows out. Optional institutional custody anchors reserves inside `custody`'s segregated `WAQF_CORPUS` compartment.
@@ -236,7 +236,7 @@ curl -s -X POST http://waqf.muabase.localhost:8080/graphql \
   -d '{"query":"{ aggregateTreasury { endowmentCount totalCorpusLocked totalYieldAvailable totalDisbursed } disbursement(proposalId: 1) { proposalId category amount executed receiptLeafHash approvals } }"}'
 ```
 
-Export an anchored `dwal_merkle` proof for the disbursement and verify it offline:
+Export an anchored `veritrie.state_proof.v1` proof for the disbursement and verify it offline:
 
 ```bash
 curl -s -X POST http://127.0.0.1:8080/native/proof/state \

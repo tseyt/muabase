@@ -4,7 +4,7 @@
 
 ## What is Muabase
 
-**Muabase** is a verifiable, real-time backend combining a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and optional `3f + 1` Byzantine fault-tolerant consensus in a single runtime.
+**Muabase** is a verifiable, real-time backend combining a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`), and optional `3f + 1` Byzantine fault-tolerant consensus in a single runtime.
 
 Applications—from P2P rental marketplaces and verified pairwise curation to cooperatives, programmable *Waqf* treasuries, zero-fee humanitarian corridors, and milestone escrow with *Tahkim* arbitration—enforce commercial and stewardship invariants directly at state transitions without intermediate application servers or custodial key holding.
 

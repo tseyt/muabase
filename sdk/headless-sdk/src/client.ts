@@ -168,7 +168,7 @@ export class MuabaseClient implements MuabaseRpcTransport {
   }
 
   /**
-   * Fetches an anchored `muabase.dwal_merkle.v1` JSON inclusion/non-inclusion proof
+   * Fetches an anchored `veritrie.state_proof.v1` JSON inclusion/non-inclusion proof
    * directly from psinode's native `POST /native/proof/state` endpoint.
    */
   public async fetchStateProof(request: StateProofRequest): Promise<AnchoredMerkleProof> {

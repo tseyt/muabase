@@ -249,7 +249,7 @@ test("GIVEN muabase init --template waqf WHEN scaffolded THEN ships strict-CSP P
       keyUtf8: "receipt/waqf/contribution/e2e",
       receiptPayload: { mode: "ZAKAT_TAMLIK_100", principalCents: 100_000, protocolFeeDeduction: 0 },
     });
-    const proofPath = join(dir, "receipt.dwal_merkle.v1.json");
+    const proofPath = join(dir, "receipt.state_proof.v1.json");
     writeFileSync(proofPath, JSON.stringify(proof), "utf8");
     const verifyOut = JSON.parse(
       execFileSync(process.execPath, ["tools/verify-merkle-proof.mjs", proofPath], {

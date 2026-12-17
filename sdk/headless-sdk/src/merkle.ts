@@ -1,14 +1,14 @@
 /**
- * Zero-dependency WebCrypto `muabase.dwal_merkle.v1` receipt proof codec.
+ * Zero-dependency WebCrypto `veritrie.state_proof.v1` receipt proof codec.
  * Cryptographically mirrors `tools/verify-merkle-proof.mjs` and
  * `libraries/veritrie/src/merkle_verify.cpp` (domain tags 0x01 / 0x03).
  */
 
-export const DWAL_MERKLE_PROOF_VERSION = "muabase.dwal_merkle.v1";
+export const DWAL_MERKLE_PROOF_VERSION = "veritrie.state_proof.v1";
 
 const DOMAIN_TAG_ENTRY = 0x01;
 const DOMAIN_TAG_ROOT_ENVELOPE = 0x03;
-const VALUE_TAG_BYTES = 0x01;
+const VALUE_TAG_BYTES = 0x00;
 
 export interface DwalSingleEntryProofBundle {
   version: typeof DWAL_MERKLE_PROOF_VERSION;
@@ -117,7 +117,7 @@ export async function hashDwalRootEnvelope(
 }
 
 /**
- * Builds a deterministic, offline-verifiable single-entry `muabase.dwal_merkle.v1` receipt proof
+ * Builds a deterministic, offline-verifiable single-entry `veritrie.state_proof.v1` receipt proof
  * compatible with `node tools/verify-merkle-proof.mjs`.
  */
 export async function buildSingleEntryReceiptProof(params: {
@@ -162,7 +162,7 @@ export async function buildSingleEntryReceiptProof(params: {
 }
 
 /**
- * Verifies a single-entry `muabase.dwal_merkle.v1` receipt proof locally via WebCrypto SHA-256.
+ * Verifies a single-entry `veritrie.state_proof.v1` receipt proof locally via WebCrypto SHA-256.
  */
 export async function verifySingleEntryReceiptProof(
   bundle: DwalSingleEntryProofBundle,

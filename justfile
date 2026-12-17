@@ -14,7 +14,7 @@ check: test-db test-tools-live test-rust test-sdk
 test-tools:
     node --test tools/test-*.mjs
 
-# Run Node tool tests with live C++ dwal_merkle proof vectors (requires build-db)
+# Run Node tool tests with live C++ veritrie.state_proof.v1 proof vectors (requires build-db)
 test-tools-live: build-db
     REQUIRE_PROOF_TOOL=1 node --test tools/test-*.mjs
 

@@ -265,7 +265,7 @@ export const TOOLS = [
   {
     name: "muabase_fetch_state_proof",
     description:
-      "Fetch an anchored muabase.dwal_merkle.v1 state inclusion/non-inclusion proof from psinode POST /native/proof/state.",
+      "Fetch an anchored veritrie.state_proof.v1 state inclusion/non-inclusion proof from psinode POST /native/proof/state.",
     inputSchema: {
       type: "object",
       properties: {
@@ -279,11 +279,11 @@ export const TOOLS = [
   {
     name: "muabase_verify_merkle_proof",
     description:
-      "Cryptographically verify a muabase.dwal_merkle.v1 anchored Merkle proof bundle offline.",
+      "Cryptographically verify a veritrie.state_proof.v1 anchored Merkle proof bundle offline.",
     inputSchema: {
       type: "object",
       properties: {
-        bundle: { type: "object", description: "Full muabase.dwal_merkle.v1 proof bundle JSON." },
+        bundle: { type: "object", description: "Full veritrie.state_proof.v1 proof bundle JSON." },
         expectedRoot: { type: "string", description: "Optional expected 32-byte root hex." },
         expectedKeyHex: { type: "string", description: "Optional expected key hex." },
       },

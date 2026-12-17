@@ -18,7 +18,7 @@
 
 ## Overview
 
-**Muabase** fuses a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and tiered consensus into a single node binary. Frontends connect directly to `psinode` via GraphQL, Server-Sent Events (`useMuabaseTable`), and signed actions—**zero plumbing**, with no intermediate app server, ORM, cache, or chain indexer.
+**Muabase** fuses a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`), and tiered consensus into a single node binary. Frontends connect directly to `psinode` via GraphQL, Server-Sent Events (`useMuabaseTable`), and signed actions—**zero plumbing**, with no intermediate app server, ORM, cache, or chain indexer.
 
 ```mermaid
 flowchart LR
@@ -71,7 +71,7 @@ Credible neutrality means naming where conventional stacks fit better—and show
 
 | Mode | Flag | Durability & Consensus | Verifiability | Best For |
 | :--- | :--- | :--- | :--- | :--- |
-| **Anchor** *(default production)* | `--mode anchor --anchor-interval 64` | Single-node DWAL + periodic group-commit `fdatasync` | Periodic `muabase.dwal_merkle.v1` checkpoints (`tools/checkpoint-anchor.mjs`) | Auditable production ledgers without 4-node cluster ceremony |
+| **Anchor** *(default production)* | `--mode anchor --anchor-interval 64` | Single-node DWAL + periodic group-commit `fdatasync` | Periodic `veritrie.state_proof.v1` checkpoints (`tools/checkpoint-anchor.mjs`) | Auditable production ledgers without 4-node cluster ceremony |
 | **Standalone** *(local dev)* | `--mode standalone` | Single-node DWAL (`127.0.0.1:8080`, producer `"local"`), crash recovery on restart | On-demand `/native/proof/state` | Local dev, single-operator prototypes |
 | **BFT** *(adversarial opt-in)* | `--mode bft` | `3f + 1` Byzantine validator quorum (`validator_count >= 4`) + Joint Consensus | Per-block sealed Merkle root + external L1/L2 anchors | Multi-party adversarial markets, escrow, endowments, corridors |
 
@@ -242,7 +242,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 │   └── user/                     # Protocol services (Tokens, Lease, RiskPool, Claims, Evaluations, Netting,
 │                                 # Yields, Payrails, Waqf, Escrow, Custody, Groups, Studio/ui)
 ├── rust/
-│   ├── muabase_core/             # Shared ledger, custody, intent previews, dwal_merkle, Condorcet, Tahkim & privacy
+│   ├── muabase_core/             # Shared ledger, custody, intent previews, VeriTrie Merkle, Condorcet, Tahkim & privacy
 │   ├── muabase_test/             # In-process rollback & #[view] test harness (no psinode boot needed)
 │   └── psibase/                  # Rust Wasm service runtime & bindings
 ├── sdk/headless-sdk/             # Reactive TypeScript SDK (@muabase/headless-sdk)

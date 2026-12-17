@@ -458,7 +458,7 @@ test("Public Square static bundle enforces strict CSP (script-src 'self', zero e
   assert.doesNotMatch(cspAction.data.csp, /unsafe-inline/);
 });
 
-test("Public Square offline muabase.dwal_merkle.v1 receipt proof verifies and rejects tampering", async () => {
+test("Public Square offline veritrie.state_proof.v1 receipt proof verifies and rejects tampering", async () => {
   const proof = await buildReceiptProof({
     keyUtf8: "receipt/waqf/contribution/1",
     receiptPayload: { mode: "ZAKAT_TAMLIK_100", principalCents: 25_000, protocolFeeDeduction: 0 },

@@ -58,7 +58,7 @@ export interface StateProofRequest {
 }
 
 export interface AnchoredMerkleProof {
-  version: "muabase.dwal_merkle.v1";
+  version: "veritrie.state_proof.v1";
   anchor: {
     blockNum: number;
     blockId: string;

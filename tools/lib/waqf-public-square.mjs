@@ -149,10 +149,10 @@ export function buildWaqfPublicSquareFiles({
           </label>
           <div class="full-width actions-row">
             <button type="submit" class="btn btn-primary">Generate Non-Custodial Intent &amp; Receipt Proof</button>
-            <button id="download-receipt-btn" type="button" class="btn btn-secondary" disabled>Download muabase.dwal_merkle.v1 Proof</button>
+            <button id="download-receipt-btn" type="button" class="btn btn-secondary" disabled>Download veritrie.state_proof.v1 Proof</button>
           </div>
         </form>
-        <pre id="endow-output" class="code-box" aria-live="polite">Submit a contribution intent to generate an offline-verifiable muabase.dwal_merkle.v1 receipt.</pre>
+        <pre id="endow-output" class="code-box" aria-live="polite">Submit a contribution intent to generate an offline-verifiable veritrie.state_proof.v1 receipt.</pre>
       </section>
 
       <section id="view-bounties" class="panel is-hidden" data-panel="bounties">
@@ -197,8 +197,8 @@ export function buildWaqfPublicSquareFiles({
         <h3>Recent Paid Deliverables &amp; Yield Attestations</h3>
         <div id="ledger-rows" class="table-wrap"></div>
         <hr class="divider" />
-        <h3>Offline Receipt Proof Verifier (muabase.dwal_merkle.v1)</h3>
-        <textarea id="proof-input" class="textarea" rows="5" placeholder="Paste any downloaded muabase.dwal_merkle.v1 JSON receipt proof..."></textarea>
+        <h3>Offline Receipt Proof Verifier (veritrie.state_proof.v1)</h3>
+        <textarea id="proof-input" class="textarea" rows="5" placeholder="Paste any downloaded veritrie.state_proof.v1 JSON receipt proof..."></textarea>
         <div class="actions-row">
           <button id="verify-proof-btn" type="button" class="btn btn-primary">Verify Proof Offline (WebCrypto SHA-256)</button>
         </div>
@@ -607,7 +607,7 @@ function wireEvents() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "waqf-receipt.dwal_merkle.v1.json";
+    a.download = "waqf-receipt.state_proof.v1.json";
     a.click();
     URL.revokeObjectURL(url);
   });

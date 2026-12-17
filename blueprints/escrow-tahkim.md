@@ -206,7 +206,7 @@ Suppose Milestone 2 (`60000` remaining in escrow) is contested due to partial de
      -d '{"query":"{ contract(contractId: 1) { contractId status totalEscrow releasedAmount refundedAmount lastReceiptLeafHash } dispute(contractId: 1) { contractId resolved finalRuling awardReceiptLeafHash } }"}'
    ```
 
-   Fetch and verify an anchored `dwal_merkle` inclusion proof offline:
+   Fetch and verify an anchored `veritrie.state_proof.v1` inclusion proof offline:
    ```bash
    curl -s -X POST http://127.0.0.1:8080/native/proof/state \
      -H "Content-Type: application/json" \

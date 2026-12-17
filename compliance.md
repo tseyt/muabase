@@ -402,7 +402,7 @@ See [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md) for the complete an
 1. **Software-as-Free-Speech:** Protocol authors hold 0 private keys, extract 0 rent, and publish deterministic tools with no native speculative utility token.
 2. **Explicit Custody Posture (`SELF_CUSTODY` / `SHURA_CO_CUSTODY` / `WADIAH_TRUST`):** Non-custodial deployments operate with 0 operator keys via `payrails` (`EXTERNAL_ATTESTED`); custodial deployments bind themselves to 7-compartment segregation, live CPA Proof of Solvency, shortfall/stale circuit breakers keeping user exits open, and 100% *Taṭhīr* float purification (`custody`).
 3. **Non-Commercial P2P Remittance Attestations (e.g., OFAC GL 6 Alignment):** `PersonalRemittanceAttestation` embeds a mandatory 32-byte Ricardian declaration digest (`non_commercial_personal_declaration_hash`) plus verified *Qabd* receipt (`confirmQabdReceipt`) routed via licensed bridge desks (`"TR"`, `"AE"`, `"UA"`, `"UZ"`).
-4. **Badge-Only Circle Governance & AAOIFI Auditability:** Accredited specializations (`domain_badge`) replace numeric human scoring, while double-entry receipts and `dwal_merkle` proofs provide continuous auditability for SSBs and CPA auditors.
+4. **Badge-Only Circle Governance & AAOIFI Auditability:** Accredited specializations (`domain_badge`) replace numeric human scoring, while double-entry receipts and `veritrie.state_proof.v1` proofs provide continuous auditability for SSBs and CPA auditors.
 
 ---
 

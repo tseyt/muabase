@@ -334,7 +334,7 @@ Once `created_at + timelock_sec` elapses, finalize either approved request (`req
 
 ## 8. Step 7 — Verify Anchored Merkle Solvency Proof & Run Crate Tests
 
-Export an anchored `muabase.dwal_merkle.v1` proof for `CompartmentTable` or `AccountBalanceTable` and verify offline:
+Export an anchored `veritrie.state_proof.v1` proof for `CompartmentTable` or `AccountBalanceTable` and verify offline:
 
 ```bash
 curl -s -X POST http://127.0.0.1:8080/native/proof/state \

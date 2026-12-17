@@ -1,7 +1,7 @@
 # Muabase — Complete Repository Context (`llms-full.txt`)
 
 > **Single-file full-context reference for large-context LLMs (Gemini, Claude, ChatGPT, etc.).**
-> Muabase is a verifiable, real-time backend—fusing a deterministic WebAssembly application runtime, verifiable storage engine (`VeriTrie` / `libraries/veritrie`), GraphQL/SSE subscriptions, verifiable on-chain frontends (`sites`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and `3f + 1` BFT consensus into one runtime with zero backend middleware.
+> Muabase is a verifiable, real-time backend—fusing a deterministic WebAssembly application runtime, verifiable storage engine (`VeriTrie` / `libraries/veritrie`), GraphQL/SSE subscriptions, verifiable on-chain frontends (`sites`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`), and `3f + 1` BFT consensus into one runtime with zero backend middleware.
 >
 > - Compact machine index: `llms.txt`
 > - Included authoritative sources: 82 files across 7 parts
@@ -103,7 +103,7 @@
 
 | Layer | Path | Purpose |
 | :--- | :--- | :--- |
-| Storage & Merkle Engine (C++20) | `libraries/veritrie/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `muabase.dwal_merkle.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |
+| Storage & Merkle Engine (C++20) | `libraries/veritrie/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `veritrie.state_proof.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |
 | Core Rust Invariants | `rust/muabase_core/` | Shared validation, attestation, triage, Schulze Condorcet, privacy commitments, `#[view]` gates, WebAuthn P-256 |
 | In-Process Test Harness | `rust/muabase_test/` | Atomic rollback `TestContext`, private table enforcement, deterministic clock/RNG |
 | Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, React `useMuabaseTable`, offline Merkle verification, recipes |
@@ -143,7 +143,7 @@
 # Muabase: AI Agent Developer Reference & Machine Context (llms.txt)
 
 > **Context for AI Coding Assistants:**  
-> Muabase is a verifiable, real-time backend fusing a deterministic Wasm runtime (`psibase`), verifiable ordered copy-on-write trie storage (`VeriTrie` + `libraries/veritrie`), offline Merkle proofs (`muabase.dwal_merkle.v1`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in).  
+> Muabase is a verifiable, real-time backend fusing a deterministic Wasm runtime (`psibase`), verifiable ordered copy-on-write trie storage (`VeriTrie` + `libraries/veritrie`), offline Merkle proofs (`veritrie.state_proof.v1`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in).  
 > Frontend apps (Next.js, Vite, React Native) and AI agents connect directly to `psinode` via GraphQL, reactive SSE streams, and actions without intermediate application servers.  
 > Grounded in the Four-Pillar Architectural Thesis (**Constrain the Machine, Free the Human** — [`OPINIONS.md`](./OPINIONS.md) & [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md)): epistemic hygiene (*Ḥawāss*/*Khabar*/*ʿAql* 3-Zone boundary), *Amānah* custody + Continuous Prudential Proof, preserved moral agency (`muabase.intent.v1` `IntentPreview` + `intent_hash`), and toil automation protecting human *waqt* and *ʿaql*.
 
@@ -151,7 +151,7 @@
 
 Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, custody ledgers, or split webhooks from scratch, use Muabase's built-in primitives:
 1. **Zero Backend Middleware & 3-Zone Epistemic Hygiene**: VeriTrie-backed Wasm services expose native GraphQL + SSE/WebSocket subscriptions directly to `@muabase/headless-sdk`, plus typed `muabase gen` clients over private-by-default (`#[view]`-gated) tables. Deterministic invariants stay in Wasm (Zone 1), accredited testimony uses Circle-governed badges (Zone 2), and PII/appraisals/WebRTC/BI stay off-chain (Zone 3).
-2. **Cryptographic State Proofs**: Rows can be proven via `POST /native/proof/state` (`muabase.dwal_merkle.v1`) and anchored to Bitcoin/EVM checkpoints (`tools/checkpoint-anchor.mjs`).
+2. **Cryptographic State Proofs**: Rows can be proven via `POST /native/proof/state` (`veritrie.state_proof.v1`) and anchored to Bitcoin/EVM checkpoints (`tools/checkpoint-anchor.mjs`).
 3. **Software-as-Free-Speech + Transparent *Amānah* Custody**: Protocol authors hold **0 keys** and extract **0 rent**. Deployments choose explicitly among `SELF_CUSTODY` (0-key `payrails` splits & `tokens`), `SHURA_CO_CUSTODY` (2-of-3 User + *Amin* Custodian + Guardian Circle with timelocked *Mīrāth* recovery and unilateral user exit), and `WADIAH_TRUST` (100% full-reserve segregated custody via `"custody"` with 7 anti-commingling compartments, live CPA Merkle Proof of Solvency, automatic shortfall/stale inflow circuit breakers keeping user exits open, and *Taṭhīr* 100% float purification to `"charity"`). See [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md).
 4. **Preserved Moral Agency (*Niyyah* / *Ikhtiyār*) & Hard Invariants**: Every consequential action requires a deterministic `muabase.intent.v1` `IntentPreview` and explicit caller-supplied `intent_hash` (zero pre-checked opt-ins or silent defaults), `tangibleRatioBps >= 5100` (`rwa-appraiser` attested), `witnessQuorum >= 2` (badge-only Circle-governed accreditation; zero global numeric person-scoring), `protocolSaasFeeBps <= 500`, `ZAKAT_TAMLIK_100` (`protocolFeeDeduction === 0` + verified *Qabd*), zero-PII SHA-256 commitments, Schulze Condorcet artifact-only ranking, and charity sink deterrence (`"charity"`).
 5. **1-Command Agent Tooling (Zero Runtime Deps)**:
@@ -656,7 +656,7 @@ Extend an existing test, doc, or diagram when one covers the area; add a new one
 
 ## Overview
 
-**Muabase** fuses a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and tiered consensus into a single node binary. Frontends connect directly to `psinode` via GraphQL, Server-Sent Events (`useMuabaseTable`), and signed actions—**zero plumbing**, with no intermediate app server, ORM, cache, or chain indexer.
+**Muabase** fuses a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`), and tiered consensus into a single node binary. Frontends connect directly to `psinode` via GraphQL, Server-Sent Events (`useMuabaseTable`), and signed actions—**zero plumbing**, with no intermediate app server, ORM, cache, or chain indexer.
 
 ```mermaid
 flowchart LR
@@ -709,7 +709,7 @@ Credible neutrality means naming where conventional stacks fit better—and show
 
 | Mode | Flag | Durability & Consensus | Verifiability | Best For |
 | :--- | :--- | :--- | :--- | :--- |
-| **Anchor** *(default production)* | `--mode anchor --anchor-interval 64` | Single-node DWAL + periodic group-commit `fdatasync` | Periodic `muabase.dwal_merkle.v1` checkpoints (`tools/checkpoint-anchor.mjs`) | Auditable production ledgers without 4-node cluster ceremony |
+| **Anchor** *(default production)* | `--mode anchor --anchor-interval 64` | Single-node DWAL + periodic group-commit `fdatasync` | Periodic `veritrie.state_proof.v1` checkpoints (`tools/checkpoint-anchor.mjs`) | Auditable production ledgers without 4-node cluster ceremony |
 | **Standalone** *(local dev)* | `--mode standalone` | Single-node DWAL (`127.0.0.1:8080`, producer `"local"`), crash recovery on restart | On-demand `/native/proof/state` | Local dev, single-operator prototypes |
 | **BFT** *(adversarial opt-in)* | `--mode bft` | `3f + 1` Byzantine validator quorum (`validator_count >= 4`) + Joint Consensus | Per-block sealed Merkle root + external L1/L2 anchors | Multi-party adversarial markets, escrow, endowments, corridors |
 
@@ -880,7 +880,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 │   └── user/                     # Protocol services (Tokens, Lease, RiskPool, Claims, Evaluations, Netting,
 │                                 # Yields, Payrails, Waqf, Escrow, Custody, Groups, Studio/ui)
 ├── rust/
-│   ├── muabase_core/             # Shared ledger, custody, intent previews, dwal_merkle, Condorcet, Tahkim & privacy
+│   ├── muabase_core/             # Shared ledger, custody, intent previews, VeriTrie Merkle, Condorcet, Tahkim & privacy
 │   ├── muabase_test/             # In-process rollback & #[view] test harness (no psinode boot needed)
 │   └── psibase/                  # Rust Wasm service runtime & bindings
 ├── sdk/headless-sdk/             # Reactive TypeScript SDK (@muabase/headless-sdk)
@@ -1689,7 +1689,7 @@ Muabase is released under the [MIT License](LICENSE).
 
 ## 1. Executive Summary & Foundational Tenets
 
-Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
+Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
 
 Services execute business logic, table indexing, and caller-scoped `#[view]` access controls directly inside WebAssembly over memory-mapped storage, exposing GraphQL queries, reactive event streams, and `POST /native/proof/state` inclusion proofs (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency and explicit scope boundaries).
 
@@ -1780,7 +1780,7 @@ graph TD
 ```
 
 ### 3.1 Layer 1: Native `psinode` Execution Modes (`standalone` → `anchor` → `bft`)
-- **`anchor` (default production):** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `muabase.dwal_merkle.v1` proofs suitable for external checkpoint anchoring without 4-node cluster ceremony.
+- **`anchor` (default production):** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `veritrie.state_proof.v1` proofs suitable for external checkpoint anchoring without 4-node cluster ceremony.
 - **`standalone` (local dev):** Single-node DWAL execution with zero peer configuration (`127.0.0.1:8080`, producer `"local"`) and automatic crash recovery on restart.
 - **`bft` (adversarial opt-in):** Full $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
 - Across all three modes, state transactions execute directly in Wasm against verifiable trie storage (`VeriTrie` / `libraries/veritrie`) with deterministic `cpu-limit` resource accounting (see [`bench/README.md`](../bench/README.md)).
@@ -2458,7 +2458,7 @@ See [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md) for the complete an
 1. **Software-as-Free-Speech:** Protocol authors hold 0 private keys, extract 0 rent, and publish deterministic tools with no native speculative utility token.
 2. **Explicit Custody Posture (`SELF_CUSTODY` / `SHURA_CO_CUSTODY` / `WADIAH_TRUST`):** Non-custodial deployments operate with 0 operator keys via `payrails` (`EXTERNAL_ATTESTED`); custodial deployments bind themselves to 7-compartment segregation, live CPA Proof of Solvency, shortfall/stale circuit breakers keeping user exits open, and 100% *Taṭhīr* float purification (`custody`).
 3. **Non-Commercial P2P Remittance Attestations (e.g., OFAC GL 6 Alignment):** `PersonalRemittanceAttestation` embeds a mandatory 32-byte Ricardian declaration digest (`non_commercial_personal_declaration_hash`) plus verified *Qabd* receipt (`confirmQabdReceipt`) routed via licensed bridge desks (`"TR"`, `"AE"`, `"UA"`, `"UZ"`).
-4. **Badge-Only Circle Governance & AAOIFI Auditability:** Accredited specializations (`domain_badge`) replace numeric human scoring, while double-entry receipts and `dwal_merkle` proofs provide continuous auditability for SSBs and CPA auditors.
+4. **Badge-Only Circle Governance & AAOIFI Auditability:** Accredited specializations (`domain_badge`) replace numeric human scoring, while double-entry receipts and `veritrie.state_proof.v1` proofs provide continuous auditability for SSBs and CPA auditors.
 
 ---
 
@@ -2514,7 +2514,7 @@ Muabase takes a third path grounded in **Hanafi-Maturidi epistemology** (*Ḥaw�
 Sound institutional and personal judgment rests on three calibrated channels of knowledge:
 - **Unmanipulated Perception (*Ḥawāss*):** Frontends and signing consoles (`sites` + `@muabase/headless-sdk`) must surface truthful, legible state—never dark patterns, hidden fee sliders, or synthetic engagement feeds.
 - **Accredited, Recallable Testimony (*Khabar*):** Real-world facts outside deterministic arithmetic (physical condition, beneficiary eligibility, CPA reserve audits, Shariah contract review) enter the system through Circle-governed `domain_badge` credentials (`creds`), dual-witness *Bayyinah* (`staged-tx`), and evidence-gated binary recall (`groups`).
-- **Deterministic Mathematical Verification (*ʿAql*):** Consensus Wasm enforces arithmetic conservation, custody segregation, integer splits, and `dwal_merkle` proofs so neither operators nor AI agents can quietly mutate financial invariants.
+- **Deterministic Mathematical Verification (*ʿAql*):** Consensus Wasm enforces arithmetic conservation, custody segregation, integer splits, and `veritrie.state_proof.v1` proofs so neither operators nor AI agents can quietly mutate financial invariants.
 
 Muabase draws a strict **3-Zone Boundary** so consensus storage is never polluted with PII or subjective noise:
 
@@ -2559,7 +2559,7 @@ Ethical compliance cannot exist without informed human intention (*niyyah*), fre
 In Islamic legal and ethical thought, preserving a person's time (*waqt*) and intellect (*ʿaql*) is essential so human beings can devote themselves to worship, stewardship (*khilāfah*), family, and productive craft rather than administrative friction. Software that forces people to manually reconcile ledgers, audit opaque fee percentages, manage brittle privacy rituals, or maintain multi-tier backend plumbing consumes *waqt* and erodes real *ikhtiyār*.
 
 Deterministic Wasm eliminates that friction automatically:
-- Exact `u128` split math, double-entry conservation checks, and `dwal_merkle` receipt leaf generation run unconditionally at state transition.
+- Exact `u128` split math, double-entry conservation checks, and `VeriTrie` Merkle receipt leaf generation run unconditionally at state transition.
 - Privacy commitments (`AES-256-GCM` selective-disclosure envelopes + 32-byte salted SHA-256 digests) and *Taṭhīr* purification entries happen structurally rather than through quarterly spreadsheet exercises.
 - The machine absorbs the mechanical, evidentiary, and compliance drudgery so humans exercise deliberate judgment where moral agency matters.
 
@@ -2611,7 +2611,7 @@ Inside [`packages/user/Custody`](../packages/user/Custody/service/src/lib.rs) an
    - `OPERATOR_OPS`: Custodian operating fees; fee withdrawals are **blocked** whenever the compartment enters `FROZEN_SHORTFALL` or `FROZEN_STALE`.
    - `CHARITY_SINK`: Irrevocable *Taṭhīr* and punitive-penalty sink withdrawable solely by the canonical `"charity"` account.
 2. **Real-Time Prudential Snapshots:**
-   `custody::prudential_snapshot(custodian, compartment, asset_id)` computes live `solvency_status` (`SOLVENT`, `FROZEN_SHORTFALL`, or `FROZEN_STALE`), `total_liabilities`, `verified_reserve`, `total_purified_to_charity`, and a `dwal_merkle` `receipt_leaf_hash` verifiable offline with zero network connection via `node tools/verify-merkle-proof.mjs`.
+   `custody::prudential_snapshot(custodian, compartment, asset_id)` computes live `solvency_status` (`SOLVENT`, `FROZEN_SHORTFALL`, or `FROZEN_STALE`), `total_liabilities`, `verified_reserve`, `total_purified_to_charity`, and a `VeriTrie` Merkle `receipt_leaf_hash` verifiable offline with zero network connection via `node tools/verify-merkle-proof.mjs`.
 
 ---
 
@@ -2855,7 +2855,7 @@ SpacetimeDB’s May 2026 benchmark reports **279k–304k TPS end-to-end** (p50 ~
 | :--- | :--- | :--- |
 | **Execution model** | In-process V8/Wasm reducers over in-memory tables | Deterministic Wasm services over ordered VeriTrie COW-ART storage (`libraries/veritrie`) |
 | **Consensus / Replication** | Single-node (Standalone) or CFT replication (Cloud) | `3f + 1` Byzantine Fault Tolerant (BFT) consensus |
-| **Cryptographic state proofs** | Not provided | Per-block canonical SHA-256 Merkle roots + offline inclusion/non-inclusion proofs (`muabase.dwal_merkle.v1`) |
+| **Cryptographic state proofs** | Not provided | Per-block canonical SHA-256 Merkle roots + offline inclusion/non-inclusion proofs (`veritrie.state_proof.v1`) |
 | **Primary optimization target** | Maximum mutable real-time throughput (games, chat, live state) | Verifiable, non-custodial multi-party state transitions with consensus-enforced invariants |
 
 ---
@@ -2869,7 +2869,7 @@ SpacetimeDB’s May 2026 benchmark reports **279k–304k TPS end-to-end** (p50 ~
 
 1. **SAL (`sal.hpp`)** — Segment allocator over demand-paged `mmap` hot segments with 4M-slot recycled object IDs, explicit slot generation counters, and bounded-memory 2-generation × 16-stripe epoch reclamation (`HotReadGuard`).
 2. **COW-ART (`cow_art.hpp`)** — Adaptive Radix Tree with path-compressed inner nodes, packed `BTreeLeaf` buckets, multi-slot `ValueTag::Subtree` references, `O(log N)` structural `splice_range` / `remove_range` / `is_equal_range`, and ordered cursor ops (`lower_bound`, `less_than`, `max_with_prefix`).
-3. **DWAL + Merkleizer (`dwal_merkle.hpp`, `merkle_verify.cpp`, `proof_json.cpp`)** — Buffered RW/RO overlay with IEEE-CRC32 WAL group commit, online/offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`, domain tags `0x01`/`0x02`/`0x03`), and thread-local OpenSSL `EVP_MD_CTX` hashing.
+3. **DWAL + Merkleizer (`dwal_merkle.hpp`, `merkle_verify.cpp`, `proof_json.cpp`)** — Buffered RW/RO overlay with IEEE-CRC32 WAL group commit, online/offline SHA-256 Merkle proofs (`veritrie.state_proof.v1`, domain tags `0x01`/`0x02`/`0x03`), and thread-local OpenSSL `EVP_MD_CTX` hashing.
 4. **Store + Modes + Realtime (`store.hpp`, `node_mode.hpp`, `realtime_bus.hpp`)** — Persistent `veritrie.log` DAG checkpointing, torn-tail recovery, `compact()`, isolated `Delta` transaction overlays with byte quotas and `Mark` save/restore, `Standalone`/`Anchor`/`Bft` node runtimes, and atomic reactive subscription fan-out.
 
 VeriTrie is deliberately **hermetic**: zero `#include <psibase/...>`, zero `#include <psio/...>`, and zero chain-domain logic reside in `libraries/veritrie`.
@@ -2881,7 +2881,7 @@ VeriTrie is deliberately **hermetic**: zero `#include <psibase/...>`, zero `#inc
 - **Path-compressed ART vs. fixed 64-way `mmap` trie tiers:** Triedent stored nodes in a fixed 4-tier ring (`hot`/`warm`/`cool`/`cold`) with 64-way branching that amplified storage on long structured keys (accounts, indices, prefixes). VeriTrie compresses shared prefixes in `ArtInner` and packs small subtrees into `BTreeLeaf`.
 - **Bounded memory reclamation without stop-the-world stalls:** Replaced ad-hoc unpinned buffers with 2-generation × 16-stripe `HotReadGuard` epochs, reclaiming sealed segments immediately after draining one read generation.
 - **Native byte-metered `Delta` overlays:** Pushes write buffering, quota enforcement (`DeltaQuotaExceeded`), and nested savepoint rollbacks cleanly below `psibase::Database`, avoiding copy-on-write tree allocation per intermediate KV mutation inside Wasm execution.
-- **Built-in verifiable proof pipeline (`muabase.dwal_merkle.v1`):** Produces standalone offline-verifiable inclusion and non-inclusion proofs anchored to checkpoint commitments without requiring external indexers.
+- **Built-in verifiable proof pipeline (`veritrie.state_proof.v1`):** Produces standalone offline-verifiable inclusion and non-inclusion proofs anchored to checkpoint commitments without requiring external indexers.
 - **Self-healing snapshot log + compaction:** `veritrie.log` deduplicates unchanged shared DAG nodes across commits via monotonic persistent IDs, automatically truncates torn crash tails on `ReadWrite` open (while `ReadOnly` rejects corrupt tails), and compacts unreachable history via `Store::compact()`.
 
 ---
@@ -2891,7 +2891,7 @@ VeriTrie is deliberately **hermetic**: zero `#include <psibase/...>`, zero `#inc
 | Dimension | VeriTrie (in-tree) | PsiTri (upstream psibase direction) | LMDB / MDBX | SQLite |
 | :--- | :--- | :--- | :--- | :--- |
 | **Data Model & Cursors** | Ordered byte-key ART + multi-root `Subtree` pointers | Ordered copy-on-write B+-tree + multi-root trie | Ordered B+-tree named sub-DBs | Relational tables / B-tree |
-| **Verifiable State Proofs** | Native (`muabase.dwal_merkle.v1`, anchored inclusion + non-inclusion) | Designed around native trie hashing | None built-in | None built-in |
+| **Verifiable State Proofs** | Native (`veritrie.state_proof.v1`, anchored inclusion + non-inclusion) | Designed around native trie hashing | None built-in | None built-in |
 | **RAM vs. >100 GB Cold State** | **Trade-off:** Working set resides in demand-paged anonymous segments recovered from `veritrie.log` on open; fast for multi-GB state, higher startup cost & RSS once active DB exceeds physical RAM until file-backed cold paging is added to SAL | Disk-paged block allocator supports multi-hundred-GB databases cleanly beyond RAM | Zero-copy OS file mmap scales cleanly past RAM when IO-bound, fragile under cross-process write locking | Mature file-backed page cache |
 | **Write Concurrency & Footprints** | Thread-safe readers (`ArtRoot` snapshots + `HotReadGuard`) + `Delta` buffering + DWAL | Optimized single-writer / multi-reader MVCC | Single writer / lock-free readers | File/WAL lock; SQL overhead |
 | **Operational Modes** | Single binary supports `Standalone`, `Anchor`, and `Bft` (`3f+1`) modes | Consensus-coupled chain store | Embedded library only | Embedded library only |
@@ -3024,7 +3024,7 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_validate_action` | Offline pre-flight invariant guard check before sending writes |
 | Tool | `muabase_query_graphql` | Live GraphQL query against `psinode` VeriTrie tables |
 | Tool | `muabase_call_action` | Guarded Wasm action dispatch (supports `dryRun: true`) |
-| Tool | `muabase_fetch_state_proof` | Fetch `muabase.dwal_merkle.v1` proof from `POST /native/proof/state` |
+| Tool | `muabase_fetch_state_proof` | Fetch `veritrie.state_proof.v1` proof from `POST /native/proof/state` |
 | Tool | `muabase_verify_merkle_proof` | Offline cryptographic Merkle proof verification |
 | Tool | `muabase_health` | Check `psinode` connectivity, RTT latency, and active transport |
 | Tool | `muabase_scaffold_app` | Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `amanah`, `blank`) in 1 call |
@@ -3261,7 +3261,7 @@ Never reinvent escrow ledgers, custody segregation, split math, Merkle proofs, o
 - `muabase_hash_evidence` — Generate 32-byte `0x`-prefixed SHA-256 Ricardian / zero-PII / `intent_hash` digests.
 - `muabase_validate_action` / `muabase_call_action` — Pre-flight validate invariants and dispatch to `psinode`.
 - `muabase_query_graphql` — Query live VeriTrie tables directly.
-- `muabase_verify_merkle_proof` — Offline cryptographic verification of `muabase.dwal_merkle.v1` proofs.
+- `muabase_verify_merkle_proof` — Offline cryptographic verification of `veritrie.state_proof.v1` proofs.
 
 Or use the zero-dependency JSON-first CLI directly:
 ```bash
@@ -3362,7 +3362,7 @@ Muabase Studio (`packages/user/Studio/ui`) is the browser-based developer consol
 ## Key Capabilities in Studio
 
 - **Command Palette (`Cmd+K` / `Ctrl+K`)**: Jump directly to any VeriTrie table, Wasm service action, GraphQL query, invariant simulator, or agent setup tab.
-- **Table Explorer (`/tables`)**: Browse core VeriTrie tables (including `custody` compartments, `ReserveAttestationTable`, `PurificationLedgerTable`, `EvidenceAttestationTable`, `TriageCaseTable`, `RankingRoundTable`) with sorting, filtering, JSON/CSV export, Schema view, Live Subscription snippet copy, and Slide-over Row Inspector with `muabase.dwal_merkle.v1` state proof checks.
+- **Table Explorer (`/tables`)**: Browse core VeriTrie tables (including `custody` compartments, `ReserveAttestationTable`, `PurificationLedgerTable`, `EvidenceAttestationTable`, `TriageCaseTable`, `RankingRoundTable`) with sorting, filtering, JSON/CSV export, Schema view, Live Subscription snippet copy, and Slide-over Row Inspector with `veritrie.state_proof.v1` state proof checks.
 - **Actions & GraphQL Playground (`/actions`)**: Switch between schema-driven Form Mode and JSON Mode for every canonical action across all 15 services (`tokens` through `groups` and `custody`), test live GraphQL queries against `psinode` (including `prudential_snapshot`), and export Headless SDK TypeScript, `curl`, or MCP JSON calls.
 - **Invariants Studio (`/invariants`)**: Interactive simulators for `COMMERCIAL_93_4_3` (with `<= 500 bps` SaaS ceiling), `ZAKAT_TAMLIK_100` zero-fee humanitarian splits, `>= 5100 bps` tangible asset floors, Dual-Witness SHA-256 gates, Schulze Condorcet artifact-only tournaments, `custody` continuous solvency & *Taṭhīr*, and `muabase.intent.v1` `IntentPreview` hashes.
 - **Agents & MCP Hub (`/agents`)**: 1-click setup snippets for Claude Code, Cursor, Codex, Antigravity, Windsurf, and VS Code, plus an interactive MCP Tool Tester.
@@ -4840,7 +4840,7 @@ export function LocaleToggle() {
 
 ## 1. Architecture & Data Flow
 
-Plaintext beneficiary PII **never** enters `psinode`. The donor or field coordinator seals PII off-chain inside a selective-disclosure envelope (`sdk/headless-sdk/src/privacy.ts` or `rust/muabase_core`), commits only the 32-byte salted SHA-256 hash on-chain, gathers `>= 2` accredited verifier signatures plus an independent *Qabd* receipt (`confirmQabdReceipt`), surfaces an explicit `IntentPreview` (`muabase.intent.v1`) bound via `intent_hash`, executes a zero-fee `ZAKAT_TAMLIK_100` settlement split, and exports an offline-verifiable `dwal_merkle` inclusion proof + `compliance.md` evidence pack.
+Plaintext beneficiary PII **never** enters `psinode`. The donor or field coordinator seals PII off-chain inside a selective-disclosure envelope (`sdk/headless-sdk/src/privacy.ts` or `rust/muabase_core`), commits only the 32-byte salted SHA-256 hash on-chain, gathers `>= 2` accredited verifier signatures plus an independent *Qabd* receipt (`confirmQabdReceipt`), surfaces an explicit `IntentPreview` (`muabase.intent.v1`) bound via `intent_hash`, executes a zero-fee `ZAKAT_TAMLIK_100` settlement split, and exports an offline-verifiable `veritrie.state_proof.v1` inclusion proof + `compliance.md` evidence pack.
 
 ```mermaid
 sequenceDiagram
@@ -5100,9 +5100,9 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
 
 ---
 
-## 6. Step 5 — Verify a Disbursement Receipt Offline via `dwal_merkle` Proof
+## 6. Step 5 — Verify a Disbursement Receipt Offline via `veritrie.state_proof.v1` Proof
 
-Fetch an anchored `muabase.dwal_merkle.v1` JSON inclusion proof directly from `psinode`'s native proof endpoint, then verify it offline with zero node connection:
+Fetch an anchored `veritrie.state_proof.v1` JSON inclusion proof directly from `psinode`'s native proof endpoint, then verify it offline with zero node connection:
 
 ```bash
 # 1. Fetch anchored state proof from psinode (use the fracpack KV key hex for CorridorReceiptTable / intent_id=1)
@@ -5138,7 +5138,7 @@ An external Shariah or regulatory auditor verifies all `compliance.md` Section 7
 |---|---|---|
 | `attestation.json` | `staged-tx` GraphQL `remittanceAttestation(attestationId)` | `witnessQuorum >= 2`, Circle-governed `"humanitarian-verifier"` badge, `qabdConfirmed == true`, 32-byte non-zero commitment hash |
 | `receipt.json` | `payrails` GraphQL `corridorReceipt(intentId)` + `corridorConservation("TR")` | `mode == ZAKAT_TAMLIK_100`, `protocolFeeDeducted == 0`, `recipientAmount == zakatPrincipalAmount`, double-entry `receiptLeafHash` |
-| `corridor-proof.json` + `corridor-anchor.json` | `POST /native/proof/state` + `tools/checkpoint-anchor.mjs` | Cryptographic `dwal_merkle` inclusion under signed block header + external checkpoint anchor |
+| `corridor-proof.json` + `corridor-anchor.json` | `POST /native/proof/state` + `tools/checkpoint-anchor.mjs` | Cryptographic `veritrie.state_proof.v1` inclusion under signed block header + external checkpoint anchor |
 
 ```bash
 mkdir -p evidence-pack
@@ -5182,7 +5182,7 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 
 ## 1. Architecture & Governance Flow
 
-A *Waqf* or Masjid endowment separates **immutable principal (*asl*)** from **distributable yield**, enforces donor stipulations (*shurut* categories + per-disbursement and periodic caps) deterministically at execution time, requires a **2-of-3 board quorum** (either natively in `waqf` or via `auth-dyn` + `staged-tx`), emits `dwal_merkle`-compatible audit receipts, and supports **board-quorum treasurer key recovery** without risking single-person fund loss or lockout.
+A *Waqf* or Masjid endowment separates **immutable principal (*asl*)** from **distributable yield**, enforces donor stipulations (*shurut* categories + per-disbursement and periodic caps) deterministically at execution time, requires a **2-of-3 board quorum** (either natively in `waqf` or via `auth-dyn` + `staged-tx`), emits `VeriTrie` Merkle audit receipts, and supports **board-quorum treasurer key recovery** without risking single-person fund loss or lockout.
 
 > **3-Fund Segregation Pattern (Perpetual Corpus vs. Spendable Operating Treasury vs. Zakat):**
 > - **Perpetual Endowment (`waqf` + `auth-delg`):** `corpus_principal` is permanently locked (`principal_locked == true`); only net yield flows out. Optional institutional custody anchors reserves inside `custody`'s segregated `WAQF_CORPUS` compartment.
@@ -5410,7 +5410,7 @@ curl -s -X POST http://waqf.muabase.localhost:8080/graphql \
   -d '{"query":"{ aggregateTreasury { endowmentCount totalCorpusLocked totalYieldAvailable totalDisbursed } disbursement(proposalId: 1) { proposalId category amount executed receiptLeafHash approvals } }"}'
 ```
 
-Export an anchored `dwal_merkle` proof for the disbursement and verify it offline:
+Export an anchored `veritrie.state_proof.v1` proof for the disbursement and verify it offline:
 
 ```bash
 curl -s -X POST http://127.0.0.1:8080/native/proof/state \
@@ -5679,7 +5679,7 @@ Suppose Milestone 2 (`60000` remaining in escrow) is contested due to partial de
      -d '{"query":"{ contract(contractId: 1) { contractId status totalEscrow releasedAmount refundedAmount lastReceiptLeafHash } dispute(contractId: 1) { contractId resolved finalRuling awardReceiptLeafHash } }"}'
    ```
 
-   Fetch and verify an anchored `dwal_merkle` inclusion proof offline:
+   Fetch and verify an anchored `veritrie.state_proof.v1` inclusion proof offline:
    ```bash
    curl -s -X POST http://127.0.0.1:8080/native/proof/state \
      -H "Content-Type: application/json" \
@@ -6045,7 +6045,7 @@ Once `created_at + timelock_sec` elapses, finalize either approved request (`req
 
 ## 8. Step 7 — Verify Anchored Merkle Solvency Proof & Run Crate Tests
 
-Export an anchored `muabase.dwal_merkle.v1` proof for `CompartmentTable` or `AccountBalanceTable` and verify offline:
+Export an anchored `veritrie.state_proof.v1` proof for `CompartmentTable` or `AccountBalanceTable` and verify offline:
 
 ```bash
 curl -s -X POST http://127.0.0.1:8080/native/proof/state \
@@ -7007,7 +7007,7 @@ export class MuabaseClient implements MuabaseRpcTransport {
   }
 
   /**
-   * Fetches an anchored `muabase.dwal_merkle.v1` JSON inclusion/non-inclusion proof
+   * Fetches an anchored `veritrie.state_proof.v1` JSON inclusion/non-inclusion proof
    * directly from psinode's native `POST /native/proof/state` endpoint.
    */
   public async fetchStateProof(request: StateProofRequest): Promise<AnchoredMerkleProof> {
@@ -8175,16 +8175,16 @@ export function verifyIntentAck(expectedHash: string, providedHash: string): voi
 
 ```typescript
 /**
- * Zero-dependency WebCrypto `muabase.dwal_merkle.v1` receipt proof codec.
+ * Zero-dependency WebCrypto `veritrie.state_proof.v1` receipt proof codec.
  * Cryptographically mirrors `tools/verify-merkle-proof.mjs` and
  * `libraries/veritrie/src/merkle_verify.cpp` (domain tags 0x01 / 0x03).
  */
 
-export const DWAL_MERKLE_PROOF_VERSION = "muabase.dwal_merkle.v1";
+export const DWAL_MERKLE_PROOF_VERSION = "veritrie.state_proof.v1";
 
 const DOMAIN_TAG_ENTRY = 0x01;
 const DOMAIN_TAG_ROOT_ENVELOPE = 0x03;
-const VALUE_TAG_BYTES = 0x01;
+const VALUE_TAG_BYTES = 0x00;
 
 export interface DwalSingleEntryProofBundle {
   version: typeof DWAL_MERKLE_PROOF_VERSION;
@@ -8293,7 +8293,7 @@ export async function hashDwalRootEnvelope(
 }
 
 /**
- * Builds a deterministic, offline-verifiable single-entry `muabase.dwal_merkle.v1` receipt proof
+ * Builds a deterministic, offline-verifiable single-entry `veritrie.state_proof.v1` receipt proof
  * compatible with `node tools/verify-merkle-proof.mjs`.
  */
 export async function buildSingleEntryReceiptProof(params: {
@@ -8338,7 +8338,7 @@ export async function buildSingleEntryReceiptProof(params: {
 }
 
 /**
- * Verifies a single-entry `muabase.dwal_merkle.v1` receipt proof locally via WebCrypto SHA-256.
+ * Verifies a single-entry `veritrie.state_proof.v1` receipt proof locally via WebCrypto SHA-256.
  */
 export async function verifySingleEntryReceiptProof(
   bundle: DwalSingleEntryProofBundle,
@@ -8817,7 +8817,7 @@ export interface StateProofRequest {
 }
 
 export interface AnchoredMerkleProof {
-  version: "muabase.dwal_merkle.v1";
+  version: "veritrie.state_proof.v1";
   anchor: {
     blockNum: number;
     blockId: string;
@@ -14570,7 +14570,7 @@ namespace veritrie
       std::string   header_signature;
    };
 
-   inline constexpr std::string_view kAnchoredProofVersion = "muabase.dwal_merkle.v1";
+   inline constexpr std::string_view kAnchoredProofVersion = "veritrie.state_proof.v1";
 
    struct AnchoredMerkleProof
    {
@@ -14740,7 +14740,7 @@ namespace veritrie
 
       std::optional<std::vector<std::byte>> get(std::span<const std::byte> key) const;
 
-      // Generates an offline-verifiable muabase.dwal_merkle.v1 inclusion/non-inclusion proof.
+      // Generates an offline-verifiable veritrie.state_proof.v1 inclusion/non-inclusion proof.
       AnchoredMerkleProof prove_key(std::span<const std::byte> key);
 
       void flush_and_sync();

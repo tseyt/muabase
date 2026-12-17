@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Zero-dependency offline verifier for Muabase `muabase.dwal_merkle.v1` JSON proofs.
+// Zero-dependency offline verifier for VeriTrie `veritrie.state_proof.v1` JSON proofs.
 // Cryptographically mirrors libraries/veritrie/src/merkle_verify.cpp and detail/merkle_hash.hpp (domain tags 0x01/0x02/0x03).
 
 import { createHash } from 'node:crypto';
@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs as nodeParseArgs } from 'node:util';
 
-export const PROOF_VERSION = 'muabase.dwal_merkle.v1';
+export const PROOF_VERSION = 'veritrie.state_proof.v1';
 
 const DOMAIN_TAG_ENTRY = 0x01;
 const DOMAIN_TAG_SPLIT_CORE = 0x02;

@@ -190,7 +190,7 @@ test("GIVEN Muabase MCP tools WHEN computing splits, previewing intents, checkin
 test("GIVEN muabase_verify_merkle_proof WHEN bundle is valid, key-mismatched, or root-tampered THEN returns accurate verified/isError status", async () => {
   const server = createMuabaseMcpServer();
   const emptyNonInclusion = {
-    version: "muabase.dwal_merkle.v1",
+    version: "veritrie.state_proof.v1",
     db: "service",
     anchor: {
       blockNum: 1,

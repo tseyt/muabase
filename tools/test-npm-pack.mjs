@@ -94,7 +94,7 @@ test("GIVEN @muabase/mcp packed via npm pack WHEN extracted outside the repo THE
           name: "muabase_verify_merkle_proof",
           arguments: {
             bundle: {
-              version: "muabase.dwal_merkle.v1",
+              version: "veritrie.state_proof.v1",
               anchor: { blockNum: 0, stateRoot: emptyRoot },
               proof: {
                 isInclusion: false,

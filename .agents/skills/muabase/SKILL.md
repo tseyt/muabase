@@ -18,7 +18,7 @@ Never reinvent escrow ledgers, custody segregation, split math, Merkle proofs, o
 - `muabase_hash_evidence` — Generate 32-byte `0x`-prefixed SHA-256 Ricardian / zero-PII / `intent_hash` digests.
 - `muabase_validate_action` / `muabase_call_action` — Pre-flight validate invariants and dispatch to `psinode`.
 - `muabase_query_graphql` — Query live VeriTrie tables directly.
-- `muabase_verify_merkle_proof` — Offline cryptographic verification of `muabase.dwal_merkle.v1` proofs.
+- `muabase_verify_merkle_proof` — Offline cryptographic verification of `veritrie.state_proof.v1` proofs.
 
 Or use the zero-dependency JSON-first CLI directly:
 ```bash

@@ -92,7 +92,7 @@ jobs:
       - name: Run veritrie C++ BDD suites
         run: ctest --test-dir build-native --output-on-failure
 
-      - name: Verify live C++ -> JS dwal_merkle proof vectors
+      - name: Verify live C++ -> JS veritrie.state_proof.v1 proof vectors
         env:
           REQUIRE_PROOF_TOOL: "1"
         run: node --test tools/test-verify-merkle-proof.mjs
