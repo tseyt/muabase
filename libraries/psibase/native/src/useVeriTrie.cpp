@@ -197,6 +197,7 @@ namespace psibase
 
       std::mutex        topMutex;
       veritrie::ArtRoot topRoot;
+      bool              topRootDirty = false;
 
       std::mutex                      headMutex;
       std::shared_ptr<const Revision> head;
@@ -245,6 +246,23 @@ namespace psibase
       {
       }
 
+      ~SharedDatabaseImpl()
+      {
+         try
+         {
+            std::lock_guard lock{topMutex};
+            if (store && topRootDirty)
+            {
+               auto ws = store->start_write_session();
+               ws->set_top_root(topRoot);
+               topRootDirty = false;
+            }
+         }
+         catch (...)
+         {
+         }
+      }
+
       auto getTopRoot()
       {
          std::lock_guard lock{topMutex};
@@ -279,6 +297,7 @@ namespace psibase
             std::lock_guard lock{topMutex};
             session.upsert_roots(topRoot, revisionHeadKey, r->roots);
             session.set_top_root(topRoot);
+            topRootDirty = false;
          }
 
          std::lock_guard<std::mutex> lock(headMutex);
@@ -291,7 +310,7 @@ namespace psibase
       {
          std::lock_guard lock{topMutex};
          session.upsert_roots(topRoot, revisionById(blockId), r.roots);
-         session.set_top_root(topRoot);
+         topRootDirty = true;
       }
 
       std::span<DbPtr> persistent()
@@ -397,6 +416,7 @@ namespace psibase
       }
 
       writer.set_top_root(impl->topRoot);
+      impl->topRootDirty = false;
    }  // removeRevisions
 
    void SharedDatabase::kvPutSubjective(Writer&               writer,
@@ -409,6 +429,7 @@ namespace psibase
       std::lock_guard lock{impl->topMutex};
       writer.upsert_roots(impl->topRoot, subjectiveKey, impl->persistent());
       writer.set_top_root(impl->topRoot);
+      impl->topRootDirty = false;
    }
 
    void SharedDatabase::kvRemoveSubjective(Writer& writer, DbId db, std::span<const char> key)
@@ -418,6 +439,7 @@ namespace psibase
       std::lock_guard lock{impl->topMutex};
       writer.upsert_roots(impl->topRoot, subjectiveKey, impl->persistent());
       writer.set_top_root(impl->topRoot);
+      impl->topRootDirty = false;
    }
 
    std::optional<std::vector<char>> SharedDatabase::kvGetSubjective(Writer&               reader,
@@ -480,6 +502,7 @@ namespace psibase
          std::lock_guard lock{impl->topMutex};
          writer.upsert_roots(impl->topRoot, subjectiveKey, impl->persistent());
          writer.set_top_root(impl->topRoot);
+         impl->topRootDirty = false;
       }
       return true;
    }

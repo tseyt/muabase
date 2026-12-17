@@ -315,3 +315,56 @@ TEST_CASE("SharedDatabase serves direct O(log N) state, redacted, and range proo
    CHECK(range_page2.proof.entries[0].value.empty());
    CHECK(veritrie::verify_anchored_range_proof(range_page2));
 }
+
+TEST_CASE("SharedDatabase coalesces writeRevision and setHead and flushes standalone revisions on close")
+{
+   veritrie::detail::ScopedTempDir dir{"psibase_veritrie_coalesced_top"};
+   const auto                      id1 = make_block_id(1);
+   const auto                      id2 = make_block_id(2);
+
+   {
+      SharedDatabase shared{dir.path,
+                            veritrie::StoreConfig{.segment_bytes = 256 * 1024,
+                                                  .sync          = veritrie::SyncPolicy::Flush},
+                            veritrie::OpenMode::Create};
+      auto           writer = shared.createWriter();
+      Database       db{shared, shared.getHead()};
+
+      // Block 1: writeRevision + setHead (coalesced single top-root flush)
+      {
+         auto ws = db.startWrite(writer);
+         db.kvPutRaw(DbId::service, to_stream("k"), to_stream("v1"));
+         auto r1 = ws.writeRevision(id1);
+         shared.setHead(*writer, r1);
+      }
+
+      // Block 2: standalone writeRevision WITHOUT setHead (flushed cleanly on ~SharedDatabaseImpl)
+      {
+         auto ws = db.startWrite(writer);
+         db.kvPutRaw(DbId::service, to_stream("k"), to_stream("v2-fork"));
+         (void)ws.writeRevision(id2);
+      }
+   }
+
+   {
+      SharedDatabase reopened{dir.path, veritrie::StoreConfig{.segment_bytes = 256 * 1024},
+                              veritrie::OpenMode::ReadWrite};
+      auto           writer = reopened.createWriter();
+
+      auto headRev = reopened.getHead();
+      REQUIRE(headRev != nullptr);
+      Database headDb{reopened, headRev};
+      {
+         auto rs = headDb.startRead();
+         CHECK(from_stream(*headDb.kvGetRaw(DbId::service, to_stream("k"))) == "v1");
+      }
+
+      auto forkRev = reopened.getRevision(*writer, id2);
+      REQUIRE(forkRev != nullptr);
+      Database forkDb{reopened, forkRev};
+      {
+         auto rs = forkDb.startRead();
+         CHECK(from_stream(*forkDb.kvGetRaw(DbId::service, to_stream("k"))) == "v2-fork");
+      }
+   }
+}
