@@ -48,13 +48,14 @@ const WORKFLOW_SNIPPETS = {
   });
 
   // 3. Create 4-day usufruct lease ($180.00 = 1800000 in 4-decimal integer units)
+  const preConditionHash = await fingerprintArtifact("lease-pre-condition-photo");
   const lease = await client.lease.createLease({
     lessor: "asset-owner",
     tokenId: 1042,
     durationSec: 4 * 86400,
-    grossPayment: { value: 1800000 },
+    grossPayment: centsToQuantity(18000),
     paymentTokenId: 1,
-    preConditionEvidenceHash: "0x" + "c".repeat(64),
+    preConditionEvidenceHash: preConditionHash,
     protocolSaasFeeBps: 300,
     riskPoolFeeBps: 400,
     custodianAccount: "custody",
@@ -95,54 +96,72 @@ const WORKFLOW_SNIPPETS = {
     settlementTrack: "EXTERNAL_ATTESTED",
     intentHash: splitPreview.intentHash,
   });`,
-  dining: `  const dining = createDiningRecipe(client, {
+  dining: `  const venueA = await fingerprintArtifact({
+    kind: "venue",
     namespace: "dining-guild",
-    hostAccount: "chef-omar",
-    custodianAccount: "dining-custody",
-    paymentTokenId: 1,
-    charitySinkAccount: "charity",
-  });
-
-  const venueA = await dining.fingerprintVenue({
     slug: "nyc-tatiana",
     name: "Tatiana by Kwame",
     city: "New York",
     photoSha256: "0x" + "a".repeat(64),
   });
-  const venueB = await dining.fingerprintVenue({
+  const venueB = await fingerprintArtifact({
+    kind: "venue",
+    namespace: "dining-guild",
     slug: "nyc-via-carota",
     name: "Via Carota",
     city: "New York",
     photoSha256: "0x" + "b".repeat(64),
   });
-  const receiptDigest = "0x" + "c".repeat(64);
+  const receiptDigest = await fingerprintArtifact("POS-RECEIPT-42");
 
   // 1. Optional 2-witness SHA-256 receipt attestation for high-trust critic reviews
-  await dining.submitProofOfVisit({
-    receiptDigestHash: receiptDigest,
-    venueAccount: "venue-a",
+  await client.stagedTx.proposeEvidenceAttestation({
+    namespace: "dining-guild",
+    subjectDigest: receiptDigest,
+    requiredDomain: "verified-diner",
+    witnessQuorum: 2,
+    conflictSet: ["chef-omar"],
   });
 
-  // 2. Open Condorcet ranking round over venue fingerprints (people are never ranked)
-  const { roundId } = await dining.openRankingRound({
-    venueIds: [venueA, venueB],
+  // 2. Bind a small editorial circle for a collaborative curated guide
+  await client.groups.createBoundCircle({
+    account: "nyc-best-guide",
+    namespace: "dining-guild",
+    label: "NYC Verified Gems",
+    charterText: "Independent tastemaker dining list",
+    members: ["alice", "bob", "carol"],
   });
 
-  // 3. Submit pairwise Condorcet ballot
-  return dining.recordHeadToHeadVote({
+  // 3. Open Condorcet ranking round over venue fingerprints (people are never ranked)
+  const { roundId } = await client.evals.createRankingRound({
+    namespace: "dining-guild",
+    candidateDigests: [venueA, venueB],
+    requiredDomain: "verified-diner",
+  });
+
+  // 4. Submit pairwise Condorcet ballot
+  return client.evals.recordPairwiseVote({
     roundId,
-    preferredVenueId: venueA,
-    comparedVenueId: venueB,
-    receiptHash: receiptDigest,
+    winnerDigest: venueA,
+    loserDigest: venueB,
+    evidenceDigest: receiptDigest,
   });`,
-  coop: `  // 1. Open a continuous u128 fixed-point yield stream and deposit stabilized returns
+  coop: `  // 1. Compute a reserve-smoothed distribution band and deposit into continuous yield stream
+  const band = computeYieldSmoothingBand({
+    grossRevenueCents: 5_000_000,
+    operatingExpensesCents: 1_400_000,
+    portfolioValuationCents: 30_000_000,
+    reserveBalanceCents: 250_000,
+    targetYieldMinBps: 800,
+    targetYieldMaxBps: 1200,
+  });
   const streamNftId = await client.yields.create({
     halfLifeSeconds: 7_776_000,
     tokenId: 1,
   });
   await client.yields.deposit({
     nftId: streamNftId ?? 1,
-    amount: { value: 360_000_000 },
+    amount: centsToQuantity(band.distributableCents),
   });
 
   // 2. Execute zero-fee bilateral B2B invoice netting (Muqassah)
@@ -150,8 +169,20 @@ const WORKFLOW_SNIPPETS = {
     invoice1Id: 501,
     invoice2Id: 502,
   });`,
-  forecasting: `  const outcomeYes = "0x" + "1".repeat(64);
-  const outcomeNo = "0x" + "2".repeat(64);
+  forecasting: `  const outcomeYes = await fingerprintArtifact({
+    kind: "outcome",
+    namespace: "irfan-markets",
+    slug: "sol-q4-yes",
+    label: "Yes",
+    resolutionCriteria: "Verified meter > 10 GWh",
+  });
+  const outcomeNo = await fingerprintArtifact({
+    kind: "outcome",
+    namespace: "irfan-markets",
+    slug: "sol-q4-no",
+    label: "No",
+    resolutionCriteria: "Verified meter <= 10 GWh",
+  });
 
   // 1. Open objective Condorcet ranking round over outcome artifact digests (badge-gated)
   const { roundId } = await client.evals.createRankingRound({
@@ -393,8 +424,16 @@ export function generateScaffoldFiles({
   }
 
   const workflowSnippet = WORKFLOW_SNIPPETS[template] || WORKFLOW_SNIPPETS[tpl.id];
-  const usesPreviewIntent = workflowSnippet.includes("previewIntent(");
-  const usesDiningRecipe = workflowSnippet.includes("createDiningRecipe(");
+  const sdkHelpers = [
+    "previewIntent",
+    "fingerprintArtifact",
+    "centsToQuantity",
+    "computeYieldSmoothingBand",
+  ].filter((name) => workflowSnippet.includes(`${name}(`));
+  const sdkImportLine =
+    sdkHelpers.length > 0
+      ? `import { ${sdkHelpers.join(", ")} } from "@muabase/headless-sdk";\n`
+      : "";
   const mcpEntry = buildMcpEntry({ endpoint, transport, account, locale, mcpBinPath });
   const hasPublicSquareUi = Array.isArray(tpl.features) && tpl.features.includes("sites-public-square-ui");
 
@@ -552,7 +591,7 @@ export const muabase = createMuabaseClient({
 `,
 
     "src/workflow.ts": `import { muabase as client } from "./client.ts";
-${usesPreviewIntent ? 'import { previewIntent } from "@muabase/headless-sdk";\n' : ""}${usesDiningRecipe ? 'import { createDiningRecipe } from "@muabase/headless-sdk/recipes";\n' : ""}
+${sdkImportLine}
 /**
  * ${tpl.title}
  * ${tpl.description}

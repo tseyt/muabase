@@ -130,6 +130,12 @@ test("GIVEN Muabase CLI and MCP scaffolders WHEN generating all 9 templates THEN
     "leaseTable",
     "rankingRoundTable",
     "revenueRecordTable",
+    "@muabase/headless-sdk/recipes",
+    "createRentalRecipe",
+    "createDiningRecipe",
+    "createCoopRecipe",
+    "createForecastingRecipe",
+    "createHumanitarianRecipe",
   ];
 
   for (const tpl of [
@@ -182,7 +188,9 @@ test("GIVEN Muabase CLI and MCP scaffolders WHEN generating all 9 templates THEN
     template: "dining",
   });
   const diningParsed = JSON.parse(diningRes.content[0].text);
-  assert.ok(diningParsed.files["src/workflow.ts"].includes("createDiningRecipe"));
+  assert.ok(diningParsed.files["src/workflow.ts"].includes("fingerprintArtifact"));
+  assert.ok(diningParsed.files["src/workflow.ts"].includes("createRankingRound"));
+  assert.ok(diningParsed.files["src/workflow.ts"].includes("createBoundCircle"));
 
   const rentalRes = await server.callTool("muabase_scaffold_app", {
     appName: "demo-rental",
