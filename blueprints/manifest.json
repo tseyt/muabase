@@ -20,12 +20,12 @@
       "category": "curation",
       "title": "Verified Dining & Curation (Bayyinah + Condorcet)",
       "users": "Diners, Critics, Tastemakers, Supper Club Hosts",
-      "services": ["staged-tx", "evals", "lease", "creds", "payrails", "groups"],
+      "services": ["staged-tx", "evals", "lease", "creds", "payrails", "groups", "auth-delg"],
       "invariants": ["COMMERCIAL_93_4_3", "witness-quorum-2", "artifact-only-ranking", "charity-sink", "explicit-intent-hash"],
       "features": [],
       "quickstartPath": "blueprints/beli-competitor.md",
       "hasActionJson": false,
-      "description": "POS receipt SHA-256 dual-witness attestation + Wasm Schulze Condorcet pairwise venue ranking (zero people-ranking), Circle-governed domain badges, and non-custodial supper club splits."
+      "description": "Zero-PII OAuth-to-passkey onboarding (auth-delg + creds), collaborative Circle guide permissions (groups), 3-Zone photo commitments + Wasm Schulze Condorcet pairwise venue ranking (evals), tiered Bayyinah verification, and non-custodial 93/4/3 supper club splits."
     },
     {
       "id": "coop",

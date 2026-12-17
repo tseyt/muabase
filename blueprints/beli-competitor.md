@@ -1,46 +1,73 @@
-# Quickstart: Build a Verifiable Dining & Pairwise Curation App on Muabase
+# Quickstart: Build a Verifiable Dining & Pairwise Curation App on Muabase v2
 
-This quickstart walks through building a social restaurant ranking and dining curation application—combining pairwise comparisons, cryptographic proof-of-visit, and non-custodial supper club payouts—using `@muabase/headless-sdk`.
+This quickstart walks through building a social dining and pairwise restaurant ranking app (a Beli-style competitor) on **Muabase v2**—combining **zero-PII OAuth/OIDC-to-Passkey sign-in**, **3-Zone photo commitments**, **Circle-governed collaborative guide permissions**, **anti-pay-to-play Condorcet rankings**, and **non-custodial 93/4/3 supper club payouts**—with zero intermediate API servers.
 
-Social dining apps often face five architectural trade-offs when built on conventional multi-tier stacks:
-1. **Uncompensated Curation:** Contributors spend time and money dining and curating lists without built-in revenue sharing for paid guides or supper clubs.
-2. **Unverified Visit Claims:** Self-reported reviews without receipt or point-of-sale commitments are susceptible to astroturfing and Sybil accounts.
-3. **Opaque Ranking Logic:** Centralized recommendation scores cannot be independently verified by diners or restaurants.
-4. **Multi-Tier Infrastructure Overhead:** Running a relational database, cache, API server, and real-time sync layer adds operational complexity before product validation.
-5. **Payment & Escrow Friction:** Facilitating supper club deposits or tasting-menu reservations directly often creates custodial payment obligations.
+Why build directly on Muabase v2 instead of a conventional Supabase / Postgres + Edge Functions stack?
 
-Muabase addresses these with embedded Wasm execution over memory-mapped storage (`Triedent` + `libraries/muabase_db`), receipt SHA-256 attestations, Condorcet-consistent pairwise tournaments over 32-byte artifact digests (zero people-ranking), explicit `muabase.intent.v1` previews, and non-custodial 93/4/3 splits.
+1. **Frictionless OAuth Migration Without PII Leakage:** Existing Google, Apple, or Supabase Auth users migrate in one step to hardware-backed WebAuthn P-256 passkeys (`auth-delg`) with sponsored gasless onboarding (`creds`) and zero emails or raw OAuth `sub` IDs ever written on-chain.
+2. **Photos Stay Fast in Zone 3; Integrity Lives in Zone 1:** High-resolution dish photos and restaurant galleries stream from your CDN or object store (Zone 3), while deterministic SHA-256 media and POS receipt digests live in Wasm state (`Triedent` + `muabase_db`) and strict-CSP `sites` consoles.
+3. **Collaborative Guide Permissions Without Fragile RLS Policies:** Instead of sprawling Postgres Row-Level Security SQL, shared dining lists, city chapters, and tasting panels use concentric `groups` + 3–7 peer Circles with scoped `auth-dyn` quorum bindings (`bindAuthPolicy`), private-by-default `#[view]` gates, and Circle-governed `domain_badge` credentials (`creds`)—with **zero numeric people-ranking**.
+4. **Provably Non-Pay-to-Play Venue Rankings:** Instead of opaque server-side Elo scores that users suspect are pay-to-play, `evals` runs deterministic Schulze Condorcet tournaments strictly over **32-byte venue artifact digests** and anchors verifiable receipts (`RankingReceipt` + `muabase.dwal_merkle.v1` proofs).
+5. **Creator Monetization Without Custodial Liability:** Paid guides and supper-club seat bookings enforce explicit pre-flight `IntentPreview` (`muabase.intent.v1` + `intent_hash`), `93%` creator / `4%` mutual risk pool / `3%` operator (`<= 500 bps` SaaS ceiling) splits via `lease` + `payrails`, and zero-*riba* `charity_sink` cancellation guards.
 
 ---
 
-## Architectural Comparison: Centralized Review Platforms vs. Verifiable Curation on Muabase
+## Architecture: Supabase / Web2 Stack vs. Muabase v2
 
-| Dimension | Typical Multi-Tier Review Stack | App Built on Muabase |
+```mermaid
+flowchart LR
+    Client["Web & Mobile Client (@muabase/headless-sdk)"] -->|"OAuth JWT -> P-256 Passkey + IntentPreview"| Auth["auth-delg + creds (Passkeys, Badges & Gasless Sponsor)"]
+    Client -->|"Upload Bytes & Read CDN URLs (Zone 3)"| Media["CDN / Object Storage (Photos, Menus, Profiles)"]
+    Media -->|"SHA-256 Digest Commitments"| State
+    Client -->|"Direct GraphQL, SSE & Signed Actions"| State
+
+    subgraph State ["Single psinode Binary (Zone 1 & Zone 2)"]
+        Evals["evals (Condorcet over 32-byte Venue Digests)"]
+        Groups["groups (3-7 Peer Guide Circles + bindAuthPolicy)"]
+        StagedTx["staged-tx (2-Witness Bayyinah Verification)"]
+        Commerce["lease + payrails + claims (93/4/3 & charity_sink)"]
+        Sites["sites (Strict-CSP Signing & Treasury UI)"]
+    end
+
+    State -->|"POST /native/proof/state"| Proof["Offline Merkle Proof (muabase.dwal_merkle.v1)"]
+```
+
+| Capability | Conventional Supabase / Web2 Stack | App Built on Muabase v2 |
 | :--- | :--- | :--- |
-| **Creator Revenue** | **0% built-in split:** Curators typically rely on external monetization tools. | **93% Curator Payout:** Paid guides and supper clubs execute governed `93/4/3` splits (`93%` host/creator, `4%` mutual risk pool, `3%` operator, `<= 500 bps` SaaS ceiling). |
-| **Visit Verification** | **Self-reported:** Reviews generally lack cryptographic proof of transaction. | **Cryptographic *Bayyinah*:** POS receipt SHA-256 hashes with dual-witness attestation (`staged-tx`). |
-| **Identity & Accreditation** | Mutable follower counts and platform badges. | **Circle-Governed Domain Badges (`creds`):** Non-transferable, recallable specialization badges (`domain_badge`) without global numeric person-scoring. |
-| **Pairwise Ranking** | Server-side proprietary scoring in an application database. | **Wasm Condorcet Tournaments (`evals`):** Deterministic Schulze pairwise ranking strictly over 32-byte artifact digests (never people). |
-| **Supper Clubs & Escrow** | External payment links or manual group settlement. | **Non-Custodial Splits (`payrails`):** Client-authorized Stripe Connect, EVM Safe, or Bitcoin Taproot splits with 0 operator keys and explicit `intent_hash`. |
-| **Cancellation / Late Handling** | Platform-retained or discretionary cancellation fees. | **Charity Sink Deterrence (`charity_sink`):** Direct prep costs reimburse the kitchen via `processLateReturn`; punitive surcharges route 100% to `"charity"`. |
-| **Backend Topology** | Separate API server, DB, cache, and real-time worker. | **Single-Runtime Wasm + Trie:** Direct GraphQL, reactive SSE, and `/native/proof/state` Merkle proofs from `psinode`. |
-| **Software Design Profile** | Platform-hosted payment flows may trigger custodial obligations. | **Software-as-Free-Speech & Explicit Custody (`doc/REGULATORY_THESIS.md`):** Zero protocol-author keys (`SELF_CUSTODY` / `EXTERNAL_ATTESTED`; not legal advice). |
+| **Sign-In & OAuth Migration** | Managed OAuth/JWT coupled to operator DB; migrating away breaks sessions. | **Zero-PII OAuth -> Passkey (`auth-delg` + `@muabase/headless-sdk/auth`):** Verify Google/Apple/Supabase JWTs, commit salted OAuth `sub` hashes off-PII, register synced WebAuthn P-256 passkeys with `recovery_account`, and sponsor initial actions via `creds::configureSponsorPolicy`. |
+| **Photo & Media Handling** | Postgres `text` URLs + Storage bucket policies. | **3-Zone Media Separation:** Store image bytes in fast CDN/object storage (Zone 3) and anchor immutable SHA-256 photo/receipt commitments in Zone 1 (`evals`, `staged-tx`, `lease`) + AES-256-GCM selective-disclosure envelopes for private notes. |
+| **Guide Permissions & ACLs** | Custom join tables + handwritten SQL RLS rules per table. | **Fractal `groups` + 3–7 Peer Circles:** Model city guides, supper clubs, and critic panels as concentric `Group` / `Circle` policies (`bindAuthPolicy`), private-by-default `#[view]` tables, and recallable `domain_badge` credentials (`creds`). |
+| **Rankings & Leaderboards** | Proprietary server scoring; users cannot audit sponsored boosts. | **Deterministic Condorcet (`evals`):** Schulze pairwise ranking strictly over 32-byte venue artifact digests (`RankingReceipt`) + offline `muabase.dwal_merkle.v1` state proofs (humans are never ranked). |
+| **Paid Guides & Supper Clubs** | Stripe webhooks + custom escrow tables + operator custodial risk. | **Non-Custodial `93/4/3` Splits (`lease` + `payrails`):** Explicit `muabase.intent.v1` `IntentPreview` + `intent_hash`, `<= 500 bps` SaaS ceiling, Stripe Connect / Safe / Taproot settlement, and `0`-fee author code. |
+| **Cancellation / No-Show Fees** | Platform pockets discretionary cancellation penalties. | **Zero-*Riba* `charity_sink` Guard:** `lease::processLateReturn` reimburses proven prep costs (`lesseeCoSigned` or `claims` `TriageReceipt`) and routes 100% of punitive surcharges to `"charity"`. |
+| **Backend Topology** | Auth server + Postgres + RLS + Edge Functions + Realtime worker. | **Single `psinode` Runtime:** Embedded Wasm services over memory-mapped `Triedent` / `muabase_db` with native GraphQL, SSE (`useMuabaseTable`), and `anchor` / `bft` progressive trust. |
 
 ---
 
-## 1. Installation
+## 1. Scaffold & Install
 
-Install `@muabase/headless-sdk` and its peer dependencies in your Next.js, Vite, or React Native project:
+Scaffold a clean TypeScript project wired to `.mcp.json`, `AGENTS.md`, and `@muabase/headless-sdk` in one command, or install the SDK into an existing Next.js, Vite, or React Native app:
 
 ```bash
+# Option A: Scaffold a ready-to-run dining starter (Node.js 20+, zero runtime deps)
+node tools/muabase-cli/bin/muabase.mjs init ./my-dining-app --template dining
+
+# Option B: Add to an existing frontend app
 npm install @muabase/headless-sdk
+```
+
+Verify your local setup and preview the `psinode` development stack (`--dry-run` works even before installing Docker or building `psinode`):
+
+```bash
+node tools/muabase-cli/bin/muabase.mjs doctor --json
+node tools/muabase-cli/bin/muabase.mjs dev ./my-dining-app --mode standalone --port 8080 --dry-run
 ```
 
 ---
 
 ## 2. Initialize the Muabase Client
 
-Connect your frontend directly to your local `psinode` or hosted cluster. No Express, Fastify, or intermediate backend API is required:
+Connect directly to `psinode` (`--mode standalone` locally or `--mode anchor` in production)—no Express, Fastify, or Postgres middleware required:
 
 ```typescript
 // lib/muabase.ts
@@ -48,102 +75,135 @@ import { createMuabaseClient } from '@muabase/headless-sdk';
 
 export const client = createMuabaseClient({
   endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
-  locale: 'institutional', // Toggle seamlessly between 'institutional' and 'muamalat'
+  locale: 'institutional', // Switch client-side between 'institutional' and 'muamalat'
   account: 'alice-foodie',
+  transport: 'gateway',    // Use 'subdomain' for native *.domain routing
 });
 ```
 
 ---
 
-## Architectural Note: Mechanism vs. Policy
+## 3. Sign-In & Zero-PII OAuth / Supabase Migration (`auth-delg` + `creds`)
 
-> **You control the client stack; Muabase guarantees the invariants.**  
-> Notice that Muabase does not enforce a rigid, vertical-specific backend schema. Instead of bundling bespoke server logic, your client application maps its dining concepts directly onto Muabase's universal canonical primitives:
-> - **Restaurant Profiles:** Mapped to canonical `asset_pool` via `client.tokens.configureAssetPool`.
-> - **Proof-of-Visit Verification:** Mapped to canonical `evidence_gate` via `client.stagedTx.proposeEvidenceAttestation` (emits immutable `AttestationReceipt`).
-> - **Pairwise Tastemaker Rankings:** Mapped to canonical `evals` via `client.evals.recordPairwiseVote`.
-> - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.lease.createLease` and `client.payrails.generateSplitIntent` (both gated by explicit `intentHash`).
-> - **Zero-Riba Late/Cancellation Guard:** Mapped to canonical `charity_sink` via `client.lease.processLateReturn`.
-
----
-
-## 3. Register Verified Restaurants into the Registry Pool
-
-Restaurants are registered into the on-chain asset registry (`AssetPoolConfig`) with 100% tangible physical backing (`tangibleRatioBps: 10000`) attested by an accredited `"rwa-appraiser"` in `creds`:
+Many teams already use Google Sign-In, Apple Sign-In, or Supabase Auth. With `@muabase/headless-sdk/auth`, users keep their existing social sign-in on day one and seamlessly bind a synced WebAuthn P-256 passkey (`auth-delg::registerPasskey`) without writing emails or raw OAuth IDs onto the ledger:
 
 ```typescript
-// actions/registerRestaurant.ts
+// actions/migrateOAuthUser.ts
+import {
+  OIDC_ISSUERS,
+  buildOAuthToPasskeyMigrationPlan,
+} from '@muabase/headless-sdk/auth';
 import { client } from '@/lib/muabase';
 
-export async function registerRestaurant(params: {
-  name: string;
-  appraiserAccount: string;
-  appraiserAttestationHash: string;
+export async function onboardWithOAuthAndPasskey(params: {
+  idToken: string;         // Google, Apple, or Supabase Auth JWT
+  jwksPublicKey: JsonWebKey;
+  account: string;         // Muabase account handle (e.g. 'alice-foodie')
+  recoveryAccount: string; // Distinct guardian/recovery account
+  credentialId: Uint8Array;
+  pubkeySpki: Uint8Array;  // 91-byte P-256 SPKI DER from navigator.credentials.create()
+  userEncryptionSecret: Uint8Array; // 32-byte key derived client-side
 }) {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(params.name),
-  );
-  const legalWrapperHash =
-    "0x" +
-    Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-
-  // Call Muabase canonical tokens service directly
-  return await client.tokens.configureAssetPool({
-    tokenId: 3001,
-    legalWrapperHash,
-    maxHolders: 10000,
-    requiredDomainBadge: null,
-    appraiserAccount: params.appraiserAccount,
-    appraiserAttestationHash: params.appraiserAttestationHash,
-    tangibleRatioBps: 10000, // 100% physical tangible dining experience (tangible_floor >= 5100)
-    priorityWindowSec: 86400,// 24h Right of First Refusal window
-    custodianAccount: "restaurant-registry",
-    custodianFeeBps: 0,
-    charitySinkAccount: "charity",
+  // 1. Verify OIDC JWT signature + claims in WebCrypto and derive zero-PII commitments
+  const plan = await buildOAuthToPasskeyMigrationPlan({
+    provider: 'supabase', // or 'google' / 'apple'
+    idToken: params.idToken,
+    jwk: params.jwksPublicKey,
+    validation: {
+      expectedIssuer: process.env.NEXT_PUBLIC_OIDC_ISSUER || OIDC_ISSUERS.google,
+      expectedAudience: process.env.NEXT_PUBLIC_OIDC_AUDIENCE || 'authenticated',
+    },
+    appSalt: process.env.MUABASE_OAUTH_SALT!, // >= 16-char deployment salt (kept off-chain)
+    account: params.account,
+    credentialId: params.credentialId,
+    rpId: 'dining.example.com',
+    pubkeySpki: params.pubkeySpki,
+    allowedServices: ['evals', 'staged-tx', 'groups', 'lease'], // Scoped passkey permissions
+    recoveryAccount: params.recoveryAccount,
+    badgeDomain: 'verified-diner',
+    // Private email / saved bookmarks stay off-chain inside AES-256-GCM ciphertext
+    privateProfile: { email: 'user@example.com', dietaryNotes: 'Halal-only' },
+    profileViewers: [{ viewerId: params.account, secret: params.userEncryptionSecret }],
   });
+
+  // 2. Register scoped P-256 passkey in auth-delg (0 plaintext PII on-chain)
+  await client.authDelg.registerPasskey(plan.passkeyRegistration);
+
+  // 3. Issue recallable domain_badge anchored to salted OAuth commitment
+  await client.creds.issueDomainBadge(plan.domainBadgeArgs);
+
+  // 4. Store plan.profileEnvelope in Zone 3 object/IPFS storage or local encrypted cache
+  return plan;
 }
 ```
 
----
+### Gasless Onboarding Without Friction (`creds::configureSponsorPolicy`)
 
-## 4. Cryptographic Proof-of-Visit (*Bayyinah* Receipt Attestation)
-
-When a user logs a visit, your app hashes their itemized POS receipt (`receiptDigest`) and proposes a tenant-isolated 2-witness *Bayyinah* attestation in `staged-tx`. Once two independent witnesses holding the Circle-governed `"verified-diner"` `domain_badge` (and outside `conflictSet`) attest, `staged-tx` writes an immutable pull-based `AttestationReceipt`:
+New diners shouldn't manage tokens or gas just to rank restaurants. App operators sponsor CPU/storage quotas for badged or walk-up voucher users via `creds`:
 
 ```typescript
-// actions/logVisit.ts
-import { client, computeSha256Hex } from '@/lib/muabase';
+// actions/configureDiningSponsorship.ts
+import { client } from '@/lib/muabase';
 
-export async function logVerifiedDiningExperience(params: {
-  receiptImageBuffer: ArrayBuffer;
-  venueAccount: string;
-}) {
-  const receiptDigest = await computeSha256Hex(new Uint8Array(params.receiptImageBuffer));
-
-  // Propose a tenant-isolated 2-witness Bayyinah attestation (zero PII on-chain)
-  return await client.stagedTx.proposeEvidenceAttestation({
-    namespace: 'dining-guild',
-    subjectDigest: receiptDigest,
-    requiredDomain: 'verified-diner',
-    witnessQuorum: 2, // Hard protocol floor >= 2
-    conflictSet: [params.venueAccount], // Venue cannot witness its own review
+export async function enableGaslessDiningActions() {
+  return client.creds.configureSponsorPolicy({
+    required_domain_badge: 'verified-diner',
+    allow_voucher_onboarding: true,
+    allowed_actions: ['evals::recordPairwiseVote', 'staged-tx::attestEvidence'],
+    max_tx_per_epoch: 50,
+    max_cpu_ns_per_epoch: 5_000_000,
+    max_storage_bytes_per_account: 65_536,
+    epoch_duration_sec: 86_400,
+    epoch_budget_cpu_ns: 500_000_000,
+    total_budget_cpu_ns: 10_000_000_000,
   });
 }
 ```
 
 ---
 
-## 5. Pairwise Condorcet Comparison Engine
+## 4. Restaurant Profiles & Photo Commitments (3-Zone Media Boundary)
 
-When a diner logs a spot, present them with head-to-head comparisons against places they’ve previously visited. Instead of an opaque black-box Elo, Muabase resolves rankings via **Schulze Condorcet rounds** directly inside `evals` over **32-byte artifact digests** (structurally preventing human ranking) and emits an immutable `RankingReceipt`:
+In Muabase v2, **do not** force casual restaurant map pins into RWA financial pools. Keep restaurant names, geolocation, menus, and dish photos in fast **Zone 3** CDN/object storage (e.g., S3, Cloudflare R2, IPFS, or existing Postgres metadata), and anchor deterministic **32-byte SHA-256 artifact digests** in Zone 1 (`evals`) so rankings stay tamper-evident and cheap:
+
+```typescript
+// actions/registerVenueDigest.ts
+import { computeSha256Hex } from '@muabase/headless-sdk';
+
+export interface VenueMetadata {
+  canonicalSlug: string;   // e.g. "us-nyc-tatiana-by-kwame"
+  name: string;
+  city: string;
+  coverPhotoSha256: string; // SHA-256 of image bytes stored on CDN/R2
+}
+
+export async function buildVenueArtifactDigest(venue: VenueMetadata): Promise<string> {
+  // Deterministic 32-byte digest used as candidateDigest in evals
+  return computeSha256Hex(
+    JSON.stringify({
+      canonicalSlug: venue.canonicalSlug,
+      city: venue.city,
+      coverPhotoSha256: venue.coverPhotoSha256,
+      name: venue.name,
+    }),
+  );
+}
+```
+
+> **When to use `tokens::configureAssetPool`:** Reserve `tokens` (`asset_pool` with `tangibleRatioBps >= 5100` and accredited `"rwa-appraiser"` attestation) strictly for **tokenized Supper Club / Chef's Table Event Series** or fractional culinary co-op memberships—never for casual map listings.
+
+---
+
+## 5. Anti-Pay-to-Play Condorcet Rankings & Offline Merkle Proofs (`evals`)
+
+When a diner logs a spot, present head-to-head comparisons against places they have visited. Instead of a proprietary server-side Elo that anyone can suspect of pay-to-play boosting, `evals` runs **Schulze Condorcet pairwise rounds** strictly over **32-byte venue artifact digests** (structurally preventing numeric human ranking) and emits an immutable `RankingReceipt`:
 
 ```typescript
 // actions/rankComparison.ts
 import { client } from '@/lib/muabase';
 
 export async function openVenueRankingRound(venueDigests: string[]) {
-  return await client.evals.createRankingRound({
+  return client.evals.createRankingRound({
     namespace: 'dining-guild',
     candidateDigests: venueDigests, // >= 2 distinct 32-byte SHA-256 venue artifact digests
     requiredDomain: 'verified-diner',
@@ -154,23 +214,127 @@ export async function submitHeadToHeadChoice(params: {
   roundId: number;
   winnerDigest: string;
   loserDigest: string;
-  receiptDigestHash?: string;
+  receiptDigestHash?: string; // Optional POS receipt hash
 }) {
-  // Submits pairwise ballot over artifact digests to canonical Wasm `evals` service
-  return await client.evals.recordPairwiseVote({
+  return client.evals.recordPairwiseVote({
     roundId: params.roundId,
     winnerDigest: params.winnerDigest,
     loserDigest: params.loserDigest,
-    evidenceDigest: params.receiptDigestHash || null,
+    evidenceDigest: params.receiptDigestHash ?? null,
+  });
+}
+
+export async function publishAuditableCityRanking(roundId: number) {
+  const receipt = await client.evals.finalizeRankingRound(roundId);
+  // Fetch raw Trie proof from psinode (verify offline via tools/verify-merkle-proof.mjs or MCP)
+  const proofBundle = await client.fetchStateProof({
+    db: 'service',
+    keyUtf8: `evals:receipt:${roundId}`,
+  });
+  return { receipt, proofBundle };
+}
+```
+
+> **High-throughput city feeds:** If a global city leaderboard handles thousands of casual swipes per minute off-chain, tally ballots off-chain in Zone 3 and commit the deterministic Schulze result on-chain via `client.evals.anchorOffchainRankingReceipt(...)` with a verifiable `verifierQuorumHash`.
+
+---
+
+## 6. Collaborative Guide Permissions via `groups` & 3–7 Peer Circles
+
+Replace brittle Postgres Row-Level Security policies for shared city guides, *"Best Halal Tacos NYC"* lists, and editorial boards with fractal concentric `groups` and bounded **3–7 peer Circles** (`bindAuthPolicy`):
+
+```typescript
+// actions/guidePermissions.ts
+import { computeSha256Hex } from '@muabase/headless-sdk';
+import { client } from '@/lib/muabase';
+
+export async function setupEditorialGuideCircle(params: {
+  guideAccount: string;
+  guideName: string;
+  charterText: string;
+  coEditors: string[]; // Recommended 3–7 peers per Circle
+}) {
+  const charterHash = await computeSha256Hex(params.charterText);
+
+  // 1. Create the standing curation Group
+  const groupId = await client.groups.createGroup({
+    account: params.guideAccount,
+    parentGroupId: null,
+    label: params.guideName,
+    charterHash,
+    requiredDomain: 'verified-diner',
+    endsAt: null,
+  });
+
+  // 2. Create a 3–7 peer editorial Circle for co-signing guide updates
+  const circleId = await client.groups.createCircle({
+    parentGroupId: groupId,
+    namespace: 'dining-guild',
+    label: `${params.guideName} Editors`,
+    mandateHash: charterHash,
+    lifecycle: 'STANDING',
+    minSize: 3,
+    maxSize: 7,
+    quorumThreshold: 2,
+    requiredDomain: 'verified-diner',
+    initialMembers: params.coEditors,
+  });
+
+  // 3. Preview explicit intent_hash and bind Circle as auth-dyn permission policy
+  const preview = client.groups.previewBindAuthPolicy({
+    account: params.guideAccount,
+    serviceName: 'evals',
+    methodName: 'finalizeRankingRound',
+    circleId,
+  });
+
+  await client.groups.bindAuthPolicy({
+    account: params.guideAccount,
+    serviceName: 'evals',
+    methodName: 'finalizeRankingRound',
+    circleId,
+    intentHash: preview.intentHash,
+  });
+
+  return { groupId, circleId };
+}
+```
+
+Any member can later be recalled via evidence-gated `client.groups.proposeRecall` (`quorum >= 2` with target recusal), and private editorial drafts stay protected behind `#[table(..., index = N)]` (private by default) + caller-scoped `#[view]` gates.
+
+---
+
+## 7. Tiered Proof-of-Visit *Bayyinah* (`staged-tx`)
+
+Keep everyday bookmarking and personal notes instant; use **2-witness *Bayyinah* attestations** (`staged-tx`) specifically where high-trust verification matters: accrediting paid city critics, verifying Michelin/James Beard-tier dining challenges, or resolving disputed venue claims:
+
+```typescript
+// actions/logVisit.ts
+import { computeSha256Hex } from '@muabase/headless-sdk';
+import { client } from '@/lib/muabase';
+
+export async function proposeVerifiedVisitEvidence(params: {
+  receiptImageBuffer: Uint8Array;
+  venueAccount: string;
+}) {
+  // Hash itemized POS receipt bytes client-side (zero plaintext PII on-chain)
+  const receiptDigest = await computeSha256Hex(params.receiptImageBuffer);
+
+  return client.stagedTx.proposeEvidenceAttestation({
+    namespace: 'dining-guild',
+    subjectDigest: receiptDigest,
+    requiredDomain: 'verified-diner',
+    witnessQuorum: 2,                    // Hard protocol floor >= 2
+    conflictSet: [params.venueAccount],  // Venue cannot witness its own review
   });
 }
 ```
 
 ---
 
-## 6. Real-Time Reactive Tastemaker Feed Hook
+## 8. Real-Time Reactive Tastemaker Feed Hook (`useMuabaseTable`)
 
-Subscribe your mobile UI or React web app directly to live namespace-scoped attestations and finalized rankings using `useMuabaseTable`. State changes stream via Server-Sent Events (SSE) directly from memory-mapped Trie storage (`Triedent`) with microsecond latency:
+Subscribe React web or mobile UIs directly to live `psinode` Server-Sent Events (SSE) using canonical GraphQL queries (`evidenceAttestations` in `staged-tx`, or `rankingRounds` in `evals`):
 
 ```tsx
 // components/TastemakerFeed.tsx
@@ -184,8 +348,22 @@ export function TastemakerFeed() {
   const { data: logs, loading, error } = useMuabaseTable({
     client,
     service: 'staged-tx',
-    table: 'EvidenceAttestationTable',
-    query: '{ evidenceAttestationTable { attestationId namespace proposer subjectDigest witnessQuorum quorumSatisfied } }',
+    table: 'evidenceAttestations',
+    query: `query DiningAttestations($namespace: String!) {
+      evidenceAttestations(namespace: $namespace, first: 25) {
+        edges {
+          node {
+            attestationId
+            namespace
+            proposer
+            subjectDigest
+            witnessQuorum
+            quorumSatisfied
+          }
+        }
+      }
+    }`,
+    variables: { namespace: 'dining-guild' },
     pollIntervalMs: 3000,
   });
 
@@ -194,7 +372,7 @@ export function TastemakerFeed() {
 
   return (
     <div className="max-w-xl mx-auto space-y-4">
-      <h2 className="text-2xl font-bold tracking-tight">🍽️ Live Verified Dining Feed</h2>
+      <h2 className="text-2xl font-bold tracking-tight">Live Verified Dining Feed</h2>
       {logs.map((log: any) => (
         <div key={log.attestationId} className="p-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm">
           <div className="flex justify-between items-center">
@@ -220,47 +398,9 @@ export function TastemakerFeed() {
 
 ---
 
-## 7. Launch a Monetized Tastemaker Group (The 93% Creator Moat)
+## 9. Monetized Supper Clubs & Paid Guides (`93%` Creator Split + `IntentPreview`)
 
-Top food critics and curators create Curation Groups (e.g., *"NYC Natural Wine Syndicate"*, *"Tokyo Omakase Club"*), organize member tasting panels via 3–7 peer Circles (`groups`), gate participation via Circle-governed `domain_badge` credentials (`creds`), and collect **93% Direct Payout / 4% Mutual Risk Pool / 3% Platform Ops** via `payrails`:
-
-```typescript
-// actions/createGroup.ts
-import { computeSha256Hex } from '@muabase/headless-sdk/core';
-import { client } from '@/lib/muabase';
-
-export async function launchTastemakerGroup(params: {
-  groupName: string;
-  charterText: string;
-  curatorBadge: string; // e.g. "sommelier_l3", "michelin_inspector"
-}) {
-  const charterHash = await computeSha256Hex(params.charterText);
-  return await client.groups.createGroup({
-    account: null,
-    parentGroupId: null,
-    label: params.groupName,
-    charterHash,
-    requiredDomain: params.curatorBadge,
-    endsAt: null,
-  });
-}
-```
-
-### Fee Distribution Breakdown:
-
-$$
-\text{Gross Membership Revenue} = 100\%
-$$
-
-- **93% $\rightarrow$ Tastemaker / Curator:** Autonomous instant payout.
-- **4% $\rightarrow$ Mutual Risk Pool (*Takaful*):** Underwrites chef cancellations, bad reservation experiences, or fraudulent claims.
-- **3% $\rightarrow$ Your App Platform:** Sustainable SaaS fee (`<= 500 bps` governed cap) without advertising extraction.
-
----
-
-## 8. Non-Custodial Supper Club & Group Reservation Escrow
-
-Your app can host intimate Chef's Table dinners and private dining clubs. Diners inspect a pre-flight `IntentPreview` (`muabase.intent.v1`) and submit its `intentHash`; payments split non-custodially via Stripe Connect or native crypto with **zero operator custody liability**:
+Facilitate intimate Chef's Table dinners or paid tastemaker guides with deterministic pre-flight `IntentPreview` receipts (`muabase.intent.v1` + explicit `intentHash`) and governed `93/4/3` payouts via Stripe Connect or crypto rails (`<= 500 bps` SaaS ceiling). You can call the lower-level services directly (shown below) or use `createDiningRecipe` from `@muabase/headless-sdk/recipes`:
 
 ```typescript
 // actions/bookSupperClub.ts
@@ -271,71 +411,86 @@ export async function reserveSupperClubSeats(params: {
   seats: number;
   pricePerSeatCents: number;
   preConditionEvidenceHash: string;
-  intentHash: string;
 }) {
   const totalAmountCents = params.seats * params.pricePerSeatCents;
-
-  // 1. Create dining usufruct lease directly on lease Wasm service
-  const lease = await client.lease.createLease({
+  const commonLease = {
     lessor: 'host-chef',
     tokenId: params.clubId,
-    durationSec: 14400, // 4-hour dining usufruct
-    grossPayment: { value: totalAmountCents * 100 },
-    paymentTokenId: 1,  // USD stablecoin
+    durationSec: 14_400, // 4-hour dining usufruct
+    grossPayment: { value: totalAmountCents * 100 }, // 4-decimal integer units
+    paymentTokenId: 1,
     preConditionEvidenceHash: params.preConditionEvidenceHash,
-    protocolSaasFeeBps: 300,
-    riskPoolFeeBps: 400,
+    protocolSaasFeeBps: 300,   // 3% platform fee (hard ceiling <= 500 bps)
+    riskPoolFeeBps: 400,       // 4% mutual protection pool
+    custodianAccount: 'dining-custody',
+    custodianFeeBps: 0,
     charitySinkAccount: 'charity',
     settleImmediately: false,
-    intentHash: params.intentHash,
+  };
+
+  // 1. Render deterministic IntentPreview (What System Guarantees vs What You Choose)
+  const leasePreview = client.lease.previewCreateLease(commonLease);
+
+  // 2. Commit dining usufruct lease with explicit caller-supplied intentHash
+  const lease = await client.lease.createLease({
+    ...commonLease,
+    intentHash: leasePreview.intentHash,
   });
 
-  // 2. Dispatch non-custodial Stripe Connect multi-party split intent
-  const split = await client.payrails.generateSplitIntent({
-    leaseId: lease.leaseId || 401,
+  // 3. Preview & emit non-custodial Stripe Connect 93/4/3 split intent
+  const splitInput = {
+    leaseId: Number(lease.leaseId || 401),
     railType: 'stripe_connect',
     grossAmountCents: totalAmountCents,
     lenderAccount: 'host-chef',
     saasFeeBps: 300,
     riskPoolFeeBps: 400,
-    settlementTrack: 'EXTERNAL_ATTESTED',
-    intentHash: params.intentHash,
+    settlementTrack: 'EXTERNAL_ATTESTED' as const,
+  };
+  const splitPreview = client.payrails.previewSplitIntent(splitInput);
+
+  const split = await client.payrails.generateSplitIntent({
+    ...splitInput,
+    intentHash: splitPreview.intentHash,
   });
 
-  console.log(`Booking confirmed: #${lease.leaseId}`);
-  console.log(`Chef Payout (93%): $${((totalAmountCents * 0.93) / 100).toFixed(2)}`);
-  console.log(`Mutual Risk Pool (4%): $${((totalAmountCents * 0.04) / 100).toFixed(2)}`);
-  console.log(`Platform Fee (3%): $${((totalAmountCents * 0.03) / 100).toFixed(2)}`);
-
-  return { lease, split };
+  return { lease, split, leasePreview, splitPreview };
 }
 ```
 
+### Fee Distribution Breakdown
+
+$$
+\text{Gross Booking Revenue} = 100\%
+$$
+
+- **93% $\rightarrow$ Host Chef / Tastemaker:** Autonomous payout with integer remainder protection.
+- **4% $\rightarrow$ Mutual Risk Pool (`riskpool`):** Underwrites verified kitchen cancellations or bad event claims via `claims` `TriageReceipt`.
+- **3% $\rightarrow$ Your App Platform:** Sustainable SaaS revenue (`<= 500 bps` governed cap) without pay-to-play ad extraction.
+
 ---
 
-## 9. Zero-*Riba* Fair Late / Cancellation Guard (Kitchen Restitution + Charity Sink)
+## 10. Zero-*Riba* Cancellation Guard (`lease::processLateReturn`)
 
-Late cancellations and no-shows destroy restaurant economics, but Web2 platforms make enemies of their diners by pocketing 100% of cancellation penalties as platform profit.
+Web2 reservation platforms make enemies of diners by pocketing 100% of cancellation penalties as platform revenue. Muabase enforces a deterministic two-part invariant in `lease::processLateReturn`:
 
-Muabase enforces a hard invariant in `lease::processLateReturn`:
-1. **Direct Restitution:** The restaurant is compensated for actual perishable food and prep costs incurred (verified either by bilateral `lesseeCoSigned: true` or by an approved `claims::getTriageReceipt`).
-2. **Punitive Deterrence:** Any additional penalty routes 100% to a community food rescue charity sink (`charity_sink_account` / *Masraf al-Sadaqah*). Neither your platform nor the host profits from misfortune:
+1. **Direct Kitchen Restitution:** Reimburses verified perishable prep costs (`actualCost`), gated by either bilateral `lesseeCoSigned: true` or an independent `claims` `TriageReceipt` (`triageCaseId`).
+2. **Charity Sink Deterrence:** Routes 100% of any punitive no-show surcharge (`lateDeterrentPenalty`) to `"charity"` (`charity_sink`), guaranteeing neither your platform nor the host profits from misfortune.
 
 ```typescript
 // actions/cancelBooking.ts
 import { client } from '@/lib/muabase';
 
 export async function cancelDiningReservation(params: {
-  bookingId: string;
-  actualKitchenCostCents: number; // Reimbursed to chef for food purchased
-  punitiveLateFeeCents: number;   // Punitive penalty routed 100% to "charity"
+  leaseId: number;
+  actualKitchenCostCents: number;
+  punitiveLateFeeCents: number;
   postConditionEvidenceHash: string;
   triageCaseId?: number;
   lesseeCoSigned: boolean;
 }) {
-  // Settle via canonical lease::processLateReturn with zero creditor enrichment
-  return await client.lease.processLateReturn({
-    leaseId: parseInt(params.bookingId, 10),
+  return client.lease.processLateReturn({
+    leaseId: params.leaseId,
     actualCost: { value: params.actualKitchenCostCents * 100 },
     lateDeterrentPenalty: { value: params.punitiveLateFeeCents * 100 },
     postConditionEvidenceHash: params.postConditionEvidenceHash,
@@ -347,9 +502,9 @@ export async function cancelDiningReservation(params: {
 
 ---
 
-## 10. Dual-Locale Terminology Switcher
+## 11. Dual-Locale Terminology Switcher
 
-Support both modern consumer dining labels and authentic *Fiqh al-Mu‘amalat* terms with an off-chain client toggle (`spec/protocol-manifest.json` + `@muabase/headless-sdk`):
+Present identical Wasm invariants in either consumer/institutional wording (`"institutional"`) or *Fiqh al-Mu‘amalat* terminology (`"muamalat"`) via the off-chain dictionary in `@muabase/headless-sdk`:
 
 ```tsx
 // components/LocaleToggle.tsx
@@ -369,44 +524,23 @@ export function LocaleToggle() {
 
   return (
     <div className="flex items-center space-x-2">
-      <button 
+      <button
         onClick={toggle}
         className="px-3 py-1 text-xs font-medium rounded-lg bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition"
       >
-        {locale === 'institutional' ? '🍴 Tastemaker Mode' : '⚖️ Fiqh al-Mu‘amalat Mode'}
+        {locale === 'institutional' ? 'Tastemaker Mode' : 'Fiqh al-Muamalat Mode'}
       </button>
       <span className="text-xs text-zinc-400">
-        Active: <code className="font-mono">{locale}</code>
+        {client.translateTerm('evals', locale)} ({locale})
       </span>
     </div>
   );
 }
 ```
 
-| Canonical Concept | Consumer / Institutional Locale (`"institutional"`) | Jurisprudential Locale (`"muamalat"`) |
-| :--- | :--- | :--- |
-| `asset_pool` | RWA Asset Series / Series LLC | *Sukuk al-Qirad / Musharakah* |
-| `lease` | Fixed Lease / P2P Rental | *Ijarah al-A‘yan wa al-Manafi‘* |
-| `risk_pool` | Mutual Risk Pool | *Takaful (Tabarru‘ & Ta‘awun)* |
-| `claim_council` | Peer Triage Committee | *Majlis al-Tahkim & Shura* |
-| `evals` | Objective Bounty & Claim Ranking | *Ju‘alah Halaqa* |
-| `domain_badge` | Domain Competence Credential | *Ikhtisas (Domain Specialization)* |
-| `charity_sink` | Public Endowment Charity Sink | *Masraf al-Sadaqah* |
-| `tangible_floor` | Tangible Asset Backing Floor (>= 51%) | *Nisbat al-‘Ayn al-Haqiqiyyah* |
-| `intent_preview` | Deterministic Pre-Flight Intent Receipt | *Legible Niyyah & Ikhtiyar Summary* |
-
----
-
-## 11. Summary of Architectural Guarantees & Design Profile
-
-1. **Zero Native Speculative Token:** No volatile gas or governance tokens. Bandwidth is governed via `cpu-limit` resource quotas rather than speculative fee markets.
-2. **Software-as-Free-Speech & Explicit Custody (`doc/REGULATORY_THESIS.md`; not legal advice):** Your app provides non-custodial interfaces (`SELF_CUSTODY` / `EXTERNAL_ATTESTED`) to Wasm state machines and multi-party payment rails (Stripe Connect / Taproot / Safe) with **zero operator keys** controlling user funds—or opts explicitly into full-reserve `custody` when holding deposits.
-3. **Sybil Resistance Without People-Ranking:** `domain_badge` credentials in `creds` are Circle-governed, non-transferable, and recallable via evidence; `evals` ranks 32-byte venue/dish artifact digests only.
-4. **Embedded Memory-Mapped State:** Queries and mutations execute inside Wasm over memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`), exposing direct GraphQL, SSE streams, and offline-verifiable Merkle proofs.
-
 ---
 
 ## Next Steps
 
-- Explore the [P2P Rental Blueprint](fashion-guild.md), [Cooperative Blueprint](mizanvest.md), or [Amanah Full-Reserve Cooperative Blueprint](amanah-cooperative.md).
-- Read the complete protocol specification in [MUABASE_SPEC.md](../doc/MUABASE_SPEC.md) and thesis in [REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md).
+- Inspect the [P2P Rental Blueprint](fashion-guild.md), [Cooperative Blueprint](mizanvest.md), or [Amanah Full-Reserve Cooperative Blueprint](amanah-cooperative.md).
+- Read the complete protocol specification in [MUABASE_SPEC.md](../doc/MUABASE_SPEC.md) and design thesis in [REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md).
