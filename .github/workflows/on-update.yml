@@ -7,8 +7,9 @@ on:
       - muabase
       - "release/*"
     paths-ignore:
-      - "*.md"
+      - "**.md"
       - "llms.txt"
+      - "llms-full.txt"
       - "LICENSE"
       - "justfile"
       - ".mcp.json"
@@ -23,8 +24,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     paths-ignore:
-      - "*.md"
+      - "**.md"
       - "llms.txt"
+      - "llms-full.txt"
       - "LICENSE"
       - "justfile"
       - ".mcp.json"

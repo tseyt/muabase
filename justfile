@@ -18,10 +18,12 @@ test-tools:
 test-tools-live: build-db
     REQUIRE_PROOF_TOOL=1 node --test tools/test-*.mjs
 
-# Run Rust muabase_core & muabase_test suites and clippy
+# Run Rust muabase_core, muabase_test, and all 15 protocol service native unit suites + clippy
 test-rust:
     cargo test --manifest-path rust/Cargo.toml -p muabase_core -p muabase_test
     cargo clippy --manifest-path rust/Cargo.toml -p muabase_core -p muabase_test --all-targets -- -D warnings
+    cargo test --manifest-path packages/user/Cargo.toml --lib -p claims -p custody -p escrow -p evaluations -p groups -p lease -p netting -p payrails -p riskpool -p tokens -p token-swap -p waqf -p yields
+    cargo test --manifest-path packages/system/Cargo.toml --lib -p credentials -p staged-tx
 
 # Install devDependencies if missing, typecheck, and test @muabase/headless-sdk
 test-sdk:
