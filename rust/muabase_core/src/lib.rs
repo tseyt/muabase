@@ -3,8 +3,9 @@
 //! - Kernel primitives: cryptographic digests & VeriTrie leaf hashing (`codec`),
 //!   zero-PII commitment guards & exact integer splits (`validation`), double-entry
 //!   conservation ledger (`ledger`), selective-disclosure envelopes (`privacy`),
-//!   private-by-default table view gates & ABI schemas (`views`), WebAuthn P-256
-//!   passkeys (`webauthn`), and anti-Sybil sponsored quotas (`sponsorship`).
+//!   private-by-default table view gates & ABI schemas (`views`), zero-RLS live SQL
+//!   parser/authorizer/executor (`sql`), WebAuthn P-256 passkeys (`webauthn`), and
+//!   anti-Sybil sponsored quotas (`sponsorship`).
 //! - Composable governance & receipt engines: tenant-isolated 2-witness *Bayyinah*
 //!   evidence attestation (`attestation`), *k*-of-*n* bounded triage (`triage`),
 //!   Schulze Condorcet pairwise artifact ranking (`condorcet`), and active-member
@@ -20,6 +21,7 @@ pub mod intent;
 pub mod ledger;
 pub mod privacy;
 pub mod sponsorship;
+pub mod sql;
 pub mod triage;
 pub mod validation;
 pub mod views;
@@ -63,6 +65,11 @@ pub use privacy::{
 };
 pub use sponsorship::{
     authorize_sponsored_usage, configure_sponsor_policy, SponsorAccountUsage, SponsorPolicy,
+};
+pub use sql::{
+    authorize_live_sql, execute_live_sql, execute_live_sql_on_rows, parse_live_sql,
+    referenced_tables, LiveSqlError, LiveSqlQuery, SqlColumnRef, SqlCompareOp, SqlExpr, SqlJoin,
+    SqlLiteral, SqlOrderBy, SqlProjection, SqlSource, LIVE_SQL_VERSION, MAX_LIVE_SQL_JOINS,
 };
 pub use triage::{
     apply_triage_vote, build_triage_receipt, create_triage_case, TriageCase, TriageReceipt,

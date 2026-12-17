@@ -3,7 +3,11 @@
 //! Runs actions, caller-scoped views, private/public table access checks, controllable clock,
 //! deterministic PRNG, and stubbed outbound HTTP calls in milliseconds without booting `psinode`.
 
-use muabase_core::{AccessError, ServiceAbiSchema, TableAccessGate, ViewContext};
+use muabase_core::{
+    authorize_live_sql, execute_live_sql, execute_live_sql_on_rows, parse_live_sql,
+    referenced_tables, AccessError, ServiceAbiSchema, SqlLiteral, SqlSource, TableAccessGate,
+    ViewContext,
+};
 use serde::{de::DeserializeOwned, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -135,6 +139,10 @@ impl TableStore {
                 serde_json::from_slice(raw).map_err(|e| format!("JSON decode failed: {e}"))
             })
             .collect()
+    }
+
+    pub fn table_names(&self) -> Vec<String> {
+        self.tables.keys().cloned().collect()
     }
 
     pub fn len(&self, table: &str) -> usize {
@@ -393,5 +401,225 @@ impl TestContext {
                 .map_err(|e: AccessError| e.to_string())?;
         }
         self.db.list_json(table)
+    }
+
+    /// Executes a read-only `muabase.live_sql.v1` query against public tables, enforcing
+    /// zero-RLS `TableAccessGate` visibility whenever an ABI is attached.
+    pub fn query_sql(&self, sql: &str) -> Result<Vec<serde_json::Value>, String> {
+        let query = parse_live_sql(sql).map_err(|e| e.to_string())?;
+        if let Some(abi) = &self.abi {
+            authorize_live_sql(abi, &query, &self.sender).map_err(|e| e.to_string())?;
+        }
+        if matches!(query.source, SqlSource::View { .. }) {
+            return Err("View queries must be executed via TestContext::query_view_sql".into());
+        }
+        let mut tables = BTreeMap::new();
+        for name in referenced_tables(&query) {
+            let rows = self.db.list_json::<serde_json::Value>(&name)?;
+            tables.insert(name, rows);
+        }
+        execute_live_sql(&query, &tables).map_err(|e| e.to_string())
+    }
+
+    /// Executes a read-only `muabase.live_sql.v1` query over a caller-scoped `#[view]`
+    /// function (`SELECT ... FROM myView(...) WHERE ...`).
+    pub fn query_view_sql<R, F>(&self, sql: &str, view_fn: F) -> Result<Vec<serde_json::Value>, String>
+    where
+        R: Serialize,
+        F: FnOnce(&ViewContext<'_>, &[SqlLiteral], &ReadOnlyTableStore<'_>) -> Result<Vec<R>, String>,
+    {
+        let query = parse_live_sql(sql).map_err(|e| e.to_string())?;
+        if let Some(abi) = &self.abi {
+            authorize_live_sql(abi, &query, &self.sender).map_err(|e| e.to_string())?;
+        }
+        let (view_name, view_args, view_alias) = match &query.source {
+            SqlSource::View { name, args, alias } => {
+                (name.clone(), args.clone(), alias.clone())
+            }
+            SqlSource::Table { name, .. } => {
+                return Err(format!(
+                    "query_view_sql requires FROM view(...), got table '{name}'"
+                ));
+            }
+        };
+
+        let vctx = ViewContext::new(&self.service, &self.sender);
+        let ro = ReadOnlyTableStore { inner: &self.db };
+        let typed_rows = view_fn(&vctx, &view_args, &ro)?;
+        let json_rows: Vec<serde_json::Value> = typed_rows
+            .into_iter()
+            .map(|r| serde_json::to_value(r).map_err(|e| format!("JSON encode failed: {e}")))
+            .collect::<Result<_, _>>()?;
+
+        execute_live_sql_on_rows(&query, &view_name, view_alias.as_deref(), &json_rows)
+            .map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use muabase_core::{FieldAbi, ScalarType, TableAbi, TableVisibility, ViewAbi};
+    use serde::Deserialize;
+    use serde_json::json;
+
+    #[derive(Debug, Clone, Serialize, Deserialize)]
+    struct FlavorRow {
+        slug: String,
+        price_cents: u64,
+    }
+
+    #[derive(Debug, Clone, Serialize, Deserialize)]
+    struct OrderRow {
+        id: u64,
+        buyer: String,
+        total_cents: u64,
+    }
+
+    fn test_abi() -> ServiceAbiSchema {
+        let mut abi = ServiceAbiSchema::new("cold-flower");
+        abi.tables.push(TableAbi {
+            name: "FlavorTable".into(),
+            visibility: TableVisibility::Public,
+            primary_key: "slug".into(),
+            fields: vec![
+                FieldAbi {
+                    name: "slug".into(),
+                    ty: ScalarType::String,
+                    optional: false,
+                },
+                FieldAbi {
+                    name: "price_cents".into(),
+                    ty: ScalarType::Cents,
+                    optional: false,
+                },
+            ],
+        });
+        abi.tables.push(TableAbi {
+            name: "OrderTable".into(),
+            visibility: TableVisibility::Private,
+            primary_key: "id".into(),
+            fields: vec![
+                FieldAbi {
+                    name: "id".into(),
+                    ty: ScalarType::U64,
+                    optional: false,
+                },
+                FieldAbi {
+                    name: "buyer".into(),
+                    ty: ScalarType::Account,
+                    optional: false,
+                },
+                FieldAbi {
+                    name: "total_cents".into(),
+                    ty: ScalarType::Cents,
+                    optional: false,
+                },
+            ],
+        });
+        abi.views.push(ViewAbi {
+            name: "myOrders".into(),
+            params: vec![],
+            returns_row: "OrderTable".into(),
+            returns_list: true,
+        });
+        abi
+    }
+
+    #[test]
+    fn given_public_and_private_tables_when_querying_sql_then_public_and_view_work_while_private_denies_403() {
+        let mut ctx = TestContext::new("cold-flower").with_abi(test_abi());
+        ctx.db
+            .put_json(
+                "FlavorTable",
+                "bastani",
+                &FlavorRow {
+                    slug: "bastani".into(),
+                    price_cents: 1500,
+                },
+            )
+            .unwrap();
+        ctx.db
+            .put_json(
+                "OrderTable",
+                "1",
+                &OrderRow {
+                    id: 1,
+                    buyer: "alice".into(),
+                    total_cents: 1500,
+                },
+            )
+            .unwrap();
+        ctx.db
+            .put_json(
+                "OrderTable",
+                "2",
+                &OrderRow {
+                    id: 2,
+                    buyer: "bob".into(),
+                    total_cents: 3000,
+                },
+            )
+            .unwrap();
+        ctx.db
+            .put_json(
+                "OrderTable",
+                "3",
+                &OrderRow {
+                    id: 3,
+                    buyer: "alice".into(),
+                    total_cents: 800,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(
+            ctx.db.table_names(),
+            vec!["FlavorTable".to_string(), "OrderTable".to_string()]
+        );
+
+        // Both alice and bob can query public FlavorTable via SQL
+        ctx.as_account("alice");
+        let alice_flavors = ctx
+            .query_sql("SELECT slug, price_cents FROM FlavorTable WHERE price_cents >= 1000")
+            .unwrap();
+        assert_eq!(alice_flavors, vec![json!({"slug": "bastani", "price_cents": 1500})]);
+
+        ctx.as_account("bob");
+        let bob_flavors = ctx
+            .query_sql("SELECT slug FROM FlavorTable")
+            .unwrap();
+        assert_eq!(bob_flavors, vec![json!({"slug": "bastani"})]);
+
+        // Direct SQL read on private OrderTable fails with 403 Forbidden (zero SQL RLS)
+        let denied = ctx.query_sql("SELECT * FROM OrderTable").unwrap_err();
+        assert!(denied.contains("403 Forbidden"));
+
+        // Caller-scoped view SQL filters by caller and evaluates SQL WHERE/SELECT
+        let my_orders_fn = |vctx: &ViewContext<'_>, _args: &[SqlLiteral], db: &ReadOnlyTableStore<'_>| {
+            let rows: Vec<OrderRow> = db.list_json("OrderTable")?;
+            Ok(rows
+                .into_iter()
+                .filter(|r| r.buyer == vctx.caller())
+                .collect())
+        };
+
+        ctx.as_account("alice");
+        let alice_orders = ctx
+            .query_view_sql(
+                "SELECT id, total_cents FROM myOrders() WHERE total_cents >= 1000",
+                my_orders_fn,
+            )
+            .unwrap();
+        assert_eq!(alice_orders, vec![json!({"id": 1, "total_cents": 1500})]);
+
+        ctx.as_account("bob");
+        let bob_orders = ctx
+            .query_view_sql(
+                "SELECT id, total_cents FROM myOrders() WHERE total_cents >= 1000",
+                my_orders_fn,
+            )
+            .unwrap();
+        assert_eq!(bob_orders, vec![json!({"id": 2, "total_cents": 3000})]);
     }
 }
