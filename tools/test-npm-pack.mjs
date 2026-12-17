@@ -66,7 +66,7 @@ test("GIVEN @muabase/cli packed via npm pack WHEN extracted outside the repo THE
     assert.equal(doctor.canonicalTerminologyKeys, 30);
     assert.equal(doctor.agents.skillsCount, 3);
     assert.equal(doctor.mcp.ok, true);
-    assert.equal(doctor.mcp.toolCount, 15);
+    assert.equal(doctor.mcp.toolCount, 17);
 
     const cloudDry = JSON.parse(
       execFileSync(
@@ -118,6 +118,20 @@ test("GIVEN @muabase/mcp packed via npm pack WHEN extracted outside the repo THE
           },
         },
       },
+      {
+        jsonrpc: "2.0",
+        id: 6,
+        method: "tools/call",
+        params: {
+          name: "muabase_cloud_manage",
+          arguments: {
+            action: "export_snapshot",
+            projectSlug: "packed-cloud",
+            topology: "hybrid-bft",
+            dryRun: true,
+          },
+        },
+      },
     ];
 
     const res = spawnSync(process.execPath, [mcpBin], {
@@ -130,14 +144,17 @@ test("GIVEN @muabase/mcp packed via npm pack WHEN extracted outside the repo THE
       .trim()
       .split("\n")
       .map((line) => JSON.parse(line));
+    const byId = new Map(responses.map((r) => [r.id, r]));
 
-    assert.equal(responses[0].result.serverInfo.name, "muabase-mcp");
-    assert.equal(responses[1].result.tools.length, 15);
-    assert.match(responses[2].result.contents[0].text, /Muabase/i);
-    assert.doesNotMatch(responses[2].result.contents[0].text, /not found/i);
-    assert.match(responses[3].result.contents[0].text, /Fashion Guild|Rental/i);
-    const proofPayload = JSON.parse(responses[4].result.content[0].text);
+    assert.equal(byId.get(1).result.serverInfo.name, "muabase-mcp");
+    assert.equal(byId.get(2).result.tools.length, 17);
+    assert.match(byId.get(3).result.contents[0].text, /Muabase/i);
+    assert.doesNotMatch(byId.get(3).result.contents[0].text, /not found/i);
+    assert.match(byId.get(4).result.contents[0].text, /Fashion Guild|Rental/i);
+    const proofPayload = JSON.parse(byId.get(5).result.content[0].text);
     assert.equal(proofPayload.verified, true);
+    const cloudPayload = JSON.parse(byId.get(6).result.content[0].text);
+    assert.equal(cloudPayload.verification.valid, true);
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }

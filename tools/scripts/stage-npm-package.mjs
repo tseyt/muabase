@@ -105,6 +105,7 @@ function listLibModules() {
 
 const MCP_SRC_FILES = [
   "catalog.mjs",
+  "cloud.mjs",
   "invariants.mjs",
   "schemas.mjs",
   "server.mjs",

@@ -23,7 +23,7 @@ test("GIVEN muabase CLI WHEN running doctor, services, split, hash, preview, and
   assert.equal(doctor.ok, true);
   assert.equal(doctor.canonicalServices, 15);
   assert.equal(doctor.canonicalTerminologyKeys, 30);
-  assert.equal(doctor.mcp.toolCount, 15);
+  assert.equal(doctor.mcp.toolCount, 17);
 
   const services = JSON.parse(runCli(["services", "--json"]));
   assert.equal(services.count, 15);

@@ -346,6 +346,123 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "muabase_cloud_manage",
+    description:
+      "Manage Muabase Verifiable Managed Cloud deployments (muabase.cloud.v1) with dryRun=true preflight, deterministic muabase.intent.v1 IntentPreview + intentHash confirmation, Hybrid 3f + 1 BFT anti-theater validator quorum checks, creds gasless sponsor budgets, and 1-command portable VeriTrie exit snapshots (never a 16th Wasm service slug).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: [
+            "init",
+            "provision",
+            "deploy",
+            "status",
+            "peers",
+            "configure_sponsor",
+            "export_snapshot",
+          ],
+          description: "Managed Cloud lifecycle operation.",
+        },
+        projectSlug: { type: "string", description: "Deployment slug (lowercase alphanumeric/hyphen)." },
+        topology: {
+          type: "string",
+          enum: ["anchor", "hybrid-bft"],
+          description: "Execution topology ('anchor' default prod or 'hybrid-bft' 3f + 1 multi-org consensus).",
+        },
+        region: {
+          type: "string",
+          enum: ["us-east", "eu-central", "me-south", "ap-southeast"],
+          description: "Primary cloud region.",
+        },
+        custodyMode: {
+          type: "string",
+          enum: ["SELF_CUSTODY", "SHURA_CO_CUSTODY", "WADIAH_TRUST"],
+          description: "Custody posture governing asset exit & recovery.",
+        },
+        anchorTarget: {
+          type: "string",
+          enum: ["bitcoin_op_return", "evm_l2_calldata", "transparency_log"],
+          description: "External checkpoint anchor target.",
+        },
+        anchorIntervalCommits: {
+          type: "integer",
+          description: "Merkle checkpoint sealing cadence in commits (>= 1).",
+        },
+        manifest: { type: "object", description: "Optional full muabase.cloud.v1 manifest object." },
+        validators: {
+          type: "array",
+          description: "Hybrid 3f + 1 validator set [{ account, operatorId, provider, endpoint, role, publicKey? }].",
+        },
+        peersMode: {
+          type: "string",
+          enum: ["inspect", "configure"],
+          description: "For action='peers': inspect or configure Hybrid BFT validator set.",
+        },
+        wasmServices: {
+          type: "array",
+          items: { type: "string" },
+          description: "Canonical Wasm service slugs to deploy (subset of the 15 canonical slugs).",
+        },
+        wasmArtifactDigests: {
+          type: "object",
+          description: "Map of canonical Wasm service slug -> 64-hex SHA-256 Wasm artifact digest.",
+        },
+        sitesBundleDigest: {
+          type: "string",
+          description: "Optional 64-hex SHA-256 digest of strict-CSP sites bundle.",
+        },
+        strictCsp: {
+          type: "boolean",
+          description: "Enforce strict sites CSP and isolated supervisor.{{root}} signing origin (must be true).",
+        },
+        sponsorPolicy: {
+          type: "object",
+          description: "Gasless sponsor budget mapped to creds::configureSponsorPolicy.",
+        },
+        blockNum: {
+          type: "integer",
+          description: "Target block height for export_snapshot.",
+        },
+        intentHash: {
+          type: "string",
+          description: "Explicit caller-confirmed muabase.intent.v1 SHA-256 digest required when dryRun=false on consequential mutations.",
+        },
+        cloudEndpoint: {
+          type: "string",
+          description: "Optional Managed Cloud control-plane URL override ($MUABASE_CLOUD_API).",
+        },
+        dryRun: {
+          type: "boolean",
+          description: "If true, validate topology/invariants and return IntentPreview + HTTP request plan with zero network I/O.",
+        },
+      },
+      required: ["action"],
+    },
+  },
+  {
+    name: "muabase_cloud_verify_anchor",
+    description:
+      "Verify an external L1/L2 checkpoint anchor (Bitcoin OP_RETURN MUA1, EVM calldata, or transparency log) against a veritrie.state_proof.v1 bundle offline or from a live node endpoint.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        stateProof: { type: "object", description: "Optional veritrie.state_proof.v1 bundle JSON." },
+        checkpointBundle: { type: "object", description: "Optional muabase.checkpoint_anchor.v1 bundle JSON." },
+        targetChain: {
+          type: "string",
+          enum: ["bitcoin_op_return", "evm_l2_calldata", "transparency_log"],
+          description: "Target external anchor format.",
+        },
+        expectedStateRoot: { type: "string", description: "Optional expected 32-byte stateRoot hex." },
+        endpoint: { type: "string", description: "Optional node RPC endpoint to fetch /native/proof/state." },
+        keyUtf8: { type: "string", description: "Optional state proof UTF-8 key when fetching from endpoint." },
+        dryRun: { type: "boolean", description: "If true, verify deterministic sample anchor offline." },
+      },
+    },
+  },
 ];
 
 export const PROMPTS = [

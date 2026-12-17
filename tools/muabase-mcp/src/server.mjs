@@ -33,6 +33,14 @@ import { fetchJsonWithTiming, fetchStateProof, checkNodeHealth } from "../../lib
 import { REPO_ROOT } from "../../lib/agent-targets.mjs";
 import { generateScaffoldFiles } from "../../lib/scaffold.mjs";
 import {
+  CLOUD_MANIFEST_VERSION,
+  DEFAULT_CLOUD_API_ENDPOINT,
+  buildCloudIntentPreview,
+  buildCloudManifest,
+  buildSponsorPolicyWasmAction,
+  createCloudControlPlaneClient,
+} from "../../lib/cloud.mjs";
+import {
   SERVER_INFO,
   SUPPORTED_PROTOCOL_VERSIONS,
   QUICKSTART_FILES,
@@ -46,6 +54,11 @@ export { TOOLS, PROMPTS };
 export function createMuabaseMcpServer(config = {}) {
   const state = {
     endpoint: (config.endpoint || process.env.MUABASE_ENDPOINT || "http://localhost:8080").replace(/\/$/, ""),
+    cloudEndpoint: (
+      config.cloudEndpoint ||
+      process.env.MUABASE_CLOUD_API ||
+      DEFAULT_CLOUD_API_ENDPOINT
+    ).replace(/\/$/, ""),
     transport: config.transport || process.env.MUABASE_TRANSPORT || "gateway",
     account: config.account || process.env.MUABASE_ACCOUNT || "alice",
     locale: config.locale || process.env.MUABASE_LOCALE || "institutional",
@@ -572,6 +585,167 @@ export function createMuabaseMcpServer(config = {}) {
             account: args.account || state.account,
           });
           return okResult(scaffold);
+        } catch (err) {
+          return errResult(err.message);
+        }
+      }
+
+      case "muabase_cloud_manage": {
+        try {
+          const action = String(args.action || "").trim();
+          const baseManifestInput =
+            args.manifest && typeof args.manifest === "object"
+              ? { ...args.manifest }
+              : {};
+          if (args.projectSlug) baseManifestInput.projectSlug = args.projectSlug;
+          if (args.topology) baseManifestInput.topology = args.topology;
+          if (args.region) baseManifestInput.region = args.region;
+          if (args.custodyMode) baseManifestInput.custodyMode = args.custodyMode;
+          if (args.anchorTarget) baseManifestInput.targetChain = args.anchorTarget;
+          if (args.anchorIntervalCommits !== undefined) {
+            baseManifestInput.anchorIntervalCommits = args.anchorIntervalCommits;
+          }
+          if (args.validators !== undefined) baseManifestInput.validators = args.validators;
+          if (args.sponsorPolicy !== undefined) baseManifestInput.sponsorPolicy = args.sponsorPolicy;
+
+          const cloudClient = createCloudControlPlaneClient({
+            cloudEndpoint: args.cloudEndpoint || state.cloudEndpoint,
+            fetchImpl: state.fetchImpl,
+          });
+
+          switch (action) {
+            case "init": {
+              const manifest = buildCloudManifest(baseManifestInput);
+              const intentPreview = buildCloudIntentPreview({
+                action: "provisionInstance",
+                manifest,
+                custodyMode: manifest.custodyMode,
+              });
+              return okResult({
+                ok: true,
+                dryRun: Boolean(args.dryRun),
+                version: CLOUD_MANIFEST_VERSION,
+                manifest,
+                intentPreview,
+                sponsorAction: buildSponsorPolicyWasmAction(manifest, state.account),
+              });
+            }
+
+            case "provision": {
+              const manifest = buildCloudManifest(baseManifestInput);
+              return okResult(
+                await cloudClient.provision({
+                  manifest,
+                  custodyMode: args.custodyMode || manifest.custodyMode,
+                  intentHash: args.intentHash,
+                  dryRun: Boolean(args.dryRun),
+                }),
+              );
+            }
+
+            case "deploy": {
+              const manifest = buildCloudManifest(baseManifestInput);
+              return okResult(
+                await cloudClient.deploy({
+                  manifest,
+                  projectSlug: manifest.projectSlug,
+                  wasmServices: args.wasmServices || [],
+                  wasmArtifactDigests: args.wasmArtifactDigests || {},
+                  sitesBundleDigest: args.sitesBundleDigest,
+                  strictCsp: args.strictCsp !== undefined ? Boolean(args.strictCsp) : true,
+                  custodyMode: args.custodyMode || manifest.custodyMode,
+                  intentHash: args.intentHash,
+                  dryRun: Boolean(args.dryRun),
+                }),
+              );
+            }
+
+            case "status": {
+              const manifest = buildCloudManifest(baseManifestInput);
+              return okResult(
+                await cloudClient.status({
+                  manifest,
+                  projectSlug: manifest.projectSlug,
+                  dryRun: Boolean(args.dryRun),
+                }),
+              );
+            }
+
+            case "peers": {
+              const manifest = buildCloudManifest({
+                ...baseManifestInput,
+                topology: "hybrid-bft",
+              });
+              return okResult(
+                await cloudClient.peers({
+                  manifest,
+                  projectSlug: manifest.projectSlug,
+                  validators: args.validators ?? manifest.validators,
+                  mode: args.peersMode || "inspect",
+                  custodyMode: args.custodyMode || manifest.custodyMode,
+                  intentHash: args.intentHash,
+                  dryRun: Boolean(args.dryRun),
+                }),
+              );
+            }
+
+            case "configure_sponsor": {
+              const manifest = buildCloudManifest(baseManifestInput);
+              return okResult(
+                await cloudClient.configureSponsor({
+                  manifest,
+                  projectSlug: manifest.projectSlug,
+                  sponsorPolicy: args.sponsorPolicy || manifest.sponsorPolicy,
+                  custodyMode: args.custodyMode || manifest.custodyMode,
+                  intentHash: args.intentHash,
+                  dryRun: Boolean(args.dryRun),
+                }),
+              );
+            }
+
+            case "export_snapshot": {
+              const manifest = buildCloudManifest(baseManifestInput);
+              return okResult(
+                await cloudClient.exportSnapshot({
+                  manifest,
+                  projectSlug: manifest.projectSlug,
+                  custodyMode: args.custodyMode || manifest.custodyMode,
+                  intentHash: args.intentHash,
+                  blockNum: args.blockNum !== undefined ? Number(args.blockNum) : 128,
+                  dryRun: Boolean(args.dryRun),
+                }),
+              );
+            }
+
+            default:
+              return errResult(
+                `Unknown cloud action '${action}'. Expected init, provision, deploy, status, peers, configure_sponsor, or export_snapshot.`,
+              );
+          }
+        } catch (err) {
+          return errResult(err.message, err.response ? { status: err.status, response: err.response } : undefined);
+        }
+      }
+
+      case "muabase_cloud_verify_anchor": {
+        try {
+          const cloudClient = createCloudControlPlaneClient({
+            cloudEndpoint: state.cloudEndpoint,
+            fetchImpl: state.fetchImpl,
+          });
+          const result = await cloudClient.verifyAnchor({
+            stateProof: args.stateProof,
+            checkpointBundle: args.checkpointBundle,
+            targetChain: args.targetChain || "bitcoin_op_return",
+            expectedStateRoot: args.expectedStateRoot,
+            endpoint: args.endpoint || (args.stateProof || args.dryRun ? undefined : state.endpoint),
+            keyUtf8: args.keyUtf8 || "cloud/checkpoint/latest",
+            dryRun: Boolean(args.dryRun),
+          });
+          if (!result.valid) {
+            return errResult(result.reason || "Cloud anchor verification failed", result);
+          }
+          return okResult(result);
         } catch (err) {
           return errResult(err.message);
         }

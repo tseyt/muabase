@@ -19,7 +19,7 @@ test("GIVEN Muabase MCP server WHEN initialized and listing tools/resources/prom
 
   const tools = await server.handleMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" });
   const names = tools.result.tools.map((t) => t.name);
-  assert.equal(names.length, 15);
+  assert.equal(names.length, 17);
   assert.ok(names.includes("muabase_list_services"));
   assert.ok(names.includes("muabase_query_graphql"));
   assert.ok(names.includes("muabase_query_sql"));
@@ -28,6 +28,8 @@ test("GIVEN Muabase MCP server WHEN initialized and listing tools/resources/prom
   assert.ok(names.includes("muabase_preview_intent"));
   assert.ok(names.includes("muabase_check_solvency"));
   assert.ok(names.includes("muabase_verify_merkle_proof"));
+  assert.ok(names.includes("muabase_cloud_manage"));
+  assert.ok(names.includes("muabase_cloud_verify_anchor"));
 
   const resources = await server.handleMessage({ jsonrpc: "2.0", id: 3, method: "resources/list" });
   assert.ok(resources.result.resources.some((r) => r.uri === "muabase://llms.txt"));
@@ -322,6 +324,122 @@ test("GIVEN muabase_query_sql WHEN invoked with dryRun, unsafe SQL, or mock fetc
   assert.deepEqual(viewJson.rows, [{ id: 2, rent_cents: 22000 }]);
 });
 
+test("GIVEN muabase_cloud_manage and muabase_cloud_verify_anchor WHEN invoked THEN validate Hybrid BFT, intentHash, mock HTTP calls, and Merkle checkpoints", async () => {
+  const dryServer = createMuabaseMcpServer({
+    cloudEndpoint: "https://cloud.mock.test",
+    fetchImpl: async () => {
+      throw new Error("Unexpected network fetch during dryRun");
+    },
+  });
+
+  const provDry = await dryServer.callTool("muabase_cloud_manage", {
+    action: "provision",
+    projectSlug: "mcp-cloud",
+    topology: "anchor",
+    region: "us-east",
+    custodyMode: "SHURA_CO_CUSTODY",
+    dryRun: true,
+  });
+  assert.equal(provDry.isError, undefined);
+  const provDryJson = JSON.parse(provDry.content[0].text);
+  assert.equal(provDryJson.dryRun, true);
+  assert.match(provDryJson.intentPreview.intentHash, /^0x[0-9a-f]{64}$/);
+
+  const missingIntent = await dryServer.callTool("muabase_cloud_manage", {
+    action: "provision",
+    projectSlug: "mcp-cloud",
+    topology: "anchor",
+    region: "us-east",
+    custodyMode: "SHURA_CO_CUSTODY",
+    dryRun: false,
+  });
+  assert.equal(missingIntent.isError, true);
+  assert.match(missingIntent.content[0].text, /Explicit muabase\.intent\.v1 confirmation required/);
+
+  const singleVendorPeers = await dryServer.callTool("muabase_cloud_manage", {
+    action: "peers",
+    projectSlug: "mcp-cloud",
+    validators: [0, 1, 2, 3].map((i) => ({
+      account: `cloud-${i}`,
+      operatorId: "muabase-cloud",
+      provider: "muabase-cloud",
+      endpoint: `https://c-${i}.muabase.cloud`,
+      role: "managed",
+    })),
+    dryRun: true,
+  });
+  assert.equal(singleVendorPeers.isError, true);
+  assert.match(singleVendorPeers.content[0].text, /Hybrid BFT Anti-Theater Violation/);
+
+  const badSlugDeploy = await dryServer.callTool("muabase_cloud_manage", {
+    action: "deploy",
+    projectSlug: "mcp-cloud",
+    wasmServices: ["fake-16th-service"],
+    dryRun: true,
+  });
+  assert.equal(badSlugDeploy.isError, true);
+  assert.match(badSlugDeploy.content[0].text, /Non-canonical Wasm service slug/);
+
+  const sponsorDry = await dryServer.callTool("muabase_cloud_manage", {
+    action: "configure_sponsor",
+    projectSlug: "mcp-cloud",
+    sponsorPolicy: {
+      sponsorAccount: "mcp-sponsor",
+      maxSponsoredActionsPerDay: 2500,
+      dailyCpuBudgetUs: 9000000,
+      allowedServices: ["creds", "auth-delg", "lease"],
+    },
+    dryRun: true,
+  });
+  assert.equal(sponsorDry.isError, undefined);
+  const sponsorJson = JSON.parse(sponsorDry.content[0].text);
+  assert.equal(sponsorJson.sponsorAction.service, "creds");
+  assert.equal(sponsorJson.sponsorAction.method, "configureSponsorPolicy");
+
+  const mockServer = createMuabaseMcpServer({
+    cloudEndpoint: "https://cloud.mock.test",
+    fetchImpl: async (url, init) => {
+      assert.equal(String(url), "https://cloud.mock.test/v1/deployments");
+      assert.equal(init.method, "POST");
+      return new Response(JSON.stringify({ id: "dep-mcp-1", status: "ready" }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      });
+    },
+  });
+  const provLive = await mockServer.callTool("muabase_cloud_manage", {
+    action: "provision",
+    projectSlug: "mcp-cloud",
+    topology: "anchor",
+    region: "us-east",
+    custodyMode: "SHURA_CO_CUSTODY",
+    intentHash: provDryJson.intentPreview.intentHash,
+    dryRun: false,
+  });
+  assert.equal(provLive.isError, undefined);
+  assert.equal(JSON.parse(provLive.content[0].text).data.id, "dep-mcp-1");
+
+  const anchorDry = await dryServer.callTool("muabase_cloud_verify_anchor", {
+    targetChain: "bitcoin_op_return",
+    dryRun: true,
+  });
+  assert.equal(anchorDry.isError, undefined);
+  const anchorJson = JSON.parse(anchorDry.content[0].text);
+  assert.equal(anchorJson.valid, true);
+  assert.equal(anchorJson.bitcoinOpReturnBytes, 56);
+
+  const exportDry = await dryServer.callTool("muabase_cloud_manage", {
+    action: "export_snapshot",
+    projectSlug: "mcp-cloud",
+    blockNum: 64,
+    dryRun: true,
+  });
+  assert.equal(exportDry.isError, undefined);
+  const exportJson = JSON.parse(exportDry.content[0].text);
+  assert.equal(exportJson.verification.valid, true);
+  assert.equal(exportJson.exitBundle.blockNum, 64);
+});
+
 test("GIVEN Muabase MCP stdio binary WHEN spawned with newline JSON-RPC THEN responds cleanly to initialize and tools/list", async () => {
   const res = await verifyMcpServer({
     endpoint: "http://localhost:8080",
@@ -330,5 +448,5 @@ test("GIVEN Muabase MCP stdio binary WHEN spawned with newline JSON-RPC THEN res
   });
   assert.equal(res.ok, true);
   assert.equal(res.serverInfo.name, "muabase-mcp");
-  assert.ok(res.toolCount >= 15);
+  assert.equal(res.toolCount, 17);
 });
