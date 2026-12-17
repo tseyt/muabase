@@ -9,6 +9,7 @@ import {
 
 export { extractTableRows, buildTableSseUrl, buildTableWsUrl };
 export type { MuabaseStreamTransport };
+export { useMuabaseSql, type UseMuabaseSqlOptions } from "./useMuabaseSql.js";
 
 export interface UseTableOptions<T> {
   client: MuabaseClient;

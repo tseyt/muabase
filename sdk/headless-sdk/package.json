@@ -67,6 +67,10 @@
       "types": "./dist/stream.d.ts",
       "import": "./dist/stream.js"
     },
+    "./sql": {
+      "types": "./dist/sql.d.ts",
+      "import": "./dist/sql.js"
+    },
     "./transport": {
       "types": "./dist/transport.d.ts",
       "import": "./dist/transport.js"

@@ -70,3 +70,26 @@ export function resolveServiceActionUrl(
   }
   return `${endpoint}/api/${service}/action/${method}`;
 }
+
+export function resolveServiceSqlUrl(
+  endpoint: string,
+  transport: MuabaseTransportMode,
+  service: string,
+): string {
+  if (transport === "subdomain") {
+    return resolveSubdomainUrl(endpoint, service, "/sql");
+  }
+  return `${endpoint}/api/${service}/sql`;
+}
+
+export function resolveServiceViewUrl(
+  endpoint: string,
+  transport: MuabaseTransportMode,
+  service: string,
+  viewName: string,
+): string {
+  if (transport === "subdomain") {
+    return resolveSubdomainUrl(endpoint, service, `/view/${encodeURIComponent(viewName)}`);
+  }
+  return `${endpoint}/api/${service}/view/${encodeURIComponent(viewName)}`;
+}
