@@ -29,19 +29,6 @@ export const WAQF_STRICT_CSP =
   "form-action 'self'; " +
   "object-src 'none';";
 
-const STATIC_TERMINOLOGY_DEFAULTS = {
-  amanah_custody: {
-    institutional: "Fiduciary Escrow Custody",
-    muamalat: "Amanah Custody (Wadi'ah Yad Amanah)",
-    service: "custody",
-  },
-  intent_preview: {
-    institutional: "Pre-Flight Transaction Summary",
-    muamalat: "Niyyah & Ikhtiyar Intent Preview",
-    service: "custody",
-  },
-};
-
 function buildTerminologyFallbackJson() {
   const keys = new Set([
     "waqf",
@@ -63,11 +50,6 @@ function buildTerminologyFallbackJson() {
         muamalat: entry.muamalat,
         service: entry.service,
       };
-    }
-  }
-  for (const [key, fallback] of Object.entries(STATIC_TERMINOLOGY_DEFAULTS)) {
-    if (!map[key]) {
-      map[key] = fallback;
     }
   }
   return JSON.stringify(map, null, 2);

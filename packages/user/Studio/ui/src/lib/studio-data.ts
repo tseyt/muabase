@@ -9,104 +9,15 @@ export interface TerminologyMapping {
     description: string;
 }
 
-const V2_TERMINOLOGY_EXTENSIONS: TerminologyMapping[] = [
-    {
-        key: "amanah_custody",
-        institutional: "Full-Reserve Segregated Custody",
-        muamalat: "Amānah Custody (Wadī‘ah Yad Amānah)",
-        service: "custody",
-        description:
-            "Segregated full-reserve custody compartments (WADIAH_DEPOSIT, ZAKAT_TRUST, WAQF_CORPUS, TAKAFUL_POOL, ESCROW_ADL, OPERATOR_OPS, CHARITY_SINK) forbidding commingling (khalt).",
-    },
-    {
-        key: "shura_cocustody",
-        institutional: "2-of-3 Guardian Co-Custody",
-        muamalat: "2-of-3 Shūra Co-Custody",
-        service: "custody",
-        description:
-            "Shared custody posture among user, guardian circle, and custodian preventing unilateral key seizure.",
-    },
-    {
-        key: "solvency_proof",
-        institutional: "Continuous Proof of Solvency",
-        muamalat: "Bayyinah Reserve Attestation",
-        service: "custody",
-        description:
-            "CPA-attested reserve proofs enforcing live SOLVENT / FROZEN_SHORTFALL / FROZEN_STALE gates while leaving depositor exits open.",
-    },
-    {
-        key: "tathir_purification",
-        institutional: "Float Yield Charity Purification",
-        muamalat: "Taṭhīr Float Purification",
-        service: "custody",
-        description:
-            "Deterministic 100% purification of unavoidable legacy banking float interest directly to 'charity' in CHARITY_SINK.",
-    },
-    {
-        key: "mirath_recovery",
-        institutional: "Estate & Unilateral Exit Recovery",
-        muamalat: "Mīrāth & Unilateral Exit Recovery",
-        service: "custody",
-        description:
-            "Timelocked LOST_KEY, MIRATH_ESTATE, and UNILATERAL_USER_EXIT recovery requests.",
-    },
-    {
-        key: "intent_preview",
-        institutional: "Pre-Flight Intent Preview",
-        muamalat: "Niyyah & Ikhtiyār Intent Preview",
-        service: "custody",
-        description:
-            "Deterministic muabase.intent.v1 consequence preview and SHA-256 intentHash acknowledgment gate.",
-    },
-];
+export const CANONICAL_TERMINOLOGY: TerminologyMapping[] =
+    protocolManifest.terminology;
 
-const RETIRED_TERMINOLOGY_KEYS = new Set(["trust_score", "precision_score"]);
-
-const _filteredManifestTerms: TerminologyMapping[] =
-    protocolManifest.terminology.filter(
-        (t) => !RETIRED_TERMINOLOGY_KEYS.has(t.key),
-    );
-for (const ext of V2_TERMINOLOGY_EXTENSIONS) {
-    if (!_filteredManifestTerms.some((t) => t.key === ext.key)) {
-        _filteredManifestTerms.push(ext);
-    }
-}
-
-export const CANONICAL_TERMINOLOGY: TerminologyMapping[] = _filteredManifestTerms;
-
-const NON_CUSTODY_BASE_SLUGS = new Set([
-    "tokens",
-    "lease",
-    "staged-tx",
-    "evals",
-    "claims",
-    "riskpool",
-    "payrails",
-    "netting",
-    "yields",
-    "auth-delg",
-    "creds",
-    "waqf",
-    "escrow",
-    "custody",
-    "groups",
-]);
-
-export const STUDIO_CANONICAL_SERVICES = protocolManifest.services.map((s) =>
-    !NON_CUSTODY_BASE_SLUGS.has(s.slug)
-        ? {
-              slug: "custody",
-              category: "custody",
-              tables: 6,
-              actions: 11,
-          }
-        : {
-              slug: s.slug,
-              category: s.category,
-              tables: s.tables.length,
-              actions: s.actions.length,
-          },
-);
+export const STUDIO_CANONICAL_SERVICES = protocolManifest.services.map((s) => ({
+    slug: s.slug,
+    category: s.category,
+    tables: s.tables.length,
+    actions: s.actions.length,
+}));
 
 export function formatTerm(
     canonicalKey: string,
