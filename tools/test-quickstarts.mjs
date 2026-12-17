@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import vm from 'node:vm';
 import { CANONICAL_SERVICE_SLUGS, CANONICAL_TERMINOLOGY } from './lib/catalog.mjs';
 import { BLUEPRINTS_MANIFEST } from './lib/scaffold.mjs';
 
@@ -8,6 +9,14 @@ import { BLUEPRINTS_MANIFEST } from './lib/scaffold.mjs';
 const VALID_SERVICES = new Set([...CANONICAL_SERVICE_SLUGS, 'producers']);
 const BLUEPRINTS_WITH_GUIDES = BLUEPRINTS_MANIFEST.blueprints.filter((bp) => Boolean(bp.quickstartPath));
 const HASH_FIELD_RE = /(?:^|_)hash$/;
+
+function extractSdkTerminology(sdkI18nSource) {
+  const match = sdkI18nSource.match(
+    /export const CANONICAL_TERMINOLOGY:\s*readonly TerminologyEntry\[\]\s*=\s*(\[[\s\S]*?\n\]);/,
+  );
+  assert.ok(match, 'Could not parse CANONICAL_TERMINOLOGY array in sdk/headless-sdk/src/i18n.ts');
+  return JSON.parse(JSON.stringify(vm.runInNewContext(`(${match[1]})`)));
+}
 
 test('GIVEN blueprints/manifest.json WHEN auditing all reference blueprints THEN files exist, CLI/SDK snippets use canonical slugs, and all action JSON blocks & 32-byte hashes validate', () => {
   assert.equal(BLUEPRINTS_WITH_GUIDES.length, 8);
@@ -156,21 +165,31 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
     'blueprints/manifest.json must use period tranches instead of bounty tranches',
   );
 
-  // Verify all 30 canonical terminology keys exist across SDK i18n, protocol-manifest.json, and all 4 canonical docs
-  const sdkI18nTs = readFileSync('sdk/headless-sdk/src/i18n.ts', 'utf8');
-  const docTargets = ['llms.txt', 'compliance.md', 'doc/MUABASE_SPEC.md', 'README.md'];
-  const docContents = Object.fromEntries(docTargets.map((p) => [p, readFileSync(p, 'utf8')]));
-  assert.equal(CANONICAL_TERMINOLOGY.length, 30);
+  // Verify doc/MUABASE_SPEC.md carries all normative wire, proof, and ABI identifiers
+  const muabaseSpec = readFileSync('doc/MUABASE_SPEC.md', 'utf8');
+  for (const wireId of [
+    'muabase.intent.v1',
+    'veritrie.state_proof.v1',
+    'veritrie.range_proof.v1',
+    'veritrie.diff_proof.v1',
+    'muabase.service_abi.v1',
+  ]) {
+    assert.ok(muabaseSpec.includes(wireId), `doc/MUABASE_SPEC.md missing normative schema '${wireId}'`);
+  }
+
+  // Verify exact field-by-field parity between sdk/headless-sdk/src/i18n.ts and spec/protocol-manifest.json
   const protocolManifest = JSON.parse(readFileSync('spec/protocol-manifest.json', 'utf8'));
-  const waqfTerm = protocolManifest.terminology.find((t) => t.key === 'waqf');
-  assert.ok(waqfTerm, 'spec/protocol-manifest.json missing terminology entry for waqf');
-  assert.equal(waqfTerm.institutional, 'Perpetual Endowment & Corpus Lock');
-  assert.equal(waqfTerm.muamalat, 'Waqf Endowment (Hifz Asl al-Waqf)');
+  const sdkI18nEntries = extractSdkTerminology(readFileSync('sdk/headless-sdk/src/i18n.ts', 'utf8'));
+  assert.equal(CANONICAL_TERMINOLOGY.length, 30);
+  assert.deepEqual(
+    sdkI18nEntries,
+    protocolManifest.terminology,
+    'sdk/headless-sdk/src/i18n.ts CANONICAL_TERMINOLOGY must match spec/protocol-manifest.json 1:1',
+  );
+
+  const docTargets = ['llms.txt', 'compliance.md', 'README.md'];
+  const docContents = Object.fromEntries(docTargets.map((p) => [p, readFileSync(p, 'utf8')]));
   for (const entry of CANONICAL_TERMINOLOGY) {
-    assert.ok(
-      new RegExp(`\\b${entry.key}\\b`).test(sdkI18nTs),
-      `sdk/headless-sdk/src/i18n.ts missing canonical terminology key '${entry.key}'`,
-    );
     for (const docPath of docTargets) {
       assert.ok(
         docContents[docPath].includes(`\`${entry.key}\``),

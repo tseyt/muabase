@@ -133,19 +133,23 @@ Muabase isolates presentation terminology in off-chain dictionaries (`@muabase/h
 In traditional finance, lenders and rental platforms charge interest on overdue payments, compounding debt and profiting from the debtor’s financial distress (*Riba al-Jahiliyyah*). When a renter returns equipment late or a borrower delays repayment, charging an additional time-value fee is unanimously prohibited by classical consensus (*Ijma‘*). However, without a financial deterrent, delinquent actors may abuse the lessor's capital.
 
 #### The Mathematical Solution in Muabase
-In `packages/user/Lease` (`processLateReturn`, paired with `claims::getTriageReceipt` or bilateral `lessee_co_signed` consent), any penalty or surcharge $S_{\text{total}}$ is partitioned into two distinct components:
-1. **Actual Direct Compensatory Damage ($L_{\text{direct}}$):** Directly provable costs incurred by the injured party (e.g., dry cleaning, repair fees, documented kitchen prep costs).
-2. **Punitive Deterrence Surcharge ($P_{\text{punitive}}$):** An enforced penalty designed to deter willful negligence.
+In `packages/user/Lease` (`processLateReturn`), any late-return settlement accepts two explicit non-negative integer inputs totaling $P_{\text{total}} = C_{\text{actual}} + S_{\text{deterrent}}$:
+1. **Actual Direct Compensatory Damage ($C_{\text{actual}}$ / `actual_cost`):** Directly provable costs incurred by the injured party (e.g., dry cleaning, repair fees, documented kitchen prep costs), gated when $C_{\text{actual}} > 0$ by either bilateral `lessee_co_signed == true` (`caller == lessee`) or an approved `claims::getTriageReceipt` with $\text{approvedAmount} \ge C_{\text{actual}}$.
+2. **Punitive Deterrence Surcharge ($S_{\text{deterrent}}$ / `late_deterrent_penalty`):** An enforced penalty designed to deter willful negligence.
 
 $$
-\text{Disbursement to Lessor / Injured Party} = \min(S_{\text{total}}, L_{\text{direct}})
+\Delta \text{Balance}(\text{Lessor}) = C_{\text{actual}}
 $$
 
 $$
-\text{Disbursement to Charity Sink} = \max(0, S_{\text{total}} - L_{\text{direct}})
+\Delta \text{Balance}(\text{CharitySink}) = S_{\text{deterrent}}
 $$
 
-100% of $P_{\text{punitive}}$ is routed automatically by the state transition to `"charity"` (`charity_sink_account`). Under no circumstances can the lessor, lender, or node operator receive more than their verified compensatory restitution ($L_{\text{direct}}$).
+$$
+\forall \text{ transaction } t, \quad \frac{\partial \text{Balance}(\text{Lessor})}{\partial S_{\text{deterrent}}} = 0
+$$
+
+100% of $S_{\text{deterrent}}$ is routed unconditionally by the state transition to `"charity"` (`charity_sink_account`, which cannot equal `lessor`). Under no circumstances can the lessor, lender, or node operator receive more than their verified compensatory restitution ($C_{\text{actual}}$).
 
 #### Shariah Citation
 > *“If a debtor defaults willfully, a penalty may be imposed upon him, provided that the penalty is spent on charitable purposes under the supervision of the Shariah Supervisory Board, and no part of it is taken by the creditor as income.”*  

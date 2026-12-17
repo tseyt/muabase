@@ -37,6 +37,19 @@ Muabase draws a strict **3-Zone Boundary** so consensus storage is never pollute
 | **Zone 2: Accredited Human Testimony & *Shura*** | Circle-governed consensus receipts | Domain competence badges (`humanitarian-verifier`, `cpa-auditor`, `shariah-reviewer`, `rwa-appraiser`, `amanah-custodian`), 2-of-3 *Tahkim* rulings, binary recall | `creds`, `groups`, `claims`, `evals` (artifact digests only) |
 | **Zone 3: Private & Off-Chain Compute** | Client devices, selective-disclosure envelopes, off-chain workers | Plaintext KYC/PII, physical appraisals, brokerage PDFs, WebRTC media calls, high-throughput scoring/BI | `sdk/headless-sdk/src/privacy.ts` (`AES-256-GCM`), off-chain Postgres/DuckDB BI |
 
+```mermaid
+flowchart LR
+    Z3["Zone 3: Client & Off-Chain Compute\n(AES-256-GCM Envelopes, Appraisals, CDN Media, BI)"]
+    Intent["muabase.intent.v1 IntentPreview\n+ 32B SHA-256 Commitments"]
+    Z2["Zone 2: Accredited Testimony & Shura\n(creds domain_badge, staged-tx Bayyinah,\ngroups 3-7 Circles, claims/evals Receipts)"]
+    Z1["Zone 1: Deterministic Wasm & VeriTrie\n(custody 7 Compartments, Integer Splits,\nveritrie.state/range/diff_proof.v1)"]
+
+    Z3 -->|"Salted SHA-256 Digests + intent_hash"| Intent
+    Intent -->|"Explicit Signed Action"| Z1
+    Z2 -->|"AttestationReceipt / TriageReceipt / RankingReceipt"| Z1
+    Z1 -->|"Verified State & Redacted Proofs"| Z3
+```
+
 ---
 
 ### Pillar II — Hard System Constraints (*Amānah* Infrastructure: Software-as-Free-Speech + Continuous Prudential Proof)

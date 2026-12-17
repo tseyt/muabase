@@ -18,6 +18,41 @@ Traditional marketplaces wire Stripe Connect escrow webhooks, manual KYC tables,
 
 **Canonical Protocol Services Used:** `tokens`, `lease`, `payrails`, `riskpool`, `claims`, `staged-tx`, `creds`, `custody`.
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Lender as Lender (Asset Owner)
+    actor Borrower as Borrower (Renter)
+    participant Client as Frontend (@muabase/headless-sdk + IntentPreview)
+    participant Psibase as Wasm DB (tokens + lease + claims + riskpool)
+    participant Stripe as Stripe Connect / Payrails
+
+    Lender->>Client: List Asset (Day Rate: $45, Appraiser Attested)
+    Client->>Psibase: client.tokens.configureAssetPool(rwa-appraiser attestation)
+    Psibase-->>Client: Asset Pool Registered (#1042)
+
+    Borrower->>Client: Book Rental (4 Days, $180 Gross) & Review IntentPreview
+    Borrower->>Client: Capture Pre-Condition Photos + Sign intent_hash
+    Client->>Psibase: client.lease.createLease(intentHash, preConditionEvidenceHash)
+    Client->>Psibase: client.payrails.generateSplitIntent(93% / 4% / 3%, EXTERNAL_ATTESTED)
+    Psibase->>Stripe: Deterministic Split (93% Owner / 4% Risk Pool / 3% SaaS <= 500 bps)
+    Stripe-->>Borrower: Card / Apple Pay Confirmation
+    Psibase-->>Client: Lease Status: Active
+
+    Borrower->>Client: Return Asset + Capture Post-Condition Photos
+    Client->>Psibase: client.lease.confirmCleanReturn(postConditionEvidenceHash)
+    alt Clean Return
+        Lender->>Client: Acknowledge Condition
+        Psibase-->>Lender: Clean Return Receipt / Settlement Finalized
+    else Damaged Asset
+        Lender->>Client: File Damage Claim ($250 repair)
+        Client->>Psibase: client.claims.submitTriageCase(evidenceDigests, capAmount)
+        Note over Psibase: Peer Triage (claims) + Dual-Witness Badge Gate (staged-tx)
+        Psibase->>Psibase: client.riskpool.disburseTriagedPayout(triageCaseId)
+        Psibase-->>Lender: $250 Repair Disbursed
+    end
+```
+
 ---
 
 ## 2. 30-Second Quickstart (Zero-Config Scaffold)

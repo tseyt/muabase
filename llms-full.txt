@@ -1716,125 +1716,52 @@ Muabase is released under the [MIT License](LICENSE).
 ### FILE: `doc/MUABASE_SPEC.md`
 > Muabase Technical Specification
 
-# Muabase Architectural Specification: Protocols, Invariants & Headless Commerce
+# Muabase Normative Wire, Runtime & Invariant Specification
 
-**Status:** Normative Specification & Technical Blueprint  
-**Version:** 2.0.0  
-**Target Runtime:** `psibase` (`VeriTrie`) Verifiable Wasm State Machine (`libraries/veritrie`)  
-**Architectural & Regulatory Thesis:** [`doc/REGULATORY_THESIS.md`](./REGULATORY_THESIS.md) — Software-as-Free-Speech + Continuous Prudential Proof *(architectural design specification; not legal advice)*
-
----
-
-## 1. Executive Summary & Foundational Tenets
-
-Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`veritrie.state_proof.v1` incl. 3-Zone `valueRedacted` commitments, `veritrie.range_proof.v1`, and `veritrie.diff_proof.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
-
-Services execute business logic, table indexing, and caller-scoped `#[view]` access controls directly inside WebAssembly over memory-mapped storage with cold-segment spill (`--database-cache-size`), exposing GraphQL queries, reactive diff-proof streams, and direct `O(log N)` `POST /native/proof/state` point and range proofs (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency and explicit scope boundaries).
-
-Muabase is governed by the Four-Pillar Thesis (**Constrain the Machine, Free the Human** — [`OPINIONS.md`](../OPINIONS.md) and [`doc/REGULATORY_THESIS.md`](./REGULATORY_THESIS.md)):
-1. **Epistemic Hygiene (*Ḥawāss*, *Khabar*, *ʿAql*) & 3-Zone Boundary:** Legible signing consoles (*ḥawāss*), Circle-governed accredited testimony (*khabar* via `domain_badge` and 2-witness *Bayyinah*), and deterministic Wasm math (*ʿaql* via `muabase_core`), keeping KYC/PII, physical appraisals, WebRTC calls, and analytics off-chain (Zone 3).
-2. **Software-as-Free-Speech + Continuous Prudential Proof:** Protocol authors hold 0 keys and extract 0 rent. Deployments elect transparently among `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST` (7-compartment full-reserve `custody` with live CPA Merkle Proof of Solvency, shortfall/stale circuit breakers keeping user exits open, and *Taṭhīr* 100% purification to `"charity"`).
-3. **Preserved Moral Agency (*Niyyah*, *Ikhtiyār*, *Taklīf*):** Every consequential action requires a deterministic pre-flight `muabase.intent.v1` `IntentPreview` and explicit caller-supplied `intent_hash` (`64-hex`), banning pre-checked opt-ins, silent defaults, engagement feeds, and global numeric person-scoring.
-4. **Automating Toil Protects Human *Waqt* & *ʿAql*:** Deterministic Wasm automates integer accounting, `u128` vesting math, Merkle sealing, and selective-disclosure commitments so humans focus on stewardship and real work.
+**Status:** Normative Wire, Execution & State-Transition Specification  
+**Version:** 2.1.0  
+**Target Runtime:** `psibase` (`VeriTrie`) Deterministic Wasm State Machine (`libraries/veritrie`)
 
 ---
 
-## 2. Dual-Locale Terminology Specification (30 Canonical Keys)
+## 1. Scope & Normative Sources
 
-To serve both general commercial deployments (real-asset syndicates, equipment cooperatives, rental marketplaces) and faith-aligned ethical finance institutions, Muabase separates canonical code identifiers (15 immutable Wasm service slugs) from off-chain presentation labels resolved in `@muabase/headless-sdk` and [`spec/protocol-manifest.json`](../spec/protocol-manifest.json) (`packages/user/Branding` remains solely an upstream host-name utility for `Homepage`/`Supervisor`/`Sites`).
+This specification defines Muabase's normative execution modes, composable pull-receipt topology, canonical wire/proof formats, and exact integer state-transition equations matching the Rust and C++20 implementations. Companion concerns live in single-source documents without duplication:
 
-### 2.1 Terminology Mapping Matrix
-
-| Canonical Code Identifier | Institutional Locale (`"institutional"`) | Jurisprudential Locale (`"muamalat"`) | Classical Legal Basis & Jurisprudential Invariant |
-| :--- | :--- | :--- | :--- |
-| `asset_pool` | RWA Asset Series / Series LLC | *Sukuk al-Qirad / Musharakah* | Fractional co-ownership of real physical assets (*A'yan*) with shared profit and liability. |
-| `lease` | Fixed Lease / P2P Rental | *Ijarah al-A‘yan wa al-Manafi‘* | Separation of asset ownership from temporary right-of-use (*Manfa‘ah*). |
-| `equity_lease` | Progressive Lease-to-Own / Equity Lease | *Musharakah Mutanaqisah* | Gradual transfer of fractional asset equity alongside decreasing rental installments. |
-| `risk_pool` | Mutual Risk Pool | *Takaful (Tabarru‘ & Ta‘awun)* | Non-profit risk pooling based on cooperative loss-sharing (*Tabarru‘*) with pro-rata surplus return. |
-| `claim_council` | Peer Triage Committee | *Majlis al-Tahkim & Shura* | Impartial arbitration by qualified, reliable peers (*Hakam*) based on tangible evidence (*Bayyinah*). |
-| `evals` | Objective Bounty & Claim Ranking | *Ju‘alah Halaqa* | Performance-based compensation for verified work items, ranked via objective Condorcet tournaments over 32-byte digests (never people). |
-| `principal_lock` | Trust Principal Preservation Lock | *Hifz Asl al-Waqf* | Strict preservation of principal corpus (*Asl*) while allowing only productive yield (*Manfa‘ah*) to flow. |
-| `priority_window` | Co-Owner Right of First Refusal | *Haqq al-Shuf‘ah* | Mandatory exclusive pre-emption window for existing fractional co-owners before external offering. |
-| `charity_sink` | Public Endowment Charity Sink | *Masraf al-Sadaqah* | Absolute zero-creditor-enrichment rule: punitive late fees and purified float interest route to `"charity"`. |
-| `netting` | Multilateral Invoice Netting | *Muqassah* | Debt set-off between reciprocal trading partners to extinguish obligations without cash transfers. |
-| `liquidity_bridge` | Earned-Respect Liquidity Bridge | *Wajahah & Hawalah* | Novation and liquidity routing backed by verified 90-day settled commercial volume, clearing audit hashes, and locked Waqf reserves. |
-| `domain_badge` | Domain Competence Credential | *Ikhtisas (Domain Specialization)* | Circle-governed soulbound specialization credential (`"humanitarian-verifier"`, `"cpa-auditor"`, `"shariah-reviewer"`, `"rwa-appraiser"`, `"amanah-custodian"`). |
-| `tangible_floor` | Tangible Asset Backing Floor (>= 51%) | *Nisbat al-‘Ayn al-Haqiqiyyah* | Mathematical floor enforcing >= 51% tangible asset/usufruct backing (`rwa-appraiser` attested) to prevent naked debt trading (`tangible_ratio_bps`). |
-| `evidence_gate` | Dual-Witness Evidentiary Gate | *Bayyinah (Dual Proof / Attestation)* | 2-witness quorum verification of physical evidence digests (receipt hashes, condition photos) by badged peers outside `conflict_set`. |
-| `payrails` | Non-Custodial Multi-Chain Splits | *Amanah Ghayr Hiyaziyyah (Trustee Escrow)* | 0-key client-side execution on Stripe Connect, EVM Safe, and Bitcoin Taproot Miniscript, eliminating platform custody liability. |
-| `group` | Group / Trade Guild & Cooperative | *Jama'ah / Niqabah (Sharikah)* | Recursive standing community, trade guild, chapter, or time-bounded cohort bounded by `MAX_CONCENTRIC_DEPTH = 8`. |
-| `circle` | Decision Circle / Roundtable & Review Panel | *Halaqat al-Shura / Majlis* | Bounded deliberation unit (default 3–7 peers, flexible 1–64) executing quorum governance, evidence-gated recall, and opt-in *Shura* delegation. |
-| `zakat_tamlik` | Zero-Fee Direct Principal Vault (100% Beneficiary Delivery) | *Zakat Tamlik Vault (Tamlik al-Asnaf 100%)* | 100% direct ownership transfer (*Tamlik*) of Zakat principal to verified *Asnaf* with 0% fee deduction and verified *Qabd*. |
-| `asnaf_gate` | Zero-PII Dual-Witness Beneficiary Eligibility Gate | *Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)* | Salted 32-byte SHA-256 beneficiary commitment attested by `witness_quorum >= 2` of `"humanitarian-verifier"` badge holders plus confirmed *Qabd* receipt. |
-| `fx_bridge` | Licensed Non-Custodial Bridge Liquidity Desk | *Bridge Liquidity Desk (Maktab al-Sarf wa al-Hawalah)* | Licensed bridge-country exchange houses publishing non-custodial Safe/Taproot vaults and live FX spread metadata (`netting`). |
-| `sadaqah_tip` | Optional Donor Infrastructure & FX Subsidy Split | *Tabarru‘ / Sadaqah Nafilah Infrastructure Split* | Voluntary donor gratuity split routed to an explicit `infra_ops_vault` (distinct from `"charity"`) outside Zakat principal. |
-| `remittance` | Non-Commercial P2P Personal Remittance Attestation | *Hawalah Shakhsiyyah & Iqrar Ghayr Tijari* | Ricardian digest attesting non-commercial P2P personal remittance to non-SDN individuals (OFAC GL 6). |
-| `waqf` | Perpetual Endowment & Corpus Lock | *Waqf Endowment (Hifz Asl al-Waqf)* | Rule-locked endowment corpus preservation, donor *shurut* periodic caps, quorum/auditor yield attestation, and key recovery (`waqf`). |
-| `escrow` | Commercial Milestone Escrow & 2-of-3 Arbitration | *Commercial Muamalat & Native Tahkim Arbitration* | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow, custody posture selection, dispute freeze, and 2-of-3 *Tahkim* arbitration (`escrow`). |
-| `amanah_custody` | Full-Reserve Segregated Custody | *Wadi‘ah Yad Amanah & Bayt al-Mal* | Full-reserve 7-compartment custodial ledger prohibiting commingling (*khalt*), rehypothecation, or shadow credit (`custody`). |
-| `shura_cocustody` | 2-of-3 Co-Custody & Exit Protection | *Shura Co-Custody (Amin + Guardian)* | 2-of-3 co-custody between User, *Amin* Custodian, and Guardian Circle ensuring custodian-bypassing `UNILATERAL_USER_EXIT` (`custody`). |
-| `solvency_proof` | Continuous Merkle Proof of Solvency | *Bayyinat al-Mala’ah (100% Reserve Proof)* | Live CPA-attested `verified_reserve >= total_liabilities` within `max_attestation_age_sec`; triggers shortfall/stale freeze keeping user exits open (`custody`). |
-| `tathir_purification` | Automated Float & Penalty Purification | *Tathir al-Mal (100% Charity Sink)* | Deterministic routing of 100% of unavoidable legacy banking float interest (`purifyFloatInterest`) and punitive penalties to `"charity"` (`custody`). |
-| `mirath_recovery` | Estate & Account Recovery Policy | *Mirath & Hifz al-Mal (Fara’id Recovery)* | Timelocked 2-of-3 `LOST_KEY` and `MIRATH_ESTATE` migration governed by pre-registered `mirath_directive_hash` (`custody`). |
-| `intent_preview` | Deterministic Pre-Flight Intent Receipt | *Legible Niyyah & Ikhtiyar Summary* | Canonical `muabase.intent.v1` consequence preview separating system guarantees from user choices prior to signing `intent_hash` (`staged-tx`). |
+| Concern | Authoritative Source | Scope |
+| :--- | :--- | :--- |
+| **15 Services, 30 Keys & Bounds** | `spec/protocol-manifest.json` | Canonical service slugs, tables, actions, queries, dual-locale dictionary, and bounds |
+| **4-Pillar & Custody Thesis** | `doc/REGULATORY_THESIS.md` | 3-Zone epistemic boundary, Software-as-Free-Speech, Continuous Prudential Proof, *Waqt*/*ʿAql* |
+| **Design Convictions & Trade-offs** | `OPINIONS.md` | Architectural trade-offs and credible non-goals |
+| **Jurisprudence & AAOIFI Proofs** | `compliance.md` | Classical *Fiqh al-Mu‘amalat* derivations, AAOIFI citations, and SSB audit checklist |
+| **VeriTrie Engine Internals** | `libraries/veritrie/README.md` | SAL, COW-ART, DWAL, parallel batching, compaction, and neutral storage trade-offs |
+| **Reference Apps & Benchmarks** | `blueprints/manifest.json` · `bench/README.md` | Capability-tagged reference blueprints and reproducible throughput/Merkle latency numbers |
 
 ---
 
-## 3. The 3-Layer Execution & 3-Zone Epistemic Architecture
+## 2. Execution Modes & Anchoring Topology (`standalone` / `anchor` / `bft`)
 
-Muabase separates execution, external checkpoint anchoring, and application-level verification into three decoupled layers aligned with the 3-Zone epistemic boundary:
+`psinode --mode` scales a single codebase from local development to multi-validator consensus while respecting the 3-Zone Epistemic Boundary (`doc/REGULATORY_THESIS.md`):
 
 ```mermaid
-graph TD
-    subgraph Layer_1 ["Layer 1: Native psinode State Machine (--mode anchor | standalone | bft)"]
-        Standalone["Standalone Mode (Local Dev DWAL)"]
-        Anchor["Anchor Mode (Default Prod Merkle Checkpoints)"]
-        Producers["BFT Mode (3f + 1 Validators Opt-In)"]
-        StateExec["VeriTrie / libraries/veritrie Verifiable Wasm DB"]
-        Standalone -->|"+ --mode anchor"| Anchor
-        Anchor -->|"+ --mode bft (N >= 4)"| Producers
-        Standalone --> StateExec
-        Anchor --> StateExec
-        Producers --> StateExec
-    end
-
-    subgraph Layer_2 ["Layer 2: Amanah Custody, Prudential Proof & External Anchors"]
-        CustodyEngine["7-Compartment Custody & Live CPA Proof of Solvency"]
-        WajahahBridge["Wajahah-Hawalah Liquidity Bridge & Netting"]
-        BtcL2Anchors["Bitcoin OP_RETURN & EVM Checkpoints"]
-        CustodyEngine --> BtcL2Anchors
-        WajahahBridge --> BtcL2Anchors
-        BtcL2Anchors -.->|External Finality Proof| Producers
-    end
-
-    subgraph Layer_3 ["Layer 3: Groups, 3–7 Circles, Badges & Object-Centric Evals"]
-        ObjectiveItems["Objective Claims, Bounties & Deals (32B SHA-256 Digests)"]
-        WitnessGate["2-Witness Binary Bayyinah Gate (Accredited domain_badge)"]
-        CondorcetHalaqa["3–7 Peer Decision Circles / Halaqat & Schulze Condorcet"]
-        ObjectiveItems --> WitnessGate
-        WitnessGate --> CondorcetHalaqa
-        CondorcetHalaqa -.->|State Transitions + IntentPreview| StateExec
-    end
+flowchart LR
+    Standalone["--mode standalone\n(Local DWAL + Replay)"] -->|"Add --mode anchor"| Anchor["--mode anchor (Default Prod)\n(Group-Commit DWAL + Periodic Merkleizer)"]
+    Anchor -->|"Add --mode bft (N >= 4)"| BFT["--mode bft\n(3f + 1 Validators + Joint Consensus)"]
+    Anchor -->|"POST /native/proof/state\n(veritrie.state_proof.v1)"| ExtAnchor["External Checkpoint Anchor\n(tools/checkpoint-anchor.mjs -> OP_RETURN / EVM)"]
+    BFT -->|"Per-Block Sealed Root"| ExtAnchor
+    ExtAnchor -.->|"Producers::recordExternalAnchor"| BFT
 ```
 
-### 3.1 Layer 1: Native `psinode` Execution Modes (`standalone` → `anchor` → `bft`)
-- **`anchor` (default production):** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `veritrie.state_proof.v1` (incl. 3-Zone `valueRedacted` commitments), `veritrie.range_proof.v1`, and `veritrie.diff_proof.v1` proofs suitable for external checkpoint anchoring without 4-node cluster ceremony.
-- **`standalone` (local dev):** Single-node DWAL execution with zero peer configuration (`127.0.0.1:8080`, producer `"local"`) and automatic crash recovery on restart.
-- **`bft` (adversarial opt-in):** Full $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
-- Across all three modes, state transactions execute directly in Wasm against verifiable trie storage (`VeriTrie` / `libraries/veritrie`) with deterministic `cpu-limit` resource accounting (see [`bench/README.md`](../bench/README.md)).
+1. **`anchor` (default production):** Single-node DWAL with group-commit `fdatasync` and periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits (`anchor_interval_commits >= 1`). Emits offline-verifiable `veritrie.state_proof.v1` (including 3-Zone `valueRedacted` commitments), `veritrie.range_proof.v1`, and `veritrie.diff_proof.v1` bundles for external checkpointing via `tools/checkpoint-anchor.mjs` and `Producers::recordExternalAnchor`.
+2. **`standalone` (local dev):** Single-node DWAL execution (`127.0.0.1:8080`, producer `"local"`) with zero peer configuration and crash recovery on restart.
+3. **`bft` (adversarial opt-in):** $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
+4. **Resource Accounting:** Capacity across all modes uses bounded `cpu-limit` quotas and anti-Sybil sponsor policies (`creds::configureSponsorPolicy`), with zero native volatile gas tokens.
 
-### 3.2 Layer 2: Prudential Custody, *Wajahah* Limits & External State Anchors
-- **Sybil Resistance without Volatile Tokens:** Resource capacity comes from `cpu-limit` quotas and anti-Sybil sponsor policies (`creds::configureSponsorPolicy`), never volatile gas coins.
-- **Full-Reserve Custody & Non-Custodial Settlement:** Deployments choose explicitly among `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST`, verified continuously by `"cpa-auditor"` attestations (`custody::attestReserve`) and `PrudentialSnapshot` Merkle leaves.
-- **Cross-Chain State Anchoring:** Operators fetch sealed `O(log N)` point and range proofs from `POST /native/proof/state` (verifying offline via `tools/verify-merkle-proof.mjs`), commit them to Bitcoin (`OP_RETURN`) or EVM L2s using `tools/checkpoint-anchor.mjs`, and record the resulting external checkpoint via `Producers::recordExternalAnchor`.
+---
 
-### 3.3 Layer 3: *Halaqa* Composable Verifiable-Object Primitives
-- **Strict Ban on People-Ranking / Numeric Person-Scoring:** Global human leaderboards and numeric scores (`trust_score` / `precision_score`) are prohibited. Domain authority uses Circle-governed soulbound `domain_badge` credentials (`creds`) with evidence-backed recall (`creds::revokeDomainBadgeByRecall`, `groups::proposeRecall`/`voteRecall`, `quorum >= 2`, target recused) and opt-in single-delegate *Shura* selection (`groups::openDelegateSelection`).
-- **Tenant-Isolated, Domain-Agnostic Primitives (Zero Cross-App Coupling):** Aligned apps own their own domain tables and compose with namespace-isolated primitives that emit immutable pull-based receipts:
-  - **`staged-tx` (`EvidenceAttestation` → `AttestationReceipt`):** 2-witness *Bayyinah* gate over non-zero 32-byte `subject_digest`s with universal recusal (`conflict_set`) and `creds` domain badge gating, plus `proposeExplicit` / `proposeRicardian` requiring `intent_hash`.
-  - **`claims` (`TriageCase` → `TriageReceipt`):** *k*-of-*n* bounded peer triage (`required_approvals >= 2`, conservative `min` within `cap_amount`).
-  - **`evals` (`RankingRound` → `RankingReceipt`):** Schulze Condorcet pairwise ranking strictly over 32-byte artifact digests and off-chain tally receipt anchoring (`anchorOffchainRankingReceipt`).
-  - **`groups` (`Group` / `Circle`):** Recursive fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`) and persistent **3-to-7 peer Circles (*Halaqat*)** (flexible `1–64`) binding action-scoped `auth-dyn` policies (`bindAuthPolicy`).
+## 3. Composable Pull-Receipt & Concentric Governance Topology
+
+Core services own minimal, tenant-isolated primitives that emit immutable receipts (`AttestationReceipt`, `TriageReceipt`, `RankingReceipt`) consumed by downstream settlement services (`riskpool`, `custody`, `payrails`, `tokens`):
 
 ```mermaid
 flowchart LR
@@ -1858,234 +1785,121 @@ flowchart LR
     App -->|"present verified receipt + intent_hash"| Settle
 ```
 
----
-
-## 4. Formal Jurisprudential & Mathematical Invariants
-
-### 4.1 Zero-*Riba* Late-Fee Routing & Charity Sink Invariant
-
-**Jurisprudential Constraint:** Under Islamic commercial jurisprudence (AAOIFI Shariah Standard No. 3 and No. 9), any financial penalty imposed on a delinquent debtor or lessee cannot accrue as income to the creditor or lessor.
-
-**Mathematical Definition:**
-Let $P_{\text{total}}$ be the total late penalty levied on a delinquent account:
-
-$$
-P_{\text{total}} = C_{\text{actual}} + S_{\text{deterrent}}
-$$
-
-where $C_{\text{actual}}$ is the verifiable direct cost (requiring either bilateral `lessee_co_signed == true` or an approved `claims::getTriageReceipt`) and $S_{\text{deterrent}}$ is the punitive deterrence surcharge.
-
-**State Transition Invariant:**
-
-$$
-\Delta \text{Balance}(\text{Lessor}) \le C_{\text{actual}}
-$$
-
-$$
-\Delta \text{Balance}(\text{CharitySink}) = S_{\text{deterrent}}
-$$
-
-$$
-\forall \text{ transaction } t, \quad \frac{\partial \text{Balance}(\text{Lessor})}{\partial S_{\text{deterrent}}} = 0
-$$
-
-Inside `packages/user/Lease` (`processLateReturn`), $S_{\text{deterrent}}$ routes unconditionally to `charity_sink_account` (default `"charity"`).
-
-### 4.2 Binary *Bayyinah* (Dual-Witness Evidentiary Gate)
-
-**Jurisprudential Constraint:** Claims and beneficiary eligibility require confirmation by at least two independent, domain-qualified witnesses (*Shahidayn ‘Adlayn*, Qur'an 2:282; AAOIFI Standard No. 5) without global numeric people-ranking.
-
-**Mathematical Definition:**
-Let an evidentiary submission $E$ consist of a cryptographic digest $H(M)$. For $E$ to unlock state execution in `StagedTx` or `Claims`:
-
-$$
-\text{WitnessSet}(E) = \{ w_i \in \text{Accounts} \mid \text{VerifySig}(w_i, H(M)) = \text{true} \land w_i \notin \text{ConflictSet}(E) \}
-$$
-
-$$
-\forall w_i \in \text{WitnessSet}(E): \quad \text{HasActiveDomainBadge}(w_i, \text{domain}(E)) = \text{true}
-$$
-
-$$
-\text{Status}(E) = \begin{cases}
-\text{Approved}, & \text{if } |\text{WitnessSet}(E)| \ge 2 \\
-\text{PendingWitnessQuorum}, & \text{otherwise}
-\end{cases}
-$$
-
-*(Circle-governed badges and recalls are recorded in `packages/system/Credentials` via `DomainBadgeTable`, `AuthorizedIssuerTable`, and `AuthorizedIssuerCircleTable`.)*
-
-### 4.3 Tangible Asset Floor & Secondary Market Debt Trading (*Bay‘ al-Dayn*)
-
-**Jurisprudential Constraint:** Secondary trading of blended Sukuk/RWA pools at market-determined prices is permissible **if and only if** tangible assets (*A‘yan*) and usufruct rights (*Manafi‘*) constitute at least 51% of the underlying asset base (AAOIFI Standard No. 17 & No. 21).
-
-**Mathematical Definition:**
-Let an RWA token series $S$ have total asset valuation $V(S) = V_{\text{tangible}} + V_{\text{receivables}} + V_{\text{cash}}$, attested by an accredited `"rwa-appraiser"` (`appraiser_attestation_hash`):
-
-$$
-\text{TangibleRatio} = \left\lfloor \frac{V_{\text{tangible}} + V_{\text{usufruct}}}{V(S)} \times 10{,}000 \right\rfloor
-$$
-
-**Authoritative Order Book Enforcement in `TokenSwap`:**
-
-$$
-\text{AllowTrade}(P_{\text{order}}, P_{\text{par}}) = \begin{cases}
-\text{true}, & \text{if } \text{TangibleRatio} \ge 5100 \\
-\text{true}, & \text{if } \text{TangibleRatio} < 5100 \land P_{\text{order}} = P_{\text{par}} \\
-\text{false}, & \text{if } \text{TangibleRatio} < 5100 \land P_{\text{order}} \ne P_{\text{par}}
-\end{cases}
-$$
-
-### 4.4 Co-Owner Right of First Refusal (*Haqq al-Shuf‘ah*)
-
-**State Machine Implementation:**
-When a fractional co-owner lists $N$ units of `TokenId` in `TokenSwap` at timestamp $T_{\text{list}}$, an exclusive pre-emption window (`priority_window`, contract field `rofr_window_sec`) enforces:
-
-$$
-W_{\text{priority}} = [T_{\text{list}}, \; T_{\text{list}} + \text{PriorityWindow})
-$$
-
-$$
-\text{CanFill}(\text{Buyer}, t) = \begin{cases}
-\text{true}, & \text{if } t \ge T_{\text{list}} + \text{PriorityWindow} \\
-\text{true}, & \text{if } t < T_{\text{list}} + \text{PriorityWindow} \land \text{Balance}(\text{Buyer}, \text{TokenId}) > 0 \\
-\text{false}, & \text{otherwise}
-\end{cases}
-$$
-
-### 4.5 Continuous Prudential Custody, Anti-Commingling & *IntentPreview* (`custody`, `muabase.intent.v1`)
-
-1. **7-Compartment Segregation (`custody`):** `WADIAH_DEPOSIT`, `ZAKAT_TRUST`, `WAQF_CORPUS`, `TAKAFUL_POOL`, `ESCROW_ADL`, `OPERATOR_OPS`, and `CHARITY_SINK` isolate liabilities by compartment. Cross-transfers from trust compartments to `OPERATOR_OPS`, withdrawals from `WAQF_CORPUS`/`ESCROW_ADL`, or transfers out of `ZAKAT_TRUST`/`CHARITY_SINK` abort deterministically.
-2. **Continuous Solvency Circuit Breakers:** For liabilities $L > 0$, verified CPA reserves $R$, and attestation age $\Delta t$:
-
-   $$
-   \text{SolvencyStatus} = \begin{cases}
-   \text{SOLVENT}, & \text{if } R \ge L \land \Delta t \le \text{maxAge} \\
-   \text{FROZEN SHORTFALL}, & \text{if } R < L \\
-   \text{FROZEN STALE}, & \text{otherwise}
-   \end{cases}
-   $$
-
-   During `FROZEN_SHORTFALL` or `FROZEN_STALE`, deposits and `OPERATOR_OPS` fee withdrawals revert, while depositor withdrawals from `WADIAH_DEPOSIT` and `UNILATERAL_USER_EXIT` remain open.
-3. **Explicit Pre-Flight Intent (`muabase.intent.v1`):** Clients serialize a deterministic canonical payload (`service`, `action`, `custody_mode`, `reversibility`, sorted `params`, exact integer `flows`) into a 32-byte SHA-256 `intent_hash`, separating `system_guarantees` from `user_choices` prior to signing.
+- **Strict Ban on People-Ranking:** Global human leaderboards and numeric person scores (`trust_score` / `precision_score`) are prohibited. `evals` ranks strictly non-zero 32-byte artifact digests. Authority uses Circle-governed soulbound `domain_badge` credentials (`creds`) with evidence-gated recall (`creds::revokeDomainBadgeByRecall`, `groups::proposeRecall`/`voteRecall` with `quorum >= 2` and target recusal) and opt-in *Shura* delegation (`groups::openDelegateSelection`).
+- **Concentric `groups` & `auth-dyn` Policy Resolution:** Recursive `Group` nesting is capped at `MAX_CONCENTRIC_DEPTH = 8`; deliberation `Circle`s default to `3..=7` peers (configurable `1..=64`). `bindAuthPolicy(..., intent_hash)` resolves permissions deterministically from exact `(service, method)` $\to$ wildcard `(service, "*")` $\to$ fallback `("*", "*")`.
 
 ---
 
-## 5. The Inter-Chain `Wajahah-Hawalah` Liquidity Bridge
+## 4. Canonical Wire, Proof & ABI Formats
 
-In trade credit networks and inter-node settlement, Muabase implements the **`Wajahah-Hawalah` Bridge** in `packages/user/Netting`, deriving synthetic credit lines from verified 90-day settled commercial volume, an explicit `clearing_audit_hash` (attested by the corridor counterparty or an accredited `"amanah-custodian"` badge holder), and locked endowment reserves (`Waqf`).
+### 4.1 Pre-Flight Intent Preimage (`muabase.intent.v1`)
 
-### 5.1 The Mathematical Credit Limit Formula
+Shared byte-for-byte between `rust/muabase_core/src/intent.rs`, `@muabase/headless-sdk/intent`, and `tools/lib/invariants.mjs`, clients serialize a 7-line UTF-8 preimage prior to signing `intent_hash = SHA-256(preimage)` (rejecting all-zero digests):
 
-$$
-L_{A \to B} = \min \left( \alpha \cdot V_{\text{settled}}(A)_{90\text{d}} \cdot (1 - D_A)^k, \; \beta \cdot R_{\text{Waqf}}(A) \right)
-$$
-
-Where $V_{\text{settled}}(A)_{90\text{d}}$ is 90-day settled volume, $D_A = \frac{\sum \text{Disputed Volume}}{\sum \text{Total Volume}} \in [0, 1)$, $k = 2.0$, $R_{\text{Waqf}}(A)$ is locked endowment reserve, $\alpha = 0.25$, and $\beta = 1.0$.
-
-### 5.2 Bilateral Set-Off & Multilateral Clearing (*Muqassah*)
-
-On-chain, `packages/user/Netting` enforces deterministic bilateral invoice set-off via `executeBilateralNetting(invoice_1_id, invoice_2_id)` over `registerInvoice` obligations; multi-party clearing cycles $C = (v_1, \dots, v_n, v_1)$ reduce to pairwise set-offs by $\Delta_{\text{clear}} = \min_{(u, v) \in C} B_{uv}$ at $0\%$ interest and $0\%$ factoring fee.
-
----
-
-## 6. Software-as-Free-Speech & Continuous Prudential Proof
-
-> [!NOTE]
-> **Not Legal Advice:** This section describes software design properties intended to separate open-source publication from custodial intermediation and to enforce verifiable prudential safeguards when deployments elect custody. Formal regulatory classification (including under NYDFS `23 NYCRR § 200`, US federal securities law, and money-transmission rules) depends on deployment jurisdiction, governance structure, and operator conduct. Consult independent legal counsel.
-
-### 6.1 Beyond Paper Licensing (`doc/REGULATORY_THESIS.md`)
-
-Legacy paper-licensing regimes such as NYDFS BitLicense (`23 NYCRR § 200`) fail both institutions and depositors because they rely on stale point-in-time PDF audits, allow balance-sheet commingling and silent rehypothecation, and freeze institutions only after insolvency—trapping innocent depositors.
-
-Muabase pairs **Software-as-Free-Speech** with **Continuous Prudential Proof**:
-1. **Zero Protocol-Author Keys & Zero Rent:** Open-source publication includes zero admin keys, zero custodial overrides, and zero native speculative utility tokens (compute uses `cpu-limit` quotas and `creds` sponsor policies).
-2. **Explicit Custody Choice (`SELF_CUSTODY`, `SHURA_CO_CUSTODY`, `WADIAH_TRUST`):**
-   - `SELF_CUSTODY` / `EXTERNAL_ATTESTED` (`Payrails`): Client-authorized Bitcoin Taproot Miniscript, EVM Safe, Solana Squads, and Stripe Connect destination splits with 0 operator keys.
-   - `SHURA_CO_CUSTODY` & `WADIAH_TRUST` (`Custody`): 7 anti-commingling compartments, live CPA Merkle Proof of Solvency, asymmetric shortfall/stale freezes keeping user exits open, automated *Taṭhīr* to `"charity"`, and 2-of-3 *Shura* / *Mīrāth* recovery.
-3. **Governed Commercial Splits (`<= 500 bps` SaaS Ceiling):** `Lease` and `Payrails` cap operator SaaS fees at `MAX_GOVERNED_SAAS_FEE_BPS = 500` (`COMMERCIAL_93_4_3` default: 93% owner / 4% mutual risk pool / 3% operator).
-4. **Circle-Governed Domain Badges (Zero Numeric People-Scoring):** `Credentials` (`creds`) stores non-transferable, recallable `domain_badge` authorizations (`Ikhtisas`)—never global numeric `trust_score` or `precision_score` rankings.
-
----
-
-## 7. Headless Commerce Architecture & Reactive SDK
-
-The Muabase Headless Commerce SDK (`@muabase/headless-sdk`) enables frontend applications (Next.js, React Native, Vite) and strict-CSP `sites` signing consoles to surface `IntentPreview` (`muabase.intent.v1`), call Wasm service actions, and subscribe to reactive table queries directly without intermediate API servers.
-
-### 7.1 P2P Rental Lifecycle Example
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Lender as Lender (Asset Owner)
-    actor Borrower as Borrower (Renter)
-    participant Client as Frontend (@muabase/headless-sdk + IntentPreview)
-    participant Psibase as Wasm DB (tokens + lease + claims + riskpool)
-    participant Stripe as Stripe Connect / Payrails
-
-    Lender->>Client: List Asset (Day Rate: $45, Appraiser Attested)
-    Client->>Psibase: client.tokens.configureAssetPool(rwa-appraiser attestation)
-    Psibase-->>Client: Asset Pool Registered (#1042)
-
-    Borrower->>Client: Book Rental (4 Days, $180 Gross) & Review IntentPreview
-    Borrower->>Client: Capture Pre-Condition Photos + Sign intent_hash
-    Client->>Psibase: client.lease.createLease(intentHash, preConditionEvidenceHash)
-    Client->>Psibase: client.payrails.generateSplitIntent(93% / 4% / 3%, EXTERNAL_ATTESTED)
-    Psibase->>Stripe: Deterministic Split (93% Owner / 4% Risk Pool / 3% SaaS <= 500 bps)
-    Stripe-->>Borrower: Card / Apple Pay Confirmation
-    Psibase-->>Client: Lease Status: Active
-
-    Borrower->>Client: Return Asset + Capture Post-Condition Photos
-    Client->>Psibase: client.lease.confirmCleanReturn(postConditionEvidenceHash)
-    alt Clean Return
-        Lender->>Client: Acknowledge Condition
-        Psibase-->>Lender: Clean Return Receipt / Settlement Finalized
-    else Damaged Asset
-        Lender->>Client: File Damage Claim ($250 repair)
-        Client->>Psibase: client.claims.submitTriageCase(evidenceDigests, capAmount)
-        Note over Psibase: Peer Triage (claims) + Dual-Witness Badge Gate (staged-tx)
-        Psibase->>Psibase: client.riskpool.disburseTriagedPayout(triageCaseId)
-        Psibase-->>Lender: $250 Repair Disbursed
-    end
+```text
+muabase.intent.v1
+service=<trimmed_service>
+action=<trimmed_action>
+custody_mode=<SELF_CUSTODY|SHURA_CO_CUSTODY|WADIAH_TRUST>
+reversibility=<REVERSIBLE|TIMELOCKED_MIGRATION|IRREVERSIBLE_CORPUS_LOCK|DISPUTE_FREEZABLE>
+params=<UTF-8 byte-sorted key=trimmed_value pairs joined by '&'>
+flows=<from->to:amount:compartment tuples joined by ';'>
 ```
 
----
+The trailing `\n` is mandatory. Segments reject `\r` and `\n`; `service`, `action`, and `param` keys additionally reject `=` and `&`; flow fields reject `->`, `:`, and `;` in `from`, `to`, and `compartment` respectively, with non-negative `u64` integer `amount`.
 
-## 8. Summary of Service Directory Structure
+### 4.2 VeriTrie Proof Suite (`veritrie.state_proof.v1`, `range_proof.v1`, `diff_proof.v1`)
 
-The **15 canonical Wasm protocol services** (with `packages/user/Branding` serving solely as an internal host-name utility for upstream `Homepage`/`Supervisor`/`Sites`):
+Implemented in `libraries/veritrie/src/merkleizer.cpp` and `src/detail/merkle_hash.hpp` using little-endian length prefixes (`u16_le`, `u32_le`) and three domain-separation tags (`0x01`, `0x02`, `0x03`):
 
-- `packages/system/StagedTx` (`staged-tx`): Ricardian contracts, `proposeExplicit` / `proposeRicardian` with `intent_hash`, tenant-isolated 2-witness `EvidenceAttestation` → `AttestationReceipt` (`witness_quorum >= 2`), zero-PII humanitarian remittance + *Qabd* confirmation (`confirmQabdReceipt`), and multi-sig transaction pipeline.
-- `packages/system/AuthDelegate` (`auth-delg`): Scoped WebAuthn P-256 passkeys, immutable `principal_lock` (`EndowmentPolicyTable` with `intent_hash`), and timelocked scholar-attested `proposeTargetMigration` / `executeTargetMigration`.
-- `packages/system/Credentials` (`creds`): Circle-governed non-transferable `domain_badge` (`Ikhtisas`) credentials, `authorizeIssuerCircle`, evidence-backed `revokeDomainBadgeByRecall`, and anti-Sybil `SponsorPolicyTable` onboarding quotas (zero global numeric person-scoring).
-- `packages/user/Custody` (`custody`): Full-reserve 7-compartment *Wadi‘ah Yad Amanah* custody (`WADIAH_DEPOSIT`, `ZAKAT_TRUST`, `WAQF_CORPUS`, `TAKAFUL_POOL`, `ESCROW_ADL`, `OPERATOR_OPS`, `CHARITY_SINK`), live CPA Merkle Proof of Solvency, shortfall/stale circuit breakers keeping user withdrawals open, *Taṭhīr* float purification to `"charity"`, and 2-of-3 *Shura*/*Mīrāth* recovery.
-- `packages/user/Groups` (`groups`): Fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`) and bounded 3–7 peer Circles (`1–64`), action-scoped `auth-dyn` policies (`bindAuthPolicy`), evidence-gated recall, and opt-in *Shura* delegation.
-- `packages/user/Tokens` (`tokens`): `asset_pool` (`AssetPoolConfig`) metadata, investor count limits, 51% `tangible_floor` (`tangible_ratio_bps >= 5100`), accredited `"rwa-appraiser"` attestation, and optional `required_domain_badge` gating.
-- `packages/user/Lease` (`lease`): Short-term `lease` rental & progressive `equity_lease` with governed `protocol_saas_fee_bps <= 500`, `intent_hash`, bilateral or `claims` triage restitution, and non-profiteering `charity_sink` penalty routing.
-- `packages/user/RiskPool` (`riskpool`): `risk_pool` mutual risk pool with verified `claims::getTriageReceipt` payouts (`disburseTriagedPayout`) and epoch surplus rebates.
-- `packages/user/Claims` (`claims`): Tenant-isolated *k*-of-*n* bounded peer triage (`TriageCase` → pull-based `TriageReceipt`, `claim_council`).
-- `packages/user/Evaluations` (`evals`): Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests and off-chain tally receipt anchoring (`RankingRound` → `RankingReceipt`; zero people-ranking).
-- `packages/user/Netting` (`netting`): Bilateral B2B invoice clearing (`registerInvoice`, `executeBilateralNetting`), `liquidity_bridge` credit limits (`computeWajahahLimit` with `clearing_audit_hash` and `"amanah-custodian"` badge), and `fx_bridge` corridor discovery.
-- `packages/user/Yields` (`yields`): Continuous half-life vesting streams (`StreamTable`) using deterministic `u128` fixed-point math (zero `f64`), composed with `custody` and `auth-delg` for cooperative yield stabilization.
-- `packages/user/Payrails` (`payrails`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, zero-fee `ZAKAT_TAMLIK_100` (verified *Qabd*), and bounty payout intents with `settlement_track`, `intent_hash`, and double-entry compliance receipts (`payrails`).
-- `packages/user/Waqf` (`waqf`): Perpetual corpus-locked *Waqf* endowment (`waqf`) with immutable *shurut* periodic tranche caps, explicit `intent_hash` & `include_proposer_approval`, quorum/`cpa-auditor` yield attestation, and 2-of-3 board key recovery.
-- `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine backed by `tokens` (`SELF_CUSTODY`) or `custody` (`ESCROW_ADL`), explicit `intent_hash`, dispute freeze, and 2-of-3 *Tahkim* arbitration.
-- *Supporting Infrastructure:* `packages/system/Producers` (`producers`), `packages/user/Nft` (`nft`), `packages/user/TokenSwap` (`token-swap`), `packages/user/Branding` (upstream host-name utility only), `packages/user/Studio/ui`, `rust/muabase_core`, `sdk/headless-sdk`, `tools/muabase-cli`, `tools/muabase-mcp`, `tools/verify-merkle-proof.mjs`, and `tools/checkpoint-anchor.mjs`.
+- **Empty Root:** `32` zero bytes (`0x00..00`).
+- **Leaf Entry (`0x01`):** `entry_hash = SHA-256(0x01 || u32_le(key_len) || key || u8(value_tag) || u32_le(val_len) || val)` (`ValueTag::Bytes = 0x00`; `ValueTag::Subtree` recursively hashes the nested subtree root). Under 3-Zone commitment-only proofs (`valueRedacted: true`), raw `valueHex` is withheld (`""`) while `entryHash` proves membership against the root.
+- **Split Node Core (`0x02`):** `SHA-256(0x02 || u8(has_terminal) || [terminal_hash] || u16_le(child_count) || children_sorted_by_branch_byte(u8(is_leaf) || u8(branch_byte) || u16_le(edge_prefix_len) || edge_prefix || core_hash))`.
+- **Root Envelope (`0x03`):** `state_root = SHA-256(0x03 || u16_le(root_prefix_len) || root_prefix || core_hash)`.
+- **Ordered Range Proofs (`veritrie.range_proof.v1`):** Proves omission-resistant completeness over half-open `[lower_key, upper_key)` with bounded `limit` and pagination witness (`has_more`, `next_key`, `next_entry_hash`).
+- **Incremental Diff Proofs (`veritrie.diff_proof.v1`):** Proves `pre_state_root` $\to$ `post_state_root` over a sparse `pre_skeleton` (`Empty`, `Leaf`, untouched `Opaque`, expanded `Split` nodes) and strictly sorted `Upsert` / `Remove` `DiffMutation` entries.
+
+### 4.3 Service ABI & Private-by-Default `#[view]` Gate (`muabase.service_abi.v1`)
+
+Tables declared in `#[psibase::service_tables]` default to private (`IS_PUBLIC = false`), returning `403` on direct client reads via `TableAccessGate`. World-readable tables must opt in explicitly via `#[table(name = "...", index = 0, public)]`; per-caller reads on private tables route through typed read-only `ViewContext` (`#[view]`) queries. `muabase gen` consumes `muabase.service_abi.v1` JSON schemas to emit `tsc --strict` clients with branded integer scalars (`Cents`, `Bps`, `TokenUnits4`, `Hex32`).
 
 ---
 
-## 9. Reference Apps & Blueprints (8 Guides)
+## 5. Exact Integer State-Transition Equations
 
-| Blueprint | Category | Core Services | Guide |
-|---|---|---|---|
-| **P2P Rental Marketplace** | `marketplace` | `tokens`, `lease`, `payrails`, `riskpool`, `claims`, `staged-tx`, `creds`, `custody` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
-| **Verified Dining & Pairwise Curation** | `curation` | `staged-tx`, `evals`, `lease`, `creds`, `payrails`, `groups`, `auth-delg` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
-| **Real Estate & Solar Cooperative** | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting`, `custody`, `creds` | [`blueprints/mizanvest.md`](../blueprints/mizanvest.md) |
-| **Principal-Protected Forecasting** | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds`, `payrails`, `custody` | [`blueprints/irfan-markets.md`](../blueprints/irfan-markets.md) |
-| **Zero-Fee Humanitarian & Zakat Corridor** | `humanitarian` | `netting`, `staged-tx`, `payrails`, `creds` | [`blueprints/humanitarian-corridor.md`](../blueprints/humanitarian-corridor.md) |
-| **Programmable Waqf & Masjid Treasury OS** | `endowment` | `waqf`, `groups`, `auth-delg`, `staged-tx`, `evals`, `payrails`, `creds`, `custody` | [`blueprints/waqf-masjid-treasury.md`](../blueprints/waqf-masjid-treasury.md) |
-| **Milestone Escrow & 2-of-3 Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds`, `custody` | [`blueprints/escrow-tahkim.md`](../blueprints/escrow-tahkim.md) |
-| **Amanah Full-Reserve & Shura Cooperative** | `custody` | `custody`, `creds`, `groups`, `staged-tx`, `payrails`, `waqf` | [`blueprints/amanah-cooperative.md`](../blueprints/amanah-cooperative.md) |
+All protocol accounting uses exact scaled integers (`u64` / `u128`, zero `f64`).
+
+### 5.1 Governed Commercial Split (`Lease`, `Payrails`)
+
+For positive integer gross amount $G > 0$ (`gross_amount`), governed `saas_bps` ($b_{\text{saas}} \le 500$), `risk_pool_bps` ($b_{\text{risk}}$), and `custodian_bps` ($b_{\text{cust}}$) with $b_{\text{saas}} + b_{\text{risk}} + b_{\text{cust}} < 10{,}000$:
+
+$$
+A_{\text{saas}} = \left\lfloor \frac{G \times b_{\text{saas}}}{10{,}000} \right\rfloor, \quad A_{\text{risk}} = \left\lfloor \frac{G \times b_{\text{risk}}}{10{,}000} \right\rfloor, \quad A_{\text{cust}} = \left\lfloor \frac{G \times b_{\text{cust}}}{10{,}000} \right\rfloor
+$$
+
+$$
+A_{\text{owner}} = G - \left(A_{\text{saas}} + A_{\text{risk}} + A_{\text{cust}}\right)
+$$
+
+Any truncation remainder accrues strictly to `net_owner_amount` ($A_{\text{owner}}$), guaranteeing exact sum conservation.
+
+### 5.2 Zero-*Riba* Late-Return Restitution (`Lease::processLateReturn`)
+
+`processLateReturn` takes independent non-negative integer inputs `actual_cost` ($C_{\text{actual}}$) and `late_deterrent_penalty` ($S_{\text{deterrent}}$) with `charity_sink_account != lessor` (default `"charity"`):
+
+$$
+\Delta \text{Balance}(\text{Lessor}) = C_{\text{actual}}, \qquad \Delta \text{Balance}(\text{CharitySink}) = S_{\text{deterrent}}, \qquad \frac{\partial \text{Balance}(\text{Lessor})}{\partial S_{\text{deterrent}}} = 0
+$$
+
+Whenever $C_{\text{actual}} > 0$, `validate_late_return` requires either `lessee_co_signed == true` (`caller == lessee`) or an approved `claims::getTriageReceipt(triage_case_id)` with `approved_amount >= actual_cost`.
+
+### 5.3 Authoritative Tangible Floor & *Shuf‘ah* Pre-Emption (`Tokens`, `TokenSwap`)
+
+Both `Tokens::configureAssetPool` (with active `"rwa-appraiser"` badge and `appraiser_attestation_hash`) and `TokenSwap::listAssetWithPriority` authoritatively enforce:
+
+$$
+5100 \le \text{TangibleRatio}_{\text{bps}} \le 10{,}000
+$$
+
+Pools below `5100` bps panic with `Bay' al-Dayn Violation`. When filling an active listing in `TokenSwap::fillPriorityListing` at block timestamp $t$, co-owner pre-emption (`priority_window_sec`) enforces:
+
+$$
+\text{CanFill}(\text{Buyer}, t) \iff t \ge T_{\text{list}} + \text{PriorityWindow} \;\lor\; \text{Balance}(\text{Buyer}, \text{TokenId}) > 0
+$$
+
+### 5.4 *Wajahah* Credit Limit & Bilateral *Muqassah* (`Netting`)
+
+In `packages/user/Netting/service/src/domain.rs`, `calculate_wajahah_limit` computes synthetic credit limits in pure `u128` fixed-point math (`alpha_bps = 2500`, `beta_bps = 10_000`, `PPM = 1_000_000`), callable only by `netting`, `node_b`, or an accredited `"amanah-custodian"` badge holder with a non-zero `clearing_audit_hash`:
+
+$$
+D_{\text{ppm}} = \begin{cases}
+1{,}000{,}000, & \text{if } V_{\text{settled}} = 0 \\
+\min\left(1{,}000{,}000, \; \left\lfloor \frac{V_{\text{disputed}} \times 1{,}000{,}000}{V_{\text{settled}}} \right\rfloor\right), & \text{otherwise}
+\end{cases}, \qquad T_{\text{ppm}} = \left\lfloor \frac{(1{,}000{,}000 - D_{\text{ppm}})^2}{1{,}000{,}000} \right\rfloor
+$$
+
+$$
+L_{A \to B} = \min\left(\left\lfloor \frac{\lfloor V_{\text{settled}} \times 2500 / 10{,}000 \rfloor \times T_{\text{ppm}}}{1{,}000{,}000} \right\rfloor, \; R_{\text{Waqf}}(A)\right)
+$$
+
+For reciprocal unsettled invoices (`inv1.creditor == inv2.debtor && inv1.debtor == inv2.creditor && inv1.token_id == inv2.token_id`), `apply_bilateral_netting` extinguishes $\Delta_{\text{clear}} = \min(\text{inv}_1.\text{remaining}, \text{inv}_2.\text{remaining})$ at $0\%$ fee.
+
+### 5.5 Compartmental Solvency & *Zakat Tamlik* Conservation (`Custody`, `Payrails`)
+
+1. **7 Segregated Compartments (`custody`):** `WADIAH_DEPOSIT`, `ZAKAT_TRUST`, `WAQF_CORPUS`, `TAKAFUL_POOL`, `ESCROW_ADL`, `OPERATOR_OPS`, and `CHARITY_SINK`. Cross-transfers from segregated trust compartments into `OPERATOR_OPS` abort (`Commingling Violation`); `purifyFloatInterest` credits 100% to `"charity"` inside `CHARITY_SINK`.
+2. **Continuous Solvency Circuit Breakers (`evaluate_solvency`):** For liabilities $L$, accredited `"cpa-auditor"` reserve $R$, attestation timestamp $t_{\text{att}}$, current time $t$, and window $A_{\max}$:
+
+$$
+\text{SolvencyStatus} = \begin{cases}
+\text{SOLVENT}, & \text{if } L = 0 \;\lor\; (R \ge L \land \text{attested} \land t - t_{\text{att}} \le A_{\max}) \\
+\text{FROZEN SHORTFALL}, & \text{if } L > 0 \land \text{attested} \land R < L \\
+\text{FROZEN STALE}, & \text{otherwise}
+\end{cases}
+$$
+
+During `FROZEN_SHORTFALL` or `FROZEN_STALE`, `deposit` and `OPERATOR_OPS` withdrawals abort, while `WADIAH_DEPOSIT` withdrawals and `UNILATERAL_USER_EXIT` remain open.
+
+3. **Zero-Fee Zakat *Tamlik* (`Payrails::createZakatRemittanceSplit`):** Under `ZAKAT_TAMLIK_100`, `protocol_fee_deduction == 0` is mandatory (`Tamlik Violation` otherwise); `confirmRemittanceSettlement` requires `witness_quorum >= 2` `"humanitarian-verifier"` attestations, `StagedTx::verifyQabdConfirmed`, `intent_hash`, and an independent co-attestor (`caller != donor`). Any optional `sadaqah_tip_amount > 0` routes to an explicit `infra_ops_vault` distinct from `"charity"`.
 
 ---
 
@@ -2227,19 +2041,23 @@ Muabase isolates presentation terminology in off-chain dictionaries (`@muabase/h
 In traditional finance, lenders and rental platforms charge interest on overdue payments, compounding debt and profiting from the debtor’s financial distress (*Riba al-Jahiliyyah*). When a renter returns equipment late or a borrower delays repayment, charging an additional time-value fee is unanimously prohibited by classical consensus (*Ijma‘*). However, without a financial deterrent, delinquent actors may abuse the lessor's capital.
 
 #### The Mathematical Solution in Muabase
-In `packages/user/Lease` (`processLateReturn`, paired with `claims::getTriageReceipt` or bilateral `lessee_co_signed` consent), any penalty or surcharge $S_{\text{total}}$ is partitioned into two distinct components:
-1. **Actual Direct Compensatory Damage ($L_{\text{direct}}$):** Directly provable costs incurred by the injured party (e.g., dry cleaning, repair fees, documented kitchen prep costs).
-2. **Punitive Deterrence Surcharge ($P_{\text{punitive}}$):** An enforced penalty designed to deter willful negligence.
+In `packages/user/Lease` (`processLateReturn`), any late-return settlement accepts two explicit non-negative integer inputs totaling $P_{\text{total}} = C_{\text{actual}} + S_{\text{deterrent}}$:
+1. **Actual Direct Compensatory Damage ($C_{\text{actual}}$ / `actual_cost`):** Directly provable costs incurred by the injured party (e.g., dry cleaning, repair fees, documented kitchen prep costs), gated when $C_{\text{actual}} > 0$ by either bilateral `lessee_co_signed == true` (`caller == lessee`) or an approved `claims::getTriageReceipt` with $\text{approvedAmount} \ge C_{\text{actual}}$.
+2. **Punitive Deterrence Surcharge ($S_{\text{deterrent}}$ / `late_deterrent_penalty`):** An enforced penalty designed to deter willful negligence.
 
 $$
-\text{Disbursement to Lessor / Injured Party} = \min(S_{\text{total}}, L_{\text{direct}})
+\Delta \text{Balance}(\text{Lessor}) = C_{\text{actual}}
 $$
 
 $$
-\text{Disbursement to Charity Sink} = \max(0, S_{\text{total}} - L_{\text{direct}})
+\Delta \text{Balance}(\text{CharitySink}) = S_{\text{deterrent}}
 $$
 
-100% of $P_{\text{punitive}}$ is routed automatically by the state transition to `"charity"` (`charity_sink_account`). Under no circumstances can the lessor, lender, or node operator receive more than their verified compensatory restitution ($L_{\text{direct}}$).
+$$
+\forall \text{ transaction } t, \quad \frac{\partial \text{Balance}(\text{Lessor})}{\partial S_{\text{deterrent}}} = 0
+$$
+
+100% of $S_{\text{deterrent}}$ is routed unconditionally by the state transition to `"charity"` (`charity_sink_account`, which cannot equal `lessor`). Under no circumstances can the lessor, lender, or node operator receive more than their verified compensatory restitution ($C_{\text{actual}}$).
 
 #### Shariah Citation
 > *“If a debtor defaults willfully, a penalty may be imposed upon him, provided that the penalty is spent on charitable purposes under the supervision of the Shariah Supervisory Board, and no part of it is taken by the creditor as income.”*  
@@ -2561,6 +2379,19 @@ Muabase draws a strict **3-Zone Boundary** so consensus storage is never pollute
 | **Zone 1: Deterministic State Invariants** | On-chain Wasm + `VeriTrie` (`muabase_core`) | Mathematical custody & solvency rules, exact integer splits (`u128`/`u64`), 32-byte `intent_hash` & commitment receipts, badge/quorum checks | `custody`, `payrails`, `lease`, `tokens`, `waqf`, `escrow`, `staged-tx` |
 | **Zone 2: Accredited Human Testimony & *Shura*** | Circle-governed consensus receipts | Domain competence badges (`humanitarian-verifier`, `cpa-auditor`, `shariah-reviewer`, `rwa-appraiser`, `amanah-custodian`), 2-of-3 *Tahkim* rulings, binary recall | `creds`, `groups`, `claims`, `evals` (artifact digests only) |
 | **Zone 3: Private & Off-Chain Compute** | Client devices, selective-disclosure envelopes, off-chain workers | Plaintext KYC/PII, physical appraisals, brokerage PDFs, WebRTC media calls, high-throughput scoring/BI | `sdk/headless-sdk/src/privacy.ts` (`AES-256-GCM`), off-chain Postgres/DuckDB BI |
+
+```mermaid
+flowchart LR
+    Z3["Zone 3: Client & Off-Chain Compute\n(AES-256-GCM Envelopes, Appraisals, CDN Media, BI)"]
+    Intent["muabase.intent.v1 IntentPreview\n+ 32B SHA-256 Commitments"]
+    Z2["Zone 2: Accredited Testimony & Shura\n(creds domain_badge, staged-tx Bayyinah,\ngroups 3-7 Circles, claims/evals Receipts)"]
+    Z1["Zone 1: Deterministic Wasm & VeriTrie\n(custody 7 Compartments, Integer Splits,\nveritrie.state/range/diff_proof.v1)"]
+
+    Z3 -->|"Salted SHA-256 Digests + intent_hash"| Intent
+    Intent -->|"Explicit Signed Action"| Z1
+    Z2 -->|"AttestationReceipt / TriageReceipt / RankingReceipt"| Z1
+    Z1 -->|"Verified State & Redacted Proofs"| Z3
+```
 
 ---
 
@@ -3582,6 +3413,41 @@ Traditional marketplaces wire Stripe Connect escrow webhooks, manual KYC tables,
 | **Users locked into marketplace custody** | **Google/Apple OAuth migration to passkeys** and **gasless sponsored checkouts** let borrowers rent in seconds while keeping sovereign exit rights |
 
 **Canonical Protocol Services Used:** `tokens`, `lease`, `payrails`, `riskpool`, `claims`, `staged-tx`, `creds`, `custody`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Lender as Lender (Asset Owner)
+    actor Borrower as Borrower (Renter)
+    participant Client as Frontend (@muabase/headless-sdk + IntentPreview)
+    participant Psibase as Wasm DB (tokens + lease + claims + riskpool)
+    participant Stripe as Stripe Connect / Payrails
+
+    Lender->>Client: List Asset (Day Rate: $45, Appraiser Attested)
+    Client->>Psibase: client.tokens.configureAssetPool(rwa-appraiser attestation)
+    Psibase-->>Client: Asset Pool Registered (#1042)
+
+    Borrower->>Client: Book Rental (4 Days, $180 Gross) & Review IntentPreview
+    Borrower->>Client: Capture Pre-Condition Photos + Sign intent_hash
+    Client->>Psibase: client.lease.createLease(intentHash, preConditionEvidenceHash)
+    Client->>Psibase: client.payrails.generateSplitIntent(93% / 4% / 3%, EXTERNAL_ATTESTED)
+    Psibase->>Stripe: Deterministic Split (93% Owner / 4% Risk Pool / 3% SaaS <= 500 bps)
+    Stripe-->>Borrower: Card / Apple Pay Confirmation
+    Psibase-->>Client: Lease Status: Active
+
+    Borrower->>Client: Return Asset + Capture Post-Condition Photos
+    Client->>Psibase: client.lease.confirmCleanReturn(postConditionEvidenceHash)
+    alt Clean Return
+        Lender->>Client: Acknowledge Condition
+        Psibase-->>Lender: Clean Return Receipt / Settlement Finalized
+    else Damaged Asset
+        Lender->>Client: File Damage Claim ($250 repair)
+        Client->>Psibase: client.claims.submitTriageCase(evidenceDigests, capAmount)
+        Note over Psibase: Peer Triage (claims) + Dual-Witness Badge Gate (staged-tx)
+        Psibase->>Psibase: client.riskpool.disburseTriagedPayout(triageCaseId)
+        Psibase-->>Lender: $250 Repair Disbursed
+    end
+```
 
 ---
 
