@@ -72,21 +72,98 @@ npm install @muabase/headless-sdk
 ```
 
 ```ts
-import { MuabaseClient } from '@muabase/headless-sdk';
-import { createRentalRecipe } from '@muabase/headless-sdk/recipes';
+// lib/rental.ts — thin app module over lease & payrails primitives
+import {
+  centsToQuantity,
+  computeGovernedCommercialSplitCents,
+  createMuabaseClient,
+  fingerprintArtifact,
+} from '@muabase/headless-sdk';
 
-const client = new MuabaseClient({
-  endpoint: 'http://localhost:8080',
-  signer: passkeySigner,
+export const client = createMuabaseClient({
+  endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
+  account: 'maya',
+  locale: 'institutional',
+  transport: 'gateway',
 });
 
-const rental = createRentalRecipe(client, {
-  namespace: 'atelier',
-  lessor: 'maya',
-  paymentTokenId: 1, // USD-pegged settlement token
-  custodianAccount: 'escrow-vault',
-  charitySinkAccount: 'charity',
-});
+export function previewCheckout(params: {
+  tokenId: number;
+  durationDays: number;
+  dailyRateCents: number;
+  preConditionEvidenceHash: string;
+  protocolSaasFeeBps?: number;
+  riskPoolFeeBps?: number;
+  settleImmediately?: boolean;
+}) {
+  const saasBps = params.protocolSaasFeeBps ?? 300;
+  const riskBps = params.riskPoolFeeBps ?? 400;
+  const grossAmountCents = params.durationDays * params.dailyRateCents;
+  const splits = computeGovernedCommercialSplitCents(grossAmountCents, saasBps, riskBps);
+  const leasePreview = client.lease.previewCreateLease({
+    lessor: 'maya',
+    tokenId: params.tokenId,
+    durationSec: params.durationDays * 86_400,
+    grossPayment: centsToQuantity(grossAmountCents),
+    paymentTokenId: 1,
+    preConditionEvidenceHash: params.preConditionEvidenceHash,
+    protocolSaasFeeBps: saasBps,
+    riskPoolFeeBps: riskBps,
+    custodianAccount: 'escrow-vault',
+    custodianFeeBps: 0,
+    charitySinkAccount: 'charity',
+    settleImmediately: params.settleImmediately ?? true,
+  });
+  const splitPreview = client.payrails.previewSplitIntent({
+    leaseId: 1,
+    railType: 'stripe_connect',
+    grossAmountCents,
+    lenderAccount: 'maya',
+    saasFeeBps: saasBps,
+    riskPoolFeeBps: riskBps,
+    settlementTrack: 'EXTERNAL_ATTESTED',
+  });
+  return { grossAmountCents, splits, leasePreview, splitPreview };
+}
+
+export async function checkoutLease(params: {
+  tokenId: number;
+  durationDays: number;
+  dailyRateCents: number;
+  preConditionEvidenceHash: string;
+  intentHash: string;
+  splitIntentHash: string;
+}) {
+  const grossAmountCents = params.durationDays * params.dailyRateCents;
+  const lease = await client.lease.createLease({
+    lessor: 'maya',
+    tokenId: params.tokenId,
+    durationSec: params.durationDays * 86_400,
+    grossPayment: centsToQuantity(grossAmountCents),
+    paymentTokenId: 1,
+    preConditionEvidenceHash: params.preConditionEvidenceHash,
+    protocolSaasFeeBps: 300,
+    riskPoolFeeBps: 400,
+    custodianAccount: 'escrow-vault',
+    custodianFeeBps: 0,
+    charitySinkAccount: 'charity',
+    settleImmediately: true,
+    intentHash: params.intentHash,
+  });
+  await client.payrails.generateSplitIntent({
+    leaseId: lease.leaseId ?? 1,
+    railType: 'stripe_connect',
+    grossAmountCents,
+    lenderAccount: 'maya',
+    saasFeeBps: 300,
+    riskPoolFeeBps: 400,
+    settlementTrack: 'EXTERNAL_ATTESTED',
+    intentHash: params.splitIntentHash,
+  });
+  return lease;
+}
+
+export { fingerprintArtifact };
 ```
 
 ---
@@ -97,6 +174,7 @@ Do not force renters or lenders to install wallet extensions or learn seed phras
 
 ```ts
 import { OIDC_ISSUERS, migrateOAuthAccount } from '@muabase/headless-sdk/auth';
+import { client } from './lib/rental';
 
 // Passkey created seamlessly in the browser via navigator.credentials.create()
 await migrateOAuthAccount(client, {
@@ -136,17 +214,17 @@ await client.creds.enableGaslessActions({
 Any lender can list physical equipment or luxury inventory once an accredited `rwa-appraiser` attests its tangible value and 24-hour Right of First Refusal (ROFR) rules are set cleanly:
 
 ```ts
-const legalWrapperHash = await rental.fingerprintEvidence('Linen Lease Charter v1 — Leica M6 Kit #101');
-const appraiserAttestationHash = await rental.fingerprintEvidence(
-  JSON.stringify({
-    appraiser: 'appraiser-co',
-    serialNumber: 'LEICA-M6-101',
-    appraisedUsdCents: 420_000,
-    tangibleRatioBps: 10_000,
-  }),
-);
+import { client, fingerprintArtifact } from './lib/rental';
 
-await rental.registerAsset({
+const legalWrapperHash = await fingerprintArtifact('Linen Lease Charter v1 — Leica M6 Kit #101');
+const appraiserAttestationHash = await fingerprintArtifact({
+  appraiser: 'appraiser-co',
+  serialNumber: 'LEICA-M6-101',
+  appraisedUsdCents: 420_000,
+  tangibleRatioBps: 10_000,
+});
+
+await client.tokens.configureAssetPool({
   tokenId: 101,
   legalWrapperHash,
   appraiserAccount: 'appraiser-co',
@@ -155,7 +233,9 @@ await rental.registerAsset({
   maxHolders: 250,
   requiredDomainBadge: 'verified-lender',
   priorityWindowSec: 86_400, // 24-hour ROFR window before external buyers
+  custodianAccount: 'escrow-vault',
   custodianFeeBps: 0,
+  charitySinkAccount: 'charity',
 });
 ```
 
@@ -164,43 +244,34 @@ await rental.registerAsset({
 Before checking out, your UI renders a deterministic `IntentPreview` (`muabase.intent.v1`) separating *What the System Guarantees* (exact 93/4/3 split, non-custodial routing, zero hidden platform markup) from *What You Are Choosing* (rental duration, payout rail, custody mode), binding an explicit `intentHash` onto the transaction:
 
 ```ts
-const preConditionEvidenceHash = await rental.fingerprintEvidence(
-  JSON.stringify({
-    item: 'Leica M6 Kit #101',
-    inspectedAt: '2026-12-16T10:00:00Z',
-    photoSha256: 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9',
-  }),
-);
+import { checkoutLease, fingerprintArtifact, previewCheckout } from './lib/rental';
+
+const preConditionEvidenceHash = await fingerprintArtifact({
+  item: 'Leica M6 Kit #101',
+  inspectedAt: '2026-12-16T10:00:00Z',
+  photoSha256: 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9',
+});
 
 // 1. Pre-flight IntentPreview & cent-exact split computation (off-chain preview matches Wasm 1:1)
-const preview = rental.previewCheckout({
+const preview = previewCheckout({
   tokenId: 101,
   durationDays: 5,
   dailyRateCents: 12_000, // $120.00/day -> $600.00 gross (60,000 integer cents)
   preConditionEvidenceHash,
   protocolSaasFeeBps: 300, // 3% platform SaaS fee ($18.00)
   riskPoolFeeBps: 400,     // 4% mutual damage pool ($24.00)
-  custodianFeeBps: 0,
   settleImmediately: true,
-  rail: 'stripe_connect',
-  settlementTrack: 'EXTERNAL_ATTESTED',
 });
-// preview.splits -> { ownerTakeHomeCents: 55_800, riskPoolReserveCents: 2_400, platformFeeCents: 1_800 }
+// preview.splits -> { ownerAmountCents: 55_800, riskPoolReserveCents: 2_400, platformFeeCents: 1_800 }
 
 // 2. User inspects IntentPreview and executes checkout with explicit intentHash commitments
-const lease = await rental.checkoutLease({
+const lease = await checkoutLease({
   tokenId: 101,
   durationDays: 5,
   dailyRateCents: 12_000,
   preConditionEvidenceHash,
-  protocolSaasFeeBps: 300,
-  riskPoolFeeBps: 400,
-  custodianFeeBps: 0,
-  settleImmediately: true,
   intentHash: preview.leasePreview.intentHash,
-  rail: 'stripe_connect',
-  settlementTrack: 'EXTERNAL_ATTESTED',
-  splitIntentHash: preview.splitPreview?.intentHash,
+  splitIntentHash: preview.splitPreview.intentHash,
 });
 ```
 
@@ -209,7 +280,7 @@ const lease = await rental.checkoutLease({
 Point React directly at the `lease` service GraphQL endpoint using `useMuabaseTable`:
 
 ```ts
-import { useMuabaseTable } from '@muabase/headless-sdk';
+import { useMuabaseTable, type MuabaseClient } from '@muabase/headless-sdk';
 
 export function LessorDashboard({ client }: { client: MuabaseClient }) {
   const { data: leases, loading } = useMuabaseTable({
@@ -238,29 +309,34 @@ export function LessorDashboard({ client }: { client: MuabaseClient }) {
 If equipment comes back spotless, closing the lease takes one verified handoff hash. If something is damaged or late and the borrower disputes the quote, 3 neutral badged peers adjudicate actual repair cost before funds move — and late penalties go straight to `"charity"`:
 
 ```ts
+import { centsToQuantity } from '@muabase/headless-sdk';
+import { client, fingerprintArtifact } from './lib/rental';
+
 // Happy path: clean return verified with post-condition photo hash
-await rental.confirmCleanReturn({
+const cleanHash = await fingerprintArtifact('Returned on time — lens glass & shutter clean');
+await client.lease.confirmCleanReturn({
   leaseId: lease.leaseId,
-  postConditionBytes: 'Returned on time — lens glass & shutter clean',
+  postConditionEvidenceHash: cleanHash,
 });
 
 // Disputed damage + 1 day late path: submit evidence to randomized 3-peer triage
-const postEvidenceHash = await rental.fingerprintEvidence('Scuffed baseplate photo & repair quote');
-const { caseId } = await rental.submitDamageTriage({
-  respondent: 'lena',
-  claimedAmountCents: 8_500, // $85.00 actual repair invoice
+const postEvidenceHash = await fingerprintArtifact('Scuffed baseplate photo & repair quote');
+const { caseId } = await client.claims.submitTriageCase({
+  namespace: 'atelier',
   evidenceDigests: [preConditionEvidenceHash, postEvidenceHash],
-  requiredApprovals: 2,     // 2-of-3 quorum among badged arbitrators
+  conflictSet: ['maya', 'lena'],
+  capAmount: centsToQuantity(8_500), // $85.00 actual repair cap
+  requiredApprovals: 2,              // 2-of-3 quorum among badged arbitrators
 });
 
 // After 2-of-3 peers approve caseId: $85.00 reimburses repair, $25.00 late fee routes 100% to 'charity'
-await rental.processLateOrDamagedReturn({
+await client.lease.processLateReturn({
   leaseId: lease.leaseId,
-  repairCostCents: 8_500,
-  latePenaltyCents: 2_500,
+  actualCost: centsToQuantity(8_500),
+  lateDeterrentPenalty: centsToQuantity(2_500),
   postConditionEvidenceHash: postEvidenceHash,
-  borrowerAgreed: false,
   triageCaseId: caseId,
+  lesseeCoSigned: false,
 });
 ```
 

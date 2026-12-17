@@ -33,10 +33,10 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Sign-In & User Onboarding** | OAuth coupled to operator auth tables + custom session sync. | **Keep Google, Apple, or Supabase Auth** and bind synced device passkeys in one call (`migrateOAuthAccount`) with zero on-chain PII and invisible gasless quotas (`enableGaslessActions`). |
 | **Photos & Restaurant Media** | S3 / Storage URLs stored in Postgres columns. | **Same fast CDN/bucket delivery**, paired with deterministic content fingerprints so photo swaps or fake edits are immediately detectable. |
-| **Co-Edited Guides & ACLs** | Custom collaborator join tables + handwritten SQL RLS rules per table. | **Built-in 3–7 person editorial Circles (`createCollaborativeGuide`)** with threshold sign-offs and private-by-default data readers. |
-| **Restaurant Rankings** | Proprietary server scoring; impossible for diners or chefs to audit. | **Deterministic Condorcet rankings (`openRankingRound`)** with verifiable receipts—impossible to pay-to-boost silently. |
-| **Paid Guides & Supper Clubs** | Stripe Connect webhooks + custom escrow tables + custodial liability. | **Pre-flight `IntentPreview` + automatic `93/4/3` splits** (`bookSupperClub`), with `<= 5%` platform fee enforced in code rather than privacy policies. |
-| **Cancellations & No-Shows** | Platform pockets discretionary cancellation penalties. | **Diner-friendly restitution (`cancelSupperClubBooking`):** Reimburses real kitchen prep costs; routes 100% of punitive surcharges to charity. |
+| **Co-Edited Guides & ACLs** | Custom collaborator join tables + handwritten SQL RLS rules per table. | **Built-in 3–7 person editorial Circles (`createBoundCircle`)** with threshold sign-offs and private-by-default data readers. |
+| **Restaurant Rankings** | Proprietary server scoring; impossible for diners or chefs to audit. | **Deterministic Condorcet rankings (`client.evals.createRankingRound`)** with verifiable receipts—impossible to pay-to-boost silently. |
+| **Paid Guides & Supper Clubs** | Stripe Connect webhooks + custom escrow tables + custodial liability. | **Pre-flight `IntentPreview` + automatic `93/4/3` splits** (`client.lease` + `client.payrails`), with `<= 5%` platform fee enforced in code rather than privacy policies. |
+| **Cancellations & No-Shows** | Platform pockets discretionary cancellation penalties. | **Diner-friendly restitution (`client.lease.processLateReturn`):** Reimburses real kitchen prep costs; routes 100% of punitive surcharges to charity. |
 
 ---
 
@@ -61,14 +61,18 @@ node tools/muabase-cli/bin/muabase.mjs dev ./my-dining-app --mode standalone --p
 
 ---
 
-## 2. Configure Your Dining Client
+## 2. Configure Your Client & Thin App Helpers
 
-Initialize `@muabase/headless-sdk` once and pass it to `createDiningRecipe`—no Express API layer or ORM required:
+Initialize `@muabase/headless-sdk` once and keep any dining-specific presets right inside your own app module—no Express API layer, ORM, or vendor recipes required:
 
 ```typescript
 // lib/dining.ts
-import { createMuabaseClient } from '@muabase/headless-sdk';
-import { createDiningRecipe } from '@muabase/headless-sdk/recipes';
+import {
+  centsToQuantity,
+  computeGovernedCommercialSplitCents,
+  createMuabaseClient,
+  fingerprintArtifact,
+} from '@muabase/headless-sdk';
 
 export const client = createMuabaseClient({
   endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
@@ -77,13 +81,87 @@ export const client = createMuabaseClient({
   transport: 'gateway',
 });
 
-export const dining = createDiningRecipe(client, {
-  namespace: 'dining-guild',
-  hostAccount: 'host-chef',
-  custodianAccount: 'dining-custody',
-  paymentTokenId: 1,
-  charitySinkAccount: 'charity',
-});
+export function previewSupperClubBooking(params: {
+  clubId: number;
+  seats: number;
+  pricePerSeatCents: number;
+  preConditionEvidenceHash: string;
+  hostAccount?: string;
+  custodianAccount?: string;
+  charitySinkAccount?: string;
+  protocolSaasFeeBps?: number;
+  riskPoolFeeBps?: number;
+  settleImmediately?: boolean;
+}) {
+  const saasBps = params.protocolSaasFeeBps ?? 300;
+  const riskBps = params.riskPoolFeeBps ?? 400;
+  const hostAccount = params.hostAccount ?? 'host-chef';
+  const totalAmountCents = params.seats * params.pricePerSeatCents;
+  const splits = computeGovernedCommercialSplitCents(totalAmountCents, saasBps, riskBps);
+  const leasePreview = client.lease.previewCreateLease({
+    lessor: hostAccount,
+    tokenId: params.clubId,
+    durationSec: 14_400,
+    grossPayment: centsToQuantity(totalAmountCents),
+    paymentTokenId: 1,
+    preConditionEvidenceHash: params.preConditionEvidenceHash,
+    protocolSaasFeeBps: saasBps,
+    riskPoolFeeBps: riskBps,
+    custodianAccount: params.custodianAccount ?? 'dining-custody',
+    custodianFeeBps: 0,
+    charitySinkAccount: params.charitySinkAccount ?? 'charity',
+    settleImmediately: params.settleImmediately ?? false,
+  });
+  const splitPreview = client.payrails.previewSplitIntent({
+    leaseId: params.clubId,
+    railType: 'stripe_connect',
+    grossAmountCents: totalAmountCents,
+    lenderAccount: hostAccount,
+    saasFeeBps: saasBps,
+    riskPoolFeeBps: riskBps,
+    settlementTrack: 'EXTERNAL_ATTESTED',
+  });
+  return { totalAmountCents, splits, leasePreview, splitPreview };
+}
+
+export async function bookSupperClub(params: {
+  clubId: number;
+  seats: number;
+  pricePerSeatCents: number;
+  preConditionEvidenceHash: string;
+  intentHash: string;
+  splitIntentHash: string;
+}) {
+  const totalAmountCents = params.seats * params.pricePerSeatCents;
+  const lease = await client.lease.createLease({
+    lessor: 'host-chef',
+    tokenId: params.clubId,
+    durationSec: 14_400,
+    grossPayment: centsToQuantity(totalAmountCents),
+    paymentTokenId: 1,
+    preConditionEvidenceHash: params.preConditionEvidenceHash,
+    protocolSaasFeeBps: 300,
+    riskPoolFeeBps: 400,
+    custodianAccount: 'dining-custody',
+    custodianFeeBps: 0,
+    charitySinkAccount: 'charity',
+    settleImmediately: false,
+    intentHash: params.intentHash,
+  });
+  await client.payrails.generateSplitIntent({
+    leaseId: lease.leaseId ?? params.clubId,
+    railType: 'stripe_connect',
+    grossAmountCents: totalAmountCents,
+    lenderAccount: 'host-chef',
+    saasFeeBps: 300,
+    riskPoolFeeBps: 400,
+    settlementTrack: 'EXTERNAL_ATTESTED',
+    intentHash: params.splitIntentHash,
+  });
+  return lease;
+}
+
+export { fingerprintArtifact };
 ```
 
 ---
@@ -150,24 +228,28 @@ export async function setupFreeDinerActions() {
 
 ## 4. Pairwise Condorcet Restaurant Rankings (Zero Pay-to-Play)
 
-Keep restaurant names, geolocation, menus, and high-res dish photos in your fast CDN or object store. Use `dining.fingerprintVenue` to produce a deterministic ID from canonical metadata + your CDN photo hash, then run head-to-head matchups (`evals`) that resolve via Schulze Condorcet—making hidden restaurant boosts impossible:
+Keep restaurant names, geolocation, menus, and high-res dish photos in your fast CDN or object store. Use `fingerprintArtifact` to produce a canonical SHA-256 ID from your venue metadata + CDN photo digest, then run head-to-head matchups (`evals`) that resolve via Schulze Condorcet—making hidden restaurant boosts impossible:
 
 ```typescript
 // actions/rankRestaurants.ts
-import { dining } from '@/lib/dining';
+import { client, fingerprintArtifact } from '@/lib/dining';
 
 export async function rankVisitedSpots(params: {
   coverPhotoSha256A: string;
   coverPhotoSha256B: string;
 }) {
-  // 1. Fingerprint venues (CDN image bytes stay fast on S3 / R2 / Supabase Storage)
-  const venueA = await dining.fingerprintVenue({
+  // 1. Fingerprint venues canonically (CDN image bytes stay fast on S3 / R2 / Supabase Storage)
+  const venueA = await fingerprintArtifact({
+    kind: 'venue',
+    namespace: 'dining-guild',
     slug: 'nyc-tatiana',
     name: 'Tatiana by Kwame',
     city: 'New York',
     photoSha256: params.coverPhotoSha256A,
   });
-  const venueB = await dining.fingerprintVenue({
+  const venueB = await fingerprintArtifact({
+    kind: 'venue',
+    namespace: 'dining-guild',
     slug: 'nyc-via-carota',
     name: 'Via Carota',
     city: 'New York',
@@ -175,18 +257,20 @@ export async function rankVisitedSpots(params: {
   });
 
   // 2. Open a ranking round and record a head-to-head choice
-  const { roundId } = await dining.openRankingRound({
-    venueIds: [venueA, venueB],
+  const { roundId } = await client.evals.createRankingRound({
+    namespace: 'dining-guild',
+    candidateDigests: [venueA, venueB],
+    requiredDomain: 'verified-diner',
   });
 
-  await dining.recordHeadToHeadVote({
+  await client.evals.recordPairwiseVote({
     roundId,
-    preferredVenueId: venueA,
-    comparedVenueId: venueB,
+    winnerDigest: venueA,
+    loserDigest: venueB,
   });
 
   // 3. Finalize into an auditable Condorcet receipt
-  return dining.finalizeRankingRound(roundId);
+  return client.evals.finalizeRankingRound(roundId);
 }
 ```
 
@@ -196,19 +280,20 @@ export async function rankVisitedSpots(params: {
 
 ## 5. Co-Edited City Guides Without SQL RLS Spaghetti
 
-Shared dining lists, local food critic boards, and tasting clubs need clean collaborative permissions—who can add spots, who can publish a city guide, and how to remove bad actors without breaking lists. `dining.createCollaborativeGuide` sets up a standing group with a 3–7 person editor circle and explicit 2-editor sign-off in one call:
+Shared dining lists, local food critic boards, and tasting clubs need clean collaborative permissions—who can add spots, who can publish a city guide, and how to remove bad actors without breaking lists. `client.groups.createBoundCircle` creates a standing group, binds a 3–7 person editor circle with explicit 2-editor sign-off, and returns an audited `policyPreview` in one call:
 
 ```typescript
 // actions/createGuide.ts
-import { dining } from '@/lib/dining';
+import { client } from '@/lib/dining';
 
 export async function launchCityGuide() {
-  return dining.createCollaborativeGuide({
-    guideAccount: 'nyc-halal-guide',
-    name: 'NYC Best Late-Night Spots',
+  return client.groups.createBoundCircle({
+    account: 'nyc-halal-guide',
+    namespace: 'dining-guild',
+    label: 'NYC Best Late-Night Spots',
     charterText: 'Independent, non-sponsored dining picks updated quarterly.',
-    editors: ['alice-foodie', 'omar-critic', 'maya-chef'],
-    requiredApprovals: 2,
+    members: ['alice-foodie', 'omar-critic', 'maya-chef'],
+    quorumThreshold: 2,
   });
 }
 ```
@@ -217,20 +302,23 @@ export async function launchCityGuide() {
 
 ## 6. Optional Receipt Verification for Critics & Dining Challenges
 
-Casual bookmarks and personal taste logs should stay 1-tap instant. Save 2-witness receipt verification (`staged-tx`) for high-trust moments—like accrediting paid city critics, verifying tasting-challenge badges, or settling disputed reviews. Passing `venueAccount` automatically prevents the restaurant from attesting to its own review:
+Casual bookmarks and personal taste logs should stay 1-tap instant. Save 2-witness receipt verification (`staged-tx`) for high-trust moments—like accrediting paid city critics, verifying tasting-challenge badges, or settling disputed reviews. Passing `conflictSet: [params.venueAccount]` automatically prevents the restaurant from attesting to its own review:
 
 ```typescript
 // actions/verifyVisit.ts
-import { dining } from '@/lib/dining';
+import { client, fingerprintArtifact } from '@/lib/dining';
 
 export async function verifyHighStakesReceipt(params: {
   receiptImageBytes: Uint8Array;
   venueAccount: string;
 }) {
-  return dining.submitProofOfVisit({
-    receiptBytes: params.receiptImageBytes,
-    venueAccount: params.venueAccount, // Excluded from witnessing its own review
+  const subjectDigest = await fingerprintArtifact(params.receiptImageBytes);
+  return client.stagedTx.proposeEvidenceAttestation({
+    namespace: 'dining-guild',
+    subjectDigest,
+    requiredDomain: 'verified-diner',
     witnessQuorum: 2,
+    conflictSet: [params.venueAccount], // Excluded from witnessing its own review
   });
 }
 ```
@@ -302,11 +390,11 @@ export function LiveRankingsFeed() {
 
 ## 8. Monetize Paid Guides & Supper Clubs (93% Creator Payout)
 
-Unlock creator revenue without becoming a custodial payment intermediary. Before a diner confirms checkout, `previewSupperClubBooking` generates an exact breakdown of **What the System Guarantees** vs. **What You Are Choosing** (`IntentPreview`), then `bookSupperClub` executes the Stripe Connect **93% host / 4% shared risk pool / 3% app fee** split:
+Unlock creator revenue without becoming a custodial payment intermediary. Before a diner confirms checkout, `previewSupperClubBooking` renders **What the System Guarantees** vs. **What You Are Choosing** (`IntentPreview`), then `bookSupperClub` dispatches the Lease + Stripe Connect **93% host / 4% shared risk pool / 3% app fee** split:
 
 ```typescript
 // actions/bookSupperClub.ts
-import { dining } from '@/lib/dining';
+import { bookSupperClub, previewSupperClubBooking } from '@/lib/dining';
 
 export async function checkoutSupperClub(params: {
   clubId: number;
@@ -315,7 +403,7 @@ export async function checkoutSupperClub(params: {
   menuCommitmentHash: string;
 }) {
   // 1. Show exact pre-checkout breakdown to the diner
-  const preview = dining.previewSupperClubBooking({
+  const preview = previewSupperClubBooking({
     clubId: params.clubId,
     seats: params.seats,
     pricePerSeatCents: params.pricePerSeatCents,
@@ -323,21 +411,16 @@ export async function checkoutSupperClub(params: {
     protocolSaasFeeBps: 300, // 3% app fee (enforced <= 5% ceiling)
     riskPoolFeeBps: 400,     // 4% shared cancellation/dispute pool
     settleImmediately: false,
-    rail: 'stripe_connect',
   });
 
   // 2. Book seats and dispatch the 93/4/3 Stripe Connect split
-  const booking = await dining.bookSupperClub({
+  const booking = await bookSupperClub({
     clubId: params.clubId,
     seats: params.seats,
     pricePerSeatCents: params.pricePerSeatCents,
     preConditionEvidenceHash: params.menuCommitmentHash,
-    protocolSaasFeeBps: 300,
-    riskPoolFeeBps: 400,
-    settleImmediately: false,
-    rail: 'stripe_connect',
     intentHash: preview.leasePreview.intentHash,
-    splitIntentHash: preview.splitPreview?.intentHash,
+    splitIntentHash: preview.splitPreview.intentHash,
   });
 
   return { preview, booking };
@@ -365,21 +448,22 @@ Most booking apps pocket cancellation penalties as pure margin. Muabase enforces
 
 ```typescript
 // actions/cancelBooking.ts
-import { dining } from '@/lib/dining';
+import { centsToQuantity } from '@muabase/headless-sdk';
+import { client } from '@/lib/dining';
 
 export async function cancelReservation(params: {
-  bookingId: string;
+  bookingId: number;
   kitchenPrepCostCents: number;
   noShowPenaltyCents: number;
   evidenceHash: string;
   dinerAgreed: boolean;
 }) {
-  return dining.cancelSupperClubBooking({
-    bookingId: params.bookingId,
-    kitchenPrepCostCents: params.kitchenPrepCostCents,
-    noShowPenaltyCents: params.noShowPenaltyCents,
+  return client.lease.processLateReturn({
+    leaseId: params.bookingId,
+    actualCost: centsToQuantity(params.kitchenPrepCostCents),
+    lateDeterrentPenalty: centsToQuantity(params.noShowPenaltyCents),
     postConditionEvidenceHash: params.evidenceHash,
-    dinerAgreed: params.dinerAgreed,
+    lesseeCoSigned: params.dinerAgreed,
   });
 }
 ```

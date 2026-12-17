@@ -150,27 +150,27 @@ const commitmentHash = assertValidSha256Commitment(envelope.commitmentHex);
 const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", auditorViewSecret);
 ```
 
-> **TypeScript SDK Equivalent (`@muabase/headless-sdk/recipes`) & Field-Worker Onboarding:**  
-> Donors and field workers can onboard via OAuth-to-Passkey (`migrateOAuthAccount`) with sponsored gasless transactions (`client.creds.enableGaslessActions`), then build the `IntentPreview` and dispatch `ZAKAT_TAMLIK_100` in two typed calls:
+> **TypeScript SDK Equivalent (`@muabase/headless-sdk`) & Field-Worker Onboarding:**  
+> Donors and field workers can onboard via OAuth-to-Passkey (`migrateOAuthAccount`) with sponsored gasless transactions (`client.creds.enableGaslessActions`), propose the attestation via `staged-tx`, build the `IntentPreview`, and dispatch `ZAKAT_TAMLIK_100` directly through `payrails`:
 >
 > ```ts
-> import { createHumanitarianRecipe } from '@muabase/headless-sdk/recipes';
+> import { createMuabaseClient } from '@muabase/headless-sdk';
 >
-> const corridor = createHumanitarianRecipe(client, {
->   corridorJurisdiction: 'TR',
->   infraOpsVault: 'ops-vault',
-> });
+> const client = createMuabaseClient({ endpoint: 'http://localhost:8080', account: 'donor-ali' });
 >
-> const { attestationId } = await corridor.proposeBeneficiary({
+> const { attestationId } = await client.stagedTx.proposeRemittanceAttestation({
 >   recipientCommitmentHash: envelope.commitmentHex,
+>   corridorJurisdiction: 'TR',
 >   nonCommercialPersonalDeclarationHash: declarationHash,
 >   asnafCategory: 'FUQARA',
 >   witnessQuorum: 2,
 > });
 >
-> const preview = corridor.previewZakatTamlik({
+> const preview = client.payrails.previewZakatRemittanceSplit({
 >   attestationId,
+>   mode: 'ZAKAT_TAMLIK_100',
 >   railType: 'evm_safe',
+>   corridorJurisdiction: 'TR',
 >   recipientBridgeVault: '0xBridgeVault',
 >   zakatPrincipalAmount: 50_000, // 100% principal delivered, 0 protocol fee
 >   sadaqahTipAmount: 500,
@@ -179,12 +179,15 @@ const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", a
 >   infraOpsVault: 'ops-vault',
 > });
 >
-> await corridor.dispatchZakatTamlik({
+> await client.payrails.createZakatRemittanceSplit({
 >   attestationId,
+>   mode: 'ZAKAT_TAMLIK_100',
 >   railType: 'evm_safe',
+>   corridorJurisdiction: 'TR',
 >   recipientBridgeVault: '0xBridgeVault',
 >   zakatPrincipalAmount: 50_000,
 >   sadaqahTipAmount: 500,
+>   protocolFeeDeduction: 0,
 >   recipientCommitmentHash: envelope.commitmentHex,
 >   settlementTrack: 'EXTERNAL_ATTESTED',
 >   infraOpsVault: 'ops-vault',

@@ -114,6 +114,11 @@ test('GIVEN docs, blueprints, Studio UI, and tools WHEN scanned for drifted serv
     "claimJu'alahReward",
     'createPod',
     'createTastemakerGuild',
+    '@muabase/headless-sdk/recipes',
+    'createRentalRecipe',
+    'createDiningRecipe',
+    'createCoopRecipe',
+    'createHumanitarianRecipe',
   ];
 
   for (const file of FILES) {

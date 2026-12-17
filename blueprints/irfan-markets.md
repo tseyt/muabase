@@ -35,15 +35,134 @@ npm install @muabase/headless-sdk
 ```
 
 ```ts
-import { MuabaseClient } from '@muabase/headless-sdk';
-import { createForecastingRecipe } from '@muabase/headless-sdk/recipes';
+// lib/forecasting.ts — thin app module built directly on core Muabase primitives
+import {
+  centsToQuantity,
+  createMuabaseClient,
+  fingerprintArtifact,
+  type MuabaseClient,
+} from '@muabase/headless-sdk';
 
-const client = new MuabaseClient({
-  endpoint: 'http://localhost:8080',
-  signer: passkeySigner,
+export const client = createMuabaseClient({
+  endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
+  account: 'analyst-hana',
+  locale: 'institutional',
+  transport: 'gateway',
 });
 
-const forecast = createForecastingRecipe(client, {
+export function createForecastingRecipe(
+  sdk: MuabaseClient,
+  config: { namespace: string; requiredDomain?: string },
+) {
+  const domain = config.requiredDomain ?? 'forecaster';
+  return {
+    fingerprintOutcome: (input: {
+      marketSlug: string;
+      label: string;
+      resolutionCriteria: string;
+    }) => fingerprintArtifact({ kind: 'outcome', namespace: config.namespace, ...input }),
+
+    openMarket: (input: { outcomeDigests: string[]; conflictAccounts?: string[] }) =>
+      sdk.evals.createRankingRound({
+        namespace: config.namespace,
+        candidateDigests: input.outcomeDigests,
+        conflictSet: input.conflictAccounts ?? [],
+        requiredDomain: domain,
+      }),
+
+    lockPrincipalPosition: async (input: {
+      custodian: string;
+      assetId: number;
+      principalCents: number;
+      yieldContributionCents: number;
+    }) => {
+      const depositPreview = sdk.custody.previewDeposit({
+        custodian: input.custodian,
+        compartment: 'WADIAH_DEPOSIT',
+        assetId: input.assetId,
+        amount: input.principalCents,
+      });
+      await sdk.custody.deposit({
+        custodian: input.custodian,
+        compartment: 'WADIAH_DEPOSIT',
+        assetId: input.assetId,
+        amount: input.principalCents,
+        intentHash: depositPreview.intentHash,
+      });
+      const yieldStreamNftId = await sdk.yields.create({
+        halfLifeSeconds: 2_592_000,
+        tokenId: input.assetId,
+      });
+      if (input.yieldContributionCents > 0) {
+        await sdk.yields.deposit({
+          nftId: yieldStreamNftId,
+          amount: centsToQuantity(input.yieldContributionCents),
+        });
+      }
+      return { depositPreview, yieldStreamNftId };
+    },
+
+    recordConvictionVote: (input: {
+      roundId: number;
+      preferredOutcomeDigest: string;
+      alternativeOutcomeDigest: string;
+      researchDigest: string;
+    }) =>
+      sdk.evals.recordPairwiseVote({
+        roundId: input.roundId,
+        winnerDigest: input.preferredOutcomeDigest,
+        loserDigest: input.alternativeOutcomeDigest,
+        evidenceDigest: input.researchDigest,
+      }),
+
+    finalizeMarketRanking: (roundId: number) => sdk.evals.finalizeRankingRound(roundId),
+
+    proposeResolution: (input: {
+      evidenceHash: string;
+      conflictAccounts?: string[];
+      witnessQuorum?: number;
+    }) =>
+      sdk.stagedTx.proposeEvidenceAttestation({
+        namespace: config.namespace,
+        subjectDigest: input.evidenceHash,
+        requiredDomain: 'oracle-witness',
+        witnessQuorum: input.witnessQuorum ?? 2,
+        conflictSet: input.conflictAccounts ?? [],
+      }),
+
+    disburseResearchBounty: async (input: {
+      attestationId: number;
+      bountyId: number;
+      recipientVault: string;
+      payoutAmountCents: number;
+      deliverableDigest: string;
+    }) => {
+      const preview = sdk.payrails.previewBountyPayoutSplit({
+        attestationId: input.attestationId,
+        namespace: config.namespace,
+        bountyId: input.bountyId,
+        railType: 'evm_safe',
+        recipientVault: input.recipientVault,
+        payoutAmountCents: input.payoutAmountCents,
+        deliverableDigest: input.deliverableDigest,
+        settlementTrack: 'EXTERNAL_ATTESTED',
+      });
+      return sdk.payrails.createBountyPayoutSplit({
+        attestationId: input.attestationId,
+        namespace: config.namespace,
+        bountyId: input.bountyId,
+        railType: 'evm_safe',
+        recipientVault: input.recipientVault,
+        payoutAmountCents: input.payoutAmountCents,
+        deliverableDigest: input.deliverableDigest,
+        settlementTrack: 'EXTERNAL_ATTESTED',
+        intentHash: preview.intentHash,
+      });
+    },
+  };
+}
+
+export const forecast = createForecastingRecipe(client, {
   namespace: 'climate-2027',
   requiredDomain: 'forecaster',
 });
@@ -57,6 +176,7 @@ Verify researchers through Google or GitHub OAuth, mint an off-chain identity co
 
 ```ts
 import { OIDC_ISSUERS, migrateOAuthAccount } from '@muabase/headless-sdk/auth';
+import { client } from './lib/forecasting';
 
 await migrateOAuthAccount(client, {
   provider: 'google',
@@ -108,6 +228,8 @@ $$
 Commit candidate outcome memos as SHA-256 digests, open the `evals` round, preview the deposit (`IntentPreview`), lock protected principal into `custody`, and fund the bounty `yields` stream:
 
 ```ts
+import { forecast } from './lib/forecasting';
+
 const digestA = await forecast.fingerprintOutcome({
   marketSlug: 'grid-battery-cost-2027',
   label: 'Sub-$85/kWh LFP pack median by Q4 2027',
@@ -122,10 +244,10 @@ const digestB = await forecast.fingerprintOutcome({
 
 const { roundId } = await forecast.openMarket({
   outcomeDigests: [digestA, digestB],
-  oracleAccount: 'oracle-chair',
+  conflictAccounts: ['oracle-chair'],
 });
 
-// Creates/funds yield stream and deposits $5,000 protected principal into full-reserve custody
+// Deposits $5,000 protected principal in WADIAH_DEPOSIT and opens yield stream
 const position = await forecast.lockPrincipalPosition({
   custodian: 'amanah-custodian',
   assetId: 1,
@@ -140,7 +262,8 @@ const position = await forecast.lockPrincipalPosition({
 Analysts submit pairwise preference ballots tied to their research memo SHA-256 digest (`recordConvictionVote`), compute deterministic Condorcet winners (`finalizeMarketRanking`), and subscribe your React UI to `evals`:
 
 ```ts
-import { computeSha256Hex } from '@muabase/headless-sdk';
+import { computeSha256Hex, useMuabaseTable, type MuabaseClient } from '@muabase/headless-sdk';
+import { forecast } from './lib/forecasting';
 
 await forecast.recordConvictionVote({
   roundId,
@@ -153,8 +276,6 @@ const receipt = await forecast.finalizeMarketRanking(roundId);
 ```
 
 ```ts
-import { useMuabaseTable } from '@muabase/headless-sdk';
-
 export function ForecastingBoard({ client }: { client: MuabaseClient }) {
   const { data: rounds, loading } = useMuabaseTable({
     client,

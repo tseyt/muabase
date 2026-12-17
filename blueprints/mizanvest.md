@@ -37,20 +37,43 @@ npm install @muabase/headless-sdk
 ```
 
 ```ts
-import { MuabaseClient } from '@muabase/headless-sdk';
-import { createCoopRecipe } from '@muabase/headless-sdk/recipes';
+// lib/coop.ts — thin app helper over yields & treasury smoothing primitives
+import {
+  centsToQuantity,
+  computeYieldSmoothingBand,
+  createMuabaseClient,
+} from '@muabase/headless-sdk';
 
-const client = new MuabaseClient({
-  endpoint: 'http://localhost:8080',
-  signer: passkeySigner,
+export const client = createMuabaseClient({
+  endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
+  account: 'zayd-member',
+  locale: 'institutional',
+  transport: 'gateway',
 });
 
-const coop = createCoopRecipe(client, {
-  custodianAccount: 'amanah-custodian',
-  charitySinkAccount: 'charity',
-  targetYieldMinBps: 450, // 4.50% annual distribution floor target
-  targetYieldMaxBps: 650, // 6.50% capped distribution band; excess retains as reserve buffer
-});
+export async function executeStabilizedDistribution(params: {
+  streamNftId: number;
+  grossRevenueCents: number;
+  operatingExpensesCents: number;
+  portfolioValuationCents: number;
+  reserveBalanceCents: number;
+}) {
+  const band = computeYieldSmoothingBand({
+    grossRevenueCents: params.grossRevenueCents,
+    operatingExpensesCents: params.operatingExpensesCents,
+    portfolioValuationCents: params.portfolioValuationCents,
+    reserveBalanceCents: params.reserveBalanceCents,
+    targetYieldMinBps: 450, // 4.50% annual distribution floor target
+    targetYieldMaxBps: 650, // 6.50% capped distribution band; excess retains as reserve buffer
+  });
+  if (band.distributableCents > 0) {
+    await client.yields.deposit({
+      nftId: params.streamNftId,
+      amount: centsToQuantity(band.distributableCents),
+    });
+  }
+  return band;
+}
 ```
 
 ---
@@ -61,6 +84,7 @@ Cooperative investors and property managers can sign in with Google or Apple, up
 
 ```ts
 import { OIDC_ISSUERS, migrateOAuthAccount } from '@muabase/headless-sdk/auth';
+import { client } from './lib/coop';
 
 await migrateOAuthAccount(client, {
   provider: 'google',
@@ -98,18 +122,17 @@ await client.creds.enableGaslessActions({
 First, attest physical property or solar equipment backing (`>= 5100` bps) and lock the pool account's principal policy in `auth-delg` before accepting member capital:
 
 ```ts
-import { computeSha256Hex } from '@muabase/headless-sdk';
+import { fingerprintArtifact } from '@muabase/headless-sdk';
+import { client } from './lib/coop';
 
-const legalWrapperHash = await computeSha256Hex('Sharikah Co-Op Operating Charter #201');
-const appraiserAttestationHash = await computeSha256Hex(
-  JSON.stringify({
-    parcelId: 'SOLAR-ARRAY-WEST-04',
-    appraisedUsdCents: 400_000_000, // $4,000,000 valuation
-    tangibleRatioBps: 10_000,
-  }),
-);
+const legalWrapperHash = await fingerprintArtifact('Sharikah Co-Op Operating Charter #201');
+const appraiserAttestationHash = await fingerprintArtifact({
+  parcelId: 'SOLAR-ARRAY-WEST-04',
+  appraisedUsdCents: 400_000_000, // $4,000,000 valuation
+  tangibleRatioBps: 10_000,
+});
 
-await coop.createPool({
+await client.tokens.configureAssetPool({
   tokenId: 201,
   legalWrapperHash,
   appraiserAccount: 'rwa-appraiser-1',
@@ -118,25 +141,41 @@ await coop.createPool({
   maxHolders: 500,
   requiredDomainBadge: 'coop-member',
   priorityWindowSec: 86_400, // 24-hour ROFR window among existing members
+  custodianAccount: 'amanah-custodian',
   custodianFeeBps: 50,
+  charitySinkAccount: 'charity',
 });
 
 // Lock principal preservation rules in auth-delg (renders IntentPreview first)
-await coop.lockPrincipalPolicy({
-  poolAccount: 'coop-treasury',
+const policyPreview = client.authDelg.previewSetEndowmentPolicy({
+  account: 'coop-treasury',
   yieldAccount: 'coop-yield-stream',
   approvedInvestments: ['solar-spv-1', 'tangible-escrow-2'],
+});
+await client.authDelg.setEndowmentPolicy({
+  account: 'coop-treasury',
+  yieldAccount: 'coop-yield-stream',
+  approvedInvestments: ['solar-spv-1', 'tangible-escrow-2'],
+  intentHash: policyPreview.intentHash,
 });
 ```
 
 Members review a clear `IntentPreview` (`muabase.intent.v1`) before moving funds into segregated custody:
 
 ```ts
-const preview = coop.previewMemberDeposit({ assetId: 1, amountCents: 2_500_000, depositor: 'zayd-member' });
-// preview.guarantees -> full-reserve segregation, unilateral exit preserved even if custodian pauses deposits
-const { result } = await coop.depositMemberCapital({
+const preview = client.custody.previewDeposit({
+  custodian: 'amanah-custodian',
+  compartment: 'WADIAH_DEPOSIT',
   assetId: 1,
-  amountCents: 2_500_000, // $25,000 in exact integer cents
+  amount: 2_500_000, // $25,000 in exact integer cents
+  depositor: 'zayd-member',
+});
+// preview.systemGuarantees -> full-reserve segregation, unilateral exit preserved even if custodian pauses deposits
+const deposit = await client.custody.deposit({
+  custodian: 'amanah-custodian',
+  compartment: 'WADIAH_DEPOSIT',
+  assetId: 1,
+  amount: 2_500_000,
   intentHash: preview.intentHash,
 });
 ```
@@ -164,15 +203,16 @@ Notice what happens automatically:
 - Once deposited into a `yields` stream NFT, `Stream::vested_at` computes $\text{Vested}(t)$ via `muabase_core::compute_fixed_point_vested` in pure `u128` integer fixed-point arithmetic:
 
 ```ts
+import { client, executeStabilizedDistribution } from './lib/coop';
+
 // 1. Open a continuous 30-day half-life distribution stream in yields (returns streamNftId)
-const streamNftId = await coop.openYieldStream({
+const streamNftId = await client.yields.create({
   tokenId: 1,
   halfLifeSeconds: 2_592_000, // 30 days
 });
 
 // 2. Compute smoothed distributable cents and stream them on-chain via yields::deposit
-const distribution = await coop.executeStabilizedDistribution({
-  poolId: 201,
+const distribution = await executeStabilizedDistribution({
   streamNftId,
   grossRevenueCents: 2_500_000,      // $25,000 rental/energy receipts
   operatingExpensesCents: 400_000,   // $4,000 maintenance
@@ -181,13 +221,13 @@ const distribution = await coop.executeStabilizedDistribution({
 });
 
 // 3. Stream holder claims vested cash anytime without waiting for monthly batch runs
-await coop.claimYieldStream(streamNftId);
+await client.yields.claim({ nftId: streamNftId });
 ```
 
 ### Step C — Live Member Stream Dashboard (`useMuabaseTable`)
 
 ```ts
-import { useMuabaseTable } from '@muabase/headless-sdk';
+import { useMuabaseTable, type MuabaseClient } from '@muabase/headless-sdk';
 
 export function MemberYieldStreams({ client }: { client: MuabaseClient }) {
   const { data: streams, loading } = useMuabaseTable({
@@ -218,24 +258,27 @@ export function MemberYieldStreams({ client }: { client: MuabaseClient }) {
 When your solar installer owes the co-op maintenance fees while the co-op owes hardware invoices, register both commercial invoices and cancel the overlapping balance without moving cash or paying wire fees:
 
 ```ts
-const inv1 = await coop.registerTradeInvoice({
+import { centsToQuantity, fingerprintArtifact } from '@muabase/headless-sdk';
+import { client } from './lib/coop';
+
+const inv1 = await client.netting.registerInvoice({
   debtor: 'coop-treasury',
   tokenId: 1,
-  amountCents: 1_200_000, // $12,000
+  grossAmount: centsToQuantity(1_200_000), // $12,000
   dueDateSec: Math.floor(Date.now() / 1000) + 30 * 86_400,
-  invoiceHash: await computeSha256Hex('INV-SOLAR-2026-881'),
+  invoiceHash: await fingerprintArtifact('INV-SOLAR-2026-881'),
 });
 
-const inv2 = await coop.registerTradeInvoice({
+const inv2 = await client.netting.registerInvoice({
   debtor: 'maintenance-co',
   tokenId: 1,
-  amountCents: 1_200_000,
+  grossAmount: centsToQuantity(1_200_000),
   dueDateSec: Math.floor(Date.now() / 1000) + 30 * 86_400,
-  invoiceHash: await computeSha256Hex('INV-MAINT-2026-109'),
+  invoiceHash: await fingerprintArtifact('INV-MAINT-2026-109'),
 });
 
 // Cancels reciprocal obligations atomically in netting (zero netting surcharge)
-await coop.netReciprocalInvoices({ invoice1Id: inv1, invoice2Id: inv2 });
+await client.netting.executeBilateralNetting({ invoice1Id: inv1, invoice2Id: inv2 });
 ```
 
 ---
