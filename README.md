@@ -46,22 +46,22 @@ Muabase delivers **zero-plumbing, in-memory speed with consensus truth** so real
 - **Verifiable signing consoles &amp; transparent treasuries (`sites`):** Critical signing consoles and public-square treasury dashboards can be served directly from consensus state on per-account subdomains with content-hashed `ETag`s, strict default CSP (`script-src 'self'`), and `supervisor.{{root}}` signing isolation ([docs](doc/src/default-apps/sites.md)). *(Trust boundary: browsers connecting through a remote public gateway still rely on that gateway's TLS/DNS unless running a local `psinode` or verifying asset hashes against an anchored state root.)*
 - **Progressive trust without rewrites:** Prototype locally on one node (`--mode standalone`), deploy auditable production ledgers with periodic Merkle checkpoints (`--mode anchor`, production default), or opt into `3f + 1` Byzantine consensus (`--mode bft`) by flag without changing application code.
 
-> **Design philosophy &amp; thesis:** The architectural convictions behind Muabase's v2 design—*"Constrain the Machine, Free the Human"*, continuous prudential proof vs. paper licensing, and the *Fiqh al-Mu‘amalat* methodology—are documented separately in [OPINIONS.md](OPINIONS.md), [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md), and [compliance.md](compliance.md).
+> **Design philosophy &amp; thesis:** The architectural convictions behind Muabase—*"Constrain the Machine, Free the Human"*, continuous prudential proof vs. paper licensing, and the *Fiqh al-Mu‘amalat* methodology—are documented separately in [OPINIONS.md](OPINIONS.md), [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md), and [compliance.md](compliance.md).
 
 ---
 
 ## Trade-offs
 
-Credible neutrality means naming exactly where existing stacks win—and showing clearly when switching to Muabase gives your app an unfair advantage:
+Credible neutrality means naming where conventional stacks fit better—and showing clearly why building on Muabase pays off the moment your product handles shared funds, multi-party permissions, or public trust:
 
-| Stack | Where It Wins (Keep Using It) | Why Switch to Muabase |
+| Stack | When That Stack Fits Better | Why Build on Muabase Instead |
 | :--- | :--- | :--- |
-| **Supabase / Firebase** | Managed 1-click cloud hosting and turnkey CRUD dashboards when an app has zero multi-party verification, custody, or fairness needs. | Compete head-to-head on real consumer & financial apps without middleware: **Auth** migrates existing Google/Apple/Supabase JWT users via `@muabase/headless-sdk/auth` into zero-PII synced WebAuthn P-256 passkeys (`auth-delg`) + gasless sponsorship (`creds`); **Media** keeps fast CDN blobs in Zone 3 anchored by SHA-256 Zone 1 digests; **Permissions** replace brittle SQL RLS with concentric `groups` Circles (`bindAuthPolicy`) and private-by-default `#[view]` gates; and **Trust** ships 15 Wasm primitives (`93/4/3` splits, Condorcet `evals`, full-reserve `custody`, `21 µs` Merkle proofs) with zero operator lock-in. |
-| **SpacetimeDB** | Maximum raw single-node mutable throughput (e.g., MMO state or physics) where Merkle proofs and BFT consensus aren't needed. | Keep **in-memory / memory-mapped speed and zero-middleware DX**, while gaining offline SHA-256 Merkle proofs (`21 µs` p50), consensus-hosted signing consoles (`sites`), and progressive `standalone` → `anchor` → `bft` trust—so you never hit a wall when users, partners, or auditors demand cryptographic proof. |
-| **Ethereum / EVM L2s · Solana** | Permissionless global DeFi, AMM liquidity, and token-incentivized public networks. | Get **consensus truth and deterministic state without the crypto tax**—no volatile gas tokens, no multi-second finality, no external indexers/subgraphs, no centralized CDN front-end hole, and no forced multi-node ops on day one. When you *do* need EVM, Solana, or Bitcoin rails, `payrails` settles directly to Safe, Squads, Taproot, or Stripe Connect. |
-| **PostgreSQL / DuckDB** | Ad-hoc SQL analytics, complex relational OLAP joins, and multi-TB BI reporting. | Keep Postgres/DuckDB for offline BI, and put Muabase at the **transactional system of record** where deterministic state transitions, real-time GraphQL/SSE subscriptions, and offline-verifiable audit receipts matter more than ad-hoc SQL joins. |
+| **Supabase / Firebase** | Managed 1-click cloud hosting for single-owner CRUD apps, internal admin dashboards, and prototypes without multi-party money or contested state. | As soon as your app involves **creators, marketplaces, clubs, shared funds, or public rankings**, BaaS stacks push you into Edge Function glue, Stripe webhook reconciliation, and sprawling SQL Row-Level Security—while asking users to blindly trust your server on payouts, fees, and rankings. Muabase builds **revenue splits (`<= 5%` platform cap), escrow, full-reserve custody, dispute arbitration, collaborative permissions, and tamper-proof rankings** directly into one real-time backend—with 1-call **Google/Apple/Supabase-to-passkey sign-in migration**, CDN-friendly media verification, and zero PII lock-in. |
+| **SpacetimeDB** | Maximum single-server mutable throughput (e.g., MMO physics or ephemeral game loops) where audit proofs and multi-party consensus are unnecessary. | Keep **zero-middleware developer velocity and in-memory speed**, while gaining **independently verifiable receipts** (`21 µs` p50 offline proofs), tamper-evident signing consoles (`sites`), and a 1-flag progression from single-node production (`anchor`) to multi-party consensus (`bft`) without rewriting app code. |
+| **Ethereum / EVM L2s · Solana** | Open global DeFi, AMM liquidity pools, and token-incentivized public networks. | Get **enforceable rules and cryptographic proof without the crypto UX tax**—no gas tokens or wallet popups for end users, sub-millisecond reads, built-in GraphQL & SSE live queries (no external indexers), and single-binary ops on day one, while settling directly to **Stripe Connect**, Safe, Squads, or Bitcoin when money moves. |
+| **PostgreSQL / DuckDB** | Complex ad-hoc SQL joins, multi-TB OLAP analytics, BI warehouses, and high-volume IoT telemetry. | Keep Postgres/DuckDB for analytics, and use Muabase as the **live transactional system of record** where multi-party money conservation, real-time client sync, and offline-verifiable audit receipts matter more than ad-hoc SQL reporting. |
 
-> **Honest ops note vs. managed BaaS:** Unlike Supabase or Firebase, Muabase does not yet offer a 1-click managed cloud—running a live `psinode` currently means self-hosting a compiled binary or container ([doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md)). You can still test the entire CLI, codegen, and offline Merkle verifier in seconds on Node.js 20+ before deploying a node.
+> **Adoption & hosting options:** Unlike Supabase or Firebase, Muabase does not yet offer a 1-click managed cloud—running a live `psinode` currently means self-hosting a binary or container ([doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md)). Teams can either build directly on Muabase with zero middleware or adopt it **incrementally alongside an existing Supabase/Postgres app** for verifiable rankings, creator/club payouts, escrow, or custody—testing the CLI, codegen, and offline proof verifier locally on Node.js 20+ before deploying a node.
 
 ---
 
@@ -114,30 +114,23 @@ export const client = createMuabaseClient({
 
 ### Migrating from Supabase / OAuth Apps
 
-Existing Google, Apple, or Supabase Auth apps can onboard users onto Muabase without password resets or putting emails/raw OAuth `sub` IDs on-chain. `@muabase/headless-sdk/auth` verifies OIDC JWTs via WebCrypto (`RS256` / `ES256`), derives salted commitments, binds a scoped WebAuthn P-256 passkey in `auth-delg`, and seals private profile fields into an off-chain AES-256-GCM envelope:
+Existing Google, Apple, or Supabase Auth apps can onboard users onto Muabase in one call—without password resets or putting emails/raw OAuth IDs on-chain. `migrateOAuthAccount` verifies the session JWT, binds a browser passkey from `navigator.credentials.create()`, and issues a recallable account badge:
 
 ```typescript
-import { buildOAuthToPasskeyMigrationPlan } from "@muabase/headless-sdk/auth";
+import { migrateOAuthAccount } from "@muabase/headless-sdk/auth";
 
-const plan = await buildOAuthToPasskeyMigrationPlan({
+await migrateOAuthAccount(client, {
   provider: "supabase", // or "google" | "apple" | "oidc"
   idToken: supabaseSessionJwt,
-  jwk: providerPublicJwk,
-  validation: { expectedIssuer: "https://your-app.supabase.co/auth/v1", expectedAudience: "authenticated" },
   appSalt: process.env.MUABASE_OAUTH_SALT!,
   account: "alice",
-  credentialId,
-  rpId: "app.example.com",
-  pubkeySpki,
-  allowedServices: ["evals", "staged-tx", "groups", "lease"],
   recoveryAccount: "alice-guardian",
+  passkey: webAuthnCredential,
+  allowedServices: ["evals", "staged-tx", "groups", "lease"],
 });
-
-await client.authDelg.registerPasskey(plan.passkeyRegistration);
-await client.creds.issueDomainBadge(plan.domainBadgeArgs);
 ```
 
-See [blueprints/beli-competitor.md](blueprints/beli-competitor.md) for a full end-to-end walkthrough covering OAuth-to-passkey migration, 3-Zone photo commitments, `groups` permissions, and `evals` Condorcet rankings.
+See [blueprints/beli-competitor.md](blueprints/beli-competitor.md) for a full end-to-end walkthrough covering OAuth-to-passkey onboarding, CDN photo fingerprints, collaborative guides, and pairwise rankings.
 
 For custom Rust Wasm services, generate a `tsc --strict` client with branded integer units (`Cents`, `Bps`, `TokenUnits4`, `Hex32`):
 
@@ -263,7 +256,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 
 | Document | Purpose |
 | :--- | :--- |
-| [OPINIONS.md](OPINIONS.md) | Architectural design convictions & *"Constrain the Machine, Free the Human"* thesis behind the v2 overhaul |
+| [OPINIONS.md](OPINIONS.md) | Architectural design convictions &amp; *"Constrain the Machine, Free the Human"* thesis and explicit trade-offs |
 | [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md) | Software-as-Free-Speech, toil automation & Continuous Prudential Proof vs. paper licensing |
 | [doc/MUABASE_SPEC.md](doc/MUABASE_SPEC.md) | Normative protocol architecture, execution modes, formulas & custody/intent specs |
 | [compliance.md](compliance.md) | *Fiqh al-Mu‘amalat* jurisprudence, AAOIFI citations & ethical verification checklist |

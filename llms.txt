@@ -20,9 +20,9 @@ Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, c
 
 ### Supabase / OAuth Migration & Capability Map (Agent Decision Guide)
 
-| App Requirement | Muabase v2 Primitive / Path | Scope & Non-Goals |
+| App Requirement | Muabase Primitive / Path | Scope & Non-Goals |
 | :--- | :--- | :--- |
-| **OAuth / Social Sign-In (Google, Apple, Supabase Auth)** | `@muabase/headless-sdk/auth` (`buildOAuthToPasskeyMigrationPlan`) + `"auth-delg"` (`registerPasskey`) + `"creds"` (`configureSponsorPolicy`) | Verifies OIDC JWTs via WebCrypto (`RS256`/`ES256`), hashes `sub` off-PII, and registers synced P-256 passkeys with gasless sponsorship. |
+| **OAuth / Social Sign-In (Google, Apple, Supabase Auth)** | `@muabase/headless-sdk/auth` (`migrateOAuthAccount` / `buildOAuthToPasskeyMigrationPlan`) + `"auth-delg"` (`registerPasskey`) + `"creds"` (`enableGaslessActions`) | Verifies OIDC JWTs via WebCrypto (`RS256`/`ES256`), hashes `sub` off-PII, and registers synced P-256 passkeys with gasless sponsorship. |
 | **Permissions & Row-Level Access (RLS)** | `"groups"` (`createGroup`, 3–7 peer `createCircle`, `bindAuthPolicy`) + `"creds"` `domain_badge` + private-by-default `#[table]` / `#[view]` | Replaces SQL RLS policies for shared guides, clubs, and multi-party approvals; zero numeric person-scoring. |
 | **Realtime Subscriptions** | Native `psinode` GraphQL + SSE/WebSocket (`useMuabaseTable`) | Direct reactive updates from memory-mapped `Triedent` storage without a separate realtime server. |
 | **Photos, Blobs & Private Metadata** | Zone 3 CDN/object storage + `computeSha256Hex` Zone 1 commitments + `privacy.ts` AES-256-GCM envelopes | Keep heavy image/video bytes in CDN/R2/S3 (Zone 3); store only 32-byte commitments on-chain. |
@@ -317,24 +317,21 @@ node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/genera
 ### Pattern 8: Zero-PII OAuth / Supabase Auth -> Passkey Migration (`@muabase/headless-sdk/auth` + `"auth-delg"` + `"creds"`)
 Reference Guide: `blueprints/beli-competitor.md`
 ```typescript
-import { buildOAuthToPasskeyMigrationPlan } from "@muabase/headless-sdk/auth";
+import { migrateOAuthAccount } from "@muabase/headless-sdk/auth";
 
-const plan = await buildOAuthToPasskeyMigrationPlan({
+// One-call OIDC verification + auth-delg::registerPasskey + creds::issueDomainBadge
+// (Use buildOAuthToPasskeyMigrationPlan for manual pre-dispatch inspection)
+await migrateOAuthAccount(client, {
   provider: "supabase",
   idToken: sessionJwt,
   jwk: providerPublicJwk,
   validation: { expectedIssuer: "https://your-app.supabase.co/auth/v1", expectedAudience: "authenticated" },
   appSalt: process.env.MUABASE_OAUTH_SALT!,
   account: "alice",
-  credentialId,
-  rpId: "app.example.com",
-  pubkeySpki,
-  allowedServices: ["evals", "staged-tx", "groups", "lease"],
   recoveryAccount: "alice-guardian",
+  passkey: webAuthnCredential,
+  allowedServices: ["evals", "staged-tx", "groups", "lease"],
 });
-
-await client.authDelg.registerPasskey(plan.passkeyRegistration);
-await client.creds.issueDomainBadge(plan.domainBadgeArgs);
 ```
 
 ---

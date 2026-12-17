@@ -84,24 +84,20 @@ export const client = createMuabaseClient({
 ```
 
 ### Zero-PII OAuth / Supabase Auth Migration (`@muabase/headless-sdk/auth`)
-Verify Google, Apple, or Supabase OIDC JWTs via WebCrypto, register scoped P-256 passkeys in `"auth-delg"`, issue a recallable `"creds"` `domain_badge`, and seal PII off-chain in AES-256-GCM:
+Verify Google, Apple, or Supabase OIDC JWTs, bind a browser passkey in `"auth-delg"`, issue a recallable `"creds"` `domain_badge`, and seal PII off-chain in one call (`migrateOAuthAccount`, or `buildOAuthToPasskeyMigrationPlan` for manual inspection):
 ```ts
-import { buildOAuthToPasskeyMigrationPlan } from "@muabase/headless-sdk/auth";
+import { migrateOAuthAccount } from "@muabase/headless-sdk/auth";
 
-const plan = await buildOAuthToPasskeyMigrationPlan({
+await migrateOAuthAccount(client, {
   provider: "supabase",
   idToken: sessionJwt,
   jwk: providerPublicJwk,
   appSalt: process.env.MUABASE_OAUTH_SALT!,
   account: "alice",
-  credentialId,
-  rpId: "app.example.com",
-  pubkeySpki,
-  allowedServices: ["evals", "staged-tx", "groups", "lease"],
   recoveryAccount: "alice-guardian",
+  passkey: webAuthnCredential,
+  allowedServices: ["evals", "staged-tx", "groups", "lease"],
 });
-await client.authDelg.registerPasskey(plan.passkeyRegistration);
-await client.creds.issueDomainBadge(plan.domainBadgeArgs);
 ```
 
 For full reference, read `llms.txt` in the repository root.
