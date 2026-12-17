@@ -72,8 +72,15 @@ When building any app, SDK helper, or UI on Muabase:
 
 ## 5. Standard `@muabase/headless-sdk` Pattern
 
+Compose thin app-owned domain modules directly over the 15 canonical namespaces and general horizontal helpers (`fingerprintArtifact`, `centsToQuantity`, `computeYieldSmoothingBand`, `computeGovernedCommercialSplitCents`, `client.groups.createBoundCircle`, `client.payrails.previewBountyPayoutSplit`, and camelCase `client.authDelg.*`):
+
 ```ts
-import { createMuabaseClient, useMuabaseTable } from "@muabase/headless-sdk";
+import {
+  centsToQuantity,
+  createMuabaseClient,
+  fingerprintArtifact,
+  useMuabaseTable,
+} from "@muabase/headless-sdk";
 
 export const client = createMuabaseClient({
   endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || "http://localhost:8080",
@@ -81,6 +88,10 @@ export const client = createMuabaseClient({
   account: "alice",
   transport: "gateway", // or "subdomain" for hostname endpoints
 });
+
+// Deterministic SHA-256 digest of canonical JSON metadata or bytes + 4-decimal unit helper
+const digest = await fingerprintArtifact({ kind: "listing", slug: "cam-01" });
+const units = centsToQuantity(12_500); // { value: 1250000 }
 ```
 
 ### Zero-PII OAuth / Supabase Auth Migration (`@muabase/headless-sdk/auth`)

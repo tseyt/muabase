@@ -29,6 +29,8 @@ Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, c
 | **Payments, Splits & Verifiable Rankings** | `"lease"`, `"payrails"` (`COMMERCIAL_93_4_3` `<= 500 bps`), `"evals"` (Condorcet over 32-byte digests), `"escrow"`, `"custody"` | Adopt incrementally (verifiable sidecar alongside Postgres) or greenfield (`psinode --mode anchor` / `bft`). |
 | **Non-Goals (Keep Existing Stack)** | Keep AWS IoT / hardware device telemetry, heavy SQL OLAP analytics (`Postgres`/`DuckDB`), or raw image transcoding off-chain | Muabase handles deterministic multi-party state, custody, and verifiable proofs—not IoT fleets or multi-TB BI warehouses. |
 
+> **Horizontal Primitives, Zero Vertical Lock-In:** `@muabase/headless-sdk` provides general horizontal helpers (`fingerprintArtifact`, `centsToQuantity`, `computeYieldSmoothingBand`, `computeGovernedCommercialSplitCents`, `client.groups.createBoundCircle`, `client.payrails.previewBountyPayoutSplit`, and camelCase `client.authDelg.*`) alongside all 15 canonical service namespaces. Bespoke apps compose their own thin domain modules over these primitives rather than importing fixed vertical SDK recipes.
+
 ---
 
 ## 1. Exact Wasm Service Slugs & Action Manifest

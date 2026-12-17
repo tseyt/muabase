@@ -194,9 +194,26 @@ Muabase composes **15 canonical Wasm service slugs** (`tokens`, `lease`, `staged
 
 ---
 
+## Compose Any App (Capability -> General Primitive)
+
+Build any bespoke domain app by composing thin app-owned helpers directly over Muabase's 15 canonical Wasm services and horizontal `@muabase/headless-sdk` utilities (zero vertical SDK lock-in):
+
+| App Capability | General Muabase Primitives & Horizontal SDK Helpers | Core Wasm Services |
+| :--- | :--- | :--- |
+| **OAuth -> Passkeys & Gasless UX** | `migrateOAuthAccount`, `buildOAuthToPasskeyMigrationPlan`, WebAuthn P-256 registration (`registerPasskey`), sponsored quotas (`enableGaslessActions`) | `auth-delg`, `creds` |
+| **Collaborative Permissions & Quorums** | Standing Groups, bounded `3–7` peer Circles (`createBoundCircle`), `auth-dyn` bindings, binary recall, private `#[table]` / `#[view]` gates | `groups`, `creds` |
+| **Tamper-Evident Pairwise Rankings** | Deterministic SHA-256 object/bytes hashing (`fingerprintArtifact`), pairwise Condorcet tournaments, off-chain tally anchoring (never ranks humans) | `evals` |
+| **Splits, Escrow & Non-Custodial Payouts** | Exact cent splits (`computeGovernedCommercialSplitCents`, `centsToQuantity`), pre-flight `IntentPreview`, `<= 500` bps cap, *Tahkim* milestones | `lease`, `payrails`, `escrow` |
+| **Segregated Custody & Live Solvency** | `SELF_CUSTODY`, `SHURA_CO_CUSTODY` (timelocked recovery + unilateral exit), or `WADIAH_TRUST` (7 compartments, CPA Merkle solvency, *Taṭhīr*) | `custody`, `waqf` |
+| **Continuous Yield Streams & Zero-Fee Netting** | Reserve-smoothed distribution bands (`computeYieldSmoothingBand`), pure `u128` vesting streams (`yields`), bilateral invoice cancellation (`netting`) | `yields`, `netting` |
+| **2-Witness Evidence & Peer Triage** | Tenant-isolated `>= 2` witness attestations, conflict-set recusal, bounded *k*-of-*n* repair/claim triage, mutual protection pools | `staged-tx`, `claims`, `riskpool` |
+| **Zero-PII Commitments & Offline Proofs** | Canonical JSON/bytes commitments (`fingerprintArtifact`), AES-256-GCM selective disclosure, `veritrie.state_proof.v1` / `diff_proof.v1` | `VeriTrie`, SDK `privacy` & `merkle` |
+
+---
+
 ## Reference Blueprints
 
-Every blueprint composes the same 15 Wasm services and `@muabase/headless-sdk`, tagged by capability in [`blueprints/manifest.json`](blueprints/manifest.json):
+Reference architectures showing how thin app-owned domain modules compose these same 15 Wasm services and `@muabase/headless-sdk` primitives, tagged by capability in [`blueprints/manifest.json`](blueprints/manifest.json):
 
 | Blueprint | Category | Core Services | Key Guarantees | Guide |
 | :--- | :--- | :--- | :--- | :--- |
