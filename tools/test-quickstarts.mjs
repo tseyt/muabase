@@ -102,6 +102,7 @@ test('GIVEN docs, blueprints, Studio UI, and tools WHEN scanned for drifted serv
     'packages/user/Studio/ui/src/pages/actions-playground-page.tsx',
     'packages/user/Studio/ui/src/pages/invariants-studio-page.tsx',
     'tools/lib/catalog.mjs',
+    'tools/lib/cloud.mjs',
     'tools/lib/scaffold.mjs',
   ];
 

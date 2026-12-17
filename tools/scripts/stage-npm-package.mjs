@@ -131,6 +131,13 @@ function stageMcpSources(distDir) {
   }
 
   copyRewritten(
+    join(TOOLS_DIR, "checkpoint-anchor.mjs"),
+    join(distDir, "checkpoint-anchor.mjs"),
+    [],
+    true,
+  );
+
+  copyRewritten(
     join(TOOLS_DIR, "verify-merkle-proof.mjs"),
     join(distDir, "verify-merkle-proof.mjs"),
     [],
