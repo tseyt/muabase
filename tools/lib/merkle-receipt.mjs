@@ -42,7 +42,14 @@ async function sha256(bytes) {
   return new Uint8Array(digest);
 }
 
-export async function buildReceiptProof({ keyUtf8, receiptPayload, blockNum = 1, producer = "local", anchored = false }) {
+export async function buildReceiptProof({
+  keyUtf8,
+  receiptPayload,
+  blockNum = 1,
+  producer = "local",
+  anchored = false,
+  redactValue = false,
+}) {
   const enc = new TextEncoder();
   const keyBytes = enc.encode(keyUtf8);
   const valueBytes = enc.encode(JSON.stringify(receiptPayload));
@@ -55,12 +62,14 @@ export async function buildReceiptProof({ keyUtf8, receiptPayload, blockNum = 1,
   const keyHex = bytesToHex(keyBytes);
   const stateRoot = bytesToHex(rootHash);
   const blockId = bytesToHex(await sha256(concatBytes([rootHash, keyBytes])));
+  const redact = Boolean(redactValue);
   return {
     version: PROOF_VERSION,
     db: "service",
     keyHex,
     valueTag: VALUE_TAG_BYTES,
-    valueHex: bytesToHex(valueBytes),
+    valueHex: redact ? "" : bytesToHex(valueBytes),
+    ...(redact ? { valueRedacted: true, entryHash: bytesToHex(entryHash) } : {}),
     anchor: { blockNum, blockId, producer, stateRoot, headerSignature: "", anchored },
     proof: { isInclusion: true, emptyTree: false, singleEntry: true, targetKeyHex: keyHex, rootPrefixHex: keyHex, steps: [] },
   };
@@ -79,10 +88,24 @@ export async function verifyReceiptProof(bundle) {
     if (bytesToHex(keyBytes) !== bytesToHex(rootPrefix)) {
       return { valid: false, reason: "rootPrefixHex mismatch" };
     }
-    const valueBytes = hexToBytes(bundle.valueHex);
-    const entryHash = await sha256(
-      concatBytes([new Uint8Array([DOMAIN_TAG_ENTRY]), u32le(keyBytes.length), keyBytes, new Uint8Array([bundle.valueTag]), u32le(valueBytes.length), valueBytes]),
-    );
+    let entryHash;
+    if (bundle.valueRedacted) {
+      if ((bundle.valueHex ?? "") !== "") {
+        return { valid: false, reason: "Redacted proof must have empty valueHex" };
+      }
+      if (!bundle.entryHash) {
+        return { valid: false, reason: "Redacted proof requires entryHash" };
+      }
+      entryHash = hexToBytes(bundle.entryHash);
+      if (entryHash.length !== 32 || /^0+$/.test(bytesToHex(entryHash))) {
+        return { valid: false, reason: "Redacted proof requires non-zero 32-byte entryHash" };
+      }
+    } else {
+      const valueBytes = hexToBytes(bundle.valueHex);
+      entryHash = await sha256(
+        concatBytes([new Uint8Array([DOMAIN_TAG_ENTRY]), u32le(keyBytes.length), keyBytes, new Uint8Array([bundle.valueTag]), u32le(valueBytes.length), valueBytes]),
+      );
+    }
     const computedRoot = bytesToHex(
       await sha256(concatBytes([new Uint8Array([DOMAIN_TAG_ROOT_ENVELOPE]), u16le(keyBytes.length), keyBytes, entryHash])),
     );

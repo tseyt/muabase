@@ -14,7 +14,7 @@ import {
   verifyRangeProof,
   verifyDiffProof,
 } from './verify-merkle-proof.mjs';
-import { buildReceiptProof } from './lib/merkle-receipt.mjs';
+import { buildReceiptProof, verifyReceiptProof } from './lib/merkle-receipt.mjs';
 
 const toolsDir = dirname(fileURLToPath(import.meta.url));
 const proofToolPath =
@@ -167,7 +167,7 @@ test('GIVEN offline empty-tree, single-entry non-inclusion, and option-mismatch 
   assert.equal(verifyAnchoredProof({ version: PROOF_VERSION }).valid, false);
 });
 
-test('GIVEN buildReceiptProof WHEN verified by verifyAnchoredProof THEN version and ValueTag::Bytes=0 match C++ parity', async () => {
+test('GIVEN buildReceiptProof WHEN verified by verifyAnchoredProof and verifyReceiptProof THEN full and 3-Zone redacted proofs match C++ parity', async () => {
   const receipt = await buildReceiptProof({
     keyUtf8: 'receipt/veritrie/parity/1',
     receiptPayload: { amount: 1000, currency: 'USD' },
@@ -175,4 +175,21 @@ test('GIVEN buildReceiptProof WHEN verified by verifyAnchoredProof THEN version 
   assert.equal(receipt.version, 'veritrie.state_proof.v1');
   assert.equal(receipt.valueTag, 0);
   assert.equal(verifyAnchoredProof(receipt).valid, true);
+  assert.equal((await verifyReceiptProof(receipt)).valid, true);
+
+  const redacted = await buildReceiptProof({
+    keyUtf8: 'receipt/veritrie/parity/1',
+    receiptPayload: { amount: 1000, currency: 'USD' },
+    redactValue: true,
+  });
+  assert.equal(redacted.valueRedacted, true);
+  assert.equal(redacted.valueHex, '');
+  assert.equal(redacted.anchor.stateRoot, receipt.anchor.stateRoot);
+  assert.equal(verifyAnchoredProof(redacted).valid, true);
+  assert.equal((await verifyReceiptProof(redacted)).valid, true);
+
+  const leaked = structuredClone(redacted);
+  leaked.valueHex = 'deadbeef';
+  assert.equal((await verifyReceiptProof(leaked)).valid, false);
+  assert.equal(verifyAnchoredProof(leaked).valid, false);
 });
