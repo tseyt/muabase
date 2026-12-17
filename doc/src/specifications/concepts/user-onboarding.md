@@ -1,6 +1,15 @@
 # User onboarding
 
-## Motivation
+## Zero-PII OAuth-to-Passkey & Gasless App Onboarding
+
+Modern Muabase applications onboard end users directly from existing OAuth / OIDC logins (Google, Apple, GitHub, or Supabase JWT exports) without wallets, seed phrases, or storing email addresses on-chain:
+
+1. **OAuth-to-Passkey Migration (`@muabase/headless-sdk/auth`):** `migrateOAuthAccount` validates the JWT (`RS256` / `ES256`) and derives a domain-separated SHA-256 subject commitment off-chain (Zone 3), registers a scoped hardware WebAuthn NIST P-256 passkey (`auth-delg::registerPasskey`), issues an initial domain badge (`creds::issueDomainBadge`), and optionally seals private profile fields into an off-chain AES-256-GCM envelope.
+2. **Gasless Sponsored Actions (`creds::enableGaslessActions` / `sponsorQuota`):** Applications sponsor transaction CPU and storage quotas scoped cleanly to badged accounts or invited voucher cohorts so users never manage native gas balances.
+
+---
+
+## Motivation (Invite System Contract)
 
 User onboarding is one of the most important user experiences, as it is often one of the first interactions a new user has with a community. Each psibase account has associated configuration data and therefore has an associated storage cost. The challenge is that the value provided by each new user often accrues to a different entity than the one who bears the account creation cost (the infrastructure provider). This asymmetry has caused onboarding experiences to be cumbersome in other distributed app frameworks, and the friction slows the growth of the network. 
 

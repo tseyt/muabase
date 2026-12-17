@@ -348,7 +348,7 @@ The **15 canonical Wasm protocol services** (with `packages/user/Branding` servi
 - `packages/user/Claims` (`claims`): Tenant-isolated *k*-of-*n* bounded peer triage (`TriageCase` → pull-based `TriageReceipt`, `claim_council`).
 - `packages/user/Evaluations` (`evals`): Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests and off-chain tally receipt anchoring (`RankingRound` → `RankingReceipt`; zero people-ranking).
 - `packages/user/Netting` (`netting`): Bilateral B2B invoice clearing (`registerInvoice`, `executeBilateralNetting`), `liquidity_bridge` credit limits (`computeWajahahLimit` with `clearing_audit_hash` and `"amanah-custodian"` badge), and `fx_bridge` corridor discovery.
-- `packages/user/Yields` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults using deterministic `u128` fixed-point math (zero `f64`).
+- `packages/user/Yields` (`yields`): Continuous half-life vesting streams (`StreamTable`) using deterministic `u128` fixed-point math (zero `f64`), composed with `custody` and `auth-delg` for cooperative yield stabilization.
 - `packages/user/Payrails` (`payrails`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, zero-fee `ZAKAT_TAMLIK_100` (verified *Qabd*), and bounty payout intents with `settlement_track`, `intent_hash`, and double-entry compliance receipts (`payrails`).
 - `packages/user/Waqf` (`waqf`): Perpetual corpus-locked *Waqf* endowment (`waqf`) with immutable *shurut* periodic tranche caps, explicit `intent_hash` & `include_proposer_approval`, quorum/`cpa-auditor` yield attestation, and 2-of-3 board key recovery.
 - `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine backed by `tokens` (`SELF_CUSTODY`) or `custody` (`ESCROW_ADL`), explicit `intent_hash`, dispute freeze, and 2-of-3 *Tahkim* arbitration.
@@ -360,11 +360,11 @@ The **15 canonical Wasm protocol services** (with `packages/user/Branding` servi
 
 | Blueprint | Category | Core Services | Guide |
 |---|---|---|---|
-| **P2P Rental Marketplace** | `marketplace` | `tokens`, `lease`, `riskpool`, `claims`, `staged-tx`, `payrails` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
-| **Verified Dining & Pairwise Curation** | `curation` | `evals`, `staged-tx`, `creds`, `payrails`, `lease` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
-| **Real Estate & Solar Cooperative** | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting` | [`blueprints/mizanvest.md`](../blueprints/mizanvest.md) |
-| **Principal-Protected Forecasting** | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`blueprints/irfan-markets.md`](../blueprints/irfan-markets.md) |
-| **Zero-Fee Humanitarian & Zakat Corridor** | `humanitarian` | `creds`, `staged-tx`, `netting`, `payrails` | [`blueprints/humanitarian-corridor.md`](../blueprints/humanitarian-corridor.md) |
+| **P2P Rental Marketplace** | `marketplace` | `tokens`, `lease`, `payrails`, `riskpool`, `claims`, `staged-tx`, `creds`, `custody` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
+| **Verified Dining & Pairwise Curation** | `curation` | `staged-tx`, `evals`, `lease`, `creds`, `payrails`, `groups`, `auth-delg` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
+| **Real Estate & Solar Cooperative** | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting`, `custody`, `creds` | [`blueprints/mizanvest.md`](../blueprints/mizanvest.md) |
+| **Principal-Protected Forecasting** | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds`, `payrails`, `custody` | [`blueprints/irfan-markets.md`](../blueprints/irfan-markets.md) |
+| **Zero-Fee Humanitarian & Zakat Corridor** | `humanitarian` | `netting`, `staged-tx`, `payrails`, `creds` | [`blueprints/humanitarian-corridor.md`](../blueprints/humanitarian-corridor.md) |
 | **Programmable Waqf & Masjid Treasury OS** | `endowment` | `waqf`, `groups`, `auth-delg`, `staged-tx`, `evals`, `payrails`, `creds`, `custody` | [`blueprints/waqf-masjid-treasury.md`](../blueprints/waqf-masjid-treasury.md) |
-| **Milestone Escrow & 2-of-3 Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds` | [`blueprints/escrow-tahkim.md`](../blueprints/escrow-tahkim.md) |
+| **Milestone Escrow & 2-of-3 Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds`, `custody` | [`blueprints/escrow-tahkim.md`](../blueprints/escrow-tahkim.md) |
 | **Amanah Full-Reserve & Shura Cooperative** | `custody` | `custody`, `creds`, `groups`, `staged-tx`, `payrails`, `waqf` | [`blueprints/amanah-cooperative.md`](../blueprints/amanah-cooperative.md) |

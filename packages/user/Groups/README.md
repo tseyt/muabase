@@ -37,7 +37,7 @@ graph TD
 
 ---
 
-## 3. Dual-Locale `Branding` Keys
+## 3. Dual-Locale Presentation Keys
 
 | Canonical Key | Institutional Label | Muamalat Label | Service |
 | :--- | :--- | :--- | :--- |

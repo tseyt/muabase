@@ -10,7 +10,7 @@ Applications—from P2P rental marketplaces and verified pairwise curation to co
 
 ## This documentation
 
-- [Reference apps & blueprints](./blueprints/README.md) — unified quickstart guides covering P2P rentals, verified dining curation, real-asset cooperatives, principal-protected forecasting, humanitarian corridors, programmable *Waqf* treasuries, and milestone escrow
+- [Reference apps & blueprints](./blueprints/README.md) — unified quickstart guides covering P2P rentals, verified dining curation, real-asset cooperatives, principal-protected forecasting, humanitarian corridors, programmable *Waqf* treasuries, milestone escrow, and full-reserve *Amanah* custody cooperatives
 - [Specifications](./specifications/README.md) — core `psibase` / `VeriTrie` runtime and [Muabase protocol specification](./specifications/muabase-spec.md)
 - [Development guides](./development/README.md) — building Rust/C++ Wasm services and frontend apps
 - [Running infrastructure](./run-infrastructure/README.md) — operating `psinode` nodes and validators

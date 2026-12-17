@@ -158,7 +158,7 @@ Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, c
 5. **1-Command Agent Tooling (Zero Runtime Deps)**:
    - Scaffold an app in 1 command: `node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json`
    - Run diagnostics or preview node launch: `node tools/muabase-cli/bin/muabase.mjs doctor --json` / `dev ./my-app --dry-run --json`
-   - Start MCP server (12 tools, 10 resources, 2 prompts): `node tools/muabase-cli/bin/muabase.mjs mcp` (or MCP tool `muabase_scaffold_app`).
+   - Start MCP server (14 tools, 11 resources, 2 prompts): `node tools/muabase-cli/bin/muabase.mjs mcp` (or MCP tool `muabase_scaffold_app`).
    - Full single-file context for large-context LLMs: [`llms-full.txt`](./llms-full.txt) (regenerate with `node tools/generate-llms-full.mjs`, slice with `--section docs|sdk|blueprints|core`, or export multi-file upload folders with `--bundle <dir>`).
 
 ### Supabase / OAuth Migration & Capability Map (Agent Decision Guide)
@@ -180,18 +180,18 @@ AI agents must **never hallucinate** service names or action endpoints. Use thes
 
 | Wasm Service Account | Canonical Keys | Tables, Actions & GraphQL Queries | Description |
 | :--- | :--- | :--- | :--- |
-| `"tokens"` | `asset_pool`, `tangible_floor`, `priority_window` | Tables: `AssetPoolTable`; Actions: `configureAssetPool`, `getAssetPool`, `credit`, `debit` | RWA asset pool creation, par-value floor (>= 51%), accredited `rwa-appraiser` attestation, optional `required_domain_badge`, ROFR configuration. |
-| `"lease"` | `lease`, `equity_lease`, `charity_sink` | Tables: `LeaseTable`; Actions: `createLease`, `settleLeasePayment`, `confirmCleanReturn`, `processLateReturn` | Usufruct leases (P2P rentals, supper clubs, progressive equity) with governed `protocol_saas_fee_bps <= 500`, `intent_hash`, bilateral/triage restitution, zero-*riba* charity sink routing. |
+| `"tokens"` | `asset_pool`, `tangible_floor`, `priority_window` | Tables: `AssetPoolTable`; Actions: `configureAssetPool`, `getAssetPool`, `credit`, `debit`; GraphQL: `config`, `token`, `userSettings`, `userPending`, `userBalances`, `userTokensWithActivity`, `userBalance`, `userTokens`, `userSubaccounts`, `subaccountBalance`, `subaccountBalances`, `configurations`, `supplyChanges`, `balChanges` | RWA asset pool creation, par-value floor (>= 51%), accredited `rwa-appraiser` attestation, optional `required_domain_badge`, ROFR configuration. |
+| `"lease"` | `lease`, `equity_lease`, `charity_sink` | Tables: `LeaseTable`; Actions: `createLease`, `settleLeasePayment`, `confirmCleanReturn`, `processLateReturn`; GraphQL: `getLease`, `leasesByLessee`, `leasesByLessor` | Usufruct leases (P2P rentals, supper clubs, progressive equity) with governed `protocol_saas_fee_bps <= 500`, `intent_hash`, bilateral/triage restitution, zero-*riba* charity sink routing. |
 | `"staged-tx"` | `evidence_gate`, `asnaf_gate`, `remittance`, `intent_preview` | Tables: `EvidenceAttestationTable`, `AttestationReceiptTable`; Actions: `propose`, `proposeExplicit`, `proposeRicardian`, `proposeChainedRicardian`, `attestWitness`, `accept`, `reject`, `execute`, `proposeEvidenceAttestation`, `attestEvidence`, `verifyEvidenceQuorum`, `getAttestationReceipt`, `proposeRemittanceAttestation`, `attestBeneficiaryCommitment`, `confirmQabdReceipt`, `verifyRemittanceQuorum`, `verifyQabdConfirmed`, `getRemittanceAttestation`; GraphQL: `witnessAttestations`, `executedAttestations`, `evidenceAttestation`, `evidenceAttestations`, `attestationReceipt`, `remittanceAttestation` | Tenant-isolated 2-witness Ricardian evidence attestations (`AttestationReceipt`), explicit `intent_hash` proposals, and zero-PII humanitarian + *Qabd* verification (`witness_quorum >= 2`). |
 | `"evals"` | `evals` | Tables: `RankingRoundTable`, `RankingReceiptTable`; Actions: `createRankingRound`, `recordPairwiseVote`, `finalizeRankingRound`, `anchorOffchainRankingReceipt`, `getRankingReceipt`; GraphQL: `rankingRound`, `rankingReceipt`, `rankingRounds` | Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests and off-chain tally receipt anchoring emitting immutable `RankingReceipt`s. (People are NEVER ranked.) |
-| `"claims"` | `claim_council` | Tables: `TriageCaseTable`, `TriageReceiptTable`; Actions: `submitTriageCase`, `voteTriageCase`, `getTriageReceipt` | Tenant-isolated *k*-of-*n* bounded peer triage emitting immutable pull-based `TriageReceipt`s (voter recusal + conservative min within cap). |
-| `"riskpool"` | `risk_pool` | Tables: `RiskPoolTable`; Actions: `contribute`, `disbursePayout`, `disburseTriagedPayout`, `distributeSurplus` | Member-owned mutual risk pool operating on cooperative loss-sharing with verified `TriageReceipt` payouts and surplus rebates. |
-| `"payrails"` | `payrails`, `zakat_tamlik`, `sadaqah_tip` | Tables: `SplitIntentTable`, `ZakatRemittanceIntentTable`, `BountyPayoutIntentTable`; Actions: `generateSplitIntent`, `confirmSettlement`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement`, `createBountyPayoutSplit` | 0-key multi-party payouts (`COMMERCIAL_93_4_3` governed `<= 500 bps` SaaS, `ZAKAT_TAMLIK_100` 100% principal + *Qabd*, `settlement_track`, `intent_hash`, quorum-gated bounty payouts). |
+| `"claims"` | `claim_council` | Tables: `TriageCaseTable`, `TriageReceiptTable`; Actions: `submitTriageCase`, `voteTriageCase`, `getTriageReceipt`; GraphQL: `getTriageCase`, `getTriageReceipt` | Tenant-isolated *k*-of-*n* bounded peer triage emitting immutable pull-based `TriageReceipt`s (voter recusal + conservative min within cap). |
+| `"riskpool"` | `risk_pool` | Tables: `RiskPoolTable`; Actions: `contribute`, `disbursePayout`, `disburseTriagedPayout`, `distributeSurplus`; GraphQL: `getPool`, `getPayout` | Member-owned mutual risk pool operating on cooperative loss-sharing with verified `TriageReceipt` payouts and surplus rebates. |
+| `"payrails"` | `payrails`, `zakat_tamlik`, `sadaqah_tip` | Tables: `SplitIntentTable`, `ZakatRemittanceIntentTable`, `BountyPayoutIntentTable`; Actions: `generateSplitIntent`, `confirmSettlement`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement`, `createBountyPayoutSplit`; GraphQL: `getVaultConfig`, `getSplitIntent`, `getRemittanceIntent`, `getBountyPayoutIntent`, `remittanceIntentTable`, `corridorReceipt`, `corridorConservation` | 0-key multi-party payouts (`COMMERCIAL_93_4_3` governed `<= 500 bps` SaaS, `ZAKAT_TAMLIK_100` 100% principal + *Qabd*, `settlement_track`, `intent_hash`, quorum-gated bounty payouts). |
 | `"netting"` | `netting`, `liquidity_bridge`, `fx_bridge` | Tables: `InvoiceNettingTable`, `BridgeCorridorTable`, `WajahahCreditLimitTable`; Actions: `registerInvoice`, `computeWajahahLimit`, `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread`; GraphQL: `listBridgeCorridors`, `getInvoice`, `getCreditLimit` | Bilateral B2B invoice set-off, *Wajahah* credit limits backed by `clearing_audit_hash` + `waqf` reserves, and licensed non-custodial bridge corridor discovery. |
-| `"yields"` | `principal_lock` | Tables: `StreamTable`; Actions: `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake`, `claimYieldReward` | Continuous yield/stream distribution and cooperative yield stabilization vaults using pure `u128` fixed-point math (zero `f64`). |
+| `"yields"` | `principal_lock` | Tables: `StreamTable`; Actions: `create`, `deposit`, `claim`, `delete`, `get_stream`; GraphQL: `stream`, `streams`, `created`, `updates` | Continuous half-life vesting streams (`StreamTable`) using pure `u128` fixed-point math (zero `f64`), composed with `custody` and `auth-delg`. |
 | `"auth-delg"` | `principal_lock` | Tables: `EndowmentPolicyTable`, `EndowmentMigrationTable`, `PasskeyTable`; Actions: `setEndowmentPolicy`, `proposeTargetMigration`, `executeTargetMigration`, `registerPasskey`, `revokePasskey`; GraphQL: `endowmentPolicy`, `endowmentMigration`, `passkeys` | Immutable *Hifz Asl al-Waqf* principal preservation policy lock (`intent_hash`), timelocked scholar-attested target migration, and scoped WebAuthn P-256 passkeys. |
 | `"creds"` | `domain_badge` | Tables: `CredentialTable`, `DomainBadgeTable`, `AuthorizedIssuerTable`, `AuthorizedIssuerCircleTable`, `SponsorPolicyTable`, `SponsorUsageTable`; Actions: `authorizeIssuer`, `authorizeIssuerCircle`, `revokeIssuer`, `isAuthorizedIssuer`, `issueDomainBadge`, `revokeDomainBadge`, `revokeDomainBadgeByRecall`, `hasDomainBadge`, `configureSponsorPolicy`, `authorizeSponsoredAction` | Circle-governed accredited domain competence badges (*Ikhtisas*), evidence-backed badge recall, and anti-Sybil sponsored onboarding quotas (zero global numeric person-scoring). |
-| `"waqf"` | `waqf` | Tables: `EndowmentTable`, `PeriodPolicyTable`, `YieldAttestationTable`, `PeriodLedgerTable`; Actions: `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche` | Perpetual corpus-locked *Waqf* endowment with *shurut* period caps, explicit `intent_hash` & `include_proposer_approval`, quorum/auditor yield attestation, and board quorum. |
+| `"waqf"` | `waqf` | Tables: `EndowmentTable`, `PeriodPolicyTable`, `YieldAttestationTable`, `PeriodLedgerTable`; Actions: `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche`; GraphQL: `endowment`, `endowments`, `disbursement`, `disbursements`, `keyRecovery`, `periodPolicy`, `yieldAttestations`, `periodLedgers`, `aggregateTreasury` | Perpetual corpus-locked *Waqf* endowment with *shurut* period caps, explicit `intent_hash` & `include_proposer_approval`, quorum/auditor yield attestation, and board quorum. |
 | `"escrow"` | `escrow` | Tables: `TemplateTable`, `ContractTable`, `MilestoneTable`, `DisputeTable`; Actions: `registerTemplate`, `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote`; GraphQL: `template`, `templates`, `contract`, `contracts`, `milestone`, `milestones`, `dispute` | Scholar-attested *Istisna'* / *Mudarabah* milestone escrow (`tokens` `SELF_CUSTODY` or `custody` `SHURA_CO_CUSTODY` / `WADIAH_TRUST`), `intent_hash`, and 2-of-3 *Tahkim* arbitration. |
 | `"custody"` | `amanah_custody`, `shura_cocustody`, `solvency_proof`, `tathir_purification`, `mirath_recovery` | Tables: `CustodianTable`, `CompartmentTable`, `AccountBalanceTable`, `EscrowLockTable`, `ReserveAttestationTable`, `CustodyPolicyTable`, `RecoveryRequestTable`, `PurificationLedgerTable`; Actions: `registerCustodian`, `openCompartment`, `deposit`, `withdraw`, `transferCompartment`, `lockEscrowBalance`, `releaseEscrowBalance`, `assertCompartmentSolvent`, `attestReserve`, `purifyFloatInterest`, `setCustodyPolicy`, `proposeRecovery`, `approveRecovery`, `executeRecovery`; GraphQL: `custodian`, `custodians`, `compartment`, `compartments`, `accountBalance`, `custodyPolicy`, `recoveryRequest`, `prudentialSnapshot` | Full-reserve 7-compartment *Wadi‘ah* custody (`WADIAH_DEPOSIT`, `ZAKAT_TRUST`, `WAQF_CORPUS`, `TAKAFUL_POOL`, `ESCROW_ADL`, `OPERATOR_OPS`, `CHARITY_SINK`), live CPA Merkle Proof of Solvency, shortfall/stale circuit breakers keeping user exits open, *Taṭhīr* float purification to `"charity"`, and 2-of-3 *Shura*/*Mīrāth* recovery. |
 | `"groups"` | `group`, `circle` | Tables: `GroupTable`, `GroupMemberTable`, `CircleTable`, `AuthPolicyBindingTable`, `RecallCaseTable`, `DelegateSelectionTable`; Actions: `createGroup`, `addGroupMember`, `removeGroupMember`, `createCircle`, `addCircleMember`, `partitionGroupIntoCircles`, `closeCircle`, `bindAuthPolicy`, `get_policy`, `has_policy`, `proposeRecall`, `voteRecall`, `openDelegateSelection`, `optInCandidate`, `voteDelegate`; GraphQL: `group`, `groupMembers`, `circle`, `authPolicy`, `recallCase`, `delegateSelection` | Fractal concentric Groups (`MAX_CONCENTRIC_DEPTH = 8`), bounded 3–7 peer Circles (`1–64`), scoped `auth-dyn` policies, evidence-gated recall (`>= 2`), and opt-in *Shura* delegation. |
@@ -576,7 +576,7 @@ Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-tim
 
 1. **Canonical Machine Context**: Read [`llms.txt`](./llms.txt), [`spec/protocol-manifest.json`](./spec/protocol-manifest.json) (single source of truth for the 15 Wasm service slugs, 30 locale keys, and invariants), and [`blueprints/manifest.json`](./blueprints/manifest.json) (unified capability-tagged reference apps).
 2. **Design Convictions & Regulatory Thesis**: Before making architecture, API, product, or trade-off decisions, read [`OPINIONS.md`](./OPINIONS.md) and [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md) to align with Muabase's durable beliefs (do not silently rewrite `OPINIONS.md` during unrelated feature work; flag tensions instead).
-3. **Muabase MCP Server (12 Tools)**: Zero-dependency Model Context Protocol server at [`tools/muabase-mcp/bin/muabase-mcp.mjs`](./tools/muabase-mcp/bin/muabase-mcp.mjs) (pre-configured in [`.mcp.json`](./.mcp.json)). Use `muabase_list_services`, `muabase_get_invariants`, `muabase_scaffold_app`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_call_action`, `muabase_compute_split`, `muabase_hash_evidence`, and `muabase_verify_merkle_proof`.
+3. **Muabase MCP Server (14 Tools)**: Zero-dependency Model Context Protocol server at [`tools/muabase-mcp/bin/muabase-mcp.mjs`](./tools/muabase-mcp/bin/muabase-mcp.mjs) (pre-configured in [`.mcp.json`](./.mcp.json)). Use `muabase_list_services`, `muabase_get_invariants`, `muabase_scaffold_app`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_call_action`, `muabase_compute_split`, `muabase_preview_intent`, `muabase_check_solvency`, `muabase_hash_evidence`, and `muabase_verify_merkle_proof`.
 4. **Unified JSON-First CLI**: [`tools/muabase-cli/bin/muabase.mjs`](./tools/muabase-cli/bin/muabase.mjs) supports `init`, `dev`, `gen`, `doctor --json`, `services --json`, `invariants`, `translate`, `query`, `call --dry-run`, `split`, `hash`, `mcp`, and `setup` with zero external dependencies.
 5. **Agent Skills**: Reusable skills live under [`.agents/skills/`](./.agents/skills/):
    - `.agents/skills/muabase/SKILL.md` — Core Muabase architecture, slugs, invariants, agency rules, and SDK.
@@ -798,7 +798,7 @@ Muabase composes **15 canonical Wasm service slugs** (`tokens`, `lease`, `staged
 | :--- | :--- | :--- |
 | `"custody"` | `` `amanah_custody` ``, `` `shura_cocustody` ``, `` `solvency_proof` ``, `` `tathir_purification` ``, `` `mirath_recovery` `` | Full-reserve 7-compartment custody (`WADIAH_DEPOSIT`, `ZAKAT_TRUST`, `WAQF_CORPUS`, `TAKAFUL_POOL`, `ESCROW_ADL`, `OPERATOR_OPS`, `CHARITY_SINK`), live CPA Merkle Proof of Solvency (`FROZEN_SHORTFALL`/`FROZEN_STALE` keep user exits open), *Taṭhīr* float purification to `"charity"`, and 2-of-3 *Shura*/*Mīrāth* recovery (`UNILATERAL_USER_EXIT`). |
 | `"tokens"` | `` `asset_pool` ``, `` `tangible_floor` ``, `` `priority_window` `` | RWA / Series LLC pool registry; enforces `tangibleRatioBps >= 5100` with active `"rwa-appraiser"` attestation, optional `required_domain_badge`, and 24h co-owner pre-emption (`priorityWindowSec`). |
-| `"yields"` | `` `principal_lock` `` | Continuous yield streams and cooperative yield stabilization vaults using deterministic `u128` fixed-point math (zero `f64`). |
+| `"yields"` | `` `principal_lock` `` | Continuous half-life vesting streams (`StreamTable`) using deterministic `u128` fixed-point math (zero `f64`), composed with `custody` and `auth-delg`. |
 | `"riskpool"` | `` `risk_pool` `` | Member-owned mutual loss-sharing pool funded by the 4% commercial split with `claims` `TriageReceipt` payouts and epoch surplus distribution (`distributeSurplus`). |
 | `"waqf"` | `` `waqf` `` | Corpus-locked perpetual endowments with donor *shurut* period caps, explicit `intent_hash` & `include_proposer_approval`, quorum/`cpa-auditor` yield attestation, and 2-of-3 board key recovery. |
 
@@ -839,13 +839,13 @@ Every blueprint composes the same 15 Wasm services and `@muabase/headless-sdk`, 
 
 | Blueprint | Category | Core Services | Key Guarantees | Guide |
 | :--- | :--- | :--- | :--- | :--- |
-| **P2P Rental Marketplace** | `marketplace` | `tokens`, `lease`, `riskpool`, `claims`, `staged-tx`, `payrails` | `93/4/3` split (`<= 500 bps` SaaS), `>= 5100` bps floor, `rwa-appraiser`, 24h ROFR, 3-peer triage, `charity_sink` | [fashion-guild.md](blueprints/fashion-guild.md) |
-| **Verified Dining & Pairwise Curation** | `curation` | `evals`, `staged-tx`, `creds`, `payrails`, `lease` | Receipt SHA-256 proof-of-visit, Wasm Condorcet venue ranking, supper club splits, `charity_sink` | [beli-competitor.md](blueprints/beli-competitor.md) |
-| **Real Estate & Solar Cooperative** | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting` | `100%` tangible backing (`>= 5100` bps), `u128` yield smoothing, 24h ROFR, `principal_lock`, bilateral netting | [mizanvest.md](blueprints/mizanvest.md) |
-| **Principal-Protected Forecasting** | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | `100%` `principal_lock`, yield-funded bounties (`createBountyPayoutSplit`), `>= 2` badge-only witness resolution | [irfan-markets.md](blueprints/irfan-markets.md) |
-| **Zero-Fee Humanitarian Corridor** | `humanitarian` | `creds`, `staged-tx`, `netting`, `payrails` | `ZAKAT_TAMLIK_100` (`fee == 0`), verified delivery receipt (*Qabd*), zero-PII SHA-256 commitments, `>= 2` verifiers, offline Merkle proofs | [humanitarian-corridor.md](blueprints/humanitarian-corridor.md) |
+| **P2P Rental Marketplace** | `marketplace` | `tokens`, `lease`, `payrails`, `riskpool`, `claims`, `staged-tx`, `creds`, `custody` | `93/4/3` split (`<= 500 bps` SaaS), `>= 5100` bps floor, `rwa-appraiser`, OAuth passkeys & gasless actions, 24h ROFR, 3-peer triage, `charity_sink` | [fashion-guild.md](blueprints/fashion-guild.md) |
+| **Verified Dining & Pairwise Curation** | `curation` | `staged-tx`, `evals`, `lease`, `creds`, `payrails`, `groups`, `auth-delg` | OAuth-to-passkey onboarding, gasless receipts, `3–7` guide circles, Wasm Condorcet venue ranking, 93/4/3 supper club splits | [beli-competitor.md](blueprints/beli-competitor.md) |
+| **Real Estate & Solar Cooperative** | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting`, `custody`, `creds` | `>= 5100` bps tangible backing, full-reserve `custody`, `u128` yield streams, 24h ROFR, `principal_lock`, bilateral netting | [mizanvest.md](blueprints/mizanvest.md) |
+| **Principal-Protected Forecasting** | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds`, `payrails`, `custody` | `100%` `principal_lock` in `custody`, `u128` yield-funded *Ju‘alah* bounties (`createBountyPayoutSplit`), `>= 2` badge-only witness resolution | [irfan-markets.md](blueprints/irfan-markets.md) |
+| **Zero-Fee Humanitarian Corridor** | `humanitarian` | `netting`, `staged-tx`, `payrails`, `creds` | `ZAKAT_TAMLIK_100` (`fee == 0`), verified delivery receipt (*Qabd*), zero-PII SHA-256 commitments, `>= 2` verifiers, offline Merkle proofs | [humanitarian-corridor.md](blueprints/humanitarian-corridor.md) |
 | **Programmable Endowment Treasury OS** | `endowment` | `waqf`, `groups`, `auth-delg`, `staged-tx`, `evals`, `payrails`, `creds`, `custody` | Immutable corpus lock, period spending caps, 2-of-3 board quorum, `intent_hash`, strict-CSP `sites` Public Square UI | [waqf-masjid-treasury.md](blueprints/waqf-masjid-treasury.md) |
-| **Milestone Escrow & 2-of-3 Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds` | Accredited template pinning (`shariah-reviewer`), zero-plaintext B2B commitments, custody choice, 2-of-3 arbitration awards | [escrow-tahkim.md](blueprints/escrow-tahkim.md) |
+| **Milestone Escrow & 2-of-3 Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds`, `custody` | Accredited template pinning (`shariah-reviewer`), zero-plaintext B2B commitments, custody choice, 2-of-3 arbitration awards | [escrow-tahkim.md](blueprints/escrow-tahkim.md) |
 | **Full-Reserve Custody & Co-Custody Co-Op** | `custody` | `custody`, `creds`, `groups`, `staged-tx`, `payrails`, `waqf` | 7-compartment full-reserve custody, live CPA Merkle solvency, float purification to `"charity"`, 2-of-3 recovery & unilateral exit | [amanah-cooperative.md](blueprints/amanah-cooperative.md) |
 
 ---
@@ -929,6 +929,22 @@ Muabase is released under the [MIT License](LICENSE).
       "canonicalKeys": ["asset_pool", "tangible_floor", "priority_window"],
       "tables": ["AssetPoolTable"],
       "actions": ["configureAssetPool", "getAssetPool", "credit", "debit"],
+      "graphqlQueries": [
+        "config",
+        "token",
+        "userSettings",
+        "userPending",
+        "userBalances",
+        "userTokensWithActivity",
+        "userBalance",
+        "userTokens",
+        "userSubaccounts",
+        "subaccountBalance",
+        "subaccountBalances",
+        "configurations",
+        "supplyChanges",
+        "balChanges"
+      ],
       "description": "RWA asset pool creation, par-value floor (>= 5100 bps tangible backing), accredited rwa-appraiser attestation, optional required_domain_badge holder gating, and 24h co-owner ROFR configuration."
     },
     {
@@ -942,6 +958,7 @@ Muabase is released under the [MIT License](LICENSE).
         "confirmCleanReturn",
         "processLateReturn"
       ],
+      "graphqlQueries": ["getLease", "leasesByLessee", "leasesByLessor"],
       "description": "Usufruct leases (P2P rentals, supper clubs, progressive equity buyouts) with governed protocol_saas_fee_bps <= 500, explicit intent_hash, bilateral/triage restitution, and zero-riba late-return charity sink routing."
     },
     {
@@ -1000,6 +1017,7 @@ Muabase is released under the [MIT License](LICENSE).
       "canonicalKeys": ["claim_council"],
       "tables": ["TriageCaseTable", "TriageReceiptTable"],
       "actions": ["submitTriageCase", "voteTriageCase", "getTriageReceipt"],
+      "graphqlQueries": ["getTriageCase", "getTriageReceipt"],
       "description": "Tenant-isolated k-of-n bounded peer triage emitting immutable pull-based TriageReceipts (voter recusal + conservative min within cap)."
     },
     {
@@ -1013,6 +1031,7 @@ Muabase is released under the [MIT License](LICENSE).
         "disburseTriagedPayout",
         "distributeSurplus"
       ],
+      "graphqlQueries": ["getPool", "getPayout"],
       "description": "Member-owned mutual risk pool operating on cooperative loss-sharing funded by the 4% commercial split with verified TriageReceipt payouts and epoch surplus rebates."
     },
     {
@@ -1030,6 +1049,15 @@ Muabase is released under the [MIT License](LICENSE).
         "createZakatRemittanceSplit",
         "confirmRemittanceSettlement",
         "createBountyPayoutSplit"
+      ],
+      "graphqlQueries": [
+        "getVaultConfig",
+        "getSplitIntent",
+        "getRemittanceIntent",
+        "getBountyPayoutIntent",
+        "remittanceIntentTable",
+        "corridorReceipt",
+        "corridorConservation"
       ],
       "description": "0-key multi-party payouts (governed COMMERCIAL_93_4_3 with <= 500 bps SaaS cap, ZAKAT_TAMLIK_100 with verified Qabd, settlement_track, intent_hash, and quorum-gated bounty payouts)."
     },
@@ -1066,12 +1094,10 @@ Muabase is released under the [MIT License](LICENSE).
         "deposit",
         "claim",
         "delete",
-        "recordGrossRevenue",
-        "distributeCoopYield",
-        "allocateYieldStake",
-        "claimYieldReward"
+        "get_stream"
       ],
-      "description": "Continuous yield/stream distribution and cooperative yield stabilization vaults using deterministic u128 fixed-point integer math (zero f64)."
+      "graphqlQueries": ["stream", "streams", "created", "updates"],
+      "description": "Continuous u128 fixed-point half-life vesting yield streams (zero f64) with NFT-redeemed claim rights."
     },
     {
       "slug": "auth-delg",
@@ -1136,6 +1162,17 @@ Muabase is released under the [MIT License](LICENSE).
         "approveYieldAttestation",
         "attestYieldAsAuditor",
         "releasePeriodTranche"
+      ],
+      "graphqlQueries": [
+        "endowment",
+        "endowments",
+        "disbursement",
+        "disbursements",
+        "keyRecovery",
+        "periodPolicy",
+        "yieldAttestations",
+        "periodLedgers",
+        "aggregateTreasury"
       ],
       "description": "Perpetual corpus-locked endowment with shurut period caps, explicit intent_hash, quorum/auditor yield attestation, and 2-of-3 board quorum."
     },
@@ -1556,12 +1593,12 @@ Muabase is released under the [MIT License](LICENSE).
       "category": "marketplace",
       "title": "P2P Luxury / Equipment Rental (93%/4%/3% Split)",
       "users": "Asset Owners, Borrowers, Peer Arbitrators",
-      "services": ["tokens", "lease", "payrails", "riskpool", "claims", "staged-tx"],
+      "services": ["tokens", "lease", "payrails", "riskpool", "claims", "staged-tx", "creds", "custody"],
       "invariants": ["COMMERCIAL_93_4_3", "tangible-floor-5100", "witness-quorum-2", "charity-sink", "explicit-intent-hash"],
       "features": [],
       "quickstartPath": "blueprints/fashion-guild.md",
       "hasActionJson": false,
-      "description": "Zero-middleware P2P rental app with >= 5100 bps tangible floor (rwa-appraiser attested), governed 93/4/3 non-custodial splits (<= 500 bps SaaS cap), 3-peer triage, explicit intent_hash, and charity sink late-return protection."
+      "description": "Zero-middleware P2P rental marketplace with 93/4/3 non-custodial payouts (<= 500 bps SaaS cap), rwa-appraiser tangible backing (>= 5100 bps floor), OAuth-to-passkey onboarding, gasless actions, 3-peer damage triage, charity late-fee routing, and explicit IntentPreview checks."
     },
     {
       "id": "dining",
@@ -1582,12 +1619,12 @@ Muabase is released under the [MIT License](LICENSE).
       "category": "cooperative",
       "title": "Real Estate & Solar Co-Op + B2B Invoice Netting",
       "users": "Co-op Members, Property Managers, Investors",
-      "services": ["tokens", "yields", "auth-delg", "netting", "custody"],
+      "services": ["tokens", "yields", "auth-delg", "netting", "custody", "creds"],
       "invariants": ["tangible-floor-5100", "principal-lock", "priority-window-rofr", "zero-fee-netting", "explicit-intent-hash"],
       "features": [],
       "quickstartPath": "blueprints/mizanvest.md",
       "hasActionJson": false,
-      "description": "Fractional RWA cooperative with Hifz Asl al-Waqf principal preservation lock, u128 fixed-point yield smoothing, 24h ROFR, zero-fee bilateral invoice netting, and explicit intent previews."
+      "description": "Real-asset fractional cooperative with full-reserve custody, immutable principal protection, continuous u128 fixed-point yield streams, 24h co-owner ROFR, zero-fee bilateral trade invoice netting, and explicit IntentPreview checks."
     },
     {
       "id": "forecasting",
@@ -1595,12 +1632,12 @@ Muabase is released under the [MIT License](LICENSE).
       "category": "forecasting",
       "title": "Positive-Sum Ethical Forecasting (Principal-Protected)",
       "users": "Forecasters, Analysts, Oracles",
-      "services": ["evals", "yields", "staged-tx", "auth-delg", "creds", "payrails"],
+      "services": ["evals", "yields", "staged-tx", "auth-delg", "creds", "payrails", "custody"],
       "invariants": ["principal-lock", "witness-quorum-2", "artifact-only-ranking", "charity-sink", "explicit-intent-hash"],
       "features": [],
       "quickstartPath": "blueprints/irfan-markets.md",
       "hasActionJson": false,
-      "description": "100% principal-protected forecasting pools funding quorum-gated Ju'alah bounties from u128 fixed-point yield with badge-only dual-witness resolution."
+      "description": "100% principal-protected forecasting pools with full-reserve custody, continuous u128 yield streams funding Ju'alah research bounties, artifact-only Condorcet calibration, >= 2 badge-only witness resolution, charity routing, and explicit IntentPreview checks."
     },
     {
       "id": "humanitarian",
@@ -2029,7 +2066,7 @@ The **15 canonical Wasm protocol services** (with `packages/user/Branding` servi
 - `packages/user/Claims` (`claims`): Tenant-isolated *k*-of-*n* bounded peer triage (`TriageCase` → pull-based `TriageReceipt`, `claim_council`).
 - `packages/user/Evaluations` (`evals`): Tenant-isolated Schulze Condorcet pairwise ranking rounds over 32-byte artifact digests and off-chain tally receipt anchoring (`RankingRound` → `RankingReceipt`; zero people-ranking).
 - `packages/user/Netting` (`netting`): Bilateral B2B invoice clearing (`registerInvoice`, `executeBilateralNetting`), `liquidity_bridge` credit limits (`computeWajahahLimit` with `clearing_audit_hash` and `"amanah-custodian"` badge), and `fx_bridge` corridor discovery.
-- `packages/user/Yields` (`yields`): Continuous yield/stream distribution and cooperative yield stabilization vaults using deterministic `u128` fixed-point math (zero `f64`).
+- `packages/user/Yields` (`yields`): Continuous half-life vesting streams (`StreamTable`) using deterministic `u128` fixed-point math (zero `f64`), composed with `custody` and `auth-delg` for cooperative yield stabilization.
 - `packages/user/Payrails` (`payrails`): Non-custodial Bitcoin Taproot, EVM Safe, Solana Squads, Stripe Connect, zero-fee `ZAKAT_TAMLIK_100` (verified *Qabd*), and bounty payout intents with `settlement_track`, `intent_hash`, and double-entry compliance receipts (`payrails`).
 - `packages/user/Waqf` (`waqf`): Perpetual corpus-locked *Waqf* endowment (`waqf`) with immutable *shurut* periodic tranche caps, explicit `intent_hash` & `include_proposer_approval`, quorum/`cpa-auditor` yield attestation, and 2-of-3 board key recovery.
 - `packages/user/Escrow` (`escrow`): Scholar-attested *Istisna'* / *Mudarabah* milestone `escrow` state machine backed by `tokens` (`SELF_CUSTODY`) or `custody` (`ESCROW_ADL`), explicit `intent_hash`, dispute freeze, and 2-of-3 *Tahkim* arbitration.
@@ -2041,13 +2078,13 @@ The **15 canonical Wasm protocol services** (with `packages/user/Branding` servi
 
 | Blueprint | Category | Core Services | Guide |
 |---|---|---|---|
-| **P2P Rental Marketplace** | `marketplace` | `tokens`, `lease`, `riskpool`, `claims`, `staged-tx`, `payrails` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
-| **Verified Dining & Pairwise Curation** | `curation` | `evals`, `staged-tx`, `creds`, `payrails`, `lease` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
-| **Real Estate & Solar Cooperative** | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting` | [`blueprints/mizanvest.md`](../blueprints/mizanvest.md) |
-| **Principal-Protected Forecasting** | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds` | [`blueprints/irfan-markets.md`](../blueprints/irfan-markets.md) |
-| **Zero-Fee Humanitarian & Zakat Corridor** | `humanitarian` | `creds`, `staged-tx`, `netting`, `payrails` | [`blueprints/humanitarian-corridor.md`](../blueprints/humanitarian-corridor.md) |
+| **P2P Rental Marketplace** | `marketplace` | `tokens`, `lease`, `payrails`, `riskpool`, `claims`, `staged-tx`, `creds`, `custody` | [`blueprints/fashion-guild.md`](../blueprints/fashion-guild.md) |
+| **Verified Dining & Pairwise Curation** | `curation` | `staged-tx`, `evals`, `lease`, `creds`, `payrails`, `groups`, `auth-delg` | [`blueprints/beli-competitor.md`](../blueprints/beli-competitor.md) |
+| **Real Estate & Solar Cooperative** | `cooperative` | `tokens`, `yields`, `auth-delg`, `netting`, `custody`, `creds` | [`blueprints/mizanvest.md`](../blueprints/mizanvest.md) |
+| **Principal-Protected Forecasting** | `forecasting` | `evals`, `yields`, `staged-tx`, `auth-delg`, `creds`, `payrails`, `custody` | [`blueprints/irfan-markets.md`](../blueprints/irfan-markets.md) |
+| **Zero-Fee Humanitarian & Zakat Corridor** | `humanitarian` | `netting`, `staged-tx`, `payrails`, `creds` | [`blueprints/humanitarian-corridor.md`](../blueprints/humanitarian-corridor.md) |
 | **Programmable Waqf & Masjid Treasury OS** | `endowment` | `waqf`, `groups`, `auth-delg`, `staged-tx`, `evals`, `payrails`, `creds`, `custody` | [`blueprints/waqf-masjid-treasury.md`](../blueprints/waqf-masjid-treasury.md) |
-| **Milestone Escrow & 2-of-3 Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds` | [`blueprints/escrow-tahkim.md`](../blueprints/escrow-tahkim.md) |
+| **Milestone Escrow & 2-of-3 Arbitration** | `b2b-escrow` | `escrow`, `staged-tx`, `creds`, `custody` | [`blueprints/escrow-tahkim.md`](../blueprints/escrow-tahkim.md) |
 | **Amanah Full-Reserve & Shura Cooperative** | `custody` | `custody`, `creds`, `groups`, `staged-tx`, `payrails`, `waqf` | [`blueprints/amanah-cooperative.md`](../blueprints/amanah-cooperative.md) |
 
 ---
@@ -3284,7 +3321,7 @@ Always use these exact 15 string literals (never use presentation labels like `"
 | `"riskpool"` | `RiskPoolTable` | `contribute`, `disbursePayout`, `disburseTriagedPayout`, `distributeSurplus` |
 | `"payrails"` | `SplitIntentTable`, `ZakatRemittanceIntentTable`, `BountyPayoutIntentTable` | `generateSplitIntent`, `confirmSettlement`, `createZakatRemittanceSplit`, `confirmRemittanceSettlement`, `createBountyPayoutSplit` |
 | `"netting"` | `InvoiceNettingTable`, `BridgeCorridorTable`, `WajahahCreditLimitTable` | `registerInvoice`, `computeWajahahLimit`, `executeBilateralNetting`, `registerBridgeLiquidityDesk`, `updateBridgeCorridorSpread` |
-| `"yields"` | `StreamTable` | `create`, `deposit`, `claim`, `delete`, `recordGrossRevenue`, `distributeCoopYield`, `allocateYieldStake`, `claimYieldReward` |
+| `"yields"` | `StreamTable` | `create`, `deposit`, `claim`, `delete`, `get_stream` |
 | `"auth-delg"` | `EndowmentPolicyTable`, `EndowmentMigrationTable`, `PasskeyTable` | `setEndowmentPolicy`, `proposeTargetMigration`, `executeTargetMigration`, `registerPasskey`, `revokePasskey` |
 | `"creds"` | `CredentialTable`, `DomainBadgeTable`, `AuthorizedIssuerTable`, `AuthorizedIssuerCircleTable`, `SponsorPolicyTable`, `SponsorUsageTable` | `authorizeIssuer`, `authorizeIssuerCircle`, `revokeIssuer`, `isAuthorizedIssuer`, `issueDomainBadge`, `revokeDomainBadge`, `revokeDomainBadgeByRecall`, `hasDomainBadge`, `configureSponsorPolicy`, `authorizeSponsoredAction` |
 | `"waqf"` | `EndowmentTable`, `PeriodPolicyTable`, `YieldAttestationTable`, `PeriodLedgerTable` | `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche` |
@@ -3528,293 +3565,257 @@ See [`doc/AGENT_SETUP.md`](../../doc/AGENT_SETUP.md) for 1-command setup across 
 ### FILE: `blueprints/fashion-guild.md`
 > P2P Luxury / Equipment Rental (93%/4%/3% Split) (`rental`)
 
-# Quickstart: Build a P2P Rental Marketplace on Muabase
+# Reference App: Zero-Middleware P2P Rental Marketplace
 
-This quickstart shows how to build a peer-to-peer luxury fashion and equipment rental marketplace using `@muabase/headless-sdk` and Muabase's deterministic state-transition primitives.
-
-Key architectural properties:
-- **93% Lender Take-Home:** Slashes incumbent platform take-rates (typically 20–30%) down to a governed `3%` SaaS fee (`<= 500 bps` ceiling) + `4%` mutual risk pool (`risk_pool` / *Takaful*).
-- **Zero-*Riba* Deterrence:** 100% of punitive late-return penalties are hard-routed to a designated community charity sink (`charity_sink`, contract field `charity_sink_account`).
-- **Peer Triage Committee (`claim_council` / *Majlis al-Tahkim*):** Disputed returns are arbitrated by independent guild peers via photo evidence hashes (`claims::submitTriageCase` → `TriageReceipt`) rather than opaque centralized customer support.
-- **Dual-Witness Evidentiary Gate (*Bayyinah*):** Before claims or releases execute, 2 independent witnesses holding Circle-governed domain competence credentials (`domain_badge` / *IkhtisasTag* in `creds`) attest to the evidence hash (zero global numeric person-scoring).
-- **Explicit Pre-Flight Intent (`muabase.intent.v1`):** Borrowers and lenders review an unmanipulated `IntentPreview` and submit an explicit 64-hex `intent_hash` before signing consequential actions.
-- **Co-Owner Priority Window (`priority_window` / *Haqq al-Shuf‘ah*):** Fractional co-owners enjoy an automated pre-emption window before external bookings or purchases execute.
-- **Dual-Locale Presentation:** Seamlessly toggle off-chain UI labels between standard `"institutional"` terminology and explicit `"muamalat"` (*Fiqh al-Mu‘amalat*) terms.
+> **Zero-Middleware Architecture.** You do not need Postgres, Redis, Express workers, or a custom Stripe Connect reconciliation backend to build a peer-to-peer rental marketplace (designer apparel, camera gear, robotics, or vehicles). Your React UI connects directly to a local or hosted Muabase node using `@muabase/headless-sdk`, where payouts, damage coverage, and late-fee routing are verified deterministically in Wasm.
 
 ---
 
-## 1. Installation
+## 1. Why Move Your P2P Rental App to Muabase
 
-Install the headless SDK and its peer dependencies in your Next.js, Vite, or React Native project:
+Traditional marketplaces wire Stripe Connect escrow webhooks, manual KYC tables, and bespoke dispute tickets onto a mutable Postgres database:
+
+| Problem on Stripe Connect + Postgres | How Muabase Fixes It Out of the Box |
+| :--- | :--- |
+| **15–30% marketplace take rates** that quietly creep up after launch | **Hard-capped 93% owner payout, 4% mutual damage reserve, 3% SaaS cap** (`<= 500 bps` ceiling enforced before payment clears) |
+| **Unverified luxury or hardware listings** | Every pool requires at least **51% tangible asset backing** (`tangibleRatioBps >= 5100`) attested on-chain by an accredited `rwa-appraiser` |
+| **Opaque damage chargebacks & support queues** | Timestamped **SHA-256 pre/post-condition evidence** plus **3-peer randomized arbitration** before any deposit deduction |
+| **Perverse late-fee profits** | Real repair loss compensates the owner cleanly; **late deterrent surcharges route 100% to `"charity"`** so neither platform nor owner profits from delays |
+| **Users locked into marketplace custody** | **Google/Apple OAuth migration to passkeys** and **gasless sponsored checkouts** let borrowers rent in seconds while keeping sovereign exit rights |
+
+**Canonical Protocol Services Used:** `tokens`, `lease`, `payrails`, `riskpool`, `claims`, `staged-tx`, `creds`, `custody`.
+
+---
+
+## 2. 30-Second Quickstart (Zero-Config Scaffold)
+
+Generate a runnable P2P rental starter with `@muabase/cli`, SDK wiring, and invariant tests pre-configured:
+
+```bash
+npx @muabase/cli init my-rental-app --template rental
+cd my-rental-app
+npx @muabase/cli dev
+```
+
+Or install the Headless SDK directly into an existing React or TypeScript app:
 
 ```bash
 npm install @muabase/headless-sdk
 ```
 
----
+```ts
+import { MuabaseClient } from '@muabase/headless-sdk';
+import { createRentalRecipe } from '@muabase/headless-sdk/recipes';
 
-## 2. Initialize the Client
+const client = new MuabaseClient({
+  endpoint: 'http://localhost:8080',
+  signer: passkeySigner,
+});
 
-Configure the client to connect directly to your local `psinode` or RPC gateway without backend middleware:
-
-```typescript
-// lib/muabase.ts
-import { createMuabaseClient } from '@muabase/headless-sdk';
-
-export const client = createMuabaseClient({
-  endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
-  locale: 'institutional', // or 'muamalat'
+const rental = createRentalRecipe(client, {
+  namespace: 'atelier',
+  lessor: 'maya',
+  paymentTokenId: 1, // USD-pegged settlement token
+  custodianAccount: 'escrow-vault',
+  charitySinkAccount: 'charity',
 });
 ```
 
 ---
 
-## 3. List a Luxury Asset for Rental (Lender Flow)
+## 3. Keep Your Existing OAuth Login & Sponsor Gas Fees
 
-Lenders register physical garments, accessories, or camera kits into the guild's `asset_pool` (`AssetPoolConfig`). The item is attested by an accredited `"rwa-appraiser"` badge holder (`creds`) with tangible asset floor guarantees (`tangibleRatioBps >= 5100`) and optional `requiredDomainBadge` gating:
+Do not force renters or lenders to install wallet extensions or learn seed phrases. Keep your existing Google, Apple, or Supabase OAuth login and promote sessions into hardware-backed **WebAuthn passkeys** while keeping emails and identities strictly off-chain:
 
-```typescript
-// actions/listAsset.ts
-import { client } from '@/lib/muabase';
+```ts
+import { OIDC_ISSUERS, migrateOAuthAccount } from '@muabase/headless-sdk/auth';
 
-export async function listDesignerGarment(params: {
-  tokenId: number;
-  legalWrapperHash: string;
-  appraiserAccount: string;         // Must hold active "rwa-appraiser" badge in creds
-  appraiserAttestationHash: string; // 64-hex SHA-256 appraisal digest
-}) {
-  return await client.tokens.configureAssetPool({
-    tokenId: params.tokenId,
-    legalWrapperHash: params.legalWrapperHash,
-    maxHolders: 99,
-    requiredDomainBadge: null,      // Optional Circle-governed domain_badge gate
-    appraiserAccount: params.appraiserAccount,
-    appraiserAttestationHash: params.appraiserAttestationHash,
-    tangibleRatioBps: 10000,        // 100% tangible asset backing (tangible_floor >= 5100)
-    priorityWindowSec: 86400,       // 24h co-owner priority window (Haqq al-Shuf'ah)
-    custodianAccount: 'custodian',
-    custodianFeeBps: 0,
-    charitySinkAccount: 'charity',
-  });
-}
+// Passkey created seamlessly in the browser via navigator.credentials.create()
+await migrateOAuthAccount(client, {
+  provider: 'google',
+  idToken: googleIdToken,
+  validation: { expectedIssuer: OIDC_ISSUERS.google, expectedAudience: GOOGLE_CLIENT_ID },
+  appSalt: import.meta.env.VITE_APP_SALT,
+  account: 'maya',
+  recoveryAccount: 'maya-backup',
+  passkey: webAuthnCredential,
+  allowedServices: ['tokens', 'lease', 'payrails', 'riskpool', 'claims', 'staged-tx'],
+  badgeDomain: 'verified-lender',
+});
+
+// Sponsor gas & storage quotas so verified users never manage native gas tokens
+await client.creds.enableGaslessActions({
+  requiredDomainBadge: 'verified-lender',
+  allowVoucherOnboarding: true,
+  allowedActions: [
+    'lease::createLease',
+    'lease::confirmCleanReturn',
+    'claims::submitTriageCase',
+    'payrails::generateSplitIntent',
+  ],
+  dailyActionsPerUser: 20,
+  maxDailySponsoredUsers: 2000,
+  totalSponsoredDays: 90,
+});
 ```
 
 ---
 
-## 4. Real-Time Guild Catalog Hook
+## 4. End-to-End Rental Lifecycle (Register, Preview, Rent, Settle)
 
-Use `useMuabaseTable` to subscribe to active rental inventory (`lease`). Data updates reactively via Server-Sent Events (SSE) directly from verifiable Trie storage (`VeriTrie`):
+### Step A — Register a Verified Asset Pool with 24h Co-Owner ROFR
 
-```tsx
-// components/ItemCatalog.tsx
-'use client';
+Any lender can list physical equipment or luxury inventory once an accredited `rwa-appraiser` attests its tangible value and 24-hour Right of First Refusal (ROFR) rules are set cleanly:
 
-import React from 'react';
+```ts
+const legalWrapperHash = await rental.fingerprintEvidence('Linen Lease Charter v1 — Leica M6 Kit #101');
+const appraiserAttestationHash = await rental.fingerprintEvidence(
+  JSON.stringify({
+    appraiser: 'appraiser-co',
+    serialNumber: 'LEICA-M6-101',
+    appraisedUsdCents: 420_000,
+    tangibleRatioBps: 10_000,
+  }),
+);
+
+await rental.registerAsset({
+  tokenId: 101,
+  legalWrapperHash,
+  appraiserAccount: 'appraiser-co',
+  appraiserAttestationHash,
+  tangibleRatioBps: 10_000, // 100% tangible asset (minimum 5100 bps enforced in Wasm)
+  maxHolders: 250,
+  requiredDomainBadge: 'verified-lender',
+  priorityWindowSec: 86_400, // 24-hour ROFR window before external buyers
+  custodianFeeBps: 0,
+});
+```
+
+### Step B — Preview Costs (`IntentPreview`) Before Every Borrower Signature
+
+Before checking out, your UI renders a deterministic `IntentPreview` (`muabase.intent.v1`) separating *What the System Guarantees* (exact 93/4/3 split, non-custodial routing, zero hidden platform markup) from *What You Are Choosing* (rental duration, payout rail, custody mode), binding an explicit `intentHash` onto the transaction:
+
+```ts
+const preConditionEvidenceHash = await rental.fingerprintEvidence(
+  JSON.stringify({
+    item: 'Leica M6 Kit #101',
+    inspectedAt: '2026-12-16T10:00:00Z',
+    photoSha256: 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9',
+  }),
+);
+
+// 1. Pre-flight IntentPreview & cent-exact split computation (off-chain preview matches Wasm 1:1)
+const preview = rental.previewCheckout({
+  tokenId: 101,
+  durationDays: 5,
+  dailyRateCents: 12_000, // $120.00/day -> $600.00 gross (60,000 integer cents)
+  preConditionEvidenceHash,
+  protocolSaasFeeBps: 300, // 3% platform SaaS fee ($18.00)
+  riskPoolFeeBps: 400,     // 4% mutual damage pool ($24.00)
+  custodianFeeBps: 0,
+  settleImmediately: true,
+  rail: 'stripe_connect',
+  settlementTrack: 'EXTERNAL_ATTESTED',
+});
+// preview.splits -> { ownerTakeHomeCents: 55_800, riskPoolReserveCents: 2_400, platformFeeCents: 1_800 }
+
+// 2. User inspects IntentPreview and executes checkout with explicit intentHash commitments
+const lease = await rental.checkoutLease({
+  tokenId: 101,
+  durationDays: 5,
+  dailyRateCents: 12_000,
+  preConditionEvidenceHash,
+  protocolSaasFeeBps: 300,
+  riskPoolFeeBps: 400,
+  custodianFeeBps: 0,
+  settleImmediately: true,
+  intentHash: preview.leasePreview.intentHash,
+  rail: 'stripe_connect',
+  settlementTrack: 'EXTERNAL_ATTESTED',
+  splitIntentHash: preview.splitPreview?.intentHash,
+});
+```
+
+### Step C — Subscribe Live Lender & Borrower Dashboards Without Polling Glue
+
+Point React directly at the `lease` service GraphQL endpoint using `useMuabaseTable`:
+
+```ts
 import { useMuabaseTable } from '@muabase/headless-sdk';
-import { client } from '@/lib/muabase';
 
-export function ItemCatalog() {
-  const { data: leases, loading, error } = useMuabaseTable({
+export function LessorDashboard({ client }: { client: MuabaseClient }) {
+  const { data: leases, loading } = useMuabaseTable({
     client,
     service: 'lease',
-    table: 'LeaseTable',
-    query: '{ leaseTable { leaseId lessor lessee grossPayment status } }',
-    filter: (lease: any) => lease.status === 'Active',
-    pollIntervalMs: 5000, // Fallback interval (ms) if SSE reconnects
+    table: 'leasesByLessor',
+    query: `{
+      leasesByLessor(lessor: "maya") {
+        leaseId
+        lessor
+        lessee
+        tokenId
+        grossPayment { value }
+        status
+      }
+    }`,
   });
 
-  if (loading) return <div>Loading verified inventory...</div>;
-  if (error) return <div>Error loading catalog: {error.message}</div>;
-
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      {leases.map((lease: any) => (
-        <div key={lease.leaseId} className="border rounded p-4 shadow-sm">
-          <h3 className="font-bold">Asset #{lease.assetId || lease.leaseId}</h3>
-          <p className="text-sm text-gray-600">Lessor: {lease.lessor}</p>
-          <p className="text-sm">
-            Rate: ${(((lease.grossPayment?.value ?? lease.grossPayment) || 0) / 10000).toFixed(2)}
-          </p>
-          <p className="text-xs text-green-700">
-            Lender Take-Home: 93% (${((((lease.grossPayment?.value ?? lease.grossPayment) || 0) * 0.93) / 10000).toFixed(2)})
-          </p>
-        </div>
-      ))}
-    </div>
-  );
+  // Auto-updates via psinode WebSocket / SSE when new leases check out or return
+  return { leases, loading };
 }
+```
+
+### Step D — Clean Return vs. Peer Damage Triage & Late-Fee Charity Sink
+
+If equipment comes back spotless, closing the lease takes one verified handoff hash. If something is damaged or late and the borrower disputes the quote, 3 neutral badged peers adjudicate actual repair cost before funds move — and late penalties go straight to `"charity"`:
+
+```ts
+// Happy path: clean return verified with post-condition photo hash
+await rental.confirmCleanReturn({
+  leaseId: lease.leaseId,
+  postConditionBytes: 'Returned on time — lens glass & shutter clean',
+});
+
+// Disputed damage + 1 day late path: submit evidence to randomized 3-peer triage
+const postEvidenceHash = await rental.fingerprintEvidence('Scuffed baseplate photo & repair quote');
+const { caseId } = await rental.submitDamageTriage({
+  respondent: 'lena',
+  claimedAmountCents: 8_500, // $85.00 actual repair invoice
+  evidenceDigests: [preConditionEvidenceHash, postEvidenceHash],
+  requiredApprovals: 2,     // 2-of-3 quorum among badged arbitrators
+});
+
+// After 2-of-3 peers approve caseId: $85.00 reimburses repair, $25.00 late fee routes 100% to 'charity'
+await rental.processLateOrDamagedReturn({
+  leaseId: lease.leaseId,
+  repairCostCents: 8_500,
+  latePenaltyCents: 2_500,
+  postConditionEvidenceHash: postEvidenceHash,
+  borrowerAgreed: false,
+  triageCaseId: caseId,
+});
 ```
 
 ---
 
-## 5. Checkout with Pre-Flight `IntentPreview` & 93%/4%/3% Split
+## 5. Dual-Locale Presentation Toggle (Zero Backend Forking)
 
-Borrowers review a deterministic `muabase.intent.v1` `IntentPreview` (separating system guarantees from user choices) and sign its `intentHash` alongside client-side photographic condition attestation:
+Your frontend can switch cleanly between **Institutional / Marketplace** terminology and **Fiqh al-Mu‘amalat** terminology without altering any smart contract calls, database columns, or service slugs:
 
-```typescript
-// actions/checkout.ts
-import { client } from '@/lib/muabase';
+```ts
+import { translateTerm } from '@muabase/headless-sdk';
 
-export async function rentLuxuryItem(params: {
-  tokenId: number;
-  durationDays: number;
-  dailyRateCents: number;
-  preConditionEvidenceHash: string;
-  intentHash: string; // 64-hex SHA-256 of muabase.intent.v1 IntentPreview
-}) {
-  const grossUnits4 = params.durationDays * params.dailyRateCents * 100;
-
-  const lease = await client.lease.createLease({
-    lessor: 'asset-owner',
-    tokenId: params.tokenId,
-    durationSec: params.durationDays * 86400,
-    grossPayment: { value: grossUnits4 },
-    paymentTokenId: 1,
-    preConditionEvidenceHash: params.preConditionEvidenceHash,
-    protocolSaasFeeBps: 300, // Governed <= 500 bps SaaS cap
-    riskPoolFeeBps: 400,
-    custodianAccount: 'custodian',
-    custodianFeeBps: 0,
-    charitySinkAccount: 'charity',
-    settleImmediately: false,
-    intentHash: params.intentHash,
-  });
-
-  console.log(`Lease created! Lease ID: ${lease.leaseId}`);
-  return lease;
-}
+const mode = userPrefersMuamalat ? 'muamalat' : 'institutional';
+const leaseLabel = translateTerm('lease', mode);       // 'Fixed Lease / P2P Rental' vs 'Ijarah al-A‘yan wa al-Manafi‘'
+const poolLabel = translateTerm('risk_pool', mode);    // 'Mutual Risk Pool' vs 'Takaful (Tabarru‘ & Ta‘awun)'
 ```
 
----
-
-## 6. Non-Custodial Multi-Chain / Stripe Split Payment
-
-When settling outside the native chain (e.g., Stripe Connect destination charges, Bitcoin Taproot P2TR, or EVM Safe), dispatch a `Payrails` intent declaring `settlementTrack: 'EXTERNAL_ATTESTED'` and explicit `intentHash`. The protocol authors hold **zero keys**:
-
-```typescript
-// actions/splitSettlement.ts
-import { client } from '@/lib/muabase';
-
-export async function initiateStripeSplit(
-  leaseId: number,
-  grossAmountCents: number,
-  intentHash: string,
-) {
-  // Generates split intent: 93% Lender, 4% Mutual Risk Pool, 3% SaaS Operator (<= 500 bps cap)
-  return await client.payrails.generateSplitIntent({
-    leaseId,
-    railType: 'stripe_connect',
-    grossAmountCents,
-    lenderAccount: 'asset-owner',
-    saasFeeBps: 300,
-    riskPoolFeeBps: 400,
-    settlementTrack: 'EXTERNAL_ATTESTED',
-    intentHash,
-  });
-}
-```
-
----
-
-## 7. Returning an Item: Clean Return vs. Photo Damage Claim
-
-When the rental period concludes, condition is confirmed deterministically:
-
-### Clean Return
-```typescript
-import { client } from '@/lib/muabase';
-
-export async function markReturnedClean(leaseId: number, postConditionHash: string) {
-  // Records verified post-condition return digest and completes the lease cleanly
-  return await client.lease.confirmCleanReturn({
-    leaseId,
-    postConditionEvidenceHash: postConditionHash,
-  });
-}
-```
-
-### Disputed Return (Triggering Tenant-Isolated Peer Triage + `processLateReturn`)
-```typescript
-import { client } from '@/lib/muabase';
-
-export async function fileDamageClaim(params: {
-  leaseId: string;
-  respondent: string;
-  claimedAmountUsd: number;
-  preConditionHash: string;
-  postConditionHash: string;
-  repairQuoteHash: string;
-}) {
-  // Submits a tenant-isolated TriageCase to `claims` (recusal + quorum >= 2 + cap bound).
-  // Once finalized, `lease::processLateReturn` or `riskpool::disburseTriagedPayout`
-  // pulls the immutable TriageReceipt via `getTriageReceipt(caseId)`.
-  return await client.claims.submitTriageCase({
-    namespace: 'fashion-guild',
-    evidenceDigests: [
-      params.preConditionHash,
-      params.postConditionHash,
-      params.repairQuoteHash,
-    ],
-    conflictSet: [params.respondent],
-    capAmount: { value: Math.round(params.claimedAmountUsd * 10000) },
-    requiredApprovals: 2,
-  });
-}
-```
-
----
-
-## 8. Dual-Locale Presentation Switcher
-
-Support both modern commercial terminology and authentic *Fiqh al-Mu‘amalat* terms via `@muabase/headless-sdk`'s off-chain locale dictionary:
-
-```tsx
-// components/LocaleToggle.tsx
-'use client';
-
-import React, { useState } from 'react';
-import { client } from '@/lib/muabase';
-
-export function LocaleToggle() {
-  const [locale, setLocale] = useState<'institutional' | 'muamalat'>('institutional');
-
-  const toggle = () => {
-    const next = locale === 'institutional' ? 'muamalat' : 'institutional';
-    setLocale(next);
-    client.locale = next;
-  };
-
-  return (
-    <div className="flex items-center space-x-3">
-      <button 
-        onClick={toggle}
-        className="px-3 py-1 text-sm bg-gray-800 text-white rounded hover:bg-gray-700"
-      >
-        Mode: {locale === 'institutional' ? '🏢 Commercial Institutional' : '⚖️ Fiqh al-Mu‘amalat'}
-      </button>
-
-      <span className="text-xs text-gray-500">
-        Current Mode: {locale}
-      </span>
-    </div>
-  );
-}
-```
-
----
-
-## 9. Summary of Mathematical Guarantees
-
-| Invariant | Canonical Key | Contract / Wasm Mechanism | Regulatory / Jurisprudential Reference |
+| UI Concept | Institutional Locale (`locale: 'institutional'`) | Muamalat Locale (`locale: 'muamalat'`) | Canonical Key |
 | :--- | :--- | :--- | :--- |
-| **Zero-*Riba*** | `charity_sink` | 100% of late fees routed to `charity_sink_account` (`"charity"`) | Qur'an 2:278–279; AAOIFI Standard No. 9 (Ijarah) |
-| **93% Payout (`<= 500 bps` Cap)** | `lease` | Governed `9300 bps` / `400 bps` / `300 bps` fixed integer split | Disintermediation of platform fee extraction |
-| **Non-Custodial (`SELF_CUSTODY`)** | `payrails` | 0-key client-side multisig (Taproot / Safe / Stripe) | [`doc/REGULATORY_THESIS.md`](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech; not legal advice) |
-| **Explicit *Niyyah*** | `intent_preview` | `muabase.intent.v1` `IntentPreview` + caller `intent_hash` | Hadith (*Innama al-A‘mal bi al-Niyyat*); zero dark patterns |
-| **Binary *Bayyinah*** | `claim_council` / `evidence_gate` | 2-witness quorum (`domain_badge` + `conflict_set` recusal) | Qur'an 2:282; AAOIFI Standard No. 5 (Guarantees) |
-| **Tangible Asset Floor** | `tangible_floor` | Non-par trading blocked if `tangible_ratio_bps < 5100` (`rwa-appraiser` attested) | AAOIFI Standard No. 17 & No. 21; Bay‘ al-Dayn |
-| **Co-Owner ROFR** | `priority_window` | Automated pre-emption window (`priority_window_sec`) | Classical *Haqq al-Shuf‘ah* Pre-emption |
-| **Circle-Governed Badges** | `domain_badge` | Non-transferable `DomainBadgeRecord` with evidence-backed recall | Zero global numeric person-scoring |
+| Equipment or garment rental | **Fixed Lease / P2P Rental** | ***Ijarah al-A‘yan wa al-Manafi‘*** | `lease` |
+| Shared damage reserve (4%) | **Mutual Risk Pool** | ***Takaful* (*Tabarru‘ & Ta‘awun*)** | `risk_pool` |
+| Late deterrent sink (100%) | **Public Endowment Charity Sink (`"charity"`)** | ***Masraf al-Sadaqah*** | `charity_sink` |
+| Verified physical backing (>= 51%) | **Tangible Asset Floor (>= 51%)** | ***Nisbat al-‘Ayn al-Haqiqiyyah*** | `tangible_floor` |
 
 ---
 
@@ -4252,579 +4253,499 @@ export function LocaleToggle() {
 ### FILE: `blueprints/mizanvest.md`
 > Real Estate & Solar Co-Op + B2B Invoice Netting (`coop`)
 
-# Quickstart: Build a Real Estate & Solar Cooperative on Muabase
+# Reference App: Real-Asset Cooperative & Zero-Fee Invoice Netting
 
-This quickstart guides you through building a real-asset cooperative—pooling **Workforce Housing** and **Commercial Solar** assets—using `@muabase/headless-sdk`. Inspired by [MizanVest](https://tseyt.gitlab.io/mizanvest), this design emphasizes transparent asset backing, deterministic `u128` fixed-point yield smoothing, and verifiable ledger reads without intermediate API servers.
-
-Key architectural properties:
-- **Consensus-Hosted Signing & Treasury UIs (`sites`):** Application signing consoles and transparent public-square ledgers run on `psinode` with strict default CSP, reducing third-party CDN tampering surfaces.
-- **Yield Stabilization Fund (*Sanduq al-Mizan / Himayah*):** Distribution smoothing targets an **8–12% annual band** using deterministic `u128` fixed-point integer math (zero `f64`), routing excess cash flow above 12% into a reserve fund and drawing from that reserve during shortfalls below 8%.
-- **Risk-Sharing Without Fixed-Debt Promises:** In accordance with *Musharakah* equity principles, if the Yield Stabilization Fund is depleted, participants receive actual operational returns rather than fixed debt obligations.
-- **Account-Sponsored Resource Quotas (`cpu-limit` & `creds`):** The Cooperative can absorb `psinode` bandwidth costs via `cpu-limit` and anti-Sybil `SponsorPolicy` quotas so members check balances and receive distributions without per-action gas friction.
-- **Tangible Asset Floor (`tangible_floor >= 5100`):** Digital shares represent physical real estate (*A‘yan*) and solar usufruct rights (*Manafi‘*), attested by an accredited `"rwa-appraiser"` and enforcing `tangible_ratio_bps >= 5100` (default `10000` / 100%).
-- **Co-Owner Right of First Refusal (*Haqq al-Shuf‘ah*):** Co-owners receive an automated pre-emption window (`priority_window_sec: 86400`, 24 hours) before secondary shares can be sold externally.
-- **Explicit Pre-Flight Intent (`muabase.intent.v1`):** Cooperative funding, custody posture (`SELF_CUSTODY`, `SHURA_CO_CUSTODY`, or `WADIAH_TRUST`), and settlement actions require an explicit caller-supplied `intentHash`.
+> **Zero-Middleware Architecture.** You do not need fund-accounting cron jobs, bespoke SQL escrow ledgers, or 2.9% B2B payment processors to run a fractional real-estate or community solar cooperative. `@muabase/headless-sdk` connects your app directly to Muabase's deterministic Wasm state machine with segregated custody, locked member principal, `u128` fixed-point yield streams, 24-hour Right of First Refusal (ROFR), and zero-fee supplier invoice netting.
 
 ---
 
-## 1. Installation
+## 1. Why Run a Real-Asset Cooperative on Muabase
 
-Install the headless SDK and its peer dependencies in your Next.js, Vite, or React project:
+Traditional co-op and fractional asset platforms struggle with opaque spreadsheets, commingled operating bank accounts, and expensive inter-vendor settlement:
+
+| Cooperative Pain Point | How Muabase Solves It Deterministically |
+| :--- | :--- |
+| **Commingled bank accounts & silent dilution** | Member deposits sit in full-reserve **`custody`** compartments with on-chain proof-of-reserve attestations (`verified_reserve >= total_liabilities`) |
+| **Principal accidentally spent as operating yield** | **`auth-delg`** locks endowment/pool principal so cash can flow into approved real assets and yield streams, never into arbitrary admin payouts |
+| **Floating-point rounding drift in payout runs** | **`yields`** computes continuous half-life vesting strictly in **`u128` fixed-point integers** (zero `f64` rounding discrepancies) |
+| **Outside speculators front-running co-op exits** | **`tokens`** enforces a **24-hour co-owner ROFR priority window** (`priorityWindowSec = 86_400`) and a minimum **51% tangible floor** |
+| **2–3% card/wire fees between co-op vendors** | **`netting`** cancels reciprocal B2B invoices between contractors and suppliers at **zero protocol fee** |
+
+**Canonical Protocol Services Used:** `tokens`, `yields`, `auth-delg`, `netting`, `custody`, `creds`.
+
+---
+
+## 2. 30-Second Quickstart (Zero-Config Scaffold)
+
+Scaffold a complete fractional cooperative project with CLI scripts, React tables, and invariant tests:
+
+```bash
+npx @muabase/cli init my-coop --template coop
+cd my-coop
+npx @muabase/cli dev
+```
+
+Or install `@muabase/headless-sdk` in your web app:
 
 ```bash
 npm install @muabase/headless-sdk
 ```
 
----
-
-## 2. Initialize the Client
-
-Configure the client to connect directly to your local `psinode` or RPC gateway. No centralized backend or intermediate API middleware is required:
-
-```typescript
-// lib/muabase.ts
-import { createMuabaseClient } from '@muabase/headless-sdk';
-
-export const client = createMuabaseClient({
-  endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
-  locale: 'institutional', // Toggle between 'institutional' and 'muamalat'
-  account: 'investor1',
-});
-```
-
----
-
-## 3. Syndicate an Infrastructure Asset Pool (Sponsor Flow)
-
-Cooperative sponsors register real physical assets—such as workforce housing townhomes and commercial solar arrays with 20-year utility Power Purchase Agreements (PPAs)—into an `AssetPool` backed by an accredited `"rwa-appraiser"` attestation:
-
-```typescript
-// actions/createPool.ts
-import { client } from '@/lib/muabase';
-
-export async function createInfrastructurePool(params: {
-  tokenId: number;
-  legalDeedHash: string;          // SHA-256 of Master Series LLC / Trust agreement
-  appraiserAccount: string;       // Holds active "rwa-appraiser" domain_badge in creds
-  appraiserAttestationHash: string;
-}) {
-  return await client.tokens.configureAssetPool({
-    tokenId: params.tokenId,
-    legalWrapperHash: params.legalDeedHash,
-    maxHolders: 499,
-    requiredDomainBadge: null,
-    appraiserAccount: params.appraiserAccount,
-    appraiserAttestationHash: params.appraiserAttestationHash,
-    tangibleRatioBps: 10000,        // 100% tangible asset backing (tangible_floor >= 5100)
-    priorityWindowSec: 86400,       // 24h co-owner priority window (Haqq al-Shuf'ah)
-    custodianAccount: 'mizan-custodian',
-    custodianFeeBps: 200,
-    charitySinkAccount: 'charity',
-  });
-}
-```
-
----
-
-## 4. Real-Time Glass Vault Treasury Hook
-
-Use `useMuabaseTable` to subscribe directly to real-time treasury inflows, asset valuations, and stabilization reserve balances. Data updates reactively via Server-Sent Events (SSE) from verifiable Trie storage (`VeriTrie`):
-
-```tsx
-// components/TreasuryDashboard.tsx
-'use client';
-
-import React from 'react';
-import { useMuabaseTable } from '@muabase/headless-sdk';
-import { client } from '@/lib/muabase';
-
-export function TreasuryDashboard() {
-  const { data: records, loading, error } = useMuabaseTable({
-    client,
-    service: 'yields',
-    table: 'RevenueRecordTable',
-    query: '{ revenueRecordTable { poolId source grossAmountCents netYieldBps timestamp } }',
-    pollIntervalMs: 4000,
-  });
-
-  if (loading) return <div>Auditing Glass Vault Treasury...</div>;
-  if (error) return <div>Treasury Audit Error: {error.message}</div>;
-
-  return (
-    <div className="p-6 bg-slate-900 text-white rounded-xl shadow-lg border border-slate-800">
-      <h2 className="text-xl font-bold mb-4">🏛️ Glass Vault: Real-Time Cashflow & Audits</h2>
-      <div className="space-y-3">
-        {records.map((r: any, idx: number) => (
-          <div key={idx} className="flex justify-between items-center p-3 bg-slate-800 rounded border border-slate-700">
-            <div>
-              <span className="font-semibold capitalize">{r.source.replace(/_/g, ' ')}</span>
-              <p className="text-xs text-gray-400">Recorded: {new Date(r.timestamp * 1000).toLocaleDateString()}</p>
-            </div>
-            <div className="text-right">
-              <span className="text-emerald-400 font-mono font-bold">
-                +${(r.grossAmountCents / 100).toLocaleString()}
-              </span>
-              <p className="text-xs text-gray-400">Net Yield: {(r.netYieldBps / 100).toFixed(2)}%</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-```
-
----
-
-## 5. Acquiring Digital Shares (`custody` & `payrails` Settlement)
-
-Depending on the cooperative's declared custody posture (`WADIAH_TRUST` / `SHURA_CO_CUSTODY` via `custody`, or `SELF_CUSTODY` via `payrails`), members inspect a deterministic `IntentPreview` (`muabase.intent.v1`) and submit its `intentHash` when funding their participation:
-
-```typescript
-// actions/invest.ts
-import { client } from '@/lib/muabase';
-
-export async function fundCooperativeParticipation(params: {
-  custodian: string;
-  assetId: number;
-  amountCents: number;
-  intentHash: string; // 64-hex SHA-256 of muabase.intent.v1 IntentPreview
-}) {
-  // Deposits into segregated full-reserve WADIAH_DEPOSIT compartment (blocked automatically if FROZEN_SHORTFALL/FROZEN_STALE)
-  return await client.custody.deposit({
-    custodian: params.custodian,
-    compartment: 'WADIAH_DEPOSIT',
-    assetId: params.assetId,
-    amount: params.amountCents,
-    intentHash: params.intentHash,
-  });
-}
-
-export async function emitNonCustodialCoopSplit(params: {
-  leaseId: number;
-  grossAmountCents: number;
-  lenderAccount: string;
-  intentHash: string;
-}) {
-  // Or settle non-custodially via Stripe Connect / EVM Safe / Taproot (<= 500 bps SaaS ceiling)
-  return await client.payrails.generateSplitIntent({
-    leaseId: params.leaseId,
-    railType: 'stripe_connect',
-    grossAmountCents: params.grossAmountCents,
-    lenderAccount: params.lenderAccount,
-    saasFeeBps: 300,
-    riskPoolFeeBps: 400,
-    settlementTrack: 'EXTERNAL_ATTESTED',
-    intentHash: params.intentHash,
-  });
-}
-```
-
----
-
-## 6. Immutable Revenue Reporting (Property & Solar Operators)
-
-Property managers and utility solar operators log gross receipts directly to the immutable ledger alongside cryptographic digest proofs (utility meter hashes, tenant payment receipts):
-
-```typescript
-// actions/reportRevenue.ts
-import { client } from '@/lib/muabase';
-
-export async function logQuarterlyRevenue(params: {
-  poolId: number;
-  source: 'workforce_housing_rent' | 'commercial_solar_ppa';
-  grossAmountUsd: number;
-  operatingExpensesUsd: number;
-  evidenceHash: string; // SHA-256 of utility statement or rent roll
-}) {
-  return await client.yields.recordGrossRevenue({
-    poolId: params.poolId,
-    source: params.source,
-    grossAmountCents: Math.round(params.grossAmountUsd * 100),
-    operatingExpensesCents: Math.round(params.operatingExpensesUsd * 100),
-    evidenceHash: params.evidenceHash,
-  });
-}
-```
-
----
-
-## 7. Automated Yield Stabilization Distribution Flow
-
-At the close of each quarter, the distribution protocol computes net operational yield using exact `u128` fixed-point math and executes the stabilization formula:
-
-$$
-\text{Net Yield} = \frac{\text{Rent} + \text{Solar Revenue} - \text{Operating Expenses}}{\text{Portfolio Valuation}}
-$$
-
-$$
-\text{Distribution} = \begin{cases}
-12\%, & \text{if } \text{Net Yield} > 12\% \quad (\text{Surplus} \longrightarrow \text{Stabilization Fund}) \\
-\text{Net Yield}, & \text{if } 8\% \le \text{Net Yield} \le 12\% \\
-\min(8\%, \; \text{Net Yield} + \text{Fund Draw}), & \text{if } \text{Net Yield} < 8\%
-\end{cases}
-$$
-
-```typescript
-// actions/executeDistribution.ts
+```ts
+import { MuabaseClient } from '@muabase/headless-sdk';
 import { createCoopRecipe } from '@muabase/headless-sdk/recipes';
-import { client } from '@/lib/muabase';
+
+const client = new MuabaseClient({
+  endpoint: 'http://localhost:8080',
+  signer: passkeySigner,
+});
 
 const coop = createCoopRecipe(client, {
-  custodianAccount: 'mizan-custodian',
-  targetYieldMinBps: 800,
-  targetYieldMaxBps: 1200,
+  custodianAccount: 'amanah-custodian',
+  charitySinkAccount: 'charity',
+  targetYieldMinBps: 450, // 4.50% annual distribution floor target
+  targetYieldMaxBps: 650, // 6.50% capped distribution band; excess retains as reserve buffer
+});
+```
+
+---
+
+## 3. Member Onboarding: Keep OAuth Login & Sponsor Gas
+
+Cooperative investors and property managers can sign in with Google or Apple, upgrade transparently to a device **WebAuthn passkey** without storing emails on-chain, and approve deposits or yield claims with **zero gas friction**:
+
+```ts
+import { OIDC_ISSUERS, migrateOAuthAccount } from '@muabase/headless-sdk/auth';
+
+await migrateOAuthAccount(client, {
+  provider: 'google',
+  idToken: googleIdToken,
+  validation: { expectedIssuer: OIDC_ISSUERS.google, expectedAudience: GOOGLE_CLIENT_ID },
+  appSalt: import.meta.env.VITE_APP_SALT,
+  account: 'zayd-member',
+  recoveryAccount: 'zayd-recovery',
+  passkey: webAuthnCredential,
+  allowedServices: ['tokens', 'custody', 'yields', 'netting', 'auth-delg'],
+  badgeDomain: 'coop-member',
 });
 
-export async function runQuarterlyDistribution(params: {
-  poolId: number;
-  grossRevenueUsd: number;
-  operatingExpensesUsd: number;
-  portfolioValuationUsd: number;
-}) {
-  // Evaluates and applies the 8-12% stabilization formula
-  const distribution = await coop.executeStabilizedDistribution({
-    poolId: params.poolId,
-    grossRevenueCents: Math.round(params.grossRevenueUsd * 100),
-    operatingExpensesCents: Math.round(params.operatingExpensesUsd * 100),
-    portfolioValuationCents: Math.round(params.portfolioValuationUsd * 100),
+await client.creds.enableGaslessActions({
+  requiredDomainBadge: 'coop-member',
+  allowVoucherOnboarding: true,
+  allowedActions: [
+    'custody::deposit',
+    'yields::claim',
+    'netting::registerInvoice',
+    'netting::executeBilateralNetting',
+  ],
+  dailyActionsPerUser: 15,
+  maxDailySponsoredUsers: 1000,
+  totalSponsoredDays: 180,
+});
+```
+
+---
+
+## 4. Cooperative Lifecycle: Pool, Principal Lock, Smoothed Yield & Netting
+
+### Step A — Launch a Tangible-Backed Co-Op Pool with Locked Principal
+
+First, attest physical property or solar equipment backing (`>= 5100` bps) and lock the pool account's principal policy in `auth-delg` before accepting member capital:
+
+```ts
+import { computeSha256Hex } from '@muabase/headless-sdk';
+
+const legalWrapperHash = await computeSha256Hex('Sharikah Co-Op Operating Charter #201');
+const appraiserAttestationHash = await computeSha256Hex(
+  JSON.stringify({
+    parcelId: 'SOLAR-ARRAY-WEST-04',
+    appraisedUsdCents: 400_000_000, // $4,000,000 valuation
+    tangibleRatioBps: 10_000,
+  }),
+);
+
+await coop.createPool({
+  tokenId: 201,
+  legalWrapperHash,
+  appraiserAccount: 'rwa-appraiser-1',
+  appraiserAttestationHash,
+  tangibleRatioBps: 10_000,
+  maxHolders: 500,
+  requiredDomainBadge: 'coop-member',
+  priorityWindowSec: 86_400, // 24-hour ROFR window among existing members
+  custodianFeeBps: 50,
+});
+
+// Lock principal preservation rules in auth-delg (renders IntentPreview first)
+await coop.lockPrincipalPolicy({
+  poolAccount: 'coop-treasury',
+  yieldAccount: 'coop-yield-stream',
+  approvedInvestments: ['solar-spv-1', 'tangible-escrow-2'],
+});
+```
+
+Members review a clear `IntentPreview` (`muabase.intent.v1`) before moving funds into segregated custody:
+
+```ts
+const preview = coop.previewMemberDeposit({ assetId: 1, amountCents: 2_500_000, depositor: 'zayd-member' });
+// preview.guarantees -> full-reserve segregation, unilateral exit preserved even if custodian pauses deposits
+const { result } = await coop.depositMemberCapital({
+  assetId: 1,
+  amountCents: 2_500_000, // $25,000 in exact integer cents
+  intentHash: preview.intentHash,
+});
+```
+
+### Step B — Deterministic Yield Smoothing & Continuous `u128` Vesting Streams
+
+Cash distributions follow exact integer math across net revenue $R - E$, bounded yield smoothing between $\text{TargetMin}$ and $\text{TargetMax}$, and continuous half-life vesting streams in `yields` (zero floating-point `f64` math):
+
+$$
+\text{NetRevenue} = \max(0,\; R - E)
+$$
+
+$$
+\text{Distributable} = \text{clamp}\!\left(\text{NetRevenue},\; \frac{V \cdot \text{TargetMin}}{10000},\; \frac{V \cdot \text{TargetMax}}{10000}\right)
+$$
+
+$$
+\text{Vested}(t) = P \cdot \left(1 - 2^{-\frac{t}{H}}\right)
+$$
+
+Notice what happens automatically:
+
+- Surplus quarters above $\text{TargetMax}$ hold buffer cash inside the cooperative reserve rather than over-distributing unsustainable dividends.
+- Thin quarters below $\text{TargetMin}$ draw down reserve liquidity cleanly while keeping underlying property principal untouched.
+- Once deposited into a `yields` stream NFT, `Stream::vested_at` computes $\text{Vested}(t)$ via `muabase_core::compute_fixed_point_vested` in pure `u128` integer fixed-point arithmetic:
+
+```ts
+// 1. Open a continuous 30-day half-life distribution stream in yields (returns streamNftId)
+const streamNftId = await coop.openYieldStream({
+  tokenId: 1,
+  halfLifeSeconds: 2_592_000, // 30 days
+});
+
+// 2. Compute smoothed distributable cents and stream them on-chain via yields::deposit
+const distribution = await coop.executeStabilizedDistribution({
+  poolId: 201,
+  streamNftId,
+  grossRevenueCents: 2_500_000,      // $25,000 rental/energy receipts
+  operatingExpensesCents: 400_000,   // $4,000 maintenance
+  portfolioValuationCents: 400_000_000,
+  reserveBalanceCents: 5_000_000,
+});
+
+// 3. Stream holder claims vested cash anytime without waiting for monthly batch runs
+await coop.claimYieldStream(streamNftId);
+```
+
+### Step C — Live Member Stream Dashboard (`useMuabaseTable`)
+
+```ts
+import { useMuabaseTable } from '@muabase/headless-sdk';
+
+export function MemberYieldStreams({ client }: { client: MuabaseClient }) {
+  const { data: streams, loading } = useMuabaseTable({
+    client,
+    service: 'yields',
+    table: 'streams',
+    query: `{
+      streams(first: 20) {
+        nodes {
+          nftId
+          tokenId
+          halfLifeSeconds
+          deposited
+          claimed
+          claimable
+          lastDepositTimestamp
+        }
+      }
+    }`,
   });
 
-  console.log(`Quarterly Payout: ${(distribution.effectivePayoutBps / 100).toFixed(2)}%`);
-  if (distribution.reserveSurplusAddedCents > 0) {
-    console.log(`Outperformance Surplus Added to Reserve: $${distribution.reserveSurplusAddedCents / 100}`);
-  }
-  if (distribution.reserveDrawCents > 0) {
-    console.log(`Underperformance Supplement Drawn from Reserve: $${distribution.reserveDrawCents / 100}`);
-  }
-
-  return distribution;
+  return { streams, loading };
 }
+```
+
+### Step D — Clear Bilateral B2B Vendor Invoices at Zero Fee
+
+When your solar installer owes the co-op maintenance fees while the co-op owes hardware invoices, register both commercial invoices and cancel the overlapping balance without moving cash or paying wire fees:
+
+```ts
+const inv1 = await coop.registerTradeInvoice({
+  debtor: 'coop-treasury',
+  tokenId: 1,
+  amountCents: 1_200_000, // $12,000
+  dueDateSec: Math.floor(Date.now() / 1000) + 30 * 86_400,
+  invoiceHash: await computeSha256Hex('INV-SOLAR-2026-881'),
+});
+
+const inv2 = await coop.registerTradeInvoice({
+  debtor: 'maintenance-co',
+  tokenId: 1,
+  amountCents: 1_200_000,
+  dueDateSec: Math.floor(Date.now() / 1000) + 30 * 86_400,
+  invoiceHash: await computeSha256Hex('INV-MAINT-2026-109'),
+});
+
+// Cancels reciprocal obligations atomically in netting (zero netting surcharge)
+await coop.netReciprocalInvoices({ invoice1Id: inv1, invoice2Id: inv2 });
 ```
 
 ---
 
-## 8. Dual-Locale Terminology Switcher
+## 5. Dual-Locale Presentation Toggle
 
-Support both institutional commercial terminology and classical *Fiqh al-Mu‘amalat* terms dynamically via `@muabase/headless-sdk`:
+Present the exact same verified co-op state under institutional fund labels or Fiqh al-Mu‘amalat terminology in one call:
 
-```tsx
-// components/LocaleToggle.tsx
-'use client';
-
-import React, { useState } from 'react';
-import { client } from '@/lib/muabase';
-
-export function LocaleToggle() {
-  const [locale, setLocale] = useState<'institutional' | 'muamalat'>('institutional');
-
-  const toggle = () => {
-    const next = locale === 'institutional' ? 'muamalat' : 'institutional';
-    setLocale(next);
-    client.locale = next;
-  };
-
-  return (
-    <div className="flex items-center space-x-3 p-3 bg-slate-800 rounded-lg">
-      <button 
-        onClick={toggle}
-        className="px-4 py-2 text-sm font-semibold bg-teal-600 hover:bg-teal-500 text-white rounded transition"
-      >
-        Mode: {locale === 'institutional' ? '🏢 Institutional Cooperative' : '⚖️ Fiqh al-Mu‘amalat'}
-      </button>
-
-      <span className="text-xs text-slate-400">
-        Active Terms: {locale === 'institutional' 
-          ? 'Digital Shares • Yield Stabilization Fund • Co-Owner Pre-Emption' 
-          : 'Sukuk al-Ijarah • Sanduq al-Mizan • Haqq al-Shuf‘ah'}
-      </span>
-    </div>
-  );
-}
-```
-
----
-
-## 9. Summary of Mathematical Guarantees
-
-| Invariant | Canonical Key | Contract / Wasm Mechanism | Regulatory / Jurisprudential Reference |
+| Co-Op Concept | Institutional Locale (`locale: 'institutional'`) | Muamalat Locale (`locale: 'muamalat'`) | Canonical Key |
 | :--- | :--- | :--- | :--- |
-| **Yield Stabilization Range** | `risk_pool` / `yields` | Cap at 1200 bps; Floor at 800 bps; pure `u128` fixed-point math | *Ta‘awun* (Mutual Cooperative Assistance); OIC Fiqh Academy Resolution 87 |
-| **No-Debt Guarantee** | `principal_lock` | If reserve is empty, distribution equals actual net yield | Prohibition of guaranteed equity returns (*Riba*); AAOIFI Shariah Std 12 |
-| **100% Tangible Asset Floor** | `tangible_floor` | Non-par trades blocked if `tangible_ratio_bps < 5100` (`rwa-appraiser` attested) | AAOIFI Standard No. 17 & No. 21; Bay‘ al-Dayn Prohibition |
-| **Co-Owner Pre-Emption** | `priority_window` | 24h exclusive co-owner order fill window (`rofr_window_sec: 86400`) | Classical *Haqq al-Shuf‘ah* Pre-emption Right |
-| **Glass Vault & Full Reserve** | `amanah_custody` / `solvency_proof` | Signing/treasury UI on `sites` + 7-compartment `custody` solvency proofs | [`doc/REGULATORY_THESIS.md`](../doc/REGULATORY_THESIS.md) (Continuous Prudential Proof) |
-| **Zero Gas Friction** | `cpu_limit` / `creds` | Bandwidth covered via `cpu-limit` and anti-Sybil `SponsorPolicy` quotas | Software-as-Free-Speech (0 author keys, 0 rent; not legal advice) |
+| Segregated reserve protection | **Full-Reserve Segregated Custody** | ***Wadi‘ah Yad Amanah & Bayt al-Mal*** | `amanah_custody` |
+| Protected property corpus | **Trust Principal Preservation Lock** | ***Hifz Asl al-Waqf*** | `principal_lock` |
+| Physical asset threshold | **Tangible Asset Backing Floor (>= 51%)** | ***Nisbat al-‘Ayn al-Haqiqiyyah*** | `tangible_floor` |
+| Insider share preemption | **Co-Owner Right of First Refusal** | ***Haqq al-Shuf‘ah*** | `priority_window` |
+| Contractor invoice cancelation | **Multilateral Invoice Netting** | ***Muqassah*** | `netting` |
 
 ---
 
 ### FILE: `blueprints/irfan-markets.md`
 > Positive-Sum Ethical Forecasting (Principal-Protected) (`forecasting`)
 
-# Quickstart: Build a Principal-Protected Forecasting Protocol on Muabase
+# Reference App: Principal-Protected Forecasting & Research Bounties
 
-This quickstart guides you through building a principal-protected, yield-funded forecasting protocol using `@muabase/headless-sdk`. Inspired by [Irfan.Markets](https://tseyt.gitlab.io/irfan-markets), this architecture rewards analytical research with yield-derived bounties while keeping participant principal intact (*Zero-Maysir*).
-
-Key architectural properties:
-- **100% Principal Protection (Zero-*Maysir* Invariant):** Forecasters never risk their capital. Deposited funds sit in a **Unified Yield Vault** (`principal_lock`) governed by deterministic `u128` fixed-point math (zero `f64`). When a market resolves, 100% of principal is returned to all participants.
-- **Ju‘alah Reward Structure (*Ju‘alah al-Irfan*):** Rewards are framed legally and jurisprudentially as performance bounties (*Ju‘alah*) derived exclusively from redirected *yield*, settled via quorum-gated `payrails::createBountyPayoutSplit`, never from other contestants' forfeited losses.
-- **Time-Weighted Conviction (Prize Shares):** Early and steadfast predictions accrue higher reward weight via $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ (`stake_seconds`), neutralizing last-minute speculative front-running.
-- **Zero-House Extraction & Charity Surplus Sink:** Unclaimed or unwon yield is never retained by the protocol operator; 100% of surplus is routed to a community charity sink (`charity_sink_account` / *Masraf al-Sadaqah*).
-- **Binary *Bayyinah* Resolution Gate:** Disputed or complex market outcomes require verification by a 2-witness quorum holding Circle-governed domain competence credentials (`domain_badge` / *IkhtisasTag* in `creds`, outside `conflict_set`).
-- **Artifact-Only Condorcet & Zero People-Ranking:** `evals` ranks 32-byte outcome artifact digests only; global numeric person-scoring is prohibited.
-- **Explicit Pre-Flight Intent (`muabase.intent.v1`):** Yield allocations and bounty payouts surface an `IntentPreview` and require an explicit caller-supplied `intentHash`.
+> **Zero-Middleware Architecture.** Prediction markets usually force participants into zero-sum gambling against a counterparty or lose regulator trust over custody risk. With `@muabase/headless-sdk`, you can launch positive-sum forecasting and R&D calibration pools where **100% of participant principal remains protected in segregated `custody`**, continuous `u128` yield streams fund merit-based research bounties, `evals` aggregates conviction over immutable **artifact hashes only** (never scoring humans), and independent **badged witnesses** resolve outcomes cleanly.
 
 ---
 
-## 1. Installation
+## 1. Why Principal-Protected Forecasting Beats Zero-Sum Betting
 
-Install the headless SDK and its peer dependencies in your Next.js, Vite, or React Native project:
+| Problem in Zero-Sum Prediction Apps | How Muabase Makes Forecasting Positive-Sum |
+| :--- | :--- |
+| **Winners paid by confiscating losers' principal** | **100% Principal Protection:** Deposits lock in full-reserve `custody`; only yield streams fund bounties and prizes |
+| **Gamified social scores & toxic user leaderboards** | **Zero Human Ranking:** `evals` evaluates 32-byte artifact/hypothesis SHA-256 digests via Schulze Condorcet pairwise tallies |
+| **Single admin oracle manipulating resolution** | **Dual-Witness Quorum Gate:** Requires `>= 2` independent Circle-badged witnesses (`oracle-witness`) before any bounty settles |
+| **Treasury solvency opacity** | Continuous proof-of-reserve checks freeze fee draws if reserves drop while **keeping participant exits permanently open** |
+| **Web3 onboarding walls & gas fatigue** | **OAuth-to-Passkey migration** + **gasless sponsored ballots** let domain researchers participate on day one |
+
+**Canonical Protocol Services Used:** `evals`, `yields`, `staged-tx`, `auth-delg`, `creds`, `payrails`, `custody`.
+
+---
+
+## 2. 30-Second Quickstart (Zero-Config Scaffold)
+
+Generate a runnable positive-sum forecasting starter project in one command:
+
+```bash
+npx @muabase/cli init my-forecasting --template forecasting
+cd my-forecasting
+npx @muabase/cli dev
+```
+
+Or install the Headless SDK directly into your frontend:
 
 ```bash
 npm install @muabase/headless-sdk
 ```
 
----
+```ts
+import { MuabaseClient } from '@muabase/headless-sdk';
+import { createForecastingRecipe } from '@muabase/headless-sdk/recipes';
 
-## 2. Initialize the Client
+const client = new MuabaseClient({
+  endpoint: 'http://localhost:8080',
+  signer: passkeySigner,
+});
 
-Connect directly to your local `psinode` or RPC gateway without backend middleware:
-
-```typescript
-// lib/muabase.ts
-import { createMuabaseClient } from '@muabase/headless-sdk';
-
-export const client = createMuabaseClient({
-  endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
-  locale: 'institutional', // or 'muamalat'
-  account: 'forecaster1',
+const forecast = createForecastingRecipe(client, {
+  namespace: 'climate-2027',
+  requiredDomain: 'forecaster',
 });
 ```
 
 ---
 
-## 3. Create an Ethical Forecasting Market (Creator Flow)
+## 3. Analyst Onboarding: OAuth-to-Passkey & Sponsored Ballots
 
-Your forecasting app stores its own typed market metadata while delegating outcome ranking to a tenant-isolated `evals` `RankingRound` over outcome artifact digests:
+Verify researchers through Google or GitHub OAuth, mint an off-chain identity commitment paired with a **WebAuthn passkey** (`auth-delg`) and `"forecaster"` badge (`creds`), and sponsor ballot submissions so analysts never hold gas tokens:
 
-```typescript
-// actions/createMarket.ts
-import { client } from '@/lib/muabase';
+```ts
+import { OIDC_ISSUERS, migrateOAuthAccount } from '@muabase/headless-sdk/auth';
 
-export async function createEthicalPredictionMarket(params: {
-  outcomeDigests: string[]; // SHA-256 digest per discrete outcome
-  oracleAccount: string;
-}) {
-  return await client.evals.createRankingRound({
-    namespace: 'irfan-markets',
-    candidateDigests: params.outcomeDigests,
-    conflictSet: [params.oracleAccount],
-    requiredDomain: 'forecast-verifier', // Circle-governed domain badge
-  });
-}
+await migrateOAuthAccount(client, {
+  provider: 'google',
+  idToken: googleIdToken,
+  validation: { expectedIssuer: OIDC_ISSUERS.google, expectedAudience: GOOGLE_CLIENT_ID },
+  appSalt: import.meta.env.VITE_APP_SALT,
+  account: 'analyst-hana',
+  recoveryAccount: 'hana-recovery',
+  passkey: webAuthnCredential,
+  allowedServices: ['evals', 'yields', 'custody', 'staged-tx', 'payrails'],
+  badgeDomain: 'forecaster',
+});
+
+await client.creds.enableGaslessActions({
+  requiredDomainBadge: 'forecaster',
+  allowVoucherOnboarding: true,
+  allowedActions: [
+    'custody::deposit',
+    'custody::withdraw',
+    'evals::recordPairwiseVote',
+    'yields::claim',
+  ],
+  dailyActionsPerUser: 25,
+  maxDailySponsoredUsers: 2000,
+  totalSponsoredDays: 120,
+});
 ```
 
 ---
 
-## 4. Real-Time Market Board Hook
+## 4. End-to-End Forecasting Workflow
 
-Use `useMuabaseTable` to subscribe to active namespace-scoped ranking rounds directly from verifiable Trie storage (`VeriTrie`):
+### Mathematical Conservation & Condorcet Calibration
 
-```tsx
-// components/MarketBoard.tsx
-'use client';
+Only continuous yield $y(t)$ generated during the forecasting epoch funds the bounty pool $B$, while every participant retains 100% of their deposited principal $P$:
 
-import React from 'react';
+$$
+B = \sum y(t), \qquad P = 100\% \text{ Preserved}, \qquad \sum \text{Payout} \le B
+$$
+
+Meanwhile, analyst preference comparisons across immutable outcome/thesis hashes $a$ and $b$ aggregate via deterministic Schulze Condorcet beatpaths inside `evals`:
+
+$$
+d(a, b) > d(b, a) \implies \text{Hypothesis } a \text{ ranks ahead of } b
+$$
+
+### Step A — Fingerprint Outcomes, Open a Round & Protect Principal
+
+Commit candidate outcome memos as SHA-256 digests, open the `evals` round, preview the deposit (`IntentPreview`), lock protected principal into `custody`, and fund the bounty `yields` stream:
+
+```ts
+const digestA = await forecast.fingerprintOutcome({
+  marketSlug: 'grid-battery-cost-2027',
+  label: 'Sub-$85/kWh LFP pack median by Q4 2027',
+  resolutionCriteria: 'BloombergNEF Annual Battery Price Survey 2027',
+});
+
+const digestB = await forecast.fingerprintOutcome({
+  marketSlug: 'grid-battery-cost-2027',
+  label: 'Above $85/kWh LFP pack median by Q4 2027',
+  resolutionCriteria: 'BloombergNEF Annual Battery Price Survey 2027',
+});
+
+const { roundId } = await forecast.openMarket({
+  outcomeDigests: [digestA, digestB],
+  oracleAccount: 'oracle-chair',
+});
+
+// Creates/funds yield stream and deposits $5,000 protected principal into full-reserve custody
+const position = await forecast.lockPrincipalPosition({
+  custodian: 'amanah-custodian',
+  assetId: 1,
+  principalCents: 500_000, // $5,000.00 preserved 100% in WADIAH_DEPOSIT
+  yieldContributionCents: 25_000, // $250.00 sponsored yield stream funding bounties
+});
+// position.depositPreview rendered IntentPreview before signing; position.yieldStreamNftId holds stream ID
+```
+
+### Step B — Cast Evidence-Backed Ballots & Subscribe Live Market Boards
+
+Analysts submit pairwise preference ballots tied to their research memo SHA-256 digest (`recordConvictionVote`), compute deterministic Condorcet winners (`finalizeMarketRanking`), and subscribe your React UI to `evals`:
+
+```ts
+import { computeSha256Hex } from '@muabase/headless-sdk';
+
+await forecast.recordConvictionVote({
+  roundId,
+  preferredOutcomeDigest: digestA,
+  alternativeOutcomeDigest: digestB,
+  researchDigest: await computeSha256Hex('Cathode supply-curve regression memo v2'),
+});
+
+const receipt = await forecast.finalizeMarketRanking(roundId);
+```
+
+```ts
 import { useMuabaseTable } from '@muabase/headless-sdk';
-import { client } from '@/lib/muabase';
 
-export function MarketBoard() {
-  const { data: rounds, loading, error } = useMuabaseTable({
+export function ForecastingBoard({ client }: { client: MuabaseClient }) {
+  const { data: rounds, loading } = useMuabaseTable({
     client,
     service: 'evals',
-    table: 'RankingRoundTable',
-    query: '{ rankingRoundTable { roundId namespace candidateDigests finalized } }',
-    filter: (r: any) => r.namespace === 'irfan-markets' && !r.finalized,
-    pollIntervalMs: 3000,
+    table: 'rankingRounds',
+    query: `{
+      rankingRounds(namespace: "climate-2027", first: 20) {
+        nodes {
+          roundId
+          namespace
+          owner
+          candidateDigests
+          requiredDomain
+          finalized
+        }
+      }
+    }`,
   });
 
-  if (loading) return <div>Loading active forecasting rounds...</div>;
-  if (error) return <div>Failed to load rounds: {error.message}</div>;
+  return { rounds, loading };
+}
+```
 
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4">
-      {rounds.map((r: any) => (
-        <div key={r.roundId} className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-white shadow-md">
-          <span className="text-xs font-mono text-teal-400">Round #{r.roundId} ({r.namespace})</span>
-          <p className="mt-2 text-sm text-slate-300">
-            Outcomes tracked: {r.candidateDigests.length} artifact digests
-          </p>
-        </div>
-      ))}
-    </div>
-  );
+### Step C — Dual-Witness Resolution, *Ju‘alah* Bounty Payout & 100% Principal Exit
+
+When real-world survey data publishes, independent accredited `"oracle-witness"` accounts attest the evidence digest (`>= 2` quorum in `staged-tx`) before releasing the bounty via `payrails` — and every forecaster withdraws 100% of their original deposit plus any unspent stream rewards:
+
+```ts
+const resolutionHash = await computeSha256Hex('BloombergNEF 2027 Verified Pack Survey PDF SHA-256');
+const { attestationId } = await forecast.proposeResolution({
+  evidenceHash: resolutionHash,
+  conflictAccounts: ['sponsor-org'],
+  witnessQuorum: 2,
+});
+
+// After >= 2 independent badged witnesses sign via `client.stagedTx.attestEvidence({ attestationId, ... })`:
+await forecast.disburseResearchBounty({
+  attestationId,
+  bountyId: roundId,
+  recipientVault: 'analyst-hana',
+  payoutAmountCents: 15_000, // $150.00 Ju'alah prize paid purely from bounty yield
+  deliverableDigest: receipt.receiptHash,
+});
+
+// Forecasters exit with 100% principal intact (zero zero-sum confiscation)
+const exitPreview = client.custody.previewWithdraw({
+  custodian: 'amanah-custodian',
+  compartment: 'WADIAH_DEPOSIT',
+  assetId: 1,
+  amount: 500_000,
+});
+await client.custody.withdraw({
+  custodian: 'amanah-custodian',
+  compartment: 'WADIAH_DEPOSIT',
+  assetId: 1,
+  amount: 500_000,
+  intentHash: exitPreview.intentHash,
+});
+
+if (position.yieldStreamNftId) {
+  await client.yields.claim({ nftId: position.yieldStreamNftId });
 }
 ```
 
 ---
 
-## 5. Allocate Stake to an Outcome (Forecaster Flow)
+## 5. Dual-Locale Presentation Toggle
 
-Forecasters deposit principal into the Unified Yield Vault (`yields`). Their principal remains 100% intact while redirecting generated `u128` fixed-point yield into the prize pool:
+Toggle smoothly between **Institutional Calibration** and **Fiqh al-Mu‘amalat** presentation terminology while running identical Wasm contracts:
 
-```typescript
-// actions/allocateStake.ts
-import { client } from '@/lib/muabase';
-
-export async function stakeConviction(params: {
-  marketId: number;
-  outcomeIndex: number;
-  principalAmountUsd: number;
-}) {
-  // Principal is locked in the Unified Yield Vault with zero risk of capital loss
-  const position = await client.yields.allocateYieldStake({
-    marketId: params.marketId,
-    outcomeIndex: params.outcomeIndex,
-    principalAmountUsd: params.principalAmountUsd,
-    staker: client.account,
-    rail: 'solana_marinade',
-  });
-
-  console.log(`Position Created! ID: ${position.positionId}, Accruing Prize Shares...`);
-  return position;
-}
-```
-
----
-
-## 6. Quorum-Gated *Ju‘alah* Bounty Payout (`payrails`)
-
-Once a 2-witness *Bayyinah* attestation (`staged-tx`) confirms an analytical deliverable, `payrails::createBountyPayoutSplit` emits a zero-fee non-custodial payout intent bound to `settlementTrack` and `intentHash`:
-
-```typescript
-// actions/payrailsBounty.ts
-import { client } from '@/lib/muabase';
-
-export async function disburseJuAlahBounty(params: {
-  attestationId: number;
-  bountyId: number;
-  recipientVault: string;
-  payoutAmountCents: number;
-  deliverableDigest: string;
-  intentHash: string; // 64-hex SHA-256 of muabase.intent.v1 IntentPreview
-}) {
-  return await client.payrails.createBountyPayoutSplit({
-    attestationId: params.attestationId,
-    namespace: 'irfan-markets',
-    bountyId: params.bountyId,
-    railType: 'evm_safe',
-    recipientVault: params.recipientVault,
-    payoutAmountCents: params.payoutAmountCents,
-    deliverableDigest: params.deliverableDigest,
-    settlementTrack: 'EXTERNAL_ATTESTED',
-    intentHash: params.intentHash,
-  });
-}
-```
-
----
-
-## 7. Market Resolution & Zero-Risk Claim Flow
-
-When the market concludes, the outcome evidence digest is gated by a tenant-isolated 2-witness *Bayyinah* attestation (`staged-tx::proposeEvidenceAttestation`), emitting an immutable `AttestationReceipt` once two independent badged witnesses sign:
-
-### Market Resolution
-```typescript
-// actions/resolveMarket.ts
-import { client } from '@/lib/muabase';
-
-export async function resolveMarket(params: {
-  evidenceHash: string; // Cryptographic SHA-256 hash of official event record
-  conflictAccounts: string[];
-}) {
-  return await client.stagedTx.proposeEvidenceAttestation({
-    namespace: 'irfan-markets',
-    subjectDigest: params.evidenceHash,
-    requiredDomain: 'forecast-verifier',
-    witnessQuorum: 2, // Binary Bayyinah floor >= 2
-    conflictSet: params.conflictAccounts,
-  });
-}
-```
-
-### Claiming Principal & Yield Bounties
-```typescript
-// actions/claimReward.ts
-import { client } from '@/lib/muabase';
-
-export async function claimForecastingReward(positionId: number) {
-  // Guarantees 100% principal return; adds pro-rata yield if prediction was correct
-  const result = await client.yields.claimYieldReward({ positionId });
-
-  console.log(`Principal Returned (100%): $${result.principalRefundUsd}`);
-  if (result.yieldPrizeRewardUsd > 0) {
-    console.log(`Ju'alah Yield Prize Won: $${result.yieldPrizeRewardUsd}`);
-  } else {
-    console.log(`Prediction incorrect. Principal fully preserved. Zero capital lost.`);
-  }
-
-  return result;
-}
-```
-
----
-
-## 8. Dual-Locale Terminology Switcher
-
-Switch dynamically between mainstream institutional terms and classical *Fiqh al-Mu‘amalat* terms:
-
-```tsx
-// components/LocaleToggle.tsx
-'use client';
-
-import React, { useState } from 'react';
-import { client } from '@/lib/muabase';
-
-export function LocaleToggle() {
-  const [locale, setLocale] = useState<'institutional' | 'muamalat'>('institutional');
-
-  const toggle = () => {
-    const next = locale === 'institutional' ? 'muamalat' : 'institutional';
-    setLocale(next);
-    client.locale = next;
-  };
-
-  return (
-    <div className="flex items-center space-x-3 p-3 bg-slate-800 rounded-lg">
-      <button 
-        onClick={toggle}
-        className="px-4 py-2 text-sm font-semibold bg-amber-600 hover:bg-amber-500 text-white rounded transition"
-      >
-        Mode: {locale === 'institutional' ? '📊 Institutional Forecasting' : '⚖️ Fiqh al-Mu‘amalat'}
-      </button>
-
-      <span className="text-xs text-slate-400">
-        Active Terms: {locale === 'institutional' 
-          ? 'Principal-Protected Vault • Prize Shares • Time-Weighted Conviction' 
-          : 'Hifz al-Asl • Ju‘alah al-Irfan • Bayyinah Resolution'}
-      </span>
-    </div>
-  );
-}
-```
-
----
-
-## 9. Summary of Mathematical Guarantees
-
-| Invariant | Canonical Key | Contract / Wasm Mechanism | Regulatory / Jurisprudential Reference |
+| Forecasting Concept | Institutional Locale (`locale: 'institutional'`) | Muamalat Locale (`locale: 'muamalat'`) | Canonical Key |
 | :--- | :--- | :--- | :--- |
-| **Zero-*Maysir* (No Gambling)** | `principal_lock` | 100% principal preservation lock; principal can never be forfeit | Qur'an 5:90–91; Prohibition of zero-sum wagering (*Qimar*) |
-| **Ju‘alah Reward Legality** | `evals` / `payrails` | Prizes funded strictly from `u128` yield via quorum-gated `createBountyPayoutSplit` | AAOIFI Shariah Std 15 (Ju‘alah); Performance wage validity |
-| **Time-Weighted Conviction** | `evals` | $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ (`stake_seconds`) | Neutralizing speculative front-running & rewarding early research |
-| **Zero House Extraction** | `charity_sink` | 100% of unwon yield routed to `charity_sink_account` (`"charity"`) | Qur'an 2:278–279; Non-profiteering surplus routing |
-| **Binary *Bayyinah* Gate** | `evidence_gate` / `claim_council` | 2-witness quorum (`domain_badge` + `conflict_set` recusal) for disputed resolutions | Qur'an 2:282; AAOIFI Standard No. 5 (Guarantees & Testimony) |
-| **Circle-Governed Credentials** | `domain_badge` | Non-transferable `DomainBadgeRecord` (zero global numeric person-scoring) | [`doc/REGULATORY_THESIS.md`](../doc/REGULATORY_THESIS.md) (not legal advice) |
+| Full deposit return guarantee | **Trust Principal Preservation Lock** | ***Hifz Asl al-Waqf*** | `principal_lock` |
+| Artifact-only preference engine | **Objective Bounty & Claim Ranking** | ***Ju‘alah Halaqa*** | `evals` |
+| Independent outcome settlement | **Dual-Witness Evidentiary Gate** | ***Bayyinah* (Dual Proof / Attestation)** | `evidence_gate` |
+| Yield-funded research prize | **Non-Custodial Multi-Chain Splits** | ***Amanah Ghayr Hiyaziyyah* (Trustee Escrow)** | `payrails` |
+| Pre-signature user guarantee view | **Deterministic Pre-Flight Intent Receipt** | **Legible *Niyyah & Ikhtiyar* Summary** | `intent_preview` |
 
 ---
 
@@ -4836,6 +4757,11 @@ export function LocaleToggle() {
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `creds`, `staged-tx`, `netting`, `payrails`, `producers`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*, Verified *Qabd*), [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech + Continuous Prudential Proof across `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST`), and OFAC GL 6 Personal Remittance.
+
+> **Prefer a 30-Second TypeScript Starter?** Generate a ready-to-run corridor project (with `@muabase/headless-sdk`, `IntentPreview`, and invariant tests pre-wired):
+> ```bash
+> npx @muabase/cli init my-corridor --template humanitarian
+> ```
 
 ---
 
@@ -4977,6 +4903,48 @@ const commitmentHash = assertValidSha256Commitment(envelope.commitmentHex);
 // 3. Selective disclosure: only holders of an authorized view key can open & verify preimage
 const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", auditorViewSecret);
 ```
+
+> **TypeScript SDK Equivalent (`@muabase/headless-sdk/recipes`) & Field-Worker Onboarding:**  
+> Donors and field workers can onboard via OAuth-to-Passkey (`migrateOAuthAccount`) with sponsored gasless transactions (`client.creds.enableGaslessActions`), then build the `IntentPreview` and dispatch `ZAKAT_TAMLIK_100` in two typed calls:
+>
+> ```ts
+> import { createHumanitarianRecipe } from '@muabase/headless-sdk/recipes';
+>
+> const corridor = createHumanitarianRecipe(client, {
+>   corridorJurisdiction: 'TR',
+>   infraOpsVault: 'ops-vault',
+> });
+>
+> const { attestationId } = await corridor.proposeBeneficiary({
+>   recipientCommitmentHash: envelope.commitmentHex,
+>   nonCommercialPersonalDeclarationHash: declarationHash,
+>   asnafCategory: 'FUQARA',
+>   witnessQuorum: 2,
+> });
+>
+> const preview = corridor.previewZakatTamlik({
+>   attestationId,
+>   railType: 'evm_safe',
+>   recipientBridgeVault: '0xBridgeVault',
+>   zakatPrincipalAmount: 50_000, // 100% principal delivered, 0 protocol fee
+>   sadaqahTipAmount: 500,
+>   recipientCommitmentHash: envelope.commitmentHex,
+>   settlementTrack: 'EXTERNAL_ATTESTED',
+>   infraOpsVault: 'ops-vault',
+> });
+>
+> await corridor.dispatchZakatTamlik({
+>   attestationId,
+>   railType: 'evm_safe',
+>   recipientBridgeVault: '0xBridgeVault',
+>   zakatPrincipalAmount: 50_000,
+>   sadaqahTipAmount: 500,
+>   recipientCommitmentHash: envelope.commitmentHex,
+>   settlementTrack: 'EXTERNAL_ATTESTED',
+>   infraOpsVault: 'ops-vault',
+>   intentHash: preview.intentHash,
+> });
+> ```
 
 ---
 
@@ -5165,8 +5133,8 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 
 ## 9. Planned / RFC
 
-- **Native WebAuthn / Passkey Verification in `verify-sig`:** Currently browser signing uses software P-256 keys (`WebCrypto/plugin`) and `VerifySig` verifies raw `secp256k1`/`secp256r1` ECDSA. Extending `VerifySig` to verify FIDO2/WebAuthn `SHA256(authenticatorData || SHA256(clientDataJSON))` assertions is planned for a subsequent sprint.
-- **Native Server-Side SSE Streaming:** `psinode` serves GraphQL over HTTP and WebSockets via `wsauth`; `useMuabaseTable` falls back to polling when an external SSE gateway is not deployed.
+- **Passkey Onboarding & Native `verify-sig` Consolidation:** `@muabase/headless-sdk/auth` (`migrateOAuthAccount`) already registers hardware NIST P-256 WebAuthn passkeys into `auth-delg::registerPasskey` (backed by `rust/muabase_core` SPKI parsing and `PasskeyAuth.hpp`). Full native FIDO2 `authenticatorData || SHA256(clientDataJSON)` verification inside every standalone `verify-sig` system path continues to be consolidated across releases.
+- **Native Server-Side SSE Streaming:** `psinode` serves GraphQL over HTTP and WebSockets via `wsauth`; `useMuabaseTable` prefers live push and falls back cleanly to polling when an external SSE gateway is not deployed.
 
 ---
 
@@ -5178,6 +5146,11 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `groups` (`packages/user/Groups`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `creds`, `payrails`, `custody`, `invite`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 6 (*Hifz Asl al-Waqf* — Immutable Corpus Lock, AAOIFI Standard No. 33), [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (`WAQF_CORPUS` full-reserve segregation & explicit `intent_hash`), and Board-Quorum Stewardship.
+
+> **Prefer a 30-Second TypeScript Starter?** Generate a runnable Masjid Treasury project shipping the strict-CSP Public Square UI, React 19 source, and offline Merkle verifier:
+> ```bash
+> npx @muabase/cli init my-waqf --template waqf
+> ```
 
 ---
 
@@ -5226,13 +5199,43 @@ psibase -a http://127.0.0.1:8080 create treas2   -k <TREAS2_PUBKEY_PEM>
 psibase -a http://127.0.0.1:8080 create school   -k <SCHOOL_PUBKEY_PEM>
 ```
 
-> **Zero-Friction Board Onboarding (`invite`):** New board trustees or masjid staff can be onboarded without handling raw gas or funding their own accounts by issuing sponsored invites via `invite::createInvite` + `invite::createAccount` (see `doc/src/default-apps/invite.md`).
+> **Zero-Friction Board Onboarding (`invite`, OAuth Passkeys & Gasless Quotas):** Board trustees or masjid staff can onboard either via sponsored invites (`invite::createInvite` + `invite::createAccount`, see `doc/src/default-apps/invite.md`) or by upgrading existing Google/Apple OAuth logins directly to WebAuthn passkeys via `migrateOAuthAccount` paired with `client.creds.enableGaslessActions`.
 
 ---
 
 ## 3. Step 2 — Create a Rule-Locked Endowment & Activate Immutable Corpus Lock
 
-Create `waqf-create.json` to (a) lock the `masjid` account's principal policy in `auth-delg::setEndowmentPolicy` (immutable once activated), (b) register the endowment in `waqf::createEndowment` with immutable *shurut* categories and spending cap, and (c) record initial distributable yield:
+Use `@muabase/headless-sdk` to render a pre-flight `IntentPreview` (`muabase.intent.v1`) and compute `intentHash` automatically before board sign-off:
+
+```ts
+const preview = client.waqf.previewCreateEndowment({
+  founder: 'masjid',
+  label: 'Masjid Noor Perpetual Waqf',
+  corpusPrincipal: 50_000_000,
+  shurutHash,
+  scholarAttestationHash,
+  allowedCategories: ['utilities', 'education', 'relief'],
+  maxSingleDisbursement: 1_500_000,
+  boardMembers: ['chair', 'treas', 'trustee'],
+  quorumThreshold: 2,
+  custodianAccount: 'amanah-custodian',
+});
+
+await client.waqf.createEndowment({
+  label: 'Masjid Noor Perpetual Waqf',
+  corpusPrincipal: 50_000_000,
+  shurutHash,
+  scholarAttestationHash,
+  allowedCategories: ['utilities', 'education', 'relief'],
+  maxSingleDisbursement: 1_500_000,
+  boardMembers: ['chair', 'treas', 'trustee'],
+  quorumThreshold: 2,
+  custodianAccount: 'amanah-custodian',
+  intentHash: preview.intentHash,
+});
+```
+
+Or run via CLI actions: create `waqf-create.json` to (a) lock the `masjid` account's principal policy in `auth-delg::setEndowmentPolicy` (immutable once activated), (b) register the endowment in `waqf::createEndowment` with immutable *shurut* categories and spending cap, and (c) record initial distributable yield:
 
 ```json
 [
@@ -5478,6 +5481,11 @@ cargo check --manifest-path packages/user/Cargo.toml -p waqf --target wasm32-was
 **Canonical Wasm Services:** `escrow` (`packages/user/Escrow`), `staged-tx`, `creds`, `custody`, `auth-dyn`  
 **Regulatory & Fiqh Alignment:** Deterministic *Istisna'* (AAOIFI No. 11) / *Mudarabah* (AAOIFI No. 13) state machine, scholar-attested template pinning (`"shariah-reviewer"` badge), zero-plaintext B2B terms, transparent custody mode (`SELF_CUSTODY` / `SHURA_CO_CUSTODY` / `WADIAH_TRUST`), explicit `intent_hash`, and 2-of-3 *Tahkim* panel arbitration.
 
+> **Prefer a 30-Second TypeScript Starter?** Generate a runnable B2B escrow & arbitration starter in one command:
+> ```bash
+> npx @muabase/cli init my-escrow --template escrow
+> ```
+
 ---
 
 ## 1. Contract State Machine & *Tahkim* Flow
@@ -5565,7 +5573,49 @@ psibase -a http://127.0.0.1:8080 push register-template.json -s <PRODUCER_KEY_PE
 
 ## 4. Step 3 — Lock Milestone Escrow (Zero-Plaintext B2B Terms)
 
-Seal the private B2B statement of work off-chain via `sealSelectiveDisclosureEnvelope` (`sdk/headless-sdk/src/privacy.ts`) granting view keys to `buyer`, `builder`, and `arb1`/`arb2`/`arb3`, review the pre-flight `IntentPreview` (`muabase.intent.v1`), and commit `terms_commitment_hash` + `intent_hash` on-chain (`create-and-fund.json`). Here we specify `"SELF_CUSTODY"` (`"custodian": null`); regulated institutional deployments choose `"WADIAH_TRUST"` or `"SHURA_CO_CUSTODY"` paired with `custody::lockEscrowBalance`:
+Counterparties and *Tahkim* arbitrators can onboard cleanly from existing OAuth logins via `migrateOAuthAccount` (keeping keys scoped to `escrow`, `custody`, and `staged-tx`).
+
+Before submitting `create-and-fund.json` below, generate `terms_commitment_hash` and `intent_hash` automatically with `@muabase/headless-sdk`: seal the confidential B2B statement of work off-chain via `sealSelectiveDisclosureEnvelope` (`sdk/headless-sdk/src/privacy.ts`) for `buyer`, `builder`, and `arb1`/`arb2`/`arb3`, review the pre-flight `IntentPreview` (`muabase.intent.v1`), and dispatch `createContract`:
+
+```ts
+import { sealSelectiveDisclosureEnvelope } from '@muabase/headless-sdk';
+
+const envelope = await sealSelectiveDisclosureEnvelope(
+  JSON.stringify({ deliverable: 'Solar Microgrid Phase 1', specVersion: '1.0' }),
+  [
+    { viewerId: 'buyer', secret: buyerViewSecret },
+    { viewerId: 'builder', secret: builderViewSecret },
+    { viewerId: 'arb1', secret: arb1ViewSecret },
+  ],
+);
+
+const preview = client.escrow.previewCreateContract({
+  templateId: 1,
+  expectedTemplateHash,
+  contractor: 'builder',
+  arbitrators: ['arb1', 'arb2', 'arb3'],
+  milestoneAmounts: [300_000, 700_000],
+  termsCommitmentHash: envelope.commitmentHex,
+  paymentTokenId: 1,
+  custodyMode: 'SELF_CUSTODY',
+  custodian: null,
+});
+
+await client.escrow.createContract({
+  templateId: 1,
+  expectedTemplateHash,
+  contractor: 'builder',
+  arbitrators: ['arb1', 'arb2', 'arb3'],
+  milestoneAmounts: [300_000, 700_000],
+  termsCommitmentHash: envelope.commitmentHex,
+  paymentTokenId: 1,
+  custodyMode: 'SELF_CUSTODY',
+  custodian: null,
+  intentHash: preview.intentHash,
+});
+```
+
+In raw action form (`create-and-fund.json`), specify `"SELF_CUSTODY"` (`"custodian": null`); regulated institutional deployments choose `"WADIAH_TRUST"` or `"SHURA_CO_CUSTODY"` paired with `custody::lockEscrowBalance`:
 
 ```json
 [
@@ -5715,6 +5765,11 @@ cargo check --manifest-path packages/user/Cargo.toml -p escrow --target wasm32-w
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `custody`, `creds`, `groups`, `staged-tx`, `payrails`, `waqf`, `producers`  
 **Regulatory & Fiqh Alignment:** [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech + Continuous Prudential Proof vs. NYDFS `23 NYCRR § 200`), `compliance.md` Sections 4.10–4.11 (`amanah_custody`, `shura_cocustody`, `solvency_proof`, `tathir_purification`, `mirath_recovery`, `intent_preview`).
+
+> **Prefer a 30-Second TypeScript Starter?** Generate a full-reserve custody cooperative starter with `IntentPreview`, *Shura* recovery, and solvency checks pre-wired:
+> ```bash
+> npx @muabase/cli init my-amanah --template amanah
+> ```
 
 ---
 
@@ -5868,9 +5923,41 @@ psibase -a http://127.0.0.1:8080 push amanah-compartments.json -s <AMIN_KEY_PEM>
 
 ## 5. Step 4 — Configure 2-of-3 *Shura* Co-Custody & *Mirath* Estate Policy
 
-Before committing a custody policy or deposit, the client SDK builds a deterministic `IntentPreview` (`muabase.intent.v1`) separating *What the System Guarantees* (zero commingling, user exit protection, zero protocol fee extraction) from *What You Are Choosing* (custodian `"amin"`, guardian circle `1`, 7-day timelock, estate directive commitment), producing a non-zero 32-byte `intent_hash`.
+Cooperative depositors and guardians can onboard using `migrateOAuthAccount` (promoting Google or Apple logins into device WebAuthn passkeys while storing emails off-chain). Before committing a custody policy or deposit, the client SDK builds a deterministic `IntentPreview` (`muabase.intent.v1`) separating *What the System Guarantees* (zero commingling, user exit protection, zero protocol fee extraction) from *What You Are Choosing* (custodian `"amin"`, guardian circle `1`, 7-day timelock, estate directive commitment), producing a non-zero 32-byte `intent_hash`.
 
-First `fatima` forms a 3-member guardian Circle (`guard1`, `guard2`, `guard3`), binds it to `custody` authorization via `groups::bindAuthPolicy`, and locks her `SHURA_CO_CUSTODY` policy with `mirath_directive_hash` (`amanah-shura.json`):
+With `@muabase/headless-sdk`, create the 3-member guardian Circle (using `lifecycle: 'standing'` for persistent Shura panels, which maps to wire code `2`, or `'milestone'` matching wire `"lifecycle": 0` in `amanah-shura.json` below), bind it, preview, and lock `SHURA_CO_CUSTODY`:
+
+```ts
+const guardianCircleId = await client.groups.createCircle({
+  namespace: 'fatima',
+  label: 'Shura Guardians',
+  mandateHash: guardianMandateHash,
+  lifecycle: 'standing', // 'milestone' = 0, 'epoch' = 1, 'standing' = 2 on wire
+  minSize: 3,
+  maxSize: 3,
+  quorumThreshold: 2,
+  initialMembers: ['guard1', 'guard2', 'guard3'],
+});
+
+const policyPreview = client.custody.previewSetCustodyPolicy({
+  mode: 'SHURA_CO_CUSTODY',
+  custodian: 'amin',
+  guardianCircleId,
+  timelockSec: 604_800,
+  mirathDirectiveHash,
+});
+
+await client.custody.setCustodyPolicy({
+  mode: 'SHURA_CO_CUSTODY',
+  custodian: 'amin',
+  guardianCircleId,
+  timelockSec: 604_800,
+  mirathDirectiveHash,
+  intentHash: policyPreview.intentHash,
+});
+```
+
+To push the raw CLI actions instead, `fatima` forms a 3-member guardian Circle (`guard1`, `guard2`, `guard3`), binds it to `custody` authorization via `groups::bindAuthPolicy`, and locks her `SHURA_CO_CUSTODY` policy with `mirath_directive_hash` (`amanah-shura.json`, using `"lifecycle": 0` for `'milestone'`):
 
 ```json
 [
@@ -8624,6 +8711,9 @@ export function extractTableRows<T = any>(res: any, table: string): T[] {
   if (candidate && Array.isArray(candidate.edges)) {
     return candidate.edges.map((edge: { node: T }) => edge.node);
   }
+  if (candidate && Array.isArray(candidate.nodes)) {
+    return candidate.nodes;
+  }
   if (candidate && typeof candidate === "object") {
     return [candidate as T];
   }
@@ -9072,6 +9162,32 @@ export interface DistributionResult {
   reserveSurplusAddedCents: number;
   reserveDrawCents: number;
   reserveTotalBalanceCents: number;
+  distributableCents?: number;
+  streamNftId?: number;
+}
+
+export interface YieldStreamRecord {
+  nftId: number;
+  tokenId: number;
+  halfLifeSeconds: number;
+  lastDepositTimestamp: number | string;
+  deposited: string;
+  claimed: string;
+  vested: string;
+  claimable: string;
+  unclaimed: string;
+}
+
+export interface B2BInvoiceRecord {
+  invoiceId: number;
+  creditor: string;
+  debtor: string;
+  tokenId: number;
+  grossAmount: { value: number };
+  remainingBalance: { value: number };
+  dueDate: number | string;
+  invoiceHash: string;
+  settled: boolean;
 }
 
 export interface SupperClubBookingResult {
@@ -11735,6 +11851,103 @@ export function createLeaseNamespace(rpc: MuabaseRpcTransport) {
         lessee_co_signed: args.lesseeCoSigned,
       });
     },
+
+    /**
+     * Fetch a single lease record via `lease` GraphQL (`getLease`).
+     */
+    getLease: async (leaseId: number): Promise<Record<string, any> | null> => {
+      assertPositiveInteger(leaseId, "leaseId");
+      const data = await rpc.query<{ getLease: Record<string, any> | null }>(
+        MUABASE_SERVICES.LEASE,
+        `query GetLease($leaseId: Int!) {
+          getLease(leaseId: $leaseId) {
+            leaseId
+            lessor
+            lessee
+            tokenId
+            durationSec
+            grossPayment {
+              value
+            }
+            netOwnerAmount {
+              value
+            }
+            status
+            preConditionEvidenceHash
+            postConditionEvidenceHash
+            isProgressiveBuyout
+          }
+        }`,
+        { leaseId },
+      );
+      return data.getLease ?? null;
+    },
+
+    /**
+     * List leases for a lessor via `lease` GraphQL (`leasesByLessor`).
+     */
+    listLeasesByLessor: async (lessor: string): Promise<Record<string, any>[]> => {
+      if (!lessor || lessor.trim().length === 0) {
+        throw new Error("lessor must be non-empty");
+      }
+      const data = await rpc.query<{ leasesByLessor: Record<string, any>[] }>(
+        MUABASE_SERVICES.LEASE,
+        `query LeasesByLessor($lessor: String!) {
+          leasesByLessor(lessor: $lessor) {
+            leaseId
+            lessor
+            lessee
+            tokenId
+            durationSec
+            grossPayment {
+              value
+            }
+            netOwnerAmount {
+              value
+            }
+            status
+            preConditionEvidenceHash
+            postConditionEvidenceHash
+            isProgressiveBuyout
+          }
+        }`,
+        { lessor: lessor.trim() },
+      );
+      return data.leasesByLessor ?? [];
+    },
+
+    /**
+     * List leases for a lessee via `lease` GraphQL (`leasesByLessee`).
+     */
+    listLeasesByLessee: async (lessee: string): Promise<Record<string, any>[]> => {
+      if (!lessee || lessee.trim().length === 0) {
+        throw new Error("lessee must be non-empty");
+      }
+      const data = await rpc.query<{ leasesByLessee: Record<string, any>[] }>(
+        MUABASE_SERVICES.LEASE,
+        `query LeasesByLessee($lessee: String!) {
+          leasesByLessee(lessee: $lessee) {
+            leaseId
+            lessor
+            lessee
+            tokenId
+            durationSec
+            grossPayment {
+              value
+            }
+            netOwnerAmount {
+              value
+            }
+            status
+            preConditionEvidenceHash
+            postConditionEvidenceHash
+            isProgressiveBuyout
+          }
+        }`,
+        { lessee: lessee.trim() },
+      );
+      return data.leasesByLessee ?? [];
+    },
   };
 }
 ```
@@ -11745,6 +11958,7 @@ export function createLeaseNamespace(rpc: MuabaseRpcTransport) {
 
 ```typescript
 import type {
+  B2BInvoiceRecord,
   BridgeLiquidityDesk,
   ListBridgeCorridorsFilter,
   RegisterBridgeLiquidityDeskInput,
@@ -11760,6 +11974,61 @@ import { MUABASE_SERVICES } from "./slugs.js";
 
 export function createNettingNamespace(rpc: MuabaseRpcTransport) {
   return {
+    /**
+     * Register a B2B trade invoice for zero-fee multilateral netting (`netting::registerInvoice`).
+     */
+    registerInvoice: async (args: {
+      debtor: string;
+      tokenId: number;
+      grossAmount: { value: number };
+      dueDateSec: number;
+      invoiceHash: string;
+    }): Promise<number> => {
+      if (!args.debtor || args.debtor.trim().length === 0) {
+        throw new Error("debtor must be non-empty");
+      }
+      assertPositiveInteger(args.tokenId, "tokenId");
+      assertPositiveInteger(args.grossAmount?.value, "grossAmount.value");
+      assertPositiveInteger(args.dueDateSec, "dueDateSec");
+      const invoiceHash = assertValidSha256Commitment(args.invoiceHash, "invoiceHash");
+      return rpc.transact<number>(MUABASE_SERVICES.NETTING, "registerInvoice", {
+        debtor: args.debtor.trim(),
+        token_id: args.tokenId,
+        gross_amount: { value: args.grossAmount.value },
+        due_date: new Date(args.dueDateSec * 1000).toISOString(),
+        invoice_hash: invoiceHash,
+      });
+    },
+
+    /**
+     * Query a B2B invoice via `netting` GraphQL (`getInvoice`).
+     */
+    getInvoice: async (invoiceId: number): Promise<B2BInvoiceRecord | null> => {
+      assertPositiveInteger(invoiceId, "invoiceId");
+      const data = await rpc.query<{ getInvoice: B2BInvoiceRecord | null }>(
+        MUABASE_SERVICES.NETTING,
+        `query GetB2BInvoice($invoiceId: Int!) {
+          getInvoice(invoiceId: $invoiceId) {
+            invoiceId
+            creditor
+            debtor
+            tokenId
+            grossAmount {
+              value
+            }
+            remainingBalance {
+              value
+            }
+            dueDate
+            invoiceHash
+            settled
+          }
+        }`,
+        { invoiceId },
+      );
+      return data.getInvoice ?? null;
+    },
+
     /**
      * Execute bilateral B2B invoice set-off (Muqassah).
      * Wasm Service: "netting", Action: "executeBilateralNetting"
@@ -12875,39 +13144,30 @@ export function createTokensNamespace(rpc: MuabaseRpcTransport) {
 
     getAssetPool: async (tokenId: number): Promise<AssetPoolConfig | null> => {
       assertPositiveInteger(tokenId, "tokenId");
-      const data = await rpc.query<{ assetPool: AssetPoolConfig | null }>(
-        MUABASE_SERVICES.TOKENS,
-        `query GetAssetPool($tokenId: Int!) {
-          assetPool(tokenId: $tokenId) {
-            tokenId
-            legalWrapperHash
-            maxHolders
-            requiredDomainBadge
-            appraiserAccount
-            appraiserAttestationHash
-            tangibleRatioBps
-            priorityWindowSec
-            custodianAccount
-            custodianFeeBps
-            charitySinkAccount
-          }
-        }`,
-        { tokenId },
-      );
-      return data.assetPool ?? null;
+      return rpc.transact<AssetPoolConfig | null>(MUABASE_SERVICES.TOKENS, "getAssetPool", {
+        token_id: tokenId,
+      });
     },
 
-    purchaseDigitalShares: async (args: {
-      poolId: number;
-      amountCents: number;
-      buyer?: string;
+    /**
+     * Credit tokens (including badge-gated AssetPool units) to a receiver (`tokens::credit`).
+     */
+    credit: async (args: {
+      tokenId: number;
+      receiver: string;
+      amount: { value: number };
+      memo?: string;
     }) => {
-      assertPositiveInteger(args.poolId, "poolId");
-      assertPositiveInteger(args.amountCents, "amountCents");
-      return rpc.transact(MUABASE_SERVICES.TOKENS, "purchaseDigitalShares", {
-        poolId: args.poolId,
-        amountCents: args.amountCents,
-        buyer: args.buyer ?? rpc.account,
+      assertPositiveInteger(args.tokenId, "tokenId");
+      if (!args.receiver || args.receiver.trim().length === 0) {
+        throw new Error("receiver must be non-empty");
+      }
+      assertPositiveInteger(args.amount?.value, "amount.value");
+      return rpc.transact(MUABASE_SERVICES.TOKENS, "credit", {
+        token_id: args.tokenId,
+        debitor: args.receiver.trim(),
+        amount: { value: args.amount.value },
+        memo: args.memo ?? "",
       });
     },
   };
@@ -13237,26 +13497,108 @@ export function createWaqfNamespace(rpc: MuabaseRpcTransport) {
 ### FILE: `sdk/headless-sdk/src/services/yields.ts`
 
 ```typescript
+import type { YieldStreamRecord } from "../types.js";
 import type { MuabaseRpcTransport } from "../transport.js";
 import { assertPositiveInteger } from "../guards.js";
 import { MUABASE_SERVICES } from "./slugs.js";
 
+const STREAM_FIELDS = `
+  nftId
+  tokenId
+  halfLifeSeconds
+  lastDepositTimestamp
+  deposited
+  claimed
+  vested
+  claimable
+  unclaimed
+`;
+
 export function createYieldsNamespace(rpc: MuabaseRpcTransport) {
   return {
-    recordGrossRevenue: async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.YIELDS, "recordGrossRevenue", args);
-    },
-    distributeCoopYield: async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.YIELDS, "distributeCoopYield", args);
-    },
-    allocateYieldStake: async (args: Record<string, any>) => {
-      return rpc.transact(MUABASE_SERVICES.YIELDS, "allocateYieldStake", args);
-    },
-    claimYieldReward: async (args: { positionId: number; claimer?: string }) => {
-      return rpc.transact(MUABASE_SERVICES.YIELDS, "claimYieldReward", {
-        position_id: assertPositiveInteger(args.positionId, "positionId"),
-        claimer: args.claimer ?? rpc.account,
+    /**
+     * Create a continuous `u128` fixed-point half-life vesting yield stream (`yields::create`).
+     * Returns the minted redeemer NFT ID identifying the stream.
+     */
+    create: async (args: { halfLifeSeconds: number; tokenId: number }): Promise<number> => {
+      assertPositiveInteger(args.halfLifeSeconds, "halfLifeSeconds");
+      assertPositiveInteger(args.tokenId, "tokenId");
+      return rpc.transact<number>(MUABASE_SERVICES.YIELDS, "create", {
+        half_life_seconds: args.halfLifeSeconds,
+        token_id: args.tokenId,
       });
+    },
+
+    /**
+     * Deposit tokens into a vesting yield stream (`yields::deposit`).
+     */
+    deposit: async (args: { nftId: number; amount: { value: number } }) => {
+      assertPositiveInteger(args.nftId, "nftId");
+      assertPositiveInteger(args.amount?.value, "amount.value");
+      return rpc.transact(MUABASE_SERVICES.YIELDS, "deposit", {
+        nft_id: args.nftId,
+        amount: { value: args.amount.value },
+      });
+    },
+
+    /**
+     * Claim vested tokens from a yield stream held by the caller (`yields::claim`).
+     */
+    claim: async (args: { nftId: number }): Promise<{ value: number }> => {
+      assertPositiveInteger(args.nftId, "nftId");
+      return rpc.transact<{ value: number }>(MUABASE_SERVICES.YIELDS, "claim", {
+        nft_id: args.nftId,
+      });
+    },
+
+    /**
+     * Delete an empty yield stream (`yields::delete`).
+     */
+    delete: async (args: { nftId: number }) => {
+      assertPositiveInteger(args.nftId, "nftId");
+      return rpc.transact(MUABASE_SERVICES.YIELDS, "delete", {
+        nft_id: args.nftId,
+      });
+    },
+
+    /**
+     * Query a single vesting stream via `yields` GraphQL (`stream`).
+     */
+    getStream: async (nftId: number): Promise<YieldStreamRecord | null> => {
+      assertPositiveInteger(nftId, "nftId");
+      const data = await rpc.query<{ stream: YieldStreamRecord | null }>(
+        MUABASE_SERVICES.YIELDS,
+        `query GetYieldStream($nftId: Int!) {
+          stream(nftId: $nftId) {
+            ${STREAM_FIELDS}
+          }
+        }`,
+        { nftId },
+      );
+      return data.stream ?? null;
+    },
+
+    /**
+     * List vesting streams via `yields` GraphQL (`streams`).
+     */
+    listStreams: async (first = 20): Promise<YieldStreamRecord[]> => {
+      assertPositiveInteger(first, "first");
+      const data = await rpc.query<{
+        streams: { edges?: Array<{ node: YieldStreamRecord }> } | null;
+      }>(
+        MUABASE_SERVICES.YIELDS,
+        `query ListYieldStreams($first: Int) {
+          streams(first: $first) {
+            edges {
+              node {
+                ${STREAM_FIELDS}
+              }
+            }
+          }
+        }`,
+        { first },
+      );
+      return (data.streams?.edges ?? []).map((e) => e.node);
     },
   };
 }
@@ -13498,6 +13840,7 @@ import {
   assertValidSha256Commitment,
   computeGovernedCommercialSplitCents,
 } from "../guards.js";
+import { previewIntent } from "../intent.js";
 import { computeSha256Hex } from "../privacy.js";
 
 /**
@@ -13525,6 +13868,8 @@ export function createRentalRecipe(client: MuabaseClient, config: RentalRecipeCo
   assertPositiveInteger(config.paymentTokenId, "paymentTokenId");
 
   return {
+    fingerprintEvidence: (payload: Uint8Array | string): Promise<string> => computeSha256Hex(payload),
+
     registerAsset: (input: {
       tokenId: number;
       legalWrapperHash: string;
@@ -13552,6 +13897,78 @@ export function createRentalRecipe(client: MuabaseClient, config: RentalRecipeCo
         custodianFeeBps: input.custodianFeeBps ?? 0,
         charitySinkAccount: config.charitySinkAccount,
       }),
+
+    previewCheckout: (input: {
+      tokenId: number;
+      durationDays: number;
+      dailyRateCents: number;
+      preConditionEvidenceHash: string;
+      protocolSaasFeeBps: number;
+      riskPoolFeeBps: number;
+      custodianFeeBps?: number;
+      settleImmediately: boolean;
+      custodyMode?: CustodyMode;
+      isProgressiveBuyout?: boolean;
+      buyoutEquityUnits?: number;
+      rail?: "stripe_connect" | "bitcoin_taproot" | "evm_safe" | "solana_squads";
+      settlementTrack?: SettlementTrack;
+    }) => {
+      assertPositiveInteger(input.durationDays, "durationDays");
+      assertPositiveInteger(input.dailyRateCents, "dailyRateCents");
+      const grossAmountCents = input.durationDays * input.dailyRateCents;
+      const durationSec = input.durationDays * 86400;
+      const custodianFeeBps = input.custodianFeeBps ?? 0;
+      const split = computeGovernedCommercialSplitCents(
+        grossAmountCents,
+        input.protocolSaasFeeBps,
+        input.riskPoolFeeBps,
+      );
+      const custodianShareCents = Math.floor((grossAmountCents * custodianFeeBps) / 10000);
+
+      const leasePreview = client.lease.previewCreateLease({
+        lessor: config.lessor,
+        tokenId: input.tokenId,
+        durationSec,
+        grossPayment: { value: grossAmountCents * 100 },
+        paymentTokenId: config.paymentTokenId,
+        preConditionEvidenceHash: input.preConditionEvidenceHash,
+        isProgressiveBuyout: input.isProgressiveBuyout ?? false,
+        buyoutEquityUnits: { value: input.buyoutEquityUnits ?? 0 },
+        protocolSaasFeeBps: input.protocolSaasFeeBps,
+        riskPoolFeeBps: input.riskPoolFeeBps,
+        custodianAccount: config.custodianAccount,
+        custodianFeeBps,
+        charitySinkAccount: config.charitySinkAccount,
+        settleImmediately: input.settleImmediately,
+        custodyMode: input.custodyMode,
+      });
+
+      const splitPreview = input.rail
+        ? client.payrails.previewSplitIntent({
+            leaseId: 1,
+            railType: input.rail,
+            grossAmountCents,
+            lenderAccount: config.lessor,
+            saasFeeBps: input.protocolSaasFeeBps,
+            riskPoolFeeBps: input.riskPoolFeeBps,
+            settlementTrack: assertSettlementTrack(
+              input.settlementTrack ??
+                (input.rail === "stripe_connect" ? "EXTERNAL_ATTESTED" : "CUSTODIAL_ATOMIC"),
+            ),
+          })
+        : undefined;
+
+      return {
+        grossAmountCents,
+        splits: {
+          ownerTakeHomeCents: split.ownerAmountCents - custodianShareCents,
+          riskPoolReserveCents: split.riskPoolReserveCents,
+          platformFeeCents: split.platformFeeCents,
+        },
+        leasePreview,
+        splitPreview,
+      };
+    },
 
     checkoutLease: async (input: {
       tokenId: number;
@@ -13658,6 +14075,50 @@ export function createRentalRecipe(client: MuabaseClient, config: RentalRecipeCo
         isProgressiveBuyout: input.isProgressiveBuyout ?? false,
         buyoutEquityUnits: input.buyoutEquityUnits ?? 0,
       };
+    },
+
+    confirmCleanReturn: async (input: {
+      leaseId: number | string;
+      postConditionEvidenceHash?: string;
+      postConditionBytes?: Uint8Array | string;
+    }) => {
+      const leaseId = typeof input.leaseId === "number" ? input.leaseId : Number(input.leaseId);
+      assertPositiveInteger(leaseId, "leaseId");
+      let postConditionEvidenceHash = input.postConditionEvidenceHash;
+      if (!postConditionEvidenceHash) {
+        if (input.postConditionBytes === undefined) {
+          throw new Error(
+            "confirmCleanReturn requires either postConditionEvidenceHash or postConditionBytes",
+          );
+        }
+        postConditionEvidenceHash = await computeSha256Hex(input.postConditionBytes);
+      }
+      return client.lease.confirmCleanReturn({
+        leaseId,
+        postConditionEvidenceHash,
+      });
+    },
+
+    processLateOrDamagedReturn: (input: {
+      leaseId: number | string;
+      repairCostCents: number;
+      latePenaltyCents: number;
+      postConditionEvidenceHash: string;
+      borrowerAgreed: boolean;
+      triageCaseId?: number | null;
+    }) => {
+      const leaseId = typeof input.leaseId === "number" ? input.leaseId : Number(input.leaseId);
+      assertPositiveInteger(leaseId, "leaseId");
+      assertNonNegativeInteger(input.repairCostCents, "repairCostCents");
+      assertNonNegativeInteger(input.latePenaltyCents, "latePenaltyCents");
+      return client.lease.processLateReturn({
+        leaseId,
+        actualCost: { value: input.repairCostCents * 100 },
+        lateDeterrentPenalty: { value: input.latePenaltyCents * 100 },
+        postConditionEvidenceHash: input.postConditionEvidenceHash,
+        triageCaseId: input.triageCaseId ?? null,
+        lesseeCoSigned: input.borrowerAgreed,
+      });
     },
 
     submitDamageTriage: (input: {
@@ -14068,13 +14529,83 @@ export function createCoopRecipe(client: MuabaseClient, config: CoopRecipeConfig
         charitySinkAccount: config.charitySinkAccount,
       }),
 
+    lockPrincipalPolicy: async (input: {
+      poolAccount: string;
+      yieldAccount: string;
+      approvedInvestments: string[];
+      intentHash?: string;
+    }) => {
+      const preview = client.authDelg.previewSetEndowmentPolicy({
+        account: input.poolAccount,
+        yield_account: input.yieldAccount,
+        approved_investments: input.approvedInvestments,
+      });
+      const result = await client.authDelg.setEndowmentPolicy({
+        account: input.poolAccount,
+        yield_account: input.yieldAccount,
+        approved_investments: input.approvedInvestments,
+        intent_hash: input.intentHash
+          ? assertValidSha256Commitment(input.intentHash, "intentHash")
+          : preview.intentHash,
+      });
+      return { preview, result };
+    },
+
+    previewMemberDeposit: (input: { assetId: number; amountCents: number; depositor?: string }) =>
+      client.custody.previewDeposit({
+        custodian: config.custodianAccount,
+        compartment: "WADIAH_DEPOSIT",
+        assetId: input.assetId,
+        amount: input.amountCents,
+        depositor: input.depositor ?? client.account,
+      }),
+
+    depositMemberCapital: async (input: {
+      assetId: number;
+      amountCents: number;
+      intentHash?: string;
+    }) => {
+      const preview = client.custody.previewDeposit({
+        custodian: config.custodianAccount,
+        compartment: "WADIAH_DEPOSIT",
+        assetId: input.assetId,
+        amount: input.amountCents,
+        depositor: client.account,
+      });
+      const result = await client.custody.deposit({
+        custodian: config.custodianAccount,
+        compartment: "WADIAH_DEPOSIT",
+        assetId: input.assetId,
+        amount: input.amountCents,
+        intentHash: input.intentHash
+          ? assertValidSha256Commitment(input.intentHash, "intentHash")
+          : preview.intentHash,
+      });
+      return { preview, result };
+    },
+
+    openYieldStream: (input: { tokenId: number; halfLifeSeconds: number }) =>
+      client.yields.create({
+        tokenId: input.tokenId,
+        halfLifeSeconds: input.halfLifeSeconds,
+      }),
+
     executeStabilizedDistribution: async (params: {
       poolId: number;
+      streamNftId?: number;
       grossRevenueCents: number;
       operatingExpensesCents: number;
       portfolioValuationCents: number;
+      reserveBalanceCents?: number;
     }): Promise<DistributionResult> => {
+      assertPositiveInteger(params.poolId, "poolId");
+      if (params.streamNftId !== undefined) {
+        assertPositiveInteger(params.streamNftId, "streamNftId");
+      }
+      assertNonNegativeInteger(params.grossRevenueCents, "grossRevenueCents");
+      assertNonNegativeInteger(params.operatingExpensesCents, "operatingExpensesCents");
       assertPositiveInteger(params.portfolioValuationCents, "portfolioValuationCents");
+
       const netIncomeCents = params.grossRevenueCents - params.operatingExpensesCents;
       const grossYieldBps = Math.floor(
         (params.grossRevenueCents * 10000) / params.portfolioValuationCents,
@@ -14091,31 +14622,71 @@ export function createCoopRecipe(client: MuabaseClient, config: CoopRecipeConfig
           ((netYieldBps - maxBps) * params.portfolioValuationCents) / 10000,
         );
       } else if (netYieldBps < minBps) {
-        reserveDrawCents = Math.floor(
+        const rawDrawCents = Math.floor(
           ((minBps - netYieldBps) * params.portfolioValuationCents) / 10000,
         );
-        effectivePayoutBps = minBps;
+        if (params.reserveBalanceCents !== undefined) {
+          assertNonNegativeInteger(params.reserveBalanceCents, "reserveBalanceCents");
+          reserveDrawCents = Math.min(rawDrawCents, params.reserveBalanceCents);
+          const actualPlusDraw = Math.max(0, netIncomeCents + reserveDrawCents);
+          effectivePayoutBps = Math.floor((actualPlusDraw * 10000) / params.portfolioValuationCents);
+        } else {
+          reserveDrawCents = rawDrawCents;
+          effectivePayoutBps = minBps;
+        }
       }
 
-      const res = await client.yields.distributeCoopYield({
-        poolId: params.poolId,
-        netYieldBps,
-        effectivePayoutBps,
-        reserveSurplusAddedCents,
-        reserveDrawCents,
-      });
+      const distributableCents = Math.max(
+        0,
+        Math.floor((effectivePayoutBps * params.portfolioValuationCents) / 10000),
+      );
+      if (params.streamNftId !== undefined && distributableCents > 0) {
+        await client.yields.deposit({
+          nftId: params.streamNftId,
+          amount: { value: distributableCents * 100 },
+        });
+      }
+
+      const reserveTotalBalanceCents =
+        params.reserveBalanceCents !== undefined
+          ? params.reserveBalanceCents + reserveSurplusAddedCents - reserveDrawCents
+          : reserveSurplusAddedCents;
 
       return {
-        distributionId: String(res.distributionId ?? ""),
+        distributionId: params.streamNftId
+          ? `stream-${params.streamNftId}-pool-${params.poolId}`
+          : `pool-${params.poolId}`,
         poolId: params.poolId,
+        ...(params.streamNftId !== undefined ? { streamNftId: params.streamNftId } : {}),
         grossYieldBps,
         netYieldBps,
         effectivePayoutBps,
         reserveSurplusAddedCents,
         reserveDrawCents,
-        reserveTotalBalanceCents: Number(res.reserveTotalBalanceCents ?? 0),
+        reserveTotalBalanceCents,
+        distributableCents,
       };
     },
+
+    claimYieldStream: (streamNftId: number) => client.yields.claim({ nftId: streamNftId }),
+
+    registerTradeInvoice: (input: {
+      debtor: string;
+      tokenId: number;
+      amountCents: number;
+      dueDateSec: number;
+      invoiceHash: string;
+    }) =>
+      client.netting.registerInvoice({
+        debtor: input.debtor,
+        tokenId: input.tokenId,
+        grossAmount: { value: assertPositiveInteger(input.amountCents, "amountCents") * 100 },
+        dueDateSec: input.dueDateSec,
+        invoiceHash: input.invoiceHash,
+      }),
+
+    netReciprocalInvoices: (input: { invoice1Id: number; invoice2Id: number }) =>
+      client.netting.executeBilateralNetting(input),
   };
 }
 
@@ -14128,6 +14699,28 @@ export function createForecastingRecipe(client: MuabaseClient, config: Forecasti
   const requiredDomain = config.requiredDomain ?? "forecast-verifier";
 
   return {
+    fingerprintOutcome: async (outcome: {
+      marketSlug: string;
+      label: string;
+      resolutionCriteria: string;
+    }): Promise<string> => {
+      const marketSlug = outcome.marketSlug?.trim();
+      const label = outcome.label?.trim();
+      const resolutionCriteria = outcome.resolutionCriteria?.trim();
+      if (!marketSlug || !label || !resolutionCriteria) {
+        throw new Error(
+          "fingerprintOutcome requires non-empty marketSlug, label, and resolutionCriteria",
+        );
+      }
+      return computeSha256Hex(
+        JSON.stringify({
+          label,
+          marketSlug,
+          resolutionCriteria,
+        }),
+      );
+    },
+
     openMarket: (input: {
       outcomeDigests: string[];
       oracleAccount: string;
@@ -14138,6 +14731,21 @@ export function createForecastingRecipe(client: MuabaseClient, config: Forecasti
         conflictSet: [input.oracleAccount],
         requiredDomain,
       }),
+
+    recordConvictionVote: (input: {
+      roundId: number;
+      preferredOutcomeDigest: string;
+      alternativeOutcomeDigest: string;
+      researchDigest?: string | null;
+    }) =>
+      client.evals.recordPairwiseVote({
+        roundId: input.roundId,
+        winnerDigest: input.preferredOutcomeDigest,
+        loserDigest: input.alternativeOutcomeDigest,
+        evidenceDigest: input.researchDigest ?? null,
+      }),
+
+    finalizeMarketRanking: (roundId: number) => client.evals.finalizeRankingRound(roundId),
 
     anchorMarketReceipt: (input: {
       roundId: number;
@@ -14155,13 +14763,123 @@ export function createForecastingRecipe(client: MuabaseClient, config: Forecasti
         verifierQuorumHash: input.verifierQuorumHash,
       }),
 
-    proposeResolution: (input: { evidenceHash: string; witnessQuorum?: number }) =>
+    lockPrincipalPosition: async (input: {
+      custodian: string;
+      assetId: number;
+      principalCents: number;
+      yieldStreamNftId?: number;
+      yieldContributionCents?: number;
+      intentHash?: string;
+    }) => {
+      const depositPreview = client.custody.previewDeposit({
+        custodian: input.custodian,
+        compartment: "WADIAH_DEPOSIT",
+        assetId: input.assetId,
+        amount: input.principalCents,
+        depositor: client.account,
+      });
+      const custodyTx = await client.custody.deposit({
+        custodian: input.custodian,
+        compartment: "WADIAH_DEPOSIT",
+        assetId: input.assetId,
+        amount: input.principalCents,
+        intentHash: input.intentHash
+          ? assertValidSha256Commitment(input.intentHash, "intentHash")
+          : depositPreview.intentHash,
+      });
+      if (input.yieldStreamNftId && input.yieldContributionCents && input.yieldContributionCents > 0) {
+        await client.yields.deposit({
+          nftId: input.yieldStreamNftId,
+          amount: {
+            value:
+              assertPositiveInteger(input.yieldContributionCents, "yieldContributionCents") * 100,
+          },
+        });
+      }
+      return {
+        depositPreview,
+        custodyTx,
+        yieldStreamNftId: input.yieldStreamNftId ?? null,
+      };
+    },
+
+    proposeResolution: (input: {
+      evidenceHash: string;
+      conflictAccounts?: string[];
+      witnessQuorum?: number;
+    }) =>
       client.stagedTx.proposeEvidenceAttestation({
         namespace: config.namespace,
         subjectDigest: input.evidenceHash,
         requiredDomain,
         witnessQuorum: input.witnessQuorum ?? 2,
+        conflictSet: input.conflictAccounts ?? [],
       }),
+
+    disburseResearchBounty: async (input: {
+      attestationId: number;
+      bountyId: number;
+      recipientVault: string;
+      payoutAmountCents: number;
+      deliverableDigest: string;
+      railType?: "evm_safe" | "stripe_connect" | "bitcoin_taproot" | "solana_squads";
+      settlementTrack?: SettlementTrack;
+      intentHash?: string;
+    }) => {
+      assertPositiveInteger(input.attestationId, "attestationId");
+      assertPositiveInteger(input.bountyId, "bountyId");
+      assertPositiveInteger(input.payoutAmountCents, "payoutAmountCents");
+      const deliverableDigest = assertValidSha256Commitment(
+        input.deliverableDigest,
+        "deliverableDigest",
+      );
+      if (!input.recipientVault || input.recipientVault.trim().length === 0) {
+        throw new Error("recipientVault must be a non-empty destination");
+      }
+      const railType = input.railType ?? "evm_safe";
+      const settlementTrack = assertSettlementTrack(
+        input.settlementTrack ??
+          (railType === "stripe_connect" ? "EXTERNAL_ATTESTED" : "EXTERNAL_ATTESTED"),
+      );
+      const bountyPreview = previewIntent({
+        service: "payrails",
+        action: "createBountyPayoutSplit",
+        custodyMode: settlementTrack === "CUSTODIAL_ATOMIC" ? "WADIAH_TRUST" : "SELF_CUSTODY",
+        reversibility: "REVERSIBLE",
+        params: {
+          attestation_id: String(input.attestationId),
+          bounty_id: String(input.bountyId),
+          deliverable_digest: deliverableDigest,
+          namespace: config.namespace,
+          payout_amount_cents: String(input.payoutAmountCents),
+          rail_type: railType,
+          recipient_vault: input.recipientVault.trim(),
+          settlement_track: settlementTrack,
+        },
+        flows: [
+          {
+            from: config.namespace,
+            to: input.recipientVault.trim(),
+            amount: input.payoutAmountCents,
+            compartment: "WADIAH_DEPOSIT",
+          },
+        ],
+      });
+      const result = await client.payrails.createBountyPayoutSplit({
+        attestationId: input.attestationId,
+        namespace: config.namespace,
+        bountyId: input.bountyId,
+        railType,
+        recipientVault: input.recipientVault.trim(),
+        payoutAmountCents: input.payoutAmountCents,
+        deliverableDigest,
+        settlementTrack,
+        intentHash: input.intentHash
+          ? assertValidSha256Commitment(input.intentHash, "intentHash")
+          : bountyPreview.intentHash,
+      });
+      return { bountyPreview, result };
+    },
   };
 }
 
