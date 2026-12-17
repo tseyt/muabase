@@ -4,6 +4,11 @@
 **Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `groups` (`packages/user/Groups`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `creds`, `payrails`, `custody`, `invite`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 6 (*Hifz Asl al-Waqf* — Immutable Corpus Lock, AAOIFI Standard No. 33), [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (`WAQF_CORPUS` full-reserve segregation & explicit `intent_hash`), and Board-Quorum Stewardship.
 
+> **Prefer a 30-Second TypeScript Starter?** Generate a runnable Masjid Treasury project shipping the strict-CSP Public Square UI, React 19 source, and offline Merkle verifier:
+> ```bash
+> npx @muabase/cli init my-waqf --template waqf
+> ```
+
 ---
 
 ## 1. Architecture & Governance Flow
@@ -51,13 +56,43 @@ psibase -a http://127.0.0.1:8080 create treas2   -k <TREAS2_PUBKEY_PEM>
 psibase -a http://127.0.0.1:8080 create school   -k <SCHOOL_PUBKEY_PEM>
 ```
 
-> **Zero-Friction Board Onboarding (`invite`):** New board trustees or masjid staff can be onboarded without handling raw gas or funding their own accounts by issuing sponsored invites via `invite::createInvite` + `invite::createAccount` (see `doc/src/default-apps/invite.md`).
+> **Zero-Friction Board Onboarding (`invite`, OAuth Passkeys & Gasless Quotas):** Board trustees or masjid staff can onboard either via sponsored invites (`invite::createInvite` + `invite::createAccount`, see `doc/src/default-apps/invite.md`) or by upgrading existing Google/Apple OAuth logins directly to WebAuthn passkeys via `migrateOAuthAccount` paired with `client.creds.enableGaslessActions`.
 
 ---
 
 ## 3. Step 2 — Create a Rule-Locked Endowment & Activate Immutable Corpus Lock
 
-Create `waqf-create.json` to (a) lock the `masjid` account's principal policy in `auth-delg::setEndowmentPolicy` (immutable once activated), (b) register the endowment in `waqf::createEndowment` with immutable *shurut* categories and spending cap, and (c) record initial distributable yield:
+Use `@muabase/headless-sdk` to render a pre-flight `IntentPreview` (`muabase.intent.v1`) and compute `intentHash` automatically before board sign-off:
+
+```ts
+const preview = client.waqf.previewCreateEndowment({
+  founder: 'masjid',
+  label: 'Masjid Noor Perpetual Waqf',
+  corpusPrincipal: 50_000_000,
+  shurutHash,
+  scholarAttestationHash,
+  allowedCategories: ['utilities', 'education', 'relief'],
+  maxSingleDisbursement: 1_500_000,
+  boardMembers: ['chair', 'treas', 'trustee'],
+  quorumThreshold: 2,
+  custodianAccount: 'amanah-custodian',
+});
+
+await client.waqf.createEndowment({
+  label: 'Masjid Noor Perpetual Waqf',
+  corpusPrincipal: 50_000_000,
+  shurutHash,
+  scholarAttestationHash,
+  allowedCategories: ['utilities', 'education', 'relief'],
+  maxSingleDisbursement: 1_500_000,
+  boardMembers: ['chair', 'treas', 'trustee'],
+  quorumThreshold: 2,
+  custodianAccount: 'amanah-custodian',
+  intentHash: preview.intentHash,
+});
+```
+
+Or run via CLI actions: create `waqf-create.json` to (a) lock the `masjid` account's principal policy in `auth-delg::setEndowmentPolicy` (immutable once activated), (b) register the endowment in `waqf::createEndowment` with immutable *shurut* categories and spending cap, and (c) record initial distributable yield:
 
 ```json
 [

@@ -1,264 +1,234 @@
-# Quickstart: Build a Principal-Protected Forecasting Protocol on Muabase
+# Reference App: Principal-Protected Forecasting & Research Bounties
 
-This quickstart guides you through building a principal-protected, yield-funded forecasting protocol using `@muabase/headless-sdk`. Inspired by [Irfan.Markets](https://tseyt.gitlab.io/irfan-markets), this architecture rewards analytical research with yield-derived bounties while keeping participant principal intact (*Zero-Maysir*).
-
-Key architectural properties:
-- **100% Principal Protection (Zero-*Maysir* Invariant):** Forecasters never risk their capital. Deposited funds sit in a **Unified Yield Vault** (`principal_lock`) governed by deterministic `u128` fixed-point math (zero `f64`). When a market resolves, 100% of principal is returned to all participants.
-- **Ju‘alah Reward Structure (*Ju‘alah al-Irfan*):** Rewards are framed legally and jurisprudentially as performance bounties (*Ju‘alah*) derived exclusively from redirected *yield*, settled via quorum-gated `payrails::createBountyPayoutSplit`, never from other contestants' forfeited losses.
-- **Time-Weighted Conviction (Prize Shares):** Early and steadfast predictions accrue higher reward weight via $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ (`stake_seconds`), neutralizing last-minute speculative front-running.
-- **Zero-House Extraction & Charity Surplus Sink:** Unclaimed or unwon yield is never retained by the protocol operator; 100% of surplus is routed to a community charity sink (`charity_sink_account` / *Masraf al-Sadaqah*).
-- **Binary *Bayyinah* Resolution Gate:** Disputed or complex market outcomes require verification by a 2-witness quorum holding Circle-governed domain competence credentials (`domain_badge` / *IkhtisasTag* in `creds`, outside `conflict_set`).
-- **Artifact-Only Condorcet & Zero People-Ranking:** `evals` ranks 32-byte outcome artifact digests only; global numeric person-scoring is prohibited.
-- **Explicit Pre-Flight Intent (`muabase.intent.v1`):** Yield allocations and bounty payouts surface an `IntentPreview` and require an explicit caller-supplied `intentHash`.
+> **Zero-Middleware Architecture.** Prediction markets usually force participants into zero-sum gambling against a counterparty or lose regulator trust over custody risk. With `@muabase/headless-sdk`, you can launch positive-sum forecasting and R&D calibration pools where **100% of participant principal remains protected in segregated `custody`**, continuous `u128` yield streams fund merit-based research bounties, `evals` aggregates conviction over immutable **artifact hashes only** (never scoring humans), and independent **badged witnesses** resolve outcomes cleanly.
 
 ---
 
-## 1. Installation
+## 1. Why Principal-Protected Forecasting Beats Zero-Sum Betting
 
-Install the headless SDK and its peer dependencies in your Next.js, Vite, or React Native project:
+| Problem in Zero-Sum Prediction Apps | How Muabase Makes Forecasting Positive-Sum |
+| :--- | :--- |
+| **Winners paid by confiscating losers' principal** | **100% Principal Protection:** Deposits lock in full-reserve `custody`; only yield streams fund bounties and prizes |
+| **Gamified social scores & toxic user leaderboards** | **Zero Human Ranking:** `evals` evaluates 32-byte artifact/hypothesis SHA-256 digests via Schulze Condorcet pairwise tallies |
+| **Single admin oracle manipulating resolution** | **Dual-Witness Quorum Gate:** Requires `>= 2` independent Circle-badged witnesses (`oracle-witness`) before any bounty settles |
+| **Treasury solvency opacity** | Continuous proof-of-reserve checks freeze fee draws if reserves drop while **keeping participant exits permanently open** |
+| **Web3 onboarding walls & gas fatigue** | **OAuth-to-Passkey migration** + **gasless sponsored ballots** let domain researchers participate on day one |
+
+**Canonical Protocol Services Used:** `evals`, `yields`, `staged-tx`, `auth-delg`, `creds`, `payrails`, `custody`.
+
+---
+
+## 2. 30-Second Quickstart (Zero-Config Scaffold)
+
+Generate a runnable positive-sum forecasting starter project in one command:
+
+```bash
+npx @muabase/cli init my-forecasting --template forecasting
+cd my-forecasting
+npx @muabase/cli dev
+```
+
+Or install the Headless SDK directly into your frontend:
 
 ```bash
 npm install @muabase/headless-sdk
 ```
 
----
+```ts
+import { MuabaseClient } from '@muabase/headless-sdk';
+import { createForecastingRecipe } from '@muabase/headless-sdk/recipes';
 
-## 2. Initialize the Client
+const client = new MuabaseClient({
+  endpoint: 'http://localhost:8080',
+  signer: passkeySigner,
+});
 
-Connect directly to your local `psinode` or RPC gateway without backend middleware:
-
-```typescript
-// lib/muabase.ts
-import { createMuabaseClient } from '@muabase/headless-sdk';
-
-export const client = createMuabaseClient({
-  endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
-  locale: 'institutional', // or 'muamalat'
-  account: 'forecaster1',
+const forecast = createForecastingRecipe(client, {
+  namespace: 'climate-2027',
+  requiredDomain: 'forecaster',
 });
 ```
 
 ---
 
-## 3. Create an Ethical Forecasting Market (Creator Flow)
+## 3. Analyst Onboarding: OAuth-to-Passkey & Sponsored Ballots
 
-Your forecasting app stores its own typed market metadata while delegating outcome ranking to a tenant-isolated `evals` `RankingRound` over outcome artifact digests:
+Verify researchers through Google or GitHub OAuth, mint an off-chain identity commitment paired with a **WebAuthn passkey** (`auth-delg`) and `"forecaster"` badge (`creds`), and sponsor ballot submissions so analysts never hold gas tokens:
 
-```typescript
-// actions/createMarket.ts
-import { client } from '@/lib/muabase';
+```ts
+import { OIDC_ISSUERS, migrateOAuthAccount } from '@muabase/headless-sdk/auth';
 
-export async function createEthicalPredictionMarket(params: {
-  outcomeDigests: string[]; // SHA-256 digest per discrete outcome
-  oracleAccount: string;
-}) {
-  return await client.evals.createRankingRound({
-    namespace: 'irfan-markets',
-    candidateDigests: params.outcomeDigests,
-    conflictSet: [params.oracleAccount],
-    requiredDomain: 'forecast-verifier', // Circle-governed domain badge
-  });
-}
+await migrateOAuthAccount(client, {
+  provider: 'google',
+  idToken: googleIdToken,
+  validation: { expectedIssuer: OIDC_ISSUERS.google, expectedAudience: GOOGLE_CLIENT_ID },
+  appSalt: import.meta.env.VITE_APP_SALT,
+  account: 'analyst-hana',
+  recoveryAccount: 'hana-recovery',
+  passkey: webAuthnCredential,
+  allowedServices: ['evals', 'yields', 'custody', 'staged-tx', 'payrails'],
+  badgeDomain: 'forecaster',
+});
+
+await client.creds.enableGaslessActions({
+  requiredDomainBadge: 'forecaster',
+  allowVoucherOnboarding: true,
+  allowedActions: [
+    'custody::deposit',
+    'custody::withdraw',
+    'evals::recordPairwiseVote',
+    'yields::claim',
+  ],
+  dailyActionsPerUser: 25,
+  maxDailySponsoredUsers: 2000,
+  totalSponsoredDays: 120,
+});
 ```
 
 ---
 
-## 4. Real-Time Market Board Hook
+## 4. End-to-End Forecasting Workflow
 
-Use `useMuabaseTable` to subscribe to active namespace-scoped ranking rounds directly from verifiable Trie storage (`VeriTrie`):
+### Mathematical Conservation & Condorcet Calibration
 
-```tsx
-// components/MarketBoard.tsx
-'use client';
+Only continuous yield $y(t)$ generated during the forecasting epoch funds the bounty pool $B$, while every participant retains 100% of their deposited principal $P$:
 
-import React from 'react';
+$$
+B = \sum y(t), \qquad P = 100\% \text{ Preserved}, \qquad \sum \text{Payout} \le B
+$$
+
+Meanwhile, analyst preference comparisons across immutable outcome/thesis hashes $a$ and $b$ aggregate via deterministic Schulze Condorcet beatpaths inside `evals`:
+
+$$
+d(a, b) > d(b, a) \implies \text{Hypothesis } a \text{ ranks ahead of } b
+$$
+
+### Step A — Fingerprint Outcomes, Open a Round & Protect Principal
+
+Commit candidate outcome memos as SHA-256 digests, open the `evals` round, preview the deposit (`IntentPreview`), lock protected principal into `custody`, and fund the bounty `yields` stream:
+
+```ts
+const digestA = await forecast.fingerprintOutcome({
+  marketSlug: 'grid-battery-cost-2027',
+  label: 'Sub-$85/kWh LFP pack median by Q4 2027',
+  resolutionCriteria: 'BloombergNEF Annual Battery Price Survey 2027',
+});
+
+const digestB = await forecast.fingerprintOutcome({
+  marketSlug: 'grid-battery-cost-2027',
+  label: 'Above $85/kWh LFP pack median by Q4 2027',
+  resolutionCriteria: 'BloombergNEF Annual Battery Price Survey 2027',
+});
+
+const { roundId } = await forecast.openMarket({
+  outcomeDigests: [digestA, digestB],
+  oracleAccount: 'oracle-chair',
+});
+
+// Creates/funds yield stream and deposits $5,000 protected principal into full-reserve custody
+const position = await forecast.lockPrincipalPosition({
+  custodian: 'amanah-custodian',
+  assetId: 1,
+  principalCents: 500_000, // $5,000.00 preserved 100% in WADIAH_DEPOSIT
+  yieldContributionCents: 25_000, // $250.00 sponsored yield stream funding bounties
+});
+// position.depositPreview rendered IntentPreview before signing; position.yieldStreamNftId holds stream ID
+```
+
+### Step B — Cast Evidence-Backed Ballots & Subscribe Live Market Boards
+
+Analysts submit pairwise preference ballots tied to their research memo SHA-256 digest (`recordConvictionVote`), compute deterministic Condorcet winners (`finalizeMarketRanking`), and subscribe your React UI to `evals`:
+
+```ts
+import { computeSha256Hex } from '@muabase/headless-sdk';
+
+await forecast.recordConvictionVote({
+  roundId,
+  preferredOutcomeDigest: digestA,
+  alternativeOutcomeDigest: digestB,
+  researchDigest: await computeSha256Hex('Cathode supply-curve regression memo v2'),
+});
+
+const receipt = await forecast.finalizeMarketRanking(roundId);
+```
+
+```ts
 import { useMuabaseTable } from '@muabase/headless-sdk';
-import { client } from '@/lib/muabase';
 
-export function MarketBoard() {
-  const { data: rounds, loading, error } = useMuabaseTable({
+export function ForecastingBoard({ client }: { client: MuabaseClient }) {
+  const { data: rounds, loading } = useMuabaseTable({
     client,
     service: 'evals',
-    table: 'RankingRoundTable',
-    query: '{ rankingRoundTable { roundId namespace candidateDigests finalized } }',
-    filter: (r: any) => r.namespace === 'irfan-markets' && !r.finalized,
-    pollIntervalMs: 3000,
+    table: 'rankingRounds',
+    query: `{
+      rankingRounds(namespace: "climate-2027", first: 20) {
+        nodes {
+          roundId
+          namespace
+          owner
+          candidateDigests
+          requiredDomain
+          finalized
+        }
+      }
+    }`,
   });
 
-  if (loading) return <div>Loading active forecasting rounds...</div>;
-  if (error) return <div>Failed to load rounds: {error.message}</div>;
+  return { rounds, loading };
+}
+```
 
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4">
-      {rounds.map((r: any) => (
-        <div key={r.roundId} className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-white shadow-md">
-          <span className="text-xs font-mono text-teal-400">Round #{r.roundId} ({r.namespace})</span>
-          <p className="mt-2 text-sm text-slate-300">
-            Outcomes tracked: {r.candidateDigests.length} artifact digests
-          </p>
-        </div>
-      ))}
-    </div>
-  );
+### Step C — Dual-Witness Resolution, *Ju‘alah* Bounty Payout & 100% Principal Exit
+
+When real-world survey data publishes, independent accredited `"oracle-witness"` accounts attest the evidence digest (`>= 2` quorum in `staged-tx`) before releasing the bounty via `payrails` — and every forecaster withdraws 100% of their original deposit plus any unspent stream rewards:
+
+```ts
+const resolutionHash = await computeSha256Hex('BloombergNEF 2027 Verified Pack Survey PDF SHA-256');
+const { attestationId } = await forecast.proposeResolution({
+  evidenceHash: resolutionHash,
+  conflictAccounts: ['sponsor-org'],
+  witnessQuorum: 2,
+});
+
+// After >= 2 independent badged witnesses sign via `client.stagedTx.attestEvidence({ attestationId, ... })`:
+await forecast.disburseResearchBounty({
+  attestationId,
+  bountyId: roundId,
+  recipientVault: 'analyst-hana',
+  payoutAmountCents: 15_000, // $150.00 Ju'alah prize paid purely from bounty yield
+  deliverableDigest: receipt.receiptHash,
+});
+
+// Forecasters exit with 100% principal intact (zero zero-sum confiscation)
+const exitPreview = client.custody.previewWithdraw({
+  custodian: 'amanah-custodian',
+  compartment: 'WADIAH_DEPOSIT',
+  assetId: 1,
+  amount: 500_000,
+});
+await client.custody.withdraw({
+  custodian: 'amanah-custodian',
+  compartment: 'WADIAH_DEPOSIT',
+  assetId: 1,
+  amount: 500_000,
+  intentHash: exitPreview.intentHash,
+});
+
+if (position.yieldStreamNftId) {
+  await client.yields.claim({ nftId: position.yieldStreamNftId });
 }
 ```
 
 ---
 
-## 5. Allocate Stake to an Outcome (Forecaster Flow)
+## 5. Dual-Locale Presentation Toggle
 
-Forecasters deposit principal into the Unified Yield Vault (`yields`). Their principal remains 100% intact while redirecting generated `u128` fixed-point yield into the prize pool:
+Toggle smoothly between **Institutional Calibration** and **Fiqh al-Mu‘amalat** presentation terminology while running identical Wasm contracts:
 
-```typescript
-// actions/allocateStake.ts
-import { client } from '@/lib/muabase';
-
-export async function stakeConviction(params: {
-  marketId: number;
-  outcomeIndex: number;
-  principalAmountUsd: number;
-}) {
-  // Principal is locked in the Unified Yield Vault with zero risk of capital loss
-  const position = await client.yields.allocateYieldStake({
-    marketId: params.marketId,
-    outcomeIndex: params.outcomeIndex,
-    principalAmountUsd: params.principalAmountUsd,
-    staker: client.account,
-    rail: 'solana_marinade',
-  });
-
-  console.log(`Position Created! ID: ${position.positionId}, Accruing Prize Shares...`);
-  return position;
-}
-```
-
----
-
-## 6. Quorum-Gated *Ju‘alah* Bounty Payout (`payrails`)
-
-Once a 2-witness *Bayyinah* attestation (`staged-tx`) confirms an analytical deliverable, `payrails::createBountyPayoutSplit` emits a zero-fee non-custodial payout intent bound to `settlementTrack` and `intentHash`:
-
-```typescript
-// actions/payrailsBounty.ts
-import { client } from '@/lib/muabase';
-
-export async function disburseJuAlahBounty(params: {
-  attestationId: number;
-  bountyId: number;
-  recipientVault: string;
-  payoutAmountCents: number;
-  deliverableDigest: string;
-  intentHash: string; // 64-hex SHA-256 of muabase.intent.v1 IntentPreview
-}) {
-  return await client.payrails.createBountyPayoutSplit({
-    attestationId: params.attestationId,
-    namespace: 'irfan-markets',
-    bountyId: params.bountyId,
-    railType: 'evm_safe',
-    recipientVault: params.recipientVault,
-    payoutAmountCents: params.payoutAmountCents,
-    deliverableDigest: params.deliverableDigest,
-    settlementTrack: 'EXTERNAL_ATTESTED',
-    intentHash: params.intentHash,
-  });
-}
-```
-
----
-
-## 7. Market Resolution & Zero-Risk Claim Flow
-
-When the market concludes, the outcome evidence digest is gated by a tenant-isolated 2-witness *Bayyinah* attestation (`staged-tx::proposeEvidenceAttestation`), emitting an immutable `AttestationReceipt` once two independent badged witnesses sign:
-
-### Market Resolution
-```typescript
-// actions/resolveMarket.ts
-import { client } from '@/lib/muabase';
-
-export async function resolveMarket(params: {
-  evidenceHash: string; // Cryptographic SHA-256 hash of official event record
-  conflictAccounts: string[];
-}) {
-  return await client.stagedTx.proposeEvidenceAttestation({
-    namespace: 'irfan-markets',
-    subjectDigest: params.evidenceHash,
-    requiredDomain: 'forecast-verifier',
-    witnessQuorum: 2, // Binary Bayyinah floor >= 2
-    conflictSet: params.conflictAccounts,
-  });
-}
-```
-
-### Claiming Principal & Yield Bounties
-```typescript
-// actions/claimReward.ts
-import { client } from '@/lib/muabase';
-
-export async function claimForecastingReward(positionId: number) {
-  // Guarantees 100% principal return; adds pro-rata yield if prediction was correct
-  const result = await client.yields.claimYieldReward({ positionId });
-
-  console.log(`Principal Returned (100%): $${result.principalRefundUsd}`);
-  if (result.yieldPrizeRewardUsd > 0) {
-    console.log(`Ju'alah Yield Prize Won: $${result.yieldPrizeRewardUsd}`);
-  } else {
-    console.log(`Prediction incorrect. Principal fully preserved. Zero capital lost.`);
-  }
-
-  return result;
-}
-```
-
----
-
-## 8. Dual-Locale Terminology Switcher
-
-Switch dynamically between mainstream institutional terms and classical *Fiqh al-Mu‘amalat* terms:
-
-```tsx
-// components/LocaleToggle.tsx
-'use client';
-
-import React, { useState } from 'react';
-import { client } from '@/lib/muabase';
-
-export function LocaleToggle() {
-  const [locale, setLocale] = useState<'institutional' | 'muamalat'>('institutional');
-
-  const toggle = () => {
-    const next = locale === 'institutional' ? 'muamalat' : 'institutional';
-    setLocale(next);
-    client.locale = next;
-  };
-
-  return (
-    <div className="flex items-center space-x-3 p-3 bg-slate-800 rounded-lg">
-      <button 
-        onClick={toggle}
-        className="px-4 py-2 text-sm font-semibold bg-amber-600 hover:bg-amber-500 text-white rounded transition"
-      >
-        Mode: {locale === 'institutional' ? '📊 Institutional Forecasting' : '⚖️ Fiqh al-Mu‘amalat'}
-      </button>
-
-      <span className="text-xs text-slate-400">
-        Active Terms: {locale === 'institutional' 
-          ? 'Principal-Protected Vault • Prize Shares • Time-Weighted Conviction' 
-          : 'Hifz al-Asl • Ju‘alah al-Irfan • Bayyinah Resolution'}
-      </span>
-    </div>
-  );
-}
-```
-
----
-
-## 9. Summary of Mathematical Guarantees
-
-| Invariant | Canonical Key | Contract / Wasm Mechanism | Regulatory / Jurisprudential Reference |
+| Forecasting Concept | Institutional Locale (`locale: 'institutional'`) | Muamalat Locale (`locale: 'muamalat'`) | Canonical Key |
 | :--- | :--- | :--- | :--- |
-| **Zero-*Maysir* (No Gambling)** | `principal_lock` | 100% principal preservation lock; principal can never be forfeit | Qur'an 5:90–91; Prohibition of zero-sum wagering (*Qimar*) |
-| **Ju‘alah Reward Legality** | `evals` / `payrails` | Prizes funded strictly from `u128` yield via quorum-gated `createBountyPayoutSplit` | AAOIFI Shariah Std 15 (Ju‘alah); Performance wage validity |
-| **Time-Weighted Conviction** | `evals` | $\text{Prize Shares} = \text{Principal} \times \text{Duration}$ (`stake_seconds`) | Neutralizing speculative front-running & rewarding early research |
-| **Zero House Extraction** | `charity_sink` | 100% of unwon yield routed to `charity_sink_account` (`"charity"`) | Qur'an 2:278–279; Non-profiteering surplus routing |
-| **Binary *Bayyinah* Gate** | `evidence_gate` / `claim_council` | 2-witness quorum (`domain_badge` + `conflict_set` recusal) for disputed resolutions | Qur'an 2:282; AAOIFI Standard No. 5 (Guarantees & Testimony) |
-| **Circle-Governed Credentials** | `domain_badge` | Non-transferable `DomainBadgeRecord` (zero global numeric person-scoring) | [`doc/REGULATORY_THESIS.md`](../doc/REGULATORY_THESIS.md) (not legal advice) |
+| Full deposit return guarantee | **Trust Principal Preservation Lock** | ***Hifz Asl al-Waqf*** | `principal_lock` |
+| Artifact-only preference engine | **Objective Bounty & Claim Ranking** | ***Ju‘alah Halaqa*** | `evals` |
+| Independent outcome settlement | **Dual-Witness Evidentiary Gate** | ***Bayyinah* (Dual Proof / Attestation)** | `evidence_gate` |
+| Yield-funded research prize | **Non-Custodial Multi-Chain Splits** | ***Amanah Ghayr Hiyaziyyah* (Trustee Escrow)** | `payrails` |
+| Pre-signature user guarantee view | **Deterministic Pre-Flight Intent Receipt** | **Legible *Niyyah & Ikhtiyar* Summary** | `intent_preview` |

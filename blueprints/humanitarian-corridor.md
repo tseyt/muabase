@@ -4,6 +4,11 @@
 **Canonical Wasm Services:** `creds`, `staged-tx`, `netting`, `payrails`, `producers`  
 **Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*, Verified *Qabd*), [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech + Continuous Prudential Proof across `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST`), and OFAC GL 6 Personal Remittance.
 
+> **Prefer a 30-Second TypeScript Starter?** Generate a ready-to-run corridor project (with `@muabase/headless-sdk`, `IntentPreview`, and invariant tests pre-wired):
+> ```bash
+> npx @muabase/cli init my-corridor --template humanitarian
+> ```
+
 ---
 
 ## 1. Architecture & Data Flow
@@ -144,6 +149,48 @@ const commitmentHash = assertValidSha256Commitment(envelope.commitmentHex);
 // 3. Selective disclosure: only holders of an authorized view key can open & verify preimage
 const disclosed = await openSelectiveDisclosureEnvelope(envelope, "auditor-1", auditorViewSecret);
 ```
+
+> **TypeScript SDK Equivalent (`@muabase/headless-sdk/recipes`) & Field-Worker Onboarding:**  
+> Donors and field workers can onboard via OAuth-to-Passkey (`migrateOAuthAccount`) with sponsored gasless transactions (`client.creds.enableGaslessActions`), then build the `IntentPreview` and dispatch `ZAKAT_TAMLIK_100` in two typed calls:
+>
+> ```ts
+> import { createHumanitarianRecipe } from '@muabase/headless-sdk/recipes';
+>
+> const corridor = createHumanitarianRecipe(client, {
+>   corridorJurisdiction: 'TR',
+>   infraOpsVault: 'ops-vault',
+> });
+>
+> const { attestationId } = await corridor.proposeBeneficiary({
+>   recipientCommitmentHash: envelope.commitmentHex,
+>   nonCommercialPersonalDeclarationHash: declarationHash,
+>   asnafCategory: 'FUQARA',
+>   witnessQuorum: 2,
+> });
+>
+> const preview = corridor.previewZakatTamlik({
+>   attestationId,
+>   railType: 'evm_safe',
+>   recipientBridgeVault: '0xBridgeVault',
+>   zakatPrincipalAmount: 50_000, // 100% principal delivered, 0 protocol fee
+>   sadaqahTipAmount: 500,
+>   recipientCommitmentHash: envelope.commitmentHex,
+>   settlementTrack: 'EXTERNAL_ATTESTED',
+>   infraOpsVault: 'ops-vault',
+> });
+>
+> await corridor.dispatchZakatTamlik({
+>   attestationId,
+>   railType: 'evm_safe',
+>   recipientBridgeVault: '0xBridgeVault',
+>   zakatPrincipalAmount: 50_000,
+>   sadaqahTipAmount: 500,
+>   recipientCommitmentHash: envelope.commitmentHex,
+>   settlementTrack: 'EXTERNAL_ATTESTED',
+>   infraOpsVault: 'ops-vault',
+>   intentHash: preview.intentHash,
+> });
+> ```
 
 ---
 
@@ -332,5 +379,5 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 
 ## 9. Planned / RFC
 
-- **Native WebAuthn / Passkey Verification in `verify-sig`:** Currently browser signing uses software P-256 keys (`WebCrypto/plugin`) and `VerifySig` verifies raw `secp256k1`/`secp256r1` ECDSA. Extending `VerifySig` to verify FIDO2/WebAuthn `SHA256(authenticatorData || SHA256(clientDataJSON))` assertions is planned for a subsequent sprint.
-- **Native Server-Side SSE Streaming:** `psinode` serves GraphQL over HTTP and WebSockets via `wsauth`; `useMuabaseTable` falls back to polling when an external SSE gateway is not deployed.
+- **Passkey Onboarding & Native `verify-sig` Consolidation:** `@muabase/headless-sdk/auth` (`migrateOAuthAccount`) already registers hardware NIST P-256 WebAuthn passkeys into `auth-delg::registerPasskey` (backed by `rust/muabase_core` SPKI parsing and `PasskeyAuth.hpp`). Full native FIDO2 `authenticatorData || SHA256(clientDataJSON)` verification inside every standalone `verify-sig` system path continues to be consolidated across releases.
+- **Native Server-Side SSE Streaming:** `psinode` serves GraphQL over HTTP and WebSockets via `wsauth`; `useMuabaseTable` prefers live push and falls back cleanly to polling when an external SSE gateway is not deployed.

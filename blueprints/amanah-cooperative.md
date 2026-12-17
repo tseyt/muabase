@@ -4,6 +4,11 @@
 **Canonical Wasm Services:** `custody`, `creds`, `groups`, `staged-tx`, `payrails`, `waqf`, `producers`  
 **Regulatory & Fiqh Alignment:** [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech + Continuous Prudential Proof vs. NYDFS `23 NYCRR § 200`), `compliance.md` Sections 4.10–4.11 (`amanah_custody`, `shura_cocustody`, `solvency_proof`, `tathir_purification`, `mirath_recovery`, `intent_preview`).
 
+> **Prefer a 30-Second TypeScript Starter?** Generate a full-reserve custody cooperative starter with `IntentPreview`, *Shura* recovery, and solvency checks pre-wired:
+> ```bash
+> npx @muabase/cli init my-amanah --template amanah
+> ```
+
 ---
 
 ## 1. Architecture & Prudential Flow
@@ -156,9 +161,41 @@ psibase -a http://127.0.0.1:8080 push amanah-compartments.json -s <AMIN_KEY_PEM>
 
 ## 5. Step 4 — Configure 2-of-3 *Shura* Co-Custody & *Mirath* Estate Policy
 
-Before committing a custody policy or deposit, the client SDK builds a deterministic `IntentPreview` (`muabase.intent.v1`) separating *What the System Guarantees* (zero commingling, user exit protection, zero protocol fee extraction) from *What You Are Choosing* (custodian `"amin"`, guardian circle `1`, 7-day timelock, estate directive commitment), producing a non-zero 32-byte `intent_hash`.
+Cooperative depositors and guardians can onboard using `migrateOAuthAccount` (promoting Google or Apple logins into device WebAuthn passkeys while storing emails off-chain). Before committing a custody policy or deposit, the client SDK builds a deterministic `IntentPreview` (`muabase.intent.v1`) separating *What the System Guarantees* (zero commingling, user exit protection, zero protocol fee extraction) from *What You Are Choosing* (custodian `"amin"`, guardian circle `1`, 7-day timelock, estate directive commitment), producing a non-zero 32-byte `intent_hash`.
 
-First `fatima` forms a 3-member guardian Circle (`guard1`, `guard2`, `guard3`), binds it to `custody` authorization via `groups::bindAuthPolicy`, and locks her `SHURA_CO_CUSTODY` policy with `mirath_directive_hash` (`amanah-shura.json`):
+With `@muabase/headless-sdk`, create the 3-member guardian Circle (using `lifecycle: 'standing'` for persistent Shura panels, which maps to wire code `2`, or `'milestone'` matching wire `"lifecycle": 0` in `amanah-shura.json` below), bind it, preview, and lock `SHURA_CO_CUSTODY`:
+
+```ts
+const guardianCircleId = await client.groups.createCircle({
+  namespace: 'fatima',
+  label: 'Shura Guardians',
+  mandateHash: guardianMandateHash,
+  lifecycle: 'standing', // 'milestone' = 0, 'epoch' = 1, 'standing' = 2 on wire
+  minSize: 3,
+  maxSize: 3,
+  quorumThreshold: 2,
+  initialMembers: ['guard1', 'guard2', 'guard3'],
+});
+
+const policyPreview = client.custody.previewSetCustodyPolicy({
+  mode: 'SHURA_CO_CUSTODY',
+  custodian: 'amin',
+  guardianCircleId,
+  timelockSec: 604_800,
+  mirathDirectiveHash,
+});
+
+await client.custody.setCustodyPolicy({
+  mode: 'SHURA_CO_CUSTODY',
+  custodian: 'amin',
+  guardianCircleId,
+  timelockSec: 604_800,
+  mirathDirectiveHash,
+  intentHash: policyPreview.intentHash,
+});
+```
+
+To push the raw CLI actions instead, `fatima` forms a 3-member guardian Circle (`guard1`, `guard2`, `guard3`), binds it to `custody` authorization via `groups::bindAuthPolicy`, and locks her `SHURA_CO_CUSTODY` policy with `mirath_directive_hash` (`amanah-shura.json`, using `"lifecycle": 0` for `'milestone'`):
 
 ```json
 [

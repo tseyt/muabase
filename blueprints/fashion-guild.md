@@ -1,287 +1,251 @@
-# Quickstart: Build a P2P Rental Marketplace on Muabase
+# Reference App: Zero-Middleware P2P Rental Marketplace
 
-This quickstart shows how to build a peer-to-peer luxury fashion and equipment rental marketplace using `@muabase/headless-sdk` and Muabase's deterministic state-transition primitives.
-
-Key architectural properties:
-- **93% Lender Take-Home:** Slashes incumbent platform take-rates (typically 20–30%) down to a governed `3%` SaaS fee (`<= 500 bps` ceiling) + `4%` mutual risk pool (`risk_pool` / *Takaful*).
-- **Zero-*Riba* Deterrence:** 100% of punitive late-return penalties are hard-routed to a designated community charity sink (`charity_sink`, contract field `charity_sink_account`).
-- **Peer Triage Committee (`claim_council` / *Majlis al-Tahkim*):** Disputed returns are arbitrated by independent guild peers via photo evidence hashes (`claims::submitTriageCase` → `TriageReceipt`) rather than opaque centralized customer support.
-- **Dual-Witness Evidentiary Gate (*Bayyinah*):** Before claims or releases execute, 2 independent witnesses holding Circle-governed domain competence credentials (`domain_badge` / *IkhtisasTag* in `creds`) attest to the evidence hash (zero global numeric person-scoring).
-- **Explicit Pre-Flight Intent (`muabase.intent.v1`):** Borrowers and lenders review an unmanipulated `IntentPreview` and submit an explicit 64-hex `intent_hash` before signing consequential actions.
-- **Co-Owner Priority Window (`priority_window` / *Haqq al-Shuf‘ah*):** Fractional co-owners enjoy an automated pre-emption window before external bookings or purchases execute.
-- **Dual-Locale Presentation:** Seamlessly toggle off-chain UI labels between standard `"institutional"` terminology and explicit `"muamalat"` (*Fiqh al-Mu‘amalat*) terms.
+> **Zero-Middleware Architecture.** You do not need Postgres, Redis, Express workers, or a custom Stripe Connect reconciliation backend to build a peer-to-peer rental marketplace (designer apparel, camera gear, robotics, or vehicles). Your React UI connects directly to a local or hosted Muabase node using `@muabase/headless-sdk`, where payouts, damage coverage, and late-fee routing are verified deterministically in Wasm.
 
 ---
 
-## 1. Installation
+## 1. Why Move Your P2P Rental App to Muabase
 
-Install the headless SDK and its peer dependencies in your Next.js, Vite, or React Native project:
+Traditional marketplaces wire Stripe Connect escrow webhooks, manual KYC tables, and bespoke dispute tickets onto a mutable Postgres database:
+
+| Problem on Stripe Connect + Postgres | How Muabase Fixes It Out of the Box |
+| :--- | :--- |
+| **15–30% marketplace take rates** that quietly creep up after launch | **Hard-capped 93% owner payout, 4% mutual damage reserve, 3% SaaS cap** (`<= 500 bps` ceiling enforced before payment clears) |
+| **Unverified luxury or hardware listings** | Every pool requires at least **51% tangible asset backing** (`tangibleRatioBps >= 5100`) attested on-chain by an accredited `rwa-appraiser` |
+| **Opaque damage chargebacks & support queues** | Timestamped **SHA-256 pre/post-condition evidence** plus **3-peer randomized arbitration** before any deposit deduction |
+| **Perverse late-fee profits** | Real repair loss compensates the owner cleanly; **late deterrent surcharges route 100% to `"charity"`** so neither platform nor owner profits from delays |
+| **Users locked into marketplace custody** | **Google/Apple OAuth migration to passkeys** and **gasless sponsored checkouts** let borrowers rent in seconds while keeping sovereign exit rights |
+
+**Canonical Protocol Services Used:** `tokens`, `lease`, `payrails`, `riskpool`, `claims`, `staged-tx`, `creds`, `custody`.
+
+---
+
+## 2. 30-Second Quickstart (Zero-Config Scaffold)
+
+Generate a runnable P2P rental starter with `@muabase/cli`, SDK wiring, and invariant tests pre-configured:
+
+```bash
+npx @muabase/cli init my-rental-app --template rental
+cd my-rental-app
+npx @muabase/cli dev
+```
+
+Or install the Headless SDK directly into an existing React or TypeScript app:
 
 ```bash
 npm install @muabase/headless-sdk
 ```
 
----
+```ts
+import { MuabaseClient } from '@muabase/headless-sdk';
+import { createRentalRecipe } from '@muabase/headless-sdk/recipes';
 
-## 2. Initialize the Client
+const client = new MuabaseClient({
+  endpoint: 'http://localhost:8080',
+  signer: passkeySigner,
+});
 
-Configure the client to connect directly to your local `psinode` or RPC gateway without backend middleware:
-
-```typescript
-// lib/muabase.ts
-import { createMuabaseClient } from '@muabase/headless-sdk';
-
-export const client = createMuabaseClient({
-  endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
-  locale: 'institutional', // or 'muamalat'
+const rental = createRentalRecipe(client, {
+  namespace: 'atelier',
+  lessor: 'maya',
+  paymentTokenId: 1, // USD-pegged settlement token
+  custodianAccount: 'escrow-vault',
+  charitySinkAccount: 'charity',
 });
 ```
 
 ---
 
-## 3. List a Luxury Asset for Rental (Lender Flow)
+## 3. Keep Your Existing OAuth Login & Sponsor Gas Fees
 
-Lenders register physical garments, accessories, or camera kits into the guild's `asset_pool` (`AssetPoolConfig`). The item is attested by an accredited `"rwa-appraiser"` badge holder (`creds`) with tangible asset floor guarantees (`tangibleRatioBps >= 5100`) and optional `requiredDomainBadge` gating:
+Do not force renters or lenders to install wallet extensions or learn seed phrases. Keep your existing Google, Apple, or Supabase OAuth login and promote sessions into hardware-backed **WebAuthn passkeys** while keeping emails and identities strictly off-chain:
 
-```typescript
-// actions/listAsset.ts
-import { client } from '@/lib/muabase';
+```ts
+import { OIDC_ISSUERS, migrateOAuthAccount } from '@muabase/headless-sdk/auth';
 
-export async function listDesignerGarment(params: {
-  tokenId: number;
-  legalWrapperHash: string;
-  appraiserAccount: string;         // Must hold active "rwa-appraiser" badge in creds
-  appraiserAttestationHash: string; // 64-hex SHA-256 appraisal digest
-}) {
-  return await client.tokens.configureAssetPool({
-    tokenId: params.tokenId,
-    legalWrapperHash: params.legalWrapperHash,
-    maxHolders: 99,
-    requiredDomainBadge: null,      // Optional Circle-governed domain_badge gate
-    appraiserAccount: params.appraiserAccount,
-    appraiserAttestationHash: params.appraiserAttestationHash,
-    tangibleRatioBps: 10000,        // 100% tangible asset backing (tangible_floor >= 5100)
-    priorityWindowSec: 86400,       // 24h co-owner priority window (Haqq al-Shuf'ah)
-    custodianAccount: 'custodian',
-    custodianFeeBps: 0,
-    charitySinkAccount: 'charity',
-  });
-}
+// Passkey created seamlessly in the browser via navigator.credentials.create()
+await migrateOAuthAccount(client, {
+  provider: 'google',
+  idToken: googleIdToken,
+  validation: { expectedIssuer: OIDC_ISSUERS.google, expectedAudience: GOOGLE_CLIENT_ID },
+  appSalt: import.meta.env.VITE_APP_SALT,
+  account: 'maya',
+  recoveryAccount: 'maya-backup',
+  passkey: webAuthnCredential,
+  allowedServices: ['tokens', 'lease', 'payrails', 'riskpool', 'claims', 'staged-tx'],
+  badgeDomain: 'verified-lender',
+});
+
+// Sponsor gas & storage quotas so verified users never manage native gas tokens
+await client.creds.enableGaslessActions({
+  requiredDomainBadge: 'verified-lender',
+  allowVoucherOnboarding: true,
+  allowedActions: [
+    'lease::createLease',
+    'lease::confirmCleanReturn',
+    'claims::submitTriageCase',
+    'payrails::generateSplitIntent',
+  ],
+  dailyActionsPerUser: 20,
+  maxDailySponsoredUsers: 2000,
+  totalSponsoredDays: 90,
+});
 ```
 
 ---
 
-## 4. Real-Time Guild Catalog Hook
+## 4. End-to-End Rental Lifecycle (Register, Preview, Rent, Settle)
 
-Use `useMuabaseTable` to subscribe to active rental inventory (`lease`). Data updates reactively via Server-Sent Events (SSE) directly from verifiable Trie storage (`VeriTrie`):
+### Step A — Register a Verified Asset Pool with 24h Co-Owner ROFR
 
-```tsx
-// components/ItemCatalog.tsx
-'use client';
+Any lender can list physical equipment or luxury inventory once an accredited `rwa-appraiser` attests its tangible value and 24-hour Right of First Refusal (ROFR) rules are set cleanly:
 
-import React from 'react';
+```ts
+const legalWrapperHash = await rental.fingerprintEvidence('Linen Lease Charter v1 — Leica M6 Kit #101');
+const appraiserAttestationHash = await rental.fingerprintEvidence(
+  JSON.stringify({
+    appraiser: 'appraiser-co',
+    serialNumber: 'LEICA-M6-101',
+    appraisedUsdCents: 420_000,
+    tangibleRatioBps: 10_000,
+  }),
+);
+
+await rental.registerAsset({
+  tokenId: 101,
+  legalWrapperHash,
+  appraiserAccount: 'appraiser-co',
+  appraiserAttestationHash,
+  tangibleRatioBps: 10_000, // 100% tangible asset (minimum 5100 bps enforced in Wasm)
+  maxHolders: 250,
+  requiredDomainBadge: 'verified-lender',
+  priorityWindowSec: 86_400, // 24-hour ROFR window before external buyers
+  custodianFeeBps: 0,
+});
+```
+
+### Step B — Preview Costs (`IntentPreview`) Before Every Borrower Signature
+
+Before checking out, your UI renders a deterministic `IntentPreview` (`muabase.intent.v1`) separating *What the System Guarantees* (exact 93/4/3 split, non-custodial routing, zero hidden platform markup) from *What You Are Choosing* (rental duration, payout rail, custody mode), binding an explicit `intentHash` onto the transaction:
+
+```ts
+const preConditionEvidenceHash = await rental.fingerprintEvidence(
+  JSON.stringify({
+    item: 'Leica M6 Kit #101',
+    inspectedAt: '2026-12-16T10:00:00Z',
+    photoSha256: 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9',
+  }),
+);
+
+// 1. Pre-flight IntentPreview & cent-exact split computation (off-chain preview matches Wasm 1:1)
+const preview = rental.previewCheckout({
+  tokenId: 101,
+  durationDays: 5,
+  dailyRateCents: 12_000, // $120.00/day -> $600.00 gross (60,000 integer cents)
+  preConditionEvidenceHash,
+  protocolSaasFeeBps: 300, // 3% platform SaaS fee ($18.00)
+  riskPoolFeeBps: 400,     // 4% mutual damage pool ($24.00)
+  custodianFeeBps: 0,
+  settleImmediately: true,
+  rail: 'stripe_connect',
+  settlementTrack: 'EXTERNAL_ATTESTED',
+});
+// preview.splits -> { ownerTakeHomeCents: 55_800, riskPoolReserveCents: 2_400, platformFeeCents: 1_800 }
+
+// 2. User inspects IntentPreview and executes checkout with explicit intentHash commitments
+const lease = await rental.checkoutLease({
+  tokenId: 101,
+  durationDays: 5,
+  dailyRateCents: 12_000,
+  preConditionEvidenceHash,
+  protocolSaasFeeBps: 300,
+  riskPoolFeeBps: 400,
+  custodianFeeBps: 0,
+  settleImmediately: true,
+  intentHash: preview.leasePreview.intentHash,
+  rail: 'stripe_connect',
+  settlementTrack: 'EXTERNAL_ATTESTED',
+  splitIntentHash: preview.splitPreview?.intentHash,
+});
+```
+
+### Step C — Subscribe Live Lender & Borrower Dashboards Without Polling Glue
+
+Point React directly at the `lease` service GraphQL endpoint using `useMuabaseTable`:
+
+```ts
 import { useMuabaseTable } from '@muabase/headless-sdk';
-import { client } from '@/lib/muabase';
 
-export function ItemCatalog() {
-  const { data: leases, loading, error } = useMuabaseTable({
+export function LessorDashboard({ client }: { client: MuabaseClient }) {
+  const { data: leases, loading } = useMuabaseTable({
     client,
     service: 'lease',
-    table: 'LeaseTable',
-    query: '{ leaseTable { leaseId lessor lessee grossPayment status } }',
-    filter: (lease: any) => lease.status === 'Active',
-    pollIntervalMs: 5000, // Fallback interval (ms) if SSE reconnects
+    table: 'leasesByLessor',
+    query: `{
+      leasesByLessor(lessor: "maya") {
+        leaseId
+        lessor
+        lessee
+        tokenId
+        grossPayment { value }
+        status
+      }
+    }`,
   });
 
-  if (loading) return <div>Loading verified inventory...</div>;
-  if (error) return <div>Error loading catalog: {error.message}</div>;
-
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      {leases.map((lease: any) => (
-        <div key={lease.leaseId} className="border rounded p-4 shadow-sm">
-          <h3 className="font-bold">Asset #{lease.assetId || lease.leaseId}</h3>
-          <p className="text-sm text-gray-600">Lessor: {lease.lessor}</p>
-          <p className="text-sm">
-            Rate: ${(((lease.grossPayment?.value ?? lease.grossPayment) || 0) / 10000).toFixed(2)}
-          </p>
-          <p className="text-xs text-green-700">
-            Lender Take-Home: 93% (${((((lease.grossPayment?.value ?? lease.grossPayment) || 0) * 0.93) / 10000).toFixed(2)})
-          </p>
-        </div>
-      ))}
-    </div>
-  );
+  // Auto-updates via psinode WebSocket / SSE when new leases check out or return
+  return { leases, loading };
 }
+```
+
+### Step D — Clean Return vs. Peer Damage Triage & Late-Fee Charity Sink
+
+If equipment comes back spotless, closing the lease takes one verified handoff hash. If something is damaged or late and the borrower disputes the quote, 3 neutral badged peers adjudicate actual repair cost before funds move — and late penalties go straight to `"charity"`:
+
+```ts
+// Happy path: clean return verified with post-condition photo hash
+await rental.confirmCleanReturn({
+  leaseId: lease.leaseId,
+  postConditionBytes: 'Returned on time — lens glass & shutter clean',
+});
+
+// Disputed damage + 1 day late path: submit evidence to randomized 3-peer triage
+const postEvidenceHash = await rental.fingerprintEvidence('Scuffed baseplate photo & repair quote');
+const { caseId } = await rental.submitDamageTriage({
+  respondent: 'lena',
+  claimedAmountCents: 8_500, // $85.00 actual repair invoice
+  evidenceDigests: [preConditionEvidenceHash, postEvidenceHash],
+  requiredApprovals: 2,     // 2-of-3 quorum among badged arbitrators
+});
+
+// After 2-of-3 peers approve caseId: $85.00 reimburses repair, $25.00 late fee routes 100% to 'charity'
+await rental.processLateOrDamagedReturn({
+  leaseId: lease.leaseId,
+  repairCostCents: 8_500,
+  latePenaltyCents: 2_500,
+  postConditionEvidenceHash: postEvidenceHash,
+  borrowerAgreed: false,
+  triageCaseId: caseId,
+});
 ```
 
 ---
 
-## 5. Checkout with Pre-Flight `IntentPreview` & 93%/4%/3% Split
+## 5. Dual-Locale Presentation Toggle (Zero Backend Forking)
 
-Borrowers review a deterministic `muabase.intent.v1` `IntentPreview` (separating system guarantees from user choices) and sign its `intentHash` alongside client-side photographic condition attestation:
+Your frontend can switch cleanly between **Institutional / Marketplace** terminology and **Fiqh al-Mu‘amalat** terminology without altering any smart contract calls, database columns, or service slugs:
 
-```typescript
-// actions/checkout.ts
-import { client } from '@/lib/muabase';
+```ts
+import { translateTerm } from '@muabase/headless-sdk';
 
-export async function rentLuxuryItem(params: {
-  tokenId: number;
-  durationDays: number;
-  dailyRateCents: number;
-  preConditionEvidenceHash: string;
-  intentHash: string; // 64-hex SHA-256 of muabase.intent.v1 IntentPreview
-}) {
-  const grossUnits4 = params.durationDays * params.dailyRateCents * 100;
-
-  const lease = await client.lease.createLease({
-    lessor: 'asset-owner',
-    tokenId: params.tokenId,
-    durationSec: params.durationDays * 86400,
-    grossPayment: { value: grossUnits4 },
-    paymentTokenId: 1,
-    preConditionEvidenceHash: params.preConditionEvidenceHash,
-    protocolSaasFeeBps: 300, // Governed <= 500 bps SaaS cap
-    riskPoolFeeBps: 400,
-    custodianAccount: 'custodian',
-    custodianFeeBps: 0,
-    charitySinkAccount: 'charity',
-    settleImmediately: false,
-    intentHash: params.intentHash,
-  });
-
-  console.log(`Lease created! Lease ID: ${lease.leaseId}`);
-  return lease;
-}
+const mode = userPrefersMuamalat ? 'muamalat' : 'institutional';
+const leaseLabel = translateTerm('lease', mode);       // 'Fixed Lease / P2P Rental' vs 'Ijarah al-A‘yan wa al-Manafi‘'
+const poolLabel = translateTerm('risk_pool', mode);    // 'Mutual Risk Pool' vs 'Takaful (Tabarru‘ & Ta‘awun)'
 ```
 
----
-
-## 6. Non-Custodial Multi-Chain / Stripe Split Payment
-
-When settling outside the native chain (e.g., Stripe Connect destination charges, Bitcoin Taproot P2TR, or EVM Safe), dispatch a `Payrails` intent declaring `settlementTrack: 'EXTERNAL_ATTESTED'` and explicit `intentHash`. The protocol authors hold **zero keys**:
-
-```typescript
-// actions/splitSettlement.ts
-import { client } from '@/lib/muabase';
-
-export async function initiateStripeSplit(
-  leaseId: number,
-  grossAmountCents: number,
-  intentHash: string,
-) {
-  // Generates split intent: 93% Lender, 4% Mutual Risk Pool, 3% SaaS Operator (<= 500 bps cap)
-  return await client.payrails.generateSplitIntent({
-    leaseId,
-    railType: 'stripe_connect',
-    grossAmountCents,
-    lenderAccount: 'asset-owner',
-    saasFeeBps: 300,
-    riskPoolFeeBps: 400,
-    settlementTrack: 'EXTERNAL_ATTESTED',
-    intentHash,
-  });
-}
-```
-
----
-
-## 7. Returning an Item: Clean Return vs. Photo Damage Claim
-
-When the rental period concludes, condition is confirmed deterministically:
-
-### Clean Return
-```typescript
-import { client } from '@/lib/muabase';
-
-export async function markReturnedClean(leaseId: number, postConditionHash: string) {
-  // Records verified post-condition return digest and completes the lease cleanly
-  return await client.lease.confirmCleanReturn({
-    leaseId,
-    postConditionEvidenceHash: postConditionHash,
-  });
-}
-```
-
-### Disputed Return (Triggering Tenant-Isolated Peer Triage + `processLateReturn`)
-```typescript
-import { client } from '@/lib/muabase';
-
-export async function fileDamageClaim(params: {
-  leaseId: string;
-  respondent: string;
-  claimedAmountUsd: number;
-  preConditionHash: string;
-  postConditionHash: string;
-  repairQuoteHash: string;
-}) {
-  // Submits a tenant-isolated TriageCase to `claims` (recusal + quorum >= 2 + cap bound).
-  // Once finalized, `lease::processLateReturn` or `riskpool::disburseTriagedPayout`
-  // pulls the immutable TriageReceipt via `getTriageReceipt(caseId)`.
-  return await client.claims.submitTriageCase({
-    namespace: 'fashion-guild',
-    evidenceDigests: [
-      params.preConditionHash,
-      params.postConditionHash,
-      params.repairQuoteHash,
-    ],
-    conflictSet: [params.respondent],
-    capAmount: { value: Math.round(params.claimedAmountUsd * 10000) },
-    requiredApprovals: 2,
-  });
-}
-```
-
----
-
-## 8. Dual-Locale Presentation Switcher
-
-Support both modern commercial terminology and authentic *Fiqh al-Mu‘amalat* terms via `@muabase/headless-sdk`'s off-chain locale dictionary:
-
-```tsx
-// components/LocaleToggle.tsx
-'use client';
-
-import React, { useState } from 'react';
-import { client } from '@/lib/muabase';
-
-export function LocaleToggle() {
-  const [locale, setLocale] = useState<'institutional' | 'muamalat'>('institutional');
-
-  const toggle = () => {
-    const next = locale === 'institutional' ? 'muamalat' : 'institutional';
-    setLocale(next);
-    client.locale = next;
-  };
-
-  return (
-    <div className="flex items-center space-x-3">
-      <button 
-        onClick={toggle}
-        className="px-3 py-1 text-sm bg-gray-800 text-white rounded hover:bg-gray-700"
-      >
-        Mode: {locale === 'institutional' ? '🏢 Commercial Institutional' : '⚖️ Fiqh al-Mu‘amalat'}
-      </button>
-
-      <span className="text-xs text-gray-500">
-        Current Mode: {locale}
-      </span>
-    </div>
-  );
-}
-```
-
----
-
-## 9. Summary of Mathematical Guarantees
-
-| Invariant | Canonical Key | Contract / Wasm Mechanism | Regulatory / Jurisprudential Reference |
+| UI Concept | Institutional Locale (`locale: 'institutional'`) | Muamalat Locale (`locale: 'muamalat'`) | Canonical Key |
 | :--- | :--- | :--- | :--- |
-| **Zero-*Riba*** | `charity_sink` | 100% of late fees routed to `charity_sink_account` (`"charity"`) | Qur'an 2:278–279; AAOIFI Standard No. 9 (Ijarah) |
-| **93% Payout (`<= 500 bps` Cap)** | `lease` | Governed `9300 bps` / `400 bps` / `300 bps` fixed integer split | Disintermediation of platform fee extraction |
-| **Non-Custodial (`SELF_CUSTODY`)** | `payrails` | 0-key client-side multisig (Taproot / Safe / Stripe) | [`doc/REGULATORY_THESIS.md`](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech; not legal advice) |
-| **Explicit *Niyyah*** | `intent_preview` | `muabase.intent.v1` `IntentPreview` + caller `intent_hash` | Hadith (*Innama al-A‘mal bi al-Niyyat*); zero dark patterns |
-| **Binary *Bayyinah*** | `claim_council` / `evidence_gate` | 2-witness quorum (`domain_badge` + `conflict_set` recusal) | Qur'an 2:282; AAOIFI Standard No. 5 (Guarantees) |
-| **Tangible Asset Floor** | `tangible_floor` | Non-par trading blocked if `tangible_ratio_bps < 5100` (`rwa-appraiser` attested) | AAOIFI Standard No. 17 & No. 21; Bay‘ al-Dayn |
-| **Co-Owner ROFR** | `priority_window` | Automated pre-emption window (`priority_window_sec`) | Classical *Haqq al-Shuf‘ah* Pre-emption |
-| **Circle-Governed Badges** | `domain_badge` | Non-transferable `DomainBadgeRecord` with evidence-backed recall | Zero global numeric person-scoring |
+| Equipment or garment rental | **Fixed Lease / P2P Rental** | ***Ijarah al-A‘yan wa al-Manafi‘*** | `lease` |
+| Shared damage reserve (4%) | **Mutual Risk Pool** | ***Takaful* (*Tabarru‘ & Ta‘awun*)** | `risk_pool` |
+| Late deterrent sink (100%) | **Public Endowment Charity Sink (`"charity"`)** | ***Masraf al-Sadaqah*** | `charity_sink` |
+| Verified physical backing (>= 51%) | **Tangible Asset Floor (>= 51%)** | ***Nisbat al-‘Ayn al-Haqiqiyyah*** | `tangible_floor` |

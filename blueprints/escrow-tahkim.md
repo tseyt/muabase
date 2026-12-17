@@ -4,6 +4,11 @@
 **Canonical Wasm Services:** `escrow` (`packages/user/Escrow`), `staged-tx`, `creds`, `custody`, `auth-dyn`  
 **Regulatory & Fiqh Alignment:** Deterministic *Istisna'* (AAOIFI No. 11) / *Mudarabah* (AAOIFI No. 13) state machine, scholar-attested template pinning (`"shariah-reviewer"` badge), zero-plaintext B2B terms, transparent custody mode (`SELF_CUSTODY` / `SHURA_CO_CUSTODY` / `WADIAH_TRUST`), explicit `intent_hash`, and 2-of-3 *Tahkim* panel arbitration.
 
+> **Prefer a 30-Second TypeScript Starter?** Generate a runnable B2B escrow & arbitration starter in one command:
+> ```bash
+> npx @muabase/cli init my-escrow --template escrow
+> ```
+
 ---
 
 ## 1. Contract State Machine & *Tahkim* Flow
@@ -91,7 +96,49 @@ psibase -a http://127.0.0.1:8080 push register-template.json -s <PRODUCER_KEY_PE
 
 ## 4. Step 3 — Lock Milestone Escrow (Zero-Plaintext B2B Terms)
 
-Seal the private B2B statement of work off-chain via `sealSelectiveDisclosureEnvelope` (`sdk/headless-sdk/src/privacy.ts`) granting view keys to `buyer`, `builder`, and `arb1`/`arb2`/`arb3`, review the pre-flight `IntentPreview` (`muabase.intent.v1`), and commit `terms_commitment_hash` + `intent_hash` on-chain (`create-and-fund.json`). Here we specify `"SELF_CUSTODY"` (`"custodian": null`); regulated institutional deployments choose `"WADIAH_TRUST"` or `"SHURA_CO_CUSTODY"` paired with `custody::lockEscrowBalance`:
+Counterparties and *Tahkim* arbitrators can onboard cleanly from existing OAuth logins via `migrateOAuthAccount` (keeping keys scoped to `escrow`, `custody`, and `staged-tx`).
+
+Before submitting `create-and-fund.json` below, generate `terms_commitment_hash` and `intent_hash` automatically with `@muabase/headless-sdk`: seal the confidential B2B statement of work off-chain via `sealSelectiveDisclosureEnvelope` (`sdk/headless-sdk/src/privacy.ts`) for `buyer`, `builder`, and `arb1`/`arb2`/`arb3`, review the pre-flight `IntentPreview` (`muabase.intent.v1`), and dispatch `createContract`:
+
+```ts
+import { sealSelectiveDisclosureEnvelope } from '@muabase/headless-sdk';
+
+const envelope = await sealSelectiveDisclosureEnvelope(
+  JSON.stringify({ deliverable: 'Solar Microgrid Phase 1', specVersion: '1.0' }),
+  [
+    { viewerId: 'buyer', secret: buyerViewSecret },
+    { viewerId: 'builder', secret: builderViewSecret },
+    { viewerId: 'arb1', secret: arb1ViewSecret },
+  ],
+);
+
+const preview = client.escrow.previewCreateContract({
+  templateId: 1,
+  expectedTemplateHash,
+  contractor: 'builder',
+  arbitrators: ['arb1', 'arb2', 'arb3'],
+  milestoneAmounts: [300_000, 700_000],
+  termsCommitmentHash: envelope.commitmentHex,
+  paymentTokenId: 1,
+  custodyMode: 'SELF_CUSTODY',
+  custodian: null,
+});
+
+await client.escrow.createContract({
+  templateId: 1,
+  expectedTemplateHash,
+  contractor: 'builder',
+  arbitrators: ['arb1', 'arb2', 'arb3'],
+  milestoneAmounts: [300_000, 700_000],
+  termsCommitmentHash: envelope.commitmentHex,
+  paymentTokenId: 1,
+  custodyMode: 'SELF_CUSTODY',
+  custodian: null,
+  intentHash: preview.intentHash,
+});
+```
+
+In raw action form (`create-and-fund.json`), specify `"SELF_CUSTODY"` (`"custodian": null`); regulated institutional deployments choose `"WADIAH_TRUST"` or `"SHURA_CO_CUSTODY"` paired with `custody::lockEscrowBalance`:
 
 ```json
 [
