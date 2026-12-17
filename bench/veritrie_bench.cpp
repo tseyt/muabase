@@ -16,6 +16,7 @@
 
 #include <veritrie/cow_art.hpp>
 #include <veritrie/dwal.hpp>
+#include <veritrie/node_mode.hpp>
 #include <veritrie/proof.hpp>
 #include <veritrie/sal.hpp>
 #include <veritrie/tx_session.hpp>
@@ -388,18 +389,76 @@ namespace
    }
 #endif
 
+   BenchRow bench_mode_runtime(const std::string&             workload,
+                               const std::string&             label,
+                               std::uint32_t                  num_accounts,
+                               const std::vector<TransferOp>& ops,
+                               NodeModeConfig                 cfg)
+   {
+      ScopedDir dir{"mode"};
+      {
+         ModeRuntime seeder(dir.path, NodeModeConfig{
+                                          .mode               = NodeExecutionMode::Standalone,
+                                          .sync_wal_on_commit = false,
+                                          .segment_bytes      = 64ull * 1024 * 1024,
+                                      });
+         for (std::uint32_t i = 0; i < num_accounts; ++i)
+         {
+            KeyBuf k{i};
+            auto   v = encode_i64(1'000'000'000);
+            (void)seeder.commit_kv(k.span(), v);
+         }
+         seeder.flush_and_sync();
+      }
+
+      ModeRuntime         rt(dir.path, std::move(cfg));
+      std::vector<double> lat_us;
+      lat_us.reserve(ops.size());
+
+      auto t0 = Clock::now();
+      for (std::size_t i = 0; i < ops.size(); ++i)
+      {
+         auto   op_start = Clock::now();
+         KeyBuf kf{ops[i].from};
+         KeyBuf kt{ops[i].to};
+         auto   fb = rt.get(kf.span());
+         auto   tb = rt.get(kt.span());
+         if (fb && tb)
+         {
+            auto fval = decode_i64(*fb);
+            auto tval = decode_i64(*tb);
+            if (fval >= ops[i].amount)
+            {
+               auto nf = encode_i64(fval - ops[i].amount);
+               auto nt = encode_i64(tval + ops[i].amount);
+               (void)rt.commit_kv(kf.span(), nf);
+               (void)rt.commit_kv(kt.span(), nt);
+            }
+         }
+         auto op_end = Clock::now();
+         lat_us.push_back(std::chrono::duration<double, std::micro>(op_end - op_start).count());
+      }
+      auto   t1        = Clock::now();
+      double total_sec = std::chrono::duration<double>(t1 - t0).count();
+      return summarize(workload, label, total_sec, lat_us);
+   }
+
    struct MerkleBenchResult
    {
-      double        full_root_ms    = 0.0;
-      std::uint64_t full_hashed     = 0;
-      double        inc_root_ms     = 0.0;
-      std::uint64_t inc_hashed      = 0;
-      std::uint64_t inc_cache_hits  = 0;
-      double        prove_p50_us    = 0.0;
-      double        prove_p99_us    = 0.0;
-      double        verify_p50_us   = 0.0;
-      double        verify_p99_us   = 0.0;
-      double        avg_steps       = 0.0;
+      double        full_root_ms       = 0.0;
+      std::uint64_t full_hashed        = 0;
+      double        inc_root_ms        = 0.0;
+      std::uint64_t inc_hashed         = 0;
+      std::uint64_t inc_cache_hits     = 0;
+      double        prove_p50_us       = 0.0;
+      double        prove_p99_us       = 0.0;
+      double        verify_p50_us      = 0.0;
+      double        verify_p99_us      = 0.0;
+      double        avg_steps          = 0.0;
+      double        range_prove_p50_us = 0.0;
+      double        range_prove_p99_us = 0.0;
+      double        range_verify_p50_us = 0.0;
+      double        range_verify_p99_us = 0.0;
    };
 
    MerkleBenchResult bench_merkle(std::uint32_t num_accounts, std::uint32_t num_proofs)
@@ -459,17 +518,44 @@ namespace
       std::sort(prove_us.begin(), prove_us.end());
       std::sort(verify_us.begin(), verify_us.end());
 
+      std::vector<double> range_prove_us, range_verify_us;
+      range_prove_us.reserve(num_proofs);
+      range_verify_us.reserve(num_proofs);
+      const std::uint32_t max_start = num_accounts > 64 ? (num_accounts - 64) : 1;
+      for (std::uint32_t i = 0; i < num_proofs; ++i)
+      {
+         KeyBuf lower_k{(i * 19) % max_start};
+         auto   p0   = Clock::now();
+         auto   rprf = merkle.prove_range(root2, lower_k.span(), {}, 64, false);
+         auto   p1   = Clock::now();
+         bool   ok   = Merkleizer::verify_range(inc_root, rprf) && !rprf.entries.empty();
+         auto   p2   = Clock::now();
+         if (!ok)
+         {
+            std::cerr << "Merkle range verification failed!\n";
+            std::exit(1);
+         }
+         range_prove_us.push_back(std::chrono::duration<double, std::micro>(p1 - p0).count());
+         range_verify_us.push_back(std::chrono::duration<double, std::micro>(p2 - p1).count());
+      }
+      std::sort(range_prove_us.begin(), range_prove_us.end());
+      std::sort(range_verify_us.begin(), range_verify_us.end());
+
       return MerkleBenchResult{
-          .full_root_ms   = std::chrono::duration<double, std::milli>(t1 - t0).count(),
-          .full_hashed    = st0.nodes_hashed,
-          .inc_root_ms    = std::chrono::duration<double, std::milli>(t3 - t2).count(),
-          .inc_hashed     = st1.nodes_hashed - st0.nodes_hashed,
-          .inc_cache_hits = st1.cache_hits - st0.cache_hits,
-          .prove_p50_us   = prove_us[prove_us.size() * 50 / 100],
-          .prove_p99_us   = prove_us[prove_us.size() * 99 / 100],
-          .verify_p50_us  = verify_us[verify_us.size() * 50 / 100],
-          .verify_p99_us  = verify_us[verify_us.size() * 99 / 100],
-          .avg_steps      = static_cast<double>(total_steps) / num_proofs,
+          .full_root_ms        = std::chrono::duration<double, std::milli>(t1 - t0).count(),
+          .full_hashed         = st0.nodes_hashed,
+          .inc_root_ms         = std::chrono::duration<double, std::milli>(t3 - t2).count(),
+          .inc_hashed          = st1.nodes_hashed - st0.nodes_hashed,
+          .inc_cache_hits      = st1.cache_hits - st0.cache_hits,
+          .prove_p50_us        = prove_us[prove_us.size() * 50 / 100],
+          .prove_p99_us        = prove_us[prove_us.size() * 99 / 100],
+          .verify_p50_us       = verify_us[verify_us.size() * 50 / 100],
+          .verify_p99_us       = verify_us[verify_us.size() * 99 / 100],
+          .avg_steps           = static_cast<double>(total_steps) / num_proofs,
+          .range_prove_p50_us  = range_prove_us[range_prove_us.size() * 50 / 100],
+          .range_prove_p99_us  = range_prove_us[range_prove_us.size() * 99 / 100],
+          .range_verify_p50_us = range_verify_us[range_verify_us.size() * 50 / 100],
+          .range_verify_p99_us = range_verify_us[range_verify_us.size() * 99 / 100],
       };
    }
 }  // namespace
@@ -513,16 +599,34 @@ int main(int argc, char** argv)
 #endif
       std::vector<TransferOp> ops_anchor(
           ops_fast.begin(),
-          ops_fast.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(ops_fast.size(), 2000)));
+          ops_fast.begin() +
+              static_cast<std::ptrdiff_t>(std::min<std::size_t>(ops_fast.size(), fast_mode ? 64 : 320)));
       std::vector<TransferOp> ops_bft(
           ops_dur.begin(),
           ops_dur.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(ops_dur.size(), 100)));
-      rows.push_back(bench_dwal(wname, "veritrie Mode: Standalone (DWAL)", kAccounts, ops_fast, 0,
-                                0));
-      rows.push_back(bench_dwal(wname, "veritrie Mode: Anchor (Merkle/64)", kAccounts, ops_anchor,
-                                64, 64));
-      rows.push_back(bench_dwal(wname, "veritrie Mode: BFT-seal (sync+Merkle/tx)", kAccounts,
-                                ops_bft, 1, 1));
+      rows.push_back(bench_mode_runtime(
+          wname, "veritrie ModeRuntime: Standalone (DWAL)", kAccounts, ops_fast,
+          NodeModeConfig{
+              .mode               = NodeExecutionMode::Standalone,
+              .sync_wal_on_commit = false,
+              .segment_bytes      = 64ull * 1024 * 1024,
+          }));
+      rows.push_back(bench_mode_runtime(
+          wname, "veritrie ModeRuntime: Anchor (chkpt/64)", kAccounts, ops_anchor,
+          NodeModeConfig{
+              .mode                    = NodeExecutionMode::Anchor,
+              .anchor_interval_commits = 64,
+              .sync_wal_on_commit      = true,
+              .segment_bytes           = 64ull * 1024 * 1024,
+          }));
+      rows.push_back(bench_mode_runtime(
+          wname, "veritrie ModeRuntime: Bft (3f+1, sync+Merkle/tx)", kAccounts, ops_bft,
+          NodeModeConfig{
+              .mode               = NodeExecutionMode::Bft,
+              .sync_wal_on_commit = true,
+              .validator_count    = 4,
+              .segment_bytes      = 64ull * 1024 * 1024,
+          }));
       rows.push_back(bench_dwal(wname, "veritrie DWAL (per-tx fdatasync)", kAccounts, ops_dur, 1,
                                 0));
 #ifdef WITH_SQLITE
@@ -557,7 +661,11 @@ int main(int argc, char** argv)
                 << ",\"prove_inclusion_p99_us\":" << merkle.prove_p99_us
                 << ",\"verify_inclusion_p50_us\":" << merkle.verify_p50_us
                 << ",\"verify_inclusion_p99_us\":" << merkle.verify_p99_us
-                << ",\"avg_steps\":" << merkle.avg_steps << "}\n}\n";
+                << ",\"avg_steps\":" << merkle.avg_steps
+                << ",\"range_prove_p50_us\":" << merkle.range_prove_p50_us
+                << ",\"range_prove_p99_us\":" << merkle.range_prove_p99_us
+                << ",\"range_verify_p50_us\":" << merkle.range_verify_p50_us
+                << ",\"range_verify_p99_us\":" << merkle.range_verify_p99_us << "}\n}\n";
       return 0;
    }
 
@@ -571,7 +679,7 @@ int main(int argc, char** argv)
          std::cout << "\n--- Workload: " << r.workload << " ---\n";
          last_w = r.workload;
       }
-      std::cout << std::left << std::setw(46) << r.engine << " | TPS: " << std::right
+      std::cout << std::left << std::setw(50) << r.engine << " | TPS: " << std::right
                 << std::setw(9) << std::fixed << std::setprecision(0) << r.tps
                 << " | p50: " << std::setw(8) << std::setprecision(2) << r.p50_us << " us"
                 << " | p99: " << std::setw(8) << std::setprecision(2) << r.p99_us << " us"
@@ -587,6 +695,10 @@ int main(int argc, char** argv)
              << "prove_inclusion  (n=" << kProofs << "):       p50=" << merkle.prove_p50_us
              << " us, p99=" << merkle.prove_p99_us << " us (avg_steps=" << merkle.avg_steps << ")\n"
              << "verify_inclusion (n=" << kProofs << "):       p50=" << merkle.verify_p50_us
-             << " us, p99=" << merkle.verify_p99_us << " us (offline SHA-256)\n";
+             << " us, p99=" << merkle.verify_p99_us << " us (offline SHA-256)\n"
+             << "prove_range(64)  (n=" << kProofs << "):       p50=" << merkle.range_prove_p50_us
+             << " us, p99=" << merkle.range_prove_p99_us << " us\n"
+             << "verify_range(64) (n=" << kProofs << "):       p50=" << merkle.range_verify_p50_us
+             << " us, p99=" << merkle.range_verify_p99_us << " us (offline SHA-256)\n";
    return 0;
 }
