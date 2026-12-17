@@ -304,6 +304,10 @@ test("SSE/WS subscription URL builders and Relay GraphQL connection row extracto
   );
   assert.equal(relayRows.length, 1);
   assert.equal(relayRows[0].quorumSatisfied, true);
+  assert.deepEqual(
+    extractTableRows({ streams: { nodes: [{ nftId: 1, deposited: "250.00" }] } }, "streams"),
+    [{ nftId: 1, deposited: "250.00" }],
+  );
   assert.deepEqual(extractTableRows(null, "any"), []);
   assert.deepEqual(extractTableRows({ single: { id: 7 } }, "single"), [{ id: 7 }]);
 });
@@ -383,12 +387,9 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
       approvedAmount: { value: 250000 },
     });
     await client.netting.executeBilateralNetting({ invoice1Id: 1, invoice2Id: 2 });
-    await client.yields.recordGrossRevenue({
-      poolId: 7,
-      source: "rent",
-      grossAmountCents: 10000,
-      operatingExpensesCents: 1000,
-      evidenceHash: COMMITMENT_HASH,
+    await client.yields.deposit({
+      nftId: 7,
+      amount: { value: 100_000 },
     });
     const forecasting = createForecastingRecipe(client, { namespace: "irfan-markets" });
     await forecasting.proposeResolution({
@@ -422,7 +423,7 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
       [
         "https://node.muabase.org/api/claims/action/voteTriageCase",
         "https://node.muabase.org/api/netting/action/executeBilateralNetting",
-        "https://node.muabase.org/api/yields/action/recordGrossRevenue",
+        "https://node.muabase.org/api/yields/action/deposit",
         "https://node.muabase.org/api/staged-tx/action/proposeEvidenceAttestation",
         "https://node.muabase.org/api/lease/action/createLease",
       ],

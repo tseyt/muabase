@@ -35,6 +35,9 @@ export function extractTableRows<T = any>(res: any, table: string): T[] {
   if (candidate && Array.isArray(candidate.edges)) {
     return candidate.edges.map((edge: { node: T }) => edge.node);
   }
+  if (candidate && Array.isArray(candidate.nodes)) {
+    return candidate.nodes;
+  }
   if (candidate && typeof candidate === "object") {
     return [candidate as T];
   }

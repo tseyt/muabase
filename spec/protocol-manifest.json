@@ -7,6 +7,22 @@
       "canonicalKeys": ["asset_pool", "tangible_floor", "priority_window"],
       "tables": ["AssetPoolTable"],
       "actions": ["configureAssetPool", "getAssetPool", "credit", "debit"],
+      "graphqlQueries": [
+        "config",
+        "token",
+        "userSettings",
+        "userPending",
+        "userBalances",
+        "userTokensWithActivity",
+        "userBalance",
+        "userTokens",
+        "userSubaccounts",
+        "subaccountBalance",
+        "subaccountBalances",
+        "configurations",
+        "supplyChanges",
+        "balChanges"
+      ],
       "description": "RWA asset pool creation, par-value floor (>= 5100 bps tangible backing), accredited rwa-appraiser attestation, optional required_domain_badge holder gating, and 24h co-owner ROFR configuration."
     },
     {
@@ -20,6 +36,7 @@
         "confirmCleanReturn",
         "processLateReturn"
       ],
+      "graphqlQueries": ["getLease", "leasesByLessee", "leasesByLessor"],
       "description": "Usufruct leases (P2P rentals, supper clubs, progressive equity buyouts) with governed protocol_saas_fee_bps <= 500, explicit intent_hash, bilateral/triage restitution, and zero-riba late-return charity sink routing."
     },
     {
@@ -78,6 +95,7 @@
       "canonicalKeys": ["claim_council"],
       "tables": ["TriageCaseTable", "TriageReceiptTable"],
       "actions": ["submitTriageCase", "voteTriageCase", "getTriageReceipt"],
+      "graphqlQueries": ["getTriageCase", "getTriageReceipt"],
       "description": "Tenant-isolated k-of-n bounded peer triage emitting immutable pull-based TriageReceipts (voter recusal + conservative min within cap)."
     },
     {
@@ -91,6 +109,7 @@
         "disburseTriagedPayout",
         "distributeSurplus"
       ],
+      "graphqlQueries": ["getPool", "getPayout"],
       "description": "Member-owned mutual risk pool operating on cooperative loss-sharing funded by the 4% commercial split with verified TriageReceipt payouts and epoch surplus rebates."
     },
     {
@@ -108,6 +127,15 @@
         "createZakatRemittanceSplit",
         "confirmRemittanceSettlement",
         "createBountyPayoutSplit"
+      ],
+      "graphqlQueries": [
+        "getVaultConfig",
+        "getSplitIntent",
+        "getRemittanceIntent",
+        "getBountyPayoutIntent",
+        "remittanceIntentTable",
+        "corridorReceipt",
+        "corridorConservation"
       ],
       "description": "0-key multi-party payouts (governed COMMERCIAL_93_4_3 with <= 500 bps SaaS cap, ZAKAT_TAMLIK_100 with verified Qabd, settlement_track, intent_hash, and quorum-gated bounty payouts)."
     },
@@ -144,12 +172,10 @@
         "deposit",
         "claim",
         "delete",
-        "recordGrossRevenue",
-        "distributeCoopYield",
-        "allocateYieldStake",
-        "claimYieldReward"
+        "get_stream"
       ],
-      "description": "Continuous yield/stream distribution and cooperative yield stabilization vaults using deterministic u128 fixed-point integer math (zero f64)."
+      "graphqlQueries": ["stream", "streams", "created", "updates"],
+      "description": "Continuous u128 fixed-point half-life vesting yield streams (zero f64) with NFT-redeemed claim rights."
     },
     {
       "slug": "auth-delg",
@@ -214,6 +240,17 @@
         "approveYieldAttestation",
         "attestYieldAsAuditor",
         "releasePeriodTranche"
+      ],
+      "graphqlQueries": [
+        "endowment",
+        "endowments",
+        "disbursement",
+        "disbursements",
+        "keyRecovery",
+        "periodPolicy",
+        "yieldAttestations",
+        "periodLedgers",
+        "aggregateTreasury"
       ],
       "description": "Perpetual corpus-locked endowment with shurut period caps, explicit intent_hash, quorum/auditor yield attestation, and 2-of-3 board quorum."
     },

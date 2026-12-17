@@ -252,5 +252,102 @@ export function createLeaseNamespace(rpc: MuabaseRpcTransport) {
         lessee_co_signed: args.lesseeCoSigned,
       });
     },
+
+    /**
+     * Fetch a single lease record via `lease` GraphQL (`getLease`).
+     */
+    getLease: async (leaseId: number): Promise<Record<string, any> | null> => {
+      assertPositiveInteger(leaseId, "leaseId");
+      const data = await rpc.query<{ getLease: Record<string, any> | null }>(
+        MUABASE_SERVICES.LEASE,
+        `query GetLease($leaseId: Int!) {
+          getLease(leaseId: $leaseId) {
+            leaseId
+            lessor
+            lessee
+            tokenId
+            durationSec
+            grossPayment {
+              value
+            }
+            netOwnerAmount {
+              value
+            }
+            status
+            preConditionEvidenceHash
+            postConditionEvidenceHash
+            isProgressiveBuyout
+          }
+        }`,
+        { leaseId },
+      );
+      return data.getLease ?? null;
+    },
+
+    /**
+     * List leases for a lessor via `lease` GraphQL (`leasesByLessor`).
+     */
+    listLeasesByLessor: async (lessor: string): Promise<Record<string, any>[]> => {
+      if (!lessor || lessor.trim().length === 0) {
+        throw new Error("lessor must be non-empty");
+      }
+      const data = await rpc.query<{ leasesByLessor: Record<string, any>[] }>(
+        MUABASE_SERVICES.LEASE,
+        `query LeasesByLessor($lessor: String!) {
+          leasesByLessor(lessor: $lessor) {
+            leaseId
+            lessor
+            lessee
+            tokenId
+            durationSec
+            grossPayment {
+              value
+            }
+            netOwnerAmount {
+              value
+            }
+            status
+            preConditionEvidenceHash
+            postConditionEvidenceHash
+            isProgressiveBuyout
+          }
+        }`,
+        { lessor: lessor.trim() },
+      );
+      return data.leasesByLessor ?? [];
+    },
+
+    /**
+     * List leases for a lessee via `lease` GraphQL (`leasesByLessee`).
+     */
+    listLeasesByLessee: async (lessee: string): Promise<Record<string, any>[]> => {
+      if (!lessee || lessee.trim().length === 0) {
+        throw new Error("lessee must be non-empty");
+      }
+      const data = await rpc.query<{ leasesByLessee: Record<string, any>[] }>(
+        MUABASE_SERVICES.LEASE,
+        `query LeasesByLessee($lessee: String!) {
+          leasesByLessee(lessee: $lessee) {
+            leaseId
+            lessor
+            lessee
+            tokenId
+            durationSec
+            grossPayment {
+              value
+            }
+            netOwnerAmount {
+              value
+            }
+            status
+            preConditionEvidenceHash
+            postConditionEvidenceHash
+            isProgressiveBuyout
+          }
+        }`,
+        { lessee: lessee.trim() },
+      );
+      return data.leasesByLessee ?? [];
+    },
   };
 }

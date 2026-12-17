@@ -381,10 +381,10 @@ test("All updated Wave 2 service ABIs, previews, and 5 recipes validate paramete
       if (String(body.query).includes("passkeys")) {
         return new Response(JSON.stringify({ data: { passkeys: { edges: [{ node: { credential_id_hash: HASH_11, active: true } }] } } }));
       }
-      if (String(body.query).includes("assetPool")) {
-        return new Response(JSON.stringify({ data: { assetPool: { tokenId: 7, appraiserAccount: "appraiser-1" } } }));
-      }
       return new Response(JSON.stringify({ data: { ok: true } }));
+    }
+    if (String(url).endsWith("/tokens/action/getAssetPool")) {
+      return new Response(JSON.stringify({ tokenId: 7, appraiserAccount: "appraiser-1" }));
     }
     return new Response(JSON.stringify({ ok: true, leaseId: 88, distributionId: "dist-1", reserveTotalBalanceCents: 1000 }));
   };
@@ -670,6 +670,7 @@ test("All updated Wave 2 service ABIs, previews, and 5 recipes validate paramete
     });
     await coop.executeStabilizedDistribution({
       poolId: 8,
+      streamNftId: 9,
       grossRevenueCents: 100_000,
       operatingExpensesCents: 10_000,
       portfolioValuationCents: 1_000_000,

@@ -16,6 +16,7 @@ import {
   assertValidSha256Commitment,
   computeGovernedCommercialSplitCents,
 } from "../guards.js";
+import { previewIntent } from "../intent.js";
 import { computeSha256Hex } from "../privacy.js";
 
 /**
@@ -43,6 +44,8 @@ export function createRentalRecipe(client: MuabaseClient, config: RentalRecipeCo
   assertPositiveInteger(config.paymentTokenId, "paymentTokenId");
 
   return {
+    fingerprintEvidence: (payload: Uint8Array | string): Promise<string> => computeSha256Hex(payload),
+
     registerAsset: (input: {
       tokenId: number;
       legalWrapperHash: string;
@@ -70,6 +73,78 @@ export function createRentalRecipe(client: MuabaseClient, config: RentalRecipeCo
         custodianFeeBps: input.custodianFeeBps ?? 0,
         charitySinkAccount: config.charitySinkAccount,
       }),
+
+    previewCheckout: (input: {
+      tokenId: number;
+      durationDays: number;
+      dailyRateCents: number;
+      preConditionEvidenceHash: string;
+      protocolSaasFeeBps: number;
+      riskPoolFeeBps: number;
+      custodianFeeBps?: number;
+      settleImmediately: boolean;
+      custodyMode?: CustodyMode;
+      isProgressiveBuyout?: boolean;
+      buyoutEquityUnits?: number;
+      rail?: "stripe_connect" | "bitcoin_taproot" | "evm_safe" | "solana_squads";
+      settlementTrack?: SettlementTrack;
+    }) => {
+      assertPositiveInteger(input.durationDays, "durationDays");
+      assertPositiveInteger(input.dailyRateCents, "dailyRateCents");
+      const grossAmountCents = input.durationDays * input.dailyRateCents;
+      const durationSec = input.durationDays * 86400;
+      const custodianFeeBps = input.custodianFeeBps ?? 0;
+      const split = computeGovernedCommercialSplitCents(
+        grossAmountCents,
+        input.protocolSaasFeeBps,
+        input.riskPoolFeeBps,
+      );
+      const custodianShareCents = Math.floor((grossAmountCents * custodianFeeBps) / 10000);
+
+      const leasePreview = client.lease.previewCreateLease({
+        lessor: config.lessor,
+        tokenId: input.tokenId,
+        durationSec,
+        grossPayment: { value: grossAmountCents * 100 },
+        paymentTokenId: config.paymentTokenId,
+        preConditionEvidenceHash: input.preConditionEvidenceHash,
+        isProgressiveBuyout: input.isProgressiveBuyout ?? false,
+        buyoutEquityUnits: { value: input.buyoutEquityUnits ?? 0 },
+        protocolSaasFeeBps: input.protocolSaasFeeBps,
+        riskPoolFeeBps: input.riskPoolFeeBps,
+        custodianAccount: config.custodianAccount,
+        custodianFeeBps,
+        charitySinkAccount: config.charitySinkAccount,
+        settleImmediately: input.settleImmediately,
+        custodyMode: input.custodyMode,
+      });
+
+      const splitPreview = input.rail
+        ? client.payrails.previewSplitIntent({
+            leaseId: 1,
+            railType: input.rail,
+            grossAmountCents,
+            lenderAccount: config.lessor,
+            saasFeeBps: input.protocolSaasFeeBps,
+            riskPoolFeeBps: input.riskPoolFeeBps,
+            settlementTrack: assertSettlementTrack(
+              input.settlementTrack ??
+                (input.rail === "stripe_connect" ? "EXTERNAL_ATTESTED" : "CUSTODIAL_ATOMIC"),
+            ),
+          })
+        : undefined;
+
+      return {
+        grossAmountCents,
+        splits: {
+          ownerTakeHomeCents: split.ownerAmountCents - custodianShareCents,
+          riskPoolReserveCents: split.riskPoolReserveCents,
+          platformFeeCents: split.platformFeeCents,
+        },
+        leasePreview,
+        splitPreview,
+      };
+    },
 
     checkoutLease: async (input: {
       tokenId: number;
@@ -176,6 +251,50 @@ export function createRentalRecipe(client: MuabaseClient, config: RentalRecipeCo
         isProgressiveBuyout: input.isProgressiveBuyout ?? false,
         buyoutEquityUnits: input.buyoutEquityUnits ?? 0,
       };
+    },
+
+    confirmCleanReturn: async (input: {
+      leaseId: number | string;
+      postConditionEvidenceHash?: string;
+      postConditionBytes?: Uint8Array | string;
+    }) => {
+      const leaseId = typeof input.leaseId === "number" ? input.leaseId : Number(input.leaseId);
+      assertPositiveInteger(leaseId, "leaseId");
+      let postConditionEvidenceHash = input.postConditionEvidenceHash;
+      if (!postConditionEvidenceHash) {
+        if (input.postConditionBytes === undefined) {
+          throw new Error(
+            "confirmCleanReturn requires either postConditionEvidenceHash or postConditionBytes",
+          );
+        }
+        postConditionEvidenceHash = await computeSha256Hex(input.postConditionBytes);
+      }
+      return client.lease.confirmCleanReturn({
+        leaseId,
+        postConditionEvidenceHash,
+      });
+    },
+
+    processLateOrDamagedReturn: (input: {
+      leaseId: number | string;
+      repairCostCents: number;
+      latePenaltyCents: number;
+      postConditionEvidenceHash: string;
+      borrowerAgreed: boolean;
+      triageCaseId?: number | null;
+    }) => {
+      const leaseId = typeof input.leaseId === "number" ? input.leaseId : Number(input.leaseId);
+      assertPositiveInteger(leaseId, "leaseId");
+      assertNonNegativeInteger(input.repairCostCents, "repairCostCents");
+      assertNonNegativeInteger(input.latePenaltyCents, "latePenaltyCents");
+      return client.lease.processLateReturn({
+        leaseId,
+        actualCost: { value: input.repairCostCents * 100 },
+        lateDeterrentPenalty: { value: input.latePenaltyCents * 100 },
+        postConditionEvidenceHash: input.postConditionEvidenceHash,
+        triageCaseId: input.triageCaseId ?? null,
+        lesseeCoSigned: input.borrowerAgreed,
+      });
     },
 
     submitDamageTriage: (input: {
@@ -586,13 +705,83 @@ export function createCoopRecipe(client: MuabaseClient, config: CoopRecipeConfig
         charitySinkAccount: config.charitySinkAccount,
       }),
 
+    lockPrincipalPolicy: async (input: {
+      poolAccount: string;
+      yieldAccount: string;
+      approvedInvestments: string[];
+      intentHash?: string;
+    }) => {
+      const preview = client.authDelg.previewSetEndowmentPolicy({
+        account: input.poolAccount,
+        yield_account: input.yieldAccount,
+        approved_investments: input.approvedInvestments,
+      });
+      const result = await client.authDelg.setEndowmentPolicy({
+        account: input.poolAccount,
+        yield_account: input.yieldAccount,
+        approved_investments: input.approvedInvestments,
+        intent_hash: input.intentHash
+          ? assertValidSha256Commitment(input.intentHash, "intentHash")
+          : preview.intentHash,
+      });
+      return { preview, result };
+    },
+
+    previewMemberDeposit: (input: { assetId: number; amountCents: number; depositor?: string }) =>
+      client.custody.previewDeposit({
+        custodian: config.custodianAccount,
+        compartment: "WADIAH_DEPOSIT",
+        assetId: input.assetId,
+        amount: input.amountCents,
+        depositor: input.depositor ?? client.account,
+      }),
+
+    depositMemberCapital: async (input: {
+      assetId: number;
+      amountCents: number;
+      intentHash?: string;
+    }) => {
+      const preview = client.custody.previewDeposit({
+        custodian: config.custodianAccount,
+        compartment: "WADIAH_DEPOSIT",
+        assetId: input.assetId,
+        amount: input.amountCents,
+        depositor: client.account,
+      });
+      const result = await client.custody.deposit({
+        custodian: config.custodianAccount,
+        compartment: "WADIAH_DEPOSIT",
+        assetId: input.assetId,
+        amount: input.amountCents,
+        intentHash: input.intentHash
+          ? assertValidSha256Commitment(input.intentHash, "intentHash")
+          : preview.intentHash,
+      });
+      return { preview, result };
+    },
+
+    openYieldStream: (input: { tokenId: number; halfLifeSeconds: number }) =>
+      client.yields.create({
+        tokenId: input.tokenId,
+        halfLifeSeconds: input.halfLifeSeconds,
+      }),
+
     executeStabilizedDistribution: async (params: {
       poolId: number;
+      streamNftId?: number;
       grossRevenueCents: number;
       operatingExpensesCents: number;
       portfolioValuationCents: number;
+      reserveBalanceCents?: number;
     }): Promise<DistributionResult> => {
+      assertPositiveInteger(params.poolId, "poolId");
+      if (params.streamNftId !== undefined) {
+        assertPositiveInteger(params.streamNftId, "streamNftId");
+      }
+      assertNonNegativeInteger(params.grossRevenueCents, "grossRevenueCents");
+      assertNonNegativeInteger(params.operatingExpensesCents, "operatingExpensesCents");
       assertPositiveInteger(params.portfolioValuationCents, "portfolioValuationCents");
+
       const netIncomeCents = params.grossRevenueCents - params.operatingExpensesCents;
       const grossYieldBps = Math.floor(
         (params.grossRevenueCents * 10000) / params.portfolioValuationCents,
@@ -609,31 +798,71 @@ export function createCoopRecipe(client: MuabaseClient, config: CoopRecipeConfig
           ((netYieldBps - maxBps) * params.portfolioValuationCents) / 10000,
         );
       } else if (netYieldBps < minBps) {
-        reserveDrawCents = Math.floor(
+        const rawDrawCents = Math.floor(
           ((minBps - netYieldBps) * params.portfolioValuationCents) / 10000,
         );
-        effectivePayoutBps = minBps;
+        if (params.reserveBalanceCents !== undefined) {
+          assertNonNegativeInteger(params.reserveBalanceCents, "reserveBalanceCents");
+          reserveDrawCents = Math.min(rawDrawCents, params.reserveBalanceCents);
+          const actualPlusDraw = Math.max(0, netIncomeCents + reserveDrawCents);
+          effectivePayoutBps = Math.floor((actualPlusDraw * 10000) / params.portfolioValuationCents);
+        } else {
+          reserveDrawCents = rawDrawCents;
+          effectivePayoutBps = minBps;
+        }
       }
 
-      const res = await client.yields.distributeCoopYield({
-        poolId: params.poolId,
-        netYieldBps,
-        effectivePayoutBps,
-        reserveSurplusAddedCents,
-        reserveDrawCents,
-      });
+      const distributableCents = Math.max(
+        0,
+        Math.floor((effectivePayoutBps * params.portfolioValuationCents) / 10000),
+      );
+      if (params.streamNftId !== undefined && distributableCents > 0) {
+        await client.yields.deposit({
+          nftId: params.streamNftId,
+          amount: { value: distributableCents * 100 },
+        });
+      }
+
+      const reserveTotalBalanceCents =
+        params.reserveBalanceCents !== undefined
+          ? params.reserveBalanceCents + reserveSurplusAddedCents - reserveDrawCents
+          : reserveSurplusAddedCents;
 
       return {
-        distributionId: String(res.distributionId ?? ""),
+        distributionId: params.streamNftId
+          ? `stream-${params.streamNftId}-pool-${params.poolId}`
+          : `pool-${params.poolId}`,
         poolId: params.poolId,
+        ...(params.streamNftId !== undefined ? { streamNftId: params.streamNftId } : {}),
         grossYieldBps,
         netYieldBps,
         effectivePayoutBps,
         reserveSurplusAddedCents,
         reserveDrawCents,
-        reserveTotalBalanceCents: Number(res.reserveTotalBalanceCents ?? 0),
+        reserveTotalBalanceCents,
+        distributableCents,
       };
     },
+
+    claimYieldStream: (streamNftId: number) => client.yields.claim({ nftId: streamNftId }),
+
+    registerTradeInvoice: (input: {
+      debtor: string;
+      tokenId: number;
+      amountCents: number;
+      dueDateSec: number;
+      invoiceHash: string;
+    }) =>
+      client.netting.registerInvoice({
+        debtor: input.debtor,
+        tokenId: input.tokenId,
+        grossAmount: { value: assertPositiveInteger(input.amountCents, "amountCents") * 100 },
+        dueDateSec: input.dueDateSec,
+        invoiceHash: input.invoiceHash,
+      }),
+
+    netReciprocalInvoices: (input: { invoice1Id: number; invoice2Id: number }) =>
+      client.netting.executeBilateralNetting(input),
   };
 }
 
@@ -646,6 +875,28 @@ export function createForecastingRecipe(client: MuabaseClient, config: Forecasti
   const requiredDomain = config.requiredDomain ?? "forecast-verifier";
 
   return {
+    fingerprintOutcome: async (outcome: {
+      marketSlug: string;
+      label: string;
+      resolutionCriteria: string;
+    }): Promise<string> => {
+      const marketSlug = outcome.marketSlug?.trim();
+      const label = outcome.label?.trim();
+      const resolutionCriteria = outcome.resolutionCriteria?.trim();
+      if (!marketSlug || !label || !resolutionCriteria) {
+        throw new Error(
+          "fingerprintOutcome requires non-empty marketSlug, label, and resolutionCriteria",
+        );
+      }
+      return computeSha256Hex(
+        JSON.stringify({
+          label,
+          marketSlug,
+          resolutionCriteria,
+        }),
+      );
+    },
+
     openMarket: (input: {
       outcomeDigests: string[];
       oracleAccount: string;
@@ -656,6 +907,21 @@ export function createForecastingRecipe(client: MuabaseClient, config: Forecasti
         conflictSet: [input.oracleAccount],
         requiredDomain,
       }),
+
+    recordConvictionVote: (input: {
+      roundId: number;
+      preferredOutcomeDigest: string;
+      alternativeOutcomeDigest: string;
+      researchDigest?: string | null;
+    }) =>
+      client.evals.recordPairwiseVote({
+        roundId: input.roundId,
+        winnerDigest: input.preferredOutcomeDigest,
+        loserDigest: input.alternativeOutcomeDigest,
+        evidenceDigest: input.researchDigest ?? null,
+      }),
+
+    finalizeMarketRanking: (roundId: number) => client.evals.finalizeRankingRound(roundId),
 
     anchorMarketReceipt: (input: {
       roundId: number;
@@ -673,13 +939,123 @@ export function createForecastingRecipe(client: MuabaseClient, config: Forecasti
         verifierQuorumHash: input.verifierQuorumHash,
       }),
 
-    proposeResolution: (input: { evidenceHash: string; witnessQuorum?: number }) =>
+    lockPrincipalPosition: async (input: {
+      custodian: string;
+      assetId: number;
+      principalCents: number;
+      yieldStreamNftId?: number;
+      yieldContributionCents?: number;
+      intentHash?: string;
+    }) => {
+      const depositPreview = client.custody.previewDeposit({
+        custodian: input.custodian,
+        compartment: "WADIAH_DEPOSIT",
+        assetId: input.assetId,
+        amount: input.principalCents,
+        depositor: client.account,
+      });
+      const custodyTx = await client.custody.deposit({
+        custodian: input.custodian,
+        compartment: "WADIAH_DEPOSIT",
+        assetId: input.assetId,
+        amount: input.principalCents,
+        intentHash: input.intentHash
+          ? assertValidSha256Commitment(input.intentHash, "intentHash")
+          : depositPreview.intentHash,
+      });
+      if (input.yieldStreamNftId && input.yieldContributionCents && input.yieldContributionCents > 0) {
+        await client.yields.deposit({
+          nftId: input.yieldStreamNftId,
+          amount: {
+            value:
+              assertPositiveInteger(input.yieldContributionCents, "yieldContributionCents") * 100,
+          },
+        });
+      }
+      return {
+        depositPreview,
+        custodyTx,
+        yieldStreamNftId: input.yieldStreamNftId ?? null,
+      };
+    },
+
+    proposeResolution: (input: {
+      evidenceHash: string;
+      conflictAccounts?: string[];
+      witnessQuorum?: number;
+    }) =>
       client.stagedTx.proposeEvidenceAttestation({
         namespace: config.namespace,
         subjectDigest: input.evidenceHash,
         requiredDomain,
         witnessQuorum: input.witnessQuorum ?? 2,
+        conflictSet: input.conflictAccounts ?? [],
       }),
+
+    disburseResearchBounty: async (input: {
+      attestationId: number;
+      bountyId: number;
+      recipientVault: string;
+      payoutAmountCents: number;
+      deliverableDigest: string;
+      railType?: "evm_safe" | "stripe_connect" | "bitcoin_taproot" | "solana_squads";
+      settlementTrack?: SettlementTrack;
+      intentHash?: string;
+    }) => {
+      assertPositiveInteger(input.attestationId, "attestationId");
+      assertPositiveInteger(input.bountyId, "bountyId");
+      assertPositiveInteger(input.payoutAmountCents, "payoutAmountCents");
+      const deliverableDigest = assertValidSha256Commitment(
+        input.deliverableDigest,
+        "deliverableDigest",
+      );
+      if (!input.recipientVault || input.recipientVault.trim().length === 0) {
+        throw new Error("recipientVault must be a non-empty destination");
+      }
+      const railType = input.railType ?? "evm_safe";
+      const settlementTrack = assertSettlementTrack(
+        input.settlementTrack ??
+          (railType === "stripe_connect" ? "EXTERNAL_ATTESTED" : "EXTERNAL_ATTESTED"),
+      );
+      const bountyPreview = previewIntent({
+        service: "payrails",
+        action: "createBountyPayoutSplit",
+        custodyMode: settlementTrack === "CUSTODIAL_ATOMIC" ? "WADIAH_TRUST" : "SELF_CUSTODY",
+        reversibility: "REVERSIBLE",
+        params: {
+          attestation_id: String(input.attestationId),
+          bounty_id: String(input.bountyId),
+          deliverable_digest: deliverableDigest,
+          namespace: config.namespace,
+          payout_amount_cents: String(input.payoutAmountCents),
+          rail_type: railType,
+          recipient_vault: input.recipientVault.trim(),
+          settlement_track: settlementTrack,
+        },
+        flows: [
+          {
+            from: config.namespace,
+            to: input.recipientVault.trim(),
+            amount: input.payoutAmountCents,
+            compartment: "WADIAH_DEPOSIT",
+          },
+        ],
+      });
+      const result = await client.payrails.createBountyPayoutSplit({
+        attestationId: input.attestationId,
+        namespace: config.namespace,
+        bountyId: input.bountyId,
+        railType,
+        recipientVault: input.recipientVault.trim(),
+        payoutAmountCents: input.payoutAmountCents,
+        deliverableDigest,
+        settlementTrack,
+        intentHash: input.intentHash
+          ? assertValidSha256Commitment(input.intentHash, "intentHash")
+          : bountyPreview.intentHash,
+      });
+      return { bountyPreview, result };
+    },
   };
 }
 

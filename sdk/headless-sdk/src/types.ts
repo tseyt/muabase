@@ -289,6 +289,32 @@ export interface DistributionResult {
   reserveSurplusAddedCents: number;
   reserveDrawCents: number;
   reserveTotalBalanceCents: number;
+  distributableCents?: number;
+  streamNftId?: number;
+}
+
+export interface YieldStreamRecord {
+  nftId: number;
+  tokenId: number;
+  halfLifeSeconds: number;
+  lastDepositTimestamp: number | string;
+  deposited: string;
+  claimed: string;
+  vested: string;
+  claimable: string;
+  unclaimed: string;
+}
+
+export interface B2BInvoiceRecord {
+  invoiceId: number;
+  creditor: string;
+  debtor: string;
+  tokenId: number;
+  grossAmount: { value: number };
+  remainingBalance: { value: number };
+  dueDate: number | string;
+  invoiceHash: string;
+  settled: boolean;
 }
 
 export interface SupperClubBookingResult {

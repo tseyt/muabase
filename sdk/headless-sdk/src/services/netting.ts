@@ -1,4 +1,5 @@
 import type {
+  B2BInvoiceRecord,
   BridgeLiquidityDesk,
   ListBridgeCorridorsFilter,
   RegisterBridgeLiquidityDeskInput,
@@ -14,6 +15,61 @@ import { MUABASE_SERVICES } from "./slugs.js";
 
 export function createNettingNamespace(rpc: MuabaseRpcTransport) {
   return {
+    /**
+     * Register a B2B trade invoice for zero-fee multilateral netting (`netting::registerInvoice`).
+     */
+    registerInvoice: async (args: {
+      debtor: string;
+      tokenId: number;
+      grossAmount: { value: number };
+      dueDateSec: number;
+      invoiceHash: string;
+    }): Promise<number> => {
+      if (!args.debtor || args.debtor.trim().length === 0) {
+        throw new Error("debtor must be non-empty");
+      }
+      assertPositiveInteger(args.tokenId, "tokenId");
+      assertPositiveInteger(args.grossAmount?.value, "grossAmount.value");
+      assertPositiveInteger(args.dueDateSec, "dueDateSec");
+      const invoiceHash = assertValidSha256Commitment(args.invoiceHash, "invoiceHash");
+      return rpc.transact<number>(MUABASE_SERVICES.NETTING, "registerInvoice", {
+        debtor: args.debtor.trim(),
+        token_id: args.tokenId,
+        gross_amount: { value: args.grossAmount.value },
+        due_date: new Date(args.dueDateSec * 1000).toISOString(),
+        invoice_hash: invoiceHash,
+      });
+    },
+
+    /**
+     * Query a B2B invoice via `netting` GraphQL (`getInvoice`).
+     */
+    getInvoice: async (invoiceId: number): Promise<B2BInvoiceRecord | null> => {
+      assertPositiveInteger(invoiceId, "invoiceId");
+      const data = await rpc.query<{ getInvoice: B2BInvoiceRecord | null }>(
+        MUABASE_SERVICES.NETTING,
+        `query GetB2BInvoice($invoiceId: Int!) {
+          getInvoice(invoiceId: $invoiceId) {
+            invoiceId
+            creditor
+            debtor
+            tokenId
+            grossAmount {
+              value
+            }
+            remainingBalance {
+              value
+            }
+            dueDate
+            invoiceHash
+            settled
+          }
+        }`,
+        { invoiceId },
+      );
+      return data.getInvoice ?? null;
+    },
+
     /**
      * Execute bilateral B2B invoice set-off (Muqassah).
      * Wasm Service: "netting", Action: "executeBilateralNetting"

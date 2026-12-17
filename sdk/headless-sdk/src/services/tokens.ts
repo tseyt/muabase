@@ -59,39 +59,30 @@ export function createTokensNamespace(rpc: MuabaseRpcTransport) {
 
     getAssetPool: async (tokenId: number): Promise<AssetPoolConfig | null> => {
       assertPositiveInteger(tokenId, "tokenId");
-      const data = await rpc.query<{ assetPool: AssetPoolConfig | null }>(
-        MUABASE_SERVICES.TOKENS,
-        `query GetAssetPool($tokenId: Int!) {
-          assetPool(tokenId: $tokenId) {
-            tokenId
-            legalWrapperHash
-            maxHolders
-            requiredDomainBadge
-            appraiserAccount
-            appraiserAttestationHash
-            tangibleRatioBps
-            priorityWindowSec
-            custodianAccount
-            custodianFeeBps
-            charitySinkAccount
-          }
-        }`,
-        { tokenId },
-      );
-      return data.assetPool ?? null;
+      return rpc.transact<AssetPoolConfig | null>(MUABASE_SERVICES.TOKENS, "getAssetPool", {
+        token_id: tokenId,
+      });
     },
 
-    purchaseDigitalShares: async (args: {
-      poolId: number;
-      amountCents: number;
-      buyer?: string;
+    /**
+     * Credit tokens (including badge-gated AssetPool units) to a receiver (`tokens::credit`).
+     */
+    credit: async (args: {
+      tokenId: number;
+      receiver: string;
+      amount: { value: number };
+      memo?: string;
     }) => {
-      assertPositiveInteger(args.poolId, "poolId");
-      assertPositiveInteger(args.amountCents, "amountCents");
-      return rpc.transact(MUABASE_SERVICES.TOKENS, "purchaseDigitalShares", {
-        poolId: args.poolId,
-        amountCents: args.amountCents,
-        buyer: args.buyer ?? rpc.account,
+      assertPositiveInteger(args.tokenId, "tokenId");
+      if (!args.receiver || args.receiver.trim().length === 0) {
+        throw new Error("receiver must be non-empty");
+      }
+      assertPositiveInteger(args.amount?.value, "amount.value");
+      return rpc.transact(MUABASE_SERVICES.TOKENS, "credit", {
+        token_id: args.tokenId,
+        debitor: args.receiver.trim(),
+        amount: { value: args.amount.value },
+        memo: args.memo ?? "",
       });
     },
   };
