@@ -105,6 +105,14 @@ Implemented in `libraries/veritrie/src/merkleizer.cpp` and `src/detail/merkle_ha
 
 Tables declared in `#[psibase::service_tables]` default to private (`IS_PUBLIC = false`), returning `403` on direct client reads via `TableAccessGate`. World-readable tables must opt in explicitly via `#[table(name = "...", index = 0, public)]`; per-caller reads on private tables route through typed read-only `ViewContext` (`#[view]`) queries. `muabase gen` consumes `muabase.service_abi.v1` JSON schemas to emit `tsc --strict` clients with branded integer scalars (`Cents`, `Bps`, `TokenUnits4`, `Hex32`).
 
+### 4.4 Live SQL Subscription Grammar & Zero-RLS Gate (`muabase.live_sql.v1`)
+
+Implemented in parallel across `libraries/veritrie/include/veritrie/live_sql.hpp`, `rust/muabase_core/src/sql.rs`, `@muabase/headless-sdk/sql`, and `tools/lib/live-sql.mjs`:
+
+- **Bounded Read-Only Grammar:** Supports single-statement `SELECT` queries over explicitly `public` tables (with up to `MAX_LIVE_SQL_JOINS = 2` `INNER JOIN ... ON` clauses) or caller-scoped `#[view]` functions (`FROM viewName(arg1, ...)`), alongside `WHERE` (`=`, `!=`/`<>`, `<`, `<=`, `>`, `>=`, `BETWEEN`, `IN`, `IS NULL`/`IS NOT NULL`, `LIKE`, `AND`/`OR`/`NOT`), `ORDER BY`, `LIMIT`, `OFFSET`, and positional parameter bindings `` `$1` ``..`` `$N` ``.
+- **Safety & Determinism Rejections:** Rejects DML/DDL/DCL/RLS statements (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `CREATE`, `TRUNCATE`, `POLICY`, `GRANT`, `REVOKE`), multi-statement semicolons, `LEFT`/`RIGHT`/`FULL`/`CROSS` or unconditioned joins, and floating-point literals (`12.5`, `1e3`) across money and predicate paths.
+- **Zero SQL RLS Enforcement:** Direct SQL queries referencing any private table abort at `authorize_live_sql` / `TableAccessGate` with `403 Forbidden`; per-caller row scoping executes deterministically inside Rust `#[view]` code without database `CREATE POLICY` / `SECURITY DEFINER` rules, while reactive subscriptions push invalidations via `RealtimeEventBus` (`sql=` / `tables=` query filters).
+
 ---
 
 ## 5. Exact Integer State-Transition Equations

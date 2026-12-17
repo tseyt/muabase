@@ -1,11 +1,11 @@
 ---
 name: muabase
-description: Build, query, and audit zero-middleware applications on Muabase (VeriTrie Wasm-in-Database OS on psibase). Use whenever writing @muabase/headless-sdk code, querying VeriTrie tables via GraphQL, dispatching Wasm service actions, validating commercial/custody/intent invariants (93/4/3 governed splits, >= 5100 bps tangible floor, dual-witness SHA-256 gates, full-reserve custody solvency, muabase.intent.v1 previews), or translating between institutional and Fiqh al-Mu'amalat locales.
+description: Build, query, and audit zero-middleware applications on Muabase (VeriTrie Wasm-in-Database OS on psibase). Use whenever writing @muabase/headless-sdk code, running live SQL-style queries (muabase.live_sql.v1 / useMuabaseSql) or GraphQL over VeriTrie tables, dispatching Wasm service actions, validating commercial/custody/intent invariants (93/4/3 governed splits, >= 5100 bps tangible floor, dual-witness SHA-256 gates, full-reserve custody solvency, muabase.intent.v1 previews), or translating between institutional and Fiqh al-Mu'amalat locales.
 ---
 
 # Muabase Core Agent Skill
 
-Muabase is a verifiable, real-time backend built on `psibase` and verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`). Frontends connect directly to `psinode` via GraphQL, reactive SSE, and Wasm actions without intermediate application servers, guided by the Four-Pillar Thesis (**Constrain the Machine, Free the Human** — see `OPINIONS.md` and `doc/REGULATORY_THESIS.md`).
+Muabase is a verifiable, real-time backend built on `psibase` and verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`). Frontends connect directly to `psinode` via live SQL-style queries (`useMuabaseSql` / `client.querySql`), GraphQL, reactive SSE, and Wasm actions (zero per-table SQL RLS policy sprawl) without intermediate application servers, guided by the Four-Pillar Thesis (**Constrain the Machine, Free the Human** — see `OPINIONS.md` and `doc/REGULATORY_THESIS.md`).
 
 ## 1. Use the Muabase MCP Server or Unified CLI First
 
@@ -17,13 +17,14 @@ Never reinvent escrow ledgers, custody segregation, split math, Merkle proofs, o
 - `muabase_compute_split` — Exact integer math for governed commercial splits (`93/4/3` default, `<= 500 bps` SaaS ceiling) and `ZAKAT_TAMLIK_100`.
 - `muabase_hash_evidence` — Generate 32-byte `0x`-prefixed SHA-256 Ricardian / zero-PII / `intent_hash` digests.
 - `muabase_validate_action` / `muabase_call_action` — Pre-flight validate invariants and dispatch to `psinode`.
-- `muabase_query_graphql` — Query live VeriTrie tables directly.
+- `muabase_query_graphql` / `muabase_query_sql` — Query live VeriTrie public tables or caller-scoped `#[view]`s directly via GraphQL or `muabase.live_sql.v1` (zero SQL RLS).
 - `muabase_verify_merkle_proof` — Offline cryptographic verification of `veritrie.state_proof.v1` proofs.
 
 Or use the zero-dependency JSON-first CLI directly:
 ```bash
 node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json
 node tools/muabase-cli/bin/muabase.mjs doctor --json
+node tools/muabase-cli/bin/muabase.mjs sql lease "SELECT id, rent_cents FROM LeaseTable LIMIT 10" --dry-run --json
 ```
 
 ## 2. Canonical Wasm Service Slugs (Never Hallucinate)
@@ -79,6 +80,7 @@ import {
   centsToQuantity,
   createMuabaseClient,
   fingerprintArtifact,
+  useMuabaseSql,
   useMuabaseTable,
 } from "@muabase/headless-sdk";
 
@@ -88,6 +90,9 @@ export const client = createMuabaseClient({
   account: "alice",
   transport: "gateway", // or "subdomain" for hostname endpoints
 });
+
+// Live SQL-style queries over public tables or caller-scoped #[view]s (zero SQL RLS)
+const leases = await client.querySql("lease", "SELECT id, rent_cents FROM LeaseTable WHERE status = $1", ["ACTIVE"]);
 
 // Deterministic SHA-256 digest of canonical JSON metadata or bytes + 4-decimal unit helper
 const digest = await fingerprintArtifact({ kind: "listing", slug: "cam-01" });
