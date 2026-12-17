@@ -1,6 +1,6 @@
-#include <muabase_db/dwal_merkle.hpp>
-#include <muabase_db/node_mode.hpp>
-#include <muabase_db/realtime_bus.hpp>
+#include <veritrie/dwal_merkle.hpp>
+#include <veritrie/node_mode.hpp>
+#include <veritrie/realtime_bus.hpp>
 #include <psibase/ConfigFile.hpp>
 #include <psibase/LogSocket.hpp>
 #include <psibase/Mount.hpp>
@@ -922,18 +922,22 @@ inline constexpr std::size_t ceil_log2(std::size_t v)
    return result;
 }
 
-struct DbConfig
+veritrie::SyncPolicy parse_sync_policy(std::string_view s, veritrie::NodeExecutionMode mode)
 {
-   DbConfig(byte_size cache)
+   if (s.empty())
    {
-      cool_bytes = warm_bytes = hot_bytes = cache.value / 2;
-      cold_bytes                          = 64 * 1024 * 1024;
+      return mode == veritrie::NodeExecutionMode::Bft ? veritrie::SyncPolicy::Full
+                                                      : veritrie::SyncPolicy::None;
    }
-   uint64_t hot_bytes;
-   uint64_t warm_bytes;
-   uint64_t cool_bytes;
-   uint64_t cold_bytes;
-};
+   if (s == "none")
+      return veritrie::SyncPolicy::None;
+   if (s == "flush")
+      return veritrie::SyncPolicy::Flush;
+   if (s == "full")
+      return veritrie::SyncPolicy::Full;
+   throw std::runtime_error("Invalid --database-sync value '" + std::string(s) +
+                            "' (expected none, flush, or full)");
+}
 
 struct TLSConfig
 {
@@ -1196,7 +1200,7 @@ struct ShutdownTimer
 
 void run(const std::string&              db_path,
          const std::string&              db_template,
-         const DbConfig&                 db_conf,
+         const veritrie::StoreConfig&    db_conf,
          AccountNumber                   producer,
          std::shared_ptr<CompoundProver> prover,
          std::string_view                passphrase,
@@ -1215,11 +1219,7 @@ void run(const std::string&              db_path,
 
    // TODO: configurable WasmCache size
    auto sharedState = std::make_shared<psibase::SharedState>(
-       SharedDatabase{
-           db_path,
-           {db_conf.hot_bytes, db_conf.warm_bytes, db_conf.cool_bytes, db_conf.cold_bytes},
-           triedent::open_mode::resize},
-       WasmCache{128});
+       SharedDatabase{db_path, db_conf, veritrie::OpenMode::Resize}, WasmCache{128});
    auto system      = sharedState->getSystemContext();
    auto proofSystem = sharedState->getSystemContext();
 
@@ -1228,10 +1228,7 @@ void run(const std::string&              db_path,
    if (system->sharedDatabase.isSlow())
    {
       PSIBASE_LOG(psibase::loggers::generic::get(), warning)
-          << "unable to lock memory for " << db_path
-          << ". Try upgrading your shell's limits using \"sudo prlimit --memlock=-1 --pid "
-             "$$\". "
-             "If that doesn't work, try running psinode with \"sudo\".";
+          << "database background garbage reclamation is queued deep for " << db_path << ".";
    }
 
    {
@@ -1878,7 +1875,7 @@ void run(const std::string&              db_path,
             std::vector<std::byte> targetKey;
             if (req.keyHex && !req.keyHex->empty())
             {
-               auto decoded = muabase_db::hex_to_bytes(*req.keyHex);
+               auto decoded = veritrie::hex_to_bytes(*req.keyHex);
                if (!decoded)
                   throw std::runtime_error("Invalid keyHex");
                targetKey = std::move(*decoded);
@@ -1897,7 +1894,7 @@ void run(const std::string&              db_path,
             std::vector<char> prefix;
             if (req.prefixHex && !req.prefixHex->empty())
             {
-               auto decoded = muabase_db::hex_to_bytes(*req.prefixHex);
+               auto decoded = veritrie::hex_to_bytes(*req.prefixHex);
                if (!decoded)
                   throw std::runtime_error("Invalid prefixHex");
                prefix.resize(decoded->size());
@@ -1917,8 +1914,8 @@ void run(const std::string&              db_path,
             auto     session = db.startRead();
             auto     status  = db.kvGet<StatusRow>(DbId::native, statusKey());
 
-            muabase_db::EphemeralProofBuilder proofBuilder;
-            std::vector<char>                 cursor = prefix;
+            veritrie::EphemeralProofBuilder proofBuilder;
+            std::vector<char>               cursor = prefix;
             while (auto kv = db.kvGreaterEqualRaw(targetDb, cursor, prefix.size()))
             {
                proofBuilder.upsert(
@@ -1928,18 +1925,18 @@ void run(const std::string&              db_path,
                cursor.push_back('\0');
             }
 
-            muabase_db::BlockHeaderAnchor anchor{};
+            veritrie::BlockHeaderAnchor anchor{};
             if (status && status->head)
             {
                anchor.block_num = status->head->header.blockNum;
-               anchor.block_id  = muabase_db::bytes_to_hex(
+               anchor.block_id  = veritrie::bytes_to_hex(
                    {reinterpret_cast<const std::byte*>(status->head->blockId.data()),
                      status->head->blockId.size()});
                anchor.producer = status->head->header.producer.str();
             }
 
             auto        bundle = proofBuilder.prove(targetKey, std::move(anchor));
-            std::string body   = muabase_db::anchored_proof_to_json(bundle);
+            std::string body   = veritrie::anchored_proof_to_json(bundle);
             callback(
                 [body = std::move(body)]() mutable
                 { return std::vector<char>(body.begin(), body.end()); });
@@ -1950,7 +1947,7 @@ void run(const std::string&              db_path,
          }
       };
 
-      auto realtimeBus = std::make_shared<muabase_db::RealtimeEventBus>(1024);
+      auto realtimeBus = std::make_shared<veritrie::RealtimeEventBus>(1024);
 
       http_config->get_realtime_sse = [realtimeBus](std::vector<char> json, auto callback)
       {
@@ -1964,7 +1961,7 @@ void run(const std::string&              db_path,
             if (!req.lastEventId.empty())
                header_last_id = std::stoull(req.lastEventId);
 
-            auto filter = muabase_db::parse_realtime_query(req.target, header_last_id);
+            auto filter = veritrie::parse_realtime_query(req.target, header_last_id);
             if (!filter)
                throw std::runtime_error(
                    "{\"ok\":false,\"error\":\"Invalid SSE query (service and table required)\"}");
@@ -1972,7 +1969,7 @@ void run(const std::string&              db_path,
             auto        events = realtimeBus->poll_since(*filter);
             std::string body   = ": connected\n\n";
             for (const auto& ev : events)
-               body += muabase_db::format_sse_frame(ev, filter->include_proof);
+               body += veritrie::format_sse_frame(ev, filter->include_proof);
 
             callback(
                 [body = std::move(body)]() mutable
@@ -1992,10 +1989,10 @@ void run(const std::string&              db_path,
             json.push_back('\0');
             psio::json_token_stream stream(json.data());
             auto                    env   = psio::from_json<ActionGatewayEnvelope>(stream);
-            auto                    route = muabase_db::parse_action_gateway_path(env.target);
+            auto                    route = veritrie::parse_action_gateway_path(env.target);
             if (!route)
             {
-               callback(muabase_db::format_action_revert_json(
+               callback(veritrie::format_action_revert_json(
                    "unknown", "unknown", "Invalid action gateway path"));
                return;
             }
@@ -2006,10 +2003,10 @@ void run(const std::string&              db_path,
             auto     rev = system->sharedDatabase.getHead();
             Database db{system->sharedDatabase, rev};
             auto     session = db.startRead();
-            auto     account = db.kvGet<AccountRow>(DbId::native, accountKey(AccountNumber{route->service}));
-            if (!account)
+            auto     code    = db.kvGet<CodeRow>(CodeRow::db, codeKey(AccountNumber{route->service}));
+            if (!code)
             {
-               callback(muabase_db::format_action_revert_json(
+               callback(veritrie::format_action_revert_json(
                    route->service, route->method, "Target service account not found"));
                return;
             }
@@ -2024,7 +2021,7 @@ void run(const std::string&              db_path,
          }
          catch (std::exception& e)
          {
-            callback(muabase_db::format_action_revert_json("gateway", "dispatch", e.what()));
+            callback(veritrie::format_action_revert_json("gateway", "dispatch", e.what()));
          }
       };
 
@@ -2095,6 +2092,7 @@ int main(int argc, char* argv[])
    std::vector<std::string> root_ca;
    std::string              tls_cert;
    std::string              tls_key;
+   std::string              db_sync_str;
    byte_size                db_cache_size;
    byte_size                db_size;
    Timeout                  http_timeout;
@@ -2150,11 +2148,13 @@ int main(int argc, char* argv[])
        "Makes files available to services");
    opt("database-template", po::value(&db_template)->default_value("XDefault", ""),
        "Template to install when initializing a new database");
+   opt("database-sync",
+       po::value<std::string>(&db_sync_str)->default_value("")->value_name("policy"),
+       "VeriTrie persistence sync policy: none | flush | full (defaults to full in bft mode, none "
+       "otherwise)");
    opt("database-cache-size",
        po::value(&db_cache_size)->default_value({std::size_t(1) << 33}, "8 GiB"),
-       "The amount of RAM reserved for the database cache. Must be at least 64 MiB. Warning: "
-       "If this is reduced, it may cause a significant delay on startup as the database is "
-       "reorganized. This option is subject to change.");
+       "Deprecated compatibility no-op (VeriTrie uses demand-paged segments).");
 #ifdef PSIBASE_ENABLE_SSL
    opt("tls-trustfile", po::value(&root_ca)->default_value({}, "")->value_name("path"),
        "A list of trusted Certification Authorities in PEM format");
@@ -2261,26 +2261,28 @@ int main(int argc, char* argv[])
       return 1;
    }
 
-   auto parsed_mode = muabase_db::parse_node_mode(mode_str);
+   auto parsed_mode = veritrie::parse_node_mode(mode_str);
    if (!parsed_mode)
    {
       std::cerr << "Invalid --mode '" << mode_str
                 << "' (expected standalone, anchor, or bft)\n";
       return 1;
    }
-   if (*parsed_mode != muabase_db::NodeExecutionMode::Bft)
+   if (*parsed_mode != veritrie::NodeExecutionMode::Bft)
    {
       if (producer.empty())
          producer = "local";
       if (listen.empty())
          listen.push_back(http::parse_listen("127.0.0.1:8080"));
    }
+   veritrie::SyncPolicy sync_policy = veritrie::SyncPolicy::None;
    try
    {
-      muabase_db::validate_node_mode_config(muabase_db::NodeModeConfig{
+      sync_policy = parse_sync_policy(db_sync_str, *parsed_mode);
+      veritrie::validate_node_mode_config(veritrie::NodeModeConfig{
           .mode                    = *parsed_mode,
           .anchor_interval_commits = anchor_interval,
-          .validator_count         = *parsed_mode == muabase_db::NodeExecutionMode::Bft ? 4u : 1u,
+          .validator_count         = *parsed_mode == veritrie::NodeExecutionMode::Bft ? 4u : 1u,
           .producer_name           = producer.empty() ? std::string("bft-node") : producer,
       });
    }
@@ -2291,21 +2293,26 @@ int main(int argc, char* argv[])
    }
 
    std::string db_path{*database};
+   (void)db_cache_size;
 
    try
    {
       psibase::loggers::set_path(db_path);
       psibase::loggers::configure(vm);
       PSIBASE_LOG(psibase::loggers::generic::get(), info)
-          << "Starting psinode in " << muabase_db::node_mode_to_string(*parsed_mode)
+          << "Starting psinode in " << veritrie::node_mode_to_string(*parsed_mode)
           << " mode (anchor_interval=" << anchor_interval << ")";
+      veritrie::StoreConfig store_cfg{
+          .segment_bytes = 32ull * 1024 * 1024,
+          .sync          = sync_policy,
+      };
       RestartInfo restart;
       while (true)
       {
          restart.args.reset();
-         run(db_path, db_template, DbConfig{db_cache_size}, AccountNumber{producer}, keys,
-             passphrase, pkcs11_modules, listen, mountpoints, http_timeout, service_threads,
-             root_ca, tls_cert, tls_key, extra_options, restart);
+         run(db_path, db_template, store_cfg, AccountNumber{producer}, keys, passphrase,
+             pkcs11_modules, listen, mountpoints, http_timeout, service_threads, root_ca, tls_cert,
+             tls_key, extra_options, restart);
          if (!restart.args || !restart.args->restart)
          {
             PSIBASE_LOG(psibase::loggers::generic::get(), info) << "Shutdown";

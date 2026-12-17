@@ -5,18 +5,10 @@
 #include <psibase/blob.hpp>
 #include <psio/fracpack.hpp>
 #include <psio/to_key.hpp>
-#include <triedent/cow_ptr.hpp>
-#include <triedent/file_fwd.hpp>
+#include <veritrie/store.hpp>
 
 #include <array>
 #include <filesystem>
-
-namespace triedent
-{
-   class write_session;
-   class root;
-   struct database_config;
-}  // namespace triedent
 
 namespace psibase::net
 {
@@ -34,10 +26,10 @@ namespace psibase
    struct Revision;
    using ConstRevisionPtr = std::shared_ptr<const Revision>;
 
-   using Writer    = triedent::write_session;
+   using Writer    = veritrie::WriteSession;
    using WriterPtr = std::shared_ptr<Writer>;
 
-   using DbPtr = triedent::cow_ptr<triedent::root>;
+   using DbPtr = veritrie::ArtRoot;
 
    struct DbChangeSet
    {
@@ -114,9 +106,9 @@ namespace psibase
       std::shared_ptr<SharedDatabaseImpl> impl;
 
       SharedDatabase() = default;
-      SharedDatabase(const std::filesystem::path&     dir,
-                     const triedent::database_config& config,
-                     triedent::open_mode              mode = triedent::open_mode::create);
+      SharedDatabase(const std::filesystem::path& dir,
+                     const veritrie::StoreConfig& config = {},
+                     veritrie::OpenMode           mode   = veritrie::OpenMode::Create);
       SharedDatabase(const SharedDatabase&) = default;
       SharedDatabase(SharedDatabase&&)      = default;
 

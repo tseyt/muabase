@@ -19,3 +19,8 @@ add_executable(SecretsTests SecretsTests.cpp)
 target_compile_definitions(SecretsTests PUBLIC -DCATCH_CONFIG_ENABLE_ALL_STRINGMAKERS=1)
 target_link_libraries(SecretsTests psibase Catch2::Catch2WithMain Threads::Threads)
 add_test(NAME SecrestsTests COMMAND SecretsTests)
+
+add_executable(VeriTrieDatabaseTests VeriTrieDatabaseTests.cpp)
+target_link_directories(VeriTrieDatabaseTests PUBLIC ${ICU_LIBRARY_DIR})
+target_link_libraries(VeriTrieDatabaseTests psibase Catch2::Catch2WithMain Threads::Threads)
+add_test(NAME VeriTrieDatabaseTests COMMAND VeriTrieDatabaseTests)

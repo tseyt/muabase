@@ -296,13 +296,13 @@ struct test_chain
       head = this->db.getHead();
    }
 
-   test_chain(::state&                         state,
-              const std::filesystem::path&     path,
-              const triedent::database_config& config,
-              triedent::open_mode              mode)
+   test_chain(::state&                     state,
+              const std::filesystem::path& path,
+              const veritrie::StoreConfig& config,
+              veritrie::OpenMode           mode)
        : test_chain{state, {path, config, mode}}
    {
-      if (mode != triedent::open_mode::read_only)
+      if (mode != veritrie::OpenMode::ReadOnly)
       {
          sys->sockets->set(*writer, psibase::SocketRow::producer_multicast,
                            std::make_shared<NullSocket>());
@@ -1168,22 +1168,46 @@ struct callbacks
       return result;
    }
 
+   struct WasmDatabaseConfig
+   {
+      uint64_t hot_bytes;
+      uint64_t warm_bytes;
+      uint64_t cool_bytes;
+      uint64_t cold_bytes;
+   };
+   static_assert(sizeof(WasmDatabaseConfig) == 32);
+
+   static veritrie::StoreConfig to_store_config(uint64_t hot_bytes) noexcept
+   {
+      constexpr std::size_t kDefaultSeg = 32ull << 20;
+      constexpr std::size_t kMinSeg     = 16ull << 20;
+      constexpr std::size_t kMaxSeg     = 64ull << 20;
+      const std::size_t     requested =
+          hot_bytes ? static_cast<std::size_t>(std::min<uint64_t>(hot_bytes, kMaxSeg))
+                    : kDefaultSeg;
+      return veritrie::StoreConfig{
+          .segment_bytes = std::clamp(requested, kMinSeg, kMaxSeg),
+      };
+   }
+
    uint32_t testerCreateChain(uint64_t hot_bytes,
                               uint64_t warm_bytes,
                               uint64_t cool_bytes,
                               uint64_t cold_bytes)
    {
+      (void)warm_bytes;
+      (void)cool_bytes;
+      (void)cold_bytes;
       state.chains.push_back(std::make_unique<test_chain>(
-          state, std::filesystem::temp_directory_path(),
-          triedent::database_config{hot_bytes, warm_bytes, cool_bytes, cold_bytes},
-          triedent::open_mode::temporary));
+          state, std::filesystem::temp_directory_path(), to_store_config(hot_bytes),
+          veritrie::OpenMode::Temporary));
       return state.chains.size() - 1;
    }
 
-   uint32_t testerOpenChain(span<const char>                          path,
-                            wasi_oflags_t                             oflags,
-                            wasi_rights_t                             fs_rights_base,
-                            wasm_ptr<const triedent::database_config> config)
+   uint32_t testerOpenChain(span<const char>                   path,
+                            wasi_oflags_t                      oflags,
+                            wasi_rights_t                      fs_rights_base,
+                            wasm_ptr<const WasmDatabaseConfig> config)
    {
       bool read   = fs_rights_base & wasi_rights_fd_read;
       bool write  = fs_rights_base & wasi_rights_fd_write;
@@ -1193,27 +1217,28 @@ struct callbacks
 
       psibase::check(read, "Chain cannot be opened without read access");
 
-      triedent::open_mode mode;
+      veritrie::OpenMode mode;
       if (!write)
       {
          if (create || excl || trunc)
             throw std::runtime_error("Unsupported combination of flags for openChain");
-         mode = triedent::open_mode::read_only;
+         mode = veritrie::OpenMode::ReadOnly;
       }
       else if (!create && !excl && !trunc)
-         mode = triedent::open_mode::read_write;
+         mode = veritrie::OpenMode::ReadWrite;
       else if (create && !excl && !trunc)
-         mode = triedent::open_mode::create;
+         mode = veritrie::OpenMode::Create;
       else if (create && excl && !trunc)
-         mode = triedent::open_mode::create_new;
+         mode = veritrie::OpenMode::CreateNew;
       else if (create && !excl && trunc)
-         mode = triedent::open_mode::trunc;
+         mode = veritrie::OpenMode::Trunc;
       else
          throw std::runtime_error("Unsupported combination of flags for openChain");
 
+      const veritrie::StoreConfig store_cfg =
+          create ? to_store_config(config->hot_bytes) : veritrie::StoreConfig{};
       state.chains.push_back(std::make_unique<test_chain>(
-          state, std::string_view{path.data(), path.size()},
-          create ? *config : triedent::database_config{1 << 27, 1 << 27, 1 << 27, 1 << 27}, mode));
+          state, std::string_view{path.data(), path.size()}, store_cfg, mode));
       return state.chains.size() - 1;
    }
 

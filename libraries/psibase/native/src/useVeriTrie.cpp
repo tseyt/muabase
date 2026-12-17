@@ -3,7 +3,17 @@
 #include <boost/filesystem/operations.hpp>
 #include <psibase/Socket.hpp>
 #include <psibase/nativeTables.hpp>
-#include <triedent/database.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstring>
+#include <memory>
+#include <mutex>
+#include <ranges>
+#include <span>
+#include <stdexcept>
+#include <vector>
 
 namespace psibase
 {
@@ -14,15 +24,13 @@ namespace psibase
    static const char revisionHeadKey[] = {revisionHeadPrefix};
    static const char subjectiveKey[]   = {subjectivePrefix};
 
-   // TODO: should this be defined in a header or even loaded from the db?
-   // It is not consensus, so it's somewhat safe to change it.
    static constexpr std::size_t maxSubjectiveTransactionDepth = 8;
 
    static auto revisionById(const Checksum256& blockId)
    {
       std::array<char, std::tuple_size<Checksum256>() + 1> result;
       result[0] = revisionByIdPrefix;
-      memcpy(result.data() + 1, blockId.data(), blockId.size());
+      std::memcpy(result.data() + 1, blockId.data(), blockId.size());
       return result;
    }
 
@@ -31,7 +39,6 @@ namespace psibase
       void prepare(DbChangeSet& changes)
       {
          std::ranges::sort(changes.ranges, {}, &DbChangeSet::Range::lower);
-         // merge adjacent and overlapping ranges
          auto pos = changes.ranges.begin();
          auto end = changes.ranges.end();
          if (pos != end)
@@ -61,10 +68,12 @@ namespace psibase
             changes.ranges.erase(out, changes.ranges.end());
          }
       }
+
       std::vector<unsigned char> keyExact(std::span<const char> key)
       {
          return {key.begin(), key.end()};
       }
+
       std::vector<unsigned char> keyNext(std::span<const char> key)
       {
          std::vector<unsigned char> result;
@@ -73,6 +82,7 @@ namespace psibase
          result.push_back(0);
          return result;
       }
+
       std::vector<unsigned char> keyNextPrefix(std::span<const char> key)
       {
          auto result = keyExact(key);
@@ -82,6 +92,7 @@ namespace psibase
             ++result.back();
          return result;
       }
+
       std::span<const char> dbKey(const std::vector<unsigned char>& v)
       {
          return {reinterpret_cast<const char*>(v.data()), v.size()};
@@ -91,13 +102,25 @@ namespace psibase
       {
          return db >= DbId::beginIndependent && db < DbId::endIndependent;
       }
+
       std::uint32_t independentIndex(DbId db)
       {
          assert(isIndependent(db));
          return static_cast<std::uint32_t>(db) - static_cast<std::uint32_t>(DbId::beginIndependent);
       }
 
+      // Chain DBs buffered via veritrie::Delta during block/transaction writes (0..4);
+      // DbId::prevAuthServices (5), independent DBs (64..67), and DbId::temporary (68)
+      // operate directly on ArtRoot handles.
+      static constexpr std::size_t   numDeltaChainDbs    = static_cast<std::size_t>(DbId::prevAuthServices);
+      static constexpr std::uint64_t kFoldThresholdBytes = 256ull * 1024 * 1024;
+
+      bool isDeltaChainDb(DbId db) noexcept
+      {
+         return static_cast<std::uint32_t>(db) < numDeltaChainDbs;
+      }
    }  // namespace
+
    void DbChangeSet::onRead(std::span<const char> key)
    {
       ranges.push_back({.lower = keyExact(key), .upper = keyNext(key)});
@@ -127,10 +150,9 @@ namespace psibase
       ranges.push_back({.lower = keyExact(key), .upper = keyNext(key), .write = true});
    }
 
-   // TODO: move triedent::root destruction to a gc thread
    struct Revision
    {
-      triedent::shared_root roots[numChainDatabases];
+      veritrie::ArtRoot roots[numChainDatabases];
 
       Revision()                           = default;
       Revision(const Revision&)            = delete;
@@ -140,42 +162,41 @@ namespace psibase
 
       std::shared_ptr<Revision> clone() const
       {
-         std::shared_ptr<Revision> result = std::make_shared<Revision>();
-
-         for (uint32_t i = 0; i < numChainDatabases; ++i)
+         auto result = std::make_shared<Revision>();
+         for (std::size_t i = 0; i < numChainDatabases; ++i)
             result->roots[i] = roots[i];
-
          return result;
       }
-   };  // Revision
+   };
 
-   static std::shared_ptr<Revision> loadRevision(triedent::write_session&     s,
-                                                 const triedent::shared_root& topRoot,
-                                                 std::span<const char>        key,
-                                                 bool nullIfNotFound = false)
+   static std::shared_ptr<Revision> loadRevision(veritrie::WriteSession&  s,
+                                                 const veritrie::ArtRoot& topRoot,
+                                                 std::span<const char>    key,
+                                                 bool                     nullIfNotFound = false)
    {
-      auto                               revision = std::make_shared<Revision>();
-      std::vector<triedent::shared_root> roots;
+      auto                           revision = std::make_shared<Revision>();
+      std::vector<veritrie::ArtRoot> roots;
       if (s.get(topRoot, key, nullptr, &roots))
       {
          check(roots.size() == numChainDatabases, "wrong number of roots in database");
-         for (size_t i = 0; i < roots.size(); ++i)
+         for (std::size_t i = 0; i < roots.size(); ++i)
             revision->roots[i] = std::move(roots[i]);
       }
       else if (nullIfNotFound)
+      {
          return nullptr;
-
+      }
       return revision;
    }
 
    struct SharedDatabaseImpl
    {
-      std::shared_ptr<triedent::database> trie;
+      std::shared_ptr<veritrie::Store> store;
 
       DatabaseCallbacks* callbacks = nullptr;
 
-      std::mutex            topMutex;
-      triedent::shared_root topRoot;
+      std::mutex        topMutex;
+      veritrie::ArtRoot topRoot;
 
       std::mutex                      headMutex;
       std::shared_ptr<const Revision> head;
@@ -187,34 +208,29 @@ namespace psibase
           static_cast<std::uint32_t>(DbId::endPersistent) -
           static_cast<std::uint32_t>(DbId::beginIndependent);
 
-      SharedDatabaseImpl(const std::filesystem::path&     dir,
-                         const triedent::database_config& config,
-                         triedent::open_mode              mode)
+      SharedDatabaseImpl(const std::filesystem::path& dir,
+                         const veritrie::StoreConfig& config,
+                         veritrie::OpenMode           mode)
       {
-         // The largest object is 16 MiB
-         // Each file must be at least double this
-         constexpr std::uint64_t min_size = 32 * 1024 * 1024;
-         if (config.hot_bytes < min_size || config.warm_bytes < min_size ||
-             config.cool_bytes < min_size || config.cold_bytes < min_size)
-         {
-            throw std::runtime_error("Requested database size is too small");
-         }
-         trie    = std::make_shared<triedent::database>(dir.c_str(), config, mode);
-         auto s  = trie->start_write_session();
+         store   = std::make_shared<veritrie::Store>(dir, config, mode);
+         auto s  = store->start_write_session();
          topRoot = s->get_top_root();
          head    = loadRevision(*s, topRoot, revisionHeadKey);
 
-         std::vector<triedent::shared_root> roots;
+         std::vector<veritrie::ArtRoot> roots;
          if (s->get(topRoot, subjectiveKey, nullptr, &roots))
          {
             check(roots.size() == numPersistentDatabases, "Wrong number of subjective databases");
             for (std::size_t i = 0; i < numPersistentDatabases; ++i)
-               subjective[i] = roots[i];
+               subjective[i] = std::move(roots[i]);
          }
       }
 
       SharedDatabaseImpl(const SharedDatabaseImpl& other)
-          : trie(other.trie), topRoot(other.topRoot), head(other.head), subjective(other.subjective)
+          : store(other.store),
+            topRoot(other.topRoot),
+            head(other.head),
+            subjective(other.subjective)
       {
       }
 
@@ -236,11 +252,11 @@ namespace psibase
          return head;
       }
 
-      void setHead(triedent::write_session& session, std::shared_ptr<const Revision> r)
+      void setHead(veritrie::WriteSession& session, std::shared_ptr<const Revision> r)
       {
          {
             std::lock_guard lock{topMutex};
-            session.upsert(topRoot, revisionHeadKey, r->roots);
+            session.upsert_roots(topRoot, revisionHeadKey, r->roots);
             session.set_top_root(topRoot);
          }
 
@@ -248,12 +264,12 @@ namespace psibase
          head = std::move(r);
       }
 
-      void writeRevision(triedent::write_session& session,
-                         const Checksum256&       blockId,
-                         const Revision&          r)
+      void writeRevision(veritrie::WriteSession& session,
+                         const Checksum256&      blockId,
+                         const Revision&         r)
       {
          std::lock_guard lock{topMutex};
-         session.upsert(topRoot, revisionById(blockId), r.roots);
+         session.upsert_roots(topRoot, revisionById(blockId), r.roots);
          session.set_top_root(topRoot);
       }
 
@@ -264,9 +280,9 @@ namespace psibase
       std::span<DbPtr> session() { return std::span{subjective}.subspan(numPersistentDatabases); }
    };  // SharedDatabaseImpl
 
-   SharedDatabase::SharedDatabase(const std::filesystem::path&     dir,
-                                  const triedent::database_config& config,
-                                  triedent::open_mode              mode)
+   SharedDatabase::SharedDatabase(const std::filesystem::path& dir,
+                                  const veritrie::StoreConfig& config,
+                                  veritrie::OpenMode           mode)
        : impl{std::make_shared<SharedDatabaseImpl>(dir, config, mode)}
    {
    }
@@ -294,12 +310,12 @@ namespace psibase
 
    WriterPtr SharedDatabase::createWriter()
    {
-      return impl->trie->start_write_session();
+      return impl->store->start_write_session();
    }
 
    void SharedDatabase::setHead(Writer& writer, ConstRevisionPtr revision)
    {
-      return impl->setHead(writer, revision);
+      return impl->setHead(writer, std::move(revision));
    }
 
    ConstRevisionPtr SharedDatabase::getRevision(Writer& writer, const Checksum256& blockId)
@@ -307,22 +323,18 @@ namespace psibase
       return loadRevision(writer, impl->getTopRoot(), revisionById(blockId), true);
    }
 
-   // TODO: move triedent::root destruction to a gc thread
    void SharedDatabase::removeRevisions(Writer& writer, const Checksum256& irreversible)
    {
-      // TODO: Reduce critical section
       auto              nativeSubjective = impl->getNativeSubjective();
       std::lock_guard   lock{impl->topMutex};
       std::vector<char> key{revisionByIdPrefix};
       std::vector<char> tmpKey;
       bool              hasIrreversible = false;
 
-      // Remove everything with a blockNum <= irreversible's, except irreversible
-      // and saved snapshots.
-      while (writer.get_greater_equal(impl->topRoot, key, &key, nullptr, nullptr))
+      while (writer.get_greater_equal(impl->topRoot, key, 0, &key, nullptr, nullptr))
       {
          if (key.size() != 1 + irreversible.size() || key[0] != revisionByIdPrefix ||
-             memcmp(key.data() + 1, irreversible.data(), sizeof(BlockNum)) > 0)
+             std::memcmp(key.data() + 1, irreversible.data(), sizeof(BlockNum)) > 0)
             break;
          Checksum256 id;
          std::memcpy(id.data(), key.data() + 1, id.size());
@@ -343,12 +355,10 @@ namespace psibase
 
       if (hasIrreversible)
       {
-         // Remove everything with a blockNum > irreversible's which builds on a block
-         // no longer present.
-         std::vector<triedent::shared_root> roots;
-         std::vector<char>                  statusBytes;
-         auto                               sk = psio::convert_to_key(statusKey());
-         while (writer.get_greater_equal(impl->topRoot, key, &key, nullptr, &roots))
+         std::vector<veritrie::ArtRoot> roots;
+         std::vector<char>              statusBytes;
+         auto                           sk = psio::convert_to_key(statusKey());
+         while (writer.get_greater_equal(impl->topRoot, key, 0, &key, nullptr, &roots))
          {
             if (key.size() != 1 + irreversible.size() || key[0] != revisionByIdPrefix)
                break;
@@ -376,7 +386,7 @@ namespace psibase
       std::lock_guard l{impl->subjectiveMutex};
       writer.upsert(impl->subjective[independentIndex(db)], key, value);
       std::lock_guard lock{impl->topMutex};
-      writer.upsert(impl->topRoot, subjectiveKey, impl->persistent());
+      writer.upsert_roots(impl->topRoot, subjectiveKey, impl->persistent());
       writer.set_top_root(impl->topRoot);
    }
 
@@ -385,7 +395,7 @@ namespace psibase
       std::lock_guard l{impl->subjectiveMutex};
       writer.remove(impl->subjective[independentIndex(db)], key);
       std::lock_guard lock{impl->topMutex};
-      writer.upsert(impl->topRoot, subjectiveKey, impl->persistent());
+      writer.upsert_roots(impl->topRoot, subjectiveKey, impl->persistent());
       writer.set_top_root(impl->topRoot);
    }
 
@@ -447,7 +457,7 @@ namespace psibase
             }
          }
          std::lock_guard lock{impl->topMutex};
-         writer.upsert(impl->topRoot, subjectiveKey, impl->persistent());
+         writer.upsert_roots(impl->topRoot, subjectiveKey, impl->persistent());
          writer.set_top_root(impl->topRoot);
       }
       return true;
@@ -455,13 +465,12 @@ namespace psibase
 
    bool SharedDatabase::isSlow() const
    {
-      return impl->trie->is_slow();
+      return impl->store->is_slow();
    }
 
    std::vector<std::span<const char>> SharedDatabase::span() const
    {
-      auto result = impl->trie->span();
-      return {result.begin(), result.end()};
+      return impl->store->memory_spans();
    }
 
    void SharedDatabase::setCallbacks(DatabaseCallbacks* callbacks)
@@ -495,14 +504,21 @@ namespace psibase
 
    struct DatabaseImpl
    {
-      SharedDatabase                           shared;
-      std::shared_ptr<const Revision>          baseRevision;
-      std::shared_ptr<triedent::write_session> writeSession;
-      std::shared_ptr<triedent::read_session>  readSession;
-      std::vector<std::shared_ptr<Revision>>   writeRevisions;
-      std::shared_ptr<const Revision>          readOnlyRevision;
-      std::vector<char>                        keyBuffer;
-      std::vector<char>                        valueBuffer;
+      struct WriteFrame
+      {
+         std::shared_ptr<Revision>                         rev;
+         std::array<veritrie::Delta::Mark, numDeltaChainDbs> marks{};
+      };
+
+      SharedDatabase                            shared;
+      std::shared_ptr<const Revision>           baseRevision;
+      std::shared_ptr<veritrie::WriteSession>   writeSession;
+      std::shared_ptr<veritrie::ReadSession>    readSession;
+      std::vector<WriteFrame>                   writeFrames;
+      std::array<veritrie::Delta, numDeltaChainDbs> pending;
+      std::shared_ptr<const Revision>           readOnlyRevision;
+      std::vector<char>                         keyBuffer;
+      std::vector<char>                         valueBuffer;
 
       DbPtr                           temporaryDb;
       IndependentChangeSet            subjectiveChanges;
@@ -522,18 +538,21 @@ namespace psibase
          else if (db == DbId::temporary)
          {
             if (!subjectiveRevisions.empty())
-            {
                return subjectiveRevisions.back().temporaryDb;
-            }
             else
-            {
                return temporaryDb;
-            }
          }
          else
          {
             return revision.roots[(int)db];
          }
+      }
+
+      veritrie::Delta* activeDelta(DbId dbId) noexcept
+      {
+         if (!readOnlyRevision && !writeFrames.empty() && isDeltaChainDb(dbId))
+            return &pending[static_cast<std::size_t>(dbId)];
+         return nullptr;
       }
 
       DbChangeSet* getChangeSet(DbId db)
@@ -544,6 +563,26 @@ namespace psibase
             return nullptr;
       }
 
+      void maybeFoldTopFrame()
+      {
+         if (writeFrames.size() != 1 || !writeSession)
+            return;
+         std::uint64_t total = 0;
+         for (const auto& d : pending)
+            total += d.bytes();
+         if (total < kFoldThresholdBytes)
+            return;
+         auto& rev = *writeFrames[0].rev;
+         for (std::size_t i = 0; i < numDeltaChainDbs; ++i)
+         {
+            if (!pending[i].empty())
+            {
+               writeSession->apply(rev.roots[i], pending[i]);
+               pending[i].clear();
+            }
+         }
+      }
+
       template <typename F>
       auto read(F f)
       {
@@ -551,8 +590,8 @@ namespace psibase
          {
             if (readOnlyRevision)
                return *readOnlyRevision;
-            check(!writeRevisions.empty(), "no database sessions active");
-            return *writeRevisions.back();
+            check(!writeFrames.empty(), "no database sessions active");
+            return *writeFrames.back().rev;
          }();
 
          if (readSession)
@@ -566,25 +605,23 @@ namespace psibase
       template <typename F>
       auto write(F f)
       {
-         check(writeSession && !writeRevisions.empty(), "no database write sessions active");
-         return f(*writeSession, *writeRevisions.back());
+         check(writeSession && !writeFrames.empty(), "no database write sessions active");
+         return f(*writeSession, *writeFrames.back().rev);
       }
 
-      // TODO: release old revision roots in GC thread
       void setRevision(ConstRevisionPtr revision)
       {
-         check(writeRevisions.empty() && !readOnlyRevision,
-               "setRevision: database session is active");
+         check(writeFrames.empty() && !readOnlyRevision, "setRevision: database session is active");
          check(revision != nullptr, "null revision");
          baseRevision = std::move(revision);
       }
 
       void startRead()
       {
-         check(writeRevisions.empty() && !readOnlyRevision,
+         check(writeFrames.empty() && !readOnlyRevision,
                "startRead: database session already active");
          if (!readSession && !writeSession)
-            readSession = shared.impl->trie->start_read_session();
+            readSession = shared.impl->store->start_read_session();
          readOnlyRevision = baseRevision;
       }
 
@@ -594,41 +631,120 @@ namespace psibase
          check(writer != nullptr, "startWrite: writer is null");
          writeSession = std::move(writer);
          readSession  = nullptr;
-         if (writeRevisions.empty())
-            writeRevisions.push_back(baseRevision->clone());
+         if (writeFrames.empty())
+         {
+            const auto quota = shared.impl->store->config().default_delta_quota_bytes;
+            for (auto& d : pending)
+            {
+               d.clear();
+               d.set_quota_bytes(quota);
+            }
+            writeFrames.push_back(WriteFrame{.rev = baseRevision->clone(), .marks = {}});
+         }
          else
-            writeRevisions.push_back(writeRevisions.back()->clone());
+         {
+            std::array<veritrie::Delta::Mark, numDeltaChainDbs> marks{};
+            for (std::size_t i = 0; i < numDeltaChainDbs; ++i)
+               marks[i] = pending[i].save();
+            writeFrames.push_back(WriteFrame{.rev = writeFrames.back().rev->clone(), .marks = marks});
+         }
       }
 
       void commit()
       {
          if (readOnlyRevision)
+         {
             readOnlyRevision = nullptr;
-         else if (writeRevisions.size() == 1)
+         }
+         else if (writeFrames.size() == 1)
+         {
             throw std::runtime_error("final commit needs writeRevision()");
-         else if (writeRevisions.size() > 1)
-            writeRevisions.erase(writeRevisions.end() - 2);
+         }
+         else if (writeFrames.size() > 1)
+         {
+            writeFrames[writeFrames.size() - 2].rev = std::move(writeFrames.back().rev);
+            writeFrames.pop_back();
+            if (writeFrames.size() == 1)
+            {
+               for (auto& d : pending)
+                  d.commit_all_marks();
+               maybeFoldTopFrame();
+            }
+         }
          else
+         {
             throw std::runtime_error("mismatched commit");
+         }
       }
 
       ConstRevisionPtr writeRevision(const Checksum256& blockId)
       {
          check((bool)writeSession, "writeSession is missing");
-         check(writeRevisions.size() == 1, "not final commit");
-         auto rev = writeRevisions.back();
+         check(writeFrames.size() == 1, "not final commit");
+         auto rev = std::move(writeFrames.back().rev);
+         for (std::size_t i = 0; i < numDeltaChainDbs; ++i)
+         {
+            if (!pending[i].empty())
+            {
+               writeSession->apply(rev->roots[i], pending[i]);
+               pending[i].clear();
+            }
+         }
          shared.impl->writeRevision(*writeSession, blockId, *rev);
          baseRevision = std::move(rev);
-         writeRevisions.pop_back();
+         writeFrames.pop_back();
          return baseRevision;
+      }
+
+      ConstRevisionPtr getModifiedRevision()
+      {
+         if (writeFrames.empty())
+            return baseRevision;
+         bool anyPending = false;
+         for (const auto& d : pending)
+         {
+            if (!d.empty())
+            {
+               anyPending = true;
+               break;
+            }
+         }
+         if (!anyPending)
+            return writeFrames.back().rev;
+
+         auto snap   = writeFrames.back().rev->clone();
+         auto writer = writeSession ? writeSession : shared.impl->store->start_write_session();
+         for (std::size_t i = 0; i < numDeltaChainDbs; ++i)
+         {
+            if (!pending[i].empty())
+               writer->apply(snap->roots[i], pending[i]);
+         }
+         return snap;
       }
 
       void abort()
       {
          if (readOnlyRevision)
+         {
             readOnlyRevision = nullptr;
-         else if (!writeRevisions.empty())
-            writeRevisions.pop_back();
+         }
+         else if (writeFrames.size() > 1)
+         {
+            for (std::size_t i = 0; i < numDeltaChainDbs; ++i)
+               pending[i].restore(writeFrames.back().marks[i]);
+            writeFrames.pop_back();
+            if (writeFrames.size() == 1)
+            {
+               for (auto& d : pending)
+                  d.commit_all_marks();
+            }
+         }
+         else if (writeFrames.size() == 1)
+         {
+            for (auto& d : pending)
+               d.clear();
+            writeFrames.pop_back();
+         }
       }
 
       void checkoutEmptySubjective()
@@ -698,6 +814,7 @@ namespace psibase
          }
          return true;
       }
+
       void abortSubjective()
       {
          check(subjectiveRevisions.size() > subjectiveLimit,
@@ -722,6 +839,7 @@ namespace psibase
             socketChanges.clear();
          }
       }
+
       std::int32_t socketSetFlags(std::int32_t        socket,
                                   std::uint32_t       mask,
                                   std::uint32_t       value,
@@ -731,6 +849,7 @@ namespace psibase
          return sockets.setFlags(socket, mask, value, &closing,
                                  subjectiveRevisions.empty() ? nullptr : &socketChanges);
       }
+
       std::int32_t socketEnableP2P(std::int32_t        socket,
                                    Sockets&            sockets,
                                    SocketAutoCloseSet& closing)
@@ -742,12 +861,14 @@ namespace psibase
                                   subjectiveRevisions.empty() ? nullptr : &socketChanges,
                                   callbacks->socketP2P);
       }
+
       std::size_t saveSubjective()
       {
          auto result     = subjectiveLimit;
          subjectiveLimit = subjectiveRevisions.size();
          return result;
       }
+
       void restoreSubjective(std::size_t depth)
       {
          check(depth <= subjectiveLimit, "Wrong subjective depth");
@@ -798,10 +919,7 @@ namespace psibase
 
    ConstRevisionPtr Database::getModifiedRevision()
    {
-      if (!impl->writeRevisions.empty())
-         return impl->writeRevisions.back();
-      else
-         return impl->baseRevision;
+      return impl->getModifiedRevision();
    }
 
    Database::Session Database::startRead()
@@ -812,7 +930,7 @@ namespace psibase
 
    Database::Session Database::startWrite(WriterPtr writer)
    {
-      impl->startWrite(writer);
+      impl->startWrite(std::move(writer));
       return {this};
    }
 
@@ -821,7 +939,7 @@ namespace psibase
       impl->commit();
    }
 
-   ConstRevisionPtr Database::writeRevision(Database::Session& session, const Checksum256& blockId)
+   ConstRevisionPtr Database::writeRevision(Database::Session&, const Checksum256& blockId)
    {
       return impl->writeRevision(blockId);
    }
@@ -845,28 +963,21 @@ namespace psibase
                 result->roots[native] = root;
                 return result;
              }
-             else
-             {
-                return nullptr;
-             }
+             return nullptr;
           });
    }
 
    void Database::setPrevAuthServices(ConstRevisionPtr revision)
    {
       impl->write(
-          [&](auto& session, auto& writeRevision)
+          [&](auto&, auto& writeRevision)
           {
              auto index  = static_cast<std::uint32_t>(DbId::prevAuthServices);
              auto native = static_cast<std::uint32_t>(DbId::native);
              if (revision)
-             {
                 writeRevision.roots[index] = revision->roots[native];
-             }
              else
-             {
                 writeRevision.roots[index] = nullptr;
-             }
           });
    }
 
@@ -908,7 +1019,6 @@ namespace psibase
    {
       impl->restoreSubjective(depth);
    }
-
    void Database::clearTemporary()
    {
       impl->clearTemporary();
@@ -920,10 +1030,18 @@ namespace psibase
           [&](auto& session, auto& revision)
           {
              if (auto* changes = impl->getChangeSet(db))
-             {
                 changes->onWrite(key.string_view());
+             if (auto* delta = impl->activeDelta(db))
+             {
+                session.require_writable();
+                delta->put(key.string_view(), value.string_view());
+                if (impl->writeFrames.size() == 1)
+                   impl->maybeFoldTopFrame();
              }
-             session.upsert(impl->db(revision, db), key.string_view(), value.string_view());
+             else
+             {
+                session.upsert(impl->db(revision, db), key.string_view(), value.string_view());
+             }
           });
    }
 
@@ -933,10 +1051,18 @@ namespace psibase
           [&](auto& session, auto& revision)
           {
              if (auto* changes = impl->getChangeSet(db))
-             {
                 changes->onWrite(key.string_view());
+             if (auto* delta = impl->activeDelta(db))
+             {
+                session.require_writable();
+                delta->erase(key.string_view());
+                if (impl->writeFrames.size() == 1)
+                   impl->maybeFoldTopFrame();
              }
-             session.remove(impl->db(revision, db), key.string_view());
+             else
+             {
+                session.remove(impl->db(revision, db), key.string_view());
+             }
           });
    }
 
@@ -946,19 +1072,22 @@ namespace psibase
           [&](auto& session, auto& revision) -> std::optional<psio::input_stream>
           {
              if (auto* changes = impl->getChangeSet(db))
-             {
                 changes->onRead(key.string_view());
-             }
 
-             if (!session.get(impl->db(revision, db), key.string_view(), &impl->valueBuffer,
-                              nullptr))
-             {
+             bool found = false;
+             if (auto* delta = impl->activeDelta(db))
+                found = session.get(impl->db(revision, db), *delta, key.string_view(),
+                                    &impl->valueBuffer, nullptr);
+             else
+                found = session.get(impl->db(revision, db), key.string_view(), &impl->valueBuffer,
+                                    nullptr);
+
+             if (!found)
                 return {};
-             }
 
              return {{impl->valueBuffer}};
           });
-   }  // Database::kvGetRaw
+   }
 
    std::optional<Database::KVResult> Database::kvGreaterEqualRaw(DbId               db,
                                                                  psio::input_stream key,
@@ -967,25 +1096,30 @@ namespace psibase
       return impl->read(
           [&](auto& session, auto& revision) -> std::optional<Database::KVResult>
           {
-             auto found = session.get_greater_equal(impl->db(revision, db), key.string_view(),
-                                                    &impl->keyBuffer, &impl->valueBuffer, nullptr);
+             const auto        sv        = key.string_view();
+             const std::size_t prefixLen = std::min(matchKeySize, sv.size());
+             bool              found     = false;
+             if (auto* delta = impl->activeDelta(db))
+                found = session.get_greater_equal(impl->db(revision, db), *delta, sv, prefixLen,
+                                                  &impl->keyBuffer, &impl->valueBuffer, nullptr);
+             else
+                found = session.get_greater_equal(impl->db(revision, db), sv, prefixLen,
+                                                  &impl->keyBuffer, &impl->valueBuffer, nullptr);
+
              if (found && (impl->keyBuffer.size() < matchKeySize ||
-                           (matchKeySize && memcmp(impl->keyBuffer.data(), key.pos, matchKeySize))))
+                           (matchKeySize &&
+                            std::memcmp(impl->keyBuffer.data(), key.pos, matchKeySize))))
                 found = false;
 
              if (auto* changes = impl->getChangeSet(db))
-             {
-                changes->onGreaterEqual(key.string_view(), matchKeySize, found, impl->keyBuffer);
-             }
+                changes->onGreaterEqual(sv, matchKeySize, found, impl->keyBuffer);
 
              if (!found)
-             {
                 return {};
-             }
 
              return {{{impl->keyBuffer}, {impl->valueBuffer}}};
           });
-   }  // Database::kvGreaterEqualRaw
+   }
 
    std::optional<Database::KVResult> Database::kvLessThanRaw(DbId               db,
                                                              psio::input_stream key,
@@ -994,47 +1128,54 @@ namespace psibase
       return impl->read(
           [&](auto& session, auto& revision) -> std::optional<Database::KVResult>
           {
-             auto found = session.get_less_than(impl->db(revision, db), key.string_view(),
-                                                &impl->keyBuffer, &impl->valueBuffer, nullptr);
+             const auto        sv        = key.string_view();
+             const std::size_t prefixLen = std::min(matchKeySize, sv.size());
+             bool              found     = false;
+             if (auto* delta = impl->activeDelta(db))
+                found = session.get_less_than(impl->db(revision, db), *delta, sv, prefixLen,
+                                              &impl->keyBuffer, &impl->valueBuffer, nullptr);
+             else
+                found = session.get_less_than(impl->db(revision, db), sv, prefixLen,
+                                              &impl->keyBuffer, &impl->valueBuffer, nullptr);
+
              if (found && (impl->keyBuffer.size() < matchKeySize ||
-                           (matchKeySize && memcmp(impl->keyBuffer.data(), key.pos, matchKeySize))))
+                           (matchKeySize &&
+                            std::memcmp(impl->keyBuffer.data(), key.pos, matchKeySize))))
                 found = false;
 
              if (auto* changes = impl->getChangeSet(db))
-             {
-                changes->onLessThan(key.string_view(), matchKeySize, found, impl->keyBuffer);
-             }
+                changes->onLessThan(sv, matchKeySize, found, impl->keyBuffer);
 
              if (!found)
-             {
                 return {};
-             }
 
              return {{{impl->keyBuffer}, {impl->valueBuffer}}};
           });
-   }  // Database::kvLessThanRaw
+   }
 
    std::optional<Database::KVResult> Database::kvMaxRaw(DbId db, psio::input_stream key)
    {
       return impl->read(
           [&](auto& session, auto& revision) -> std::optional<Database::KVResult>
           {
-             auto found = session.get_max(impl->db(revision, db), key.string_view(),
-                                          &impl->keyBuffer, &impl->valueBuffer, nullptr);
+             const auto sv    = key.string_view();
+             bool       found = false;
+             if (auto* delta = impl->activeDelta(db))
+                found = session.get_max(impl->db(revision, db), *delta, sv, &impl->keyBuffer,
+                                        &impl->valueBuffer, nullptr);
+             else
+                found = session.get_max(impl->db(revision, db), sv, &impl->keyBuffer,
+                                        &impl->valueBuffer, nullptr);
 
              if (auto* changes = impl->getChangeSet(db))
-             {
-                changes->onMax(key.string_view(), found, impl->keyBuffer);
-             }
+                changes->onMax(sv, found, impl->keyBuffer);
 
              if (!found)
-             {
                 return {};
-             }
 
              return {{{impl->keyBuffer}, {impl->valueBuffer}}};
           });
-   }  // Database::kvMaxRaw
+   }
 
    void Database::setCallbackFlags(DatabaseCallbacks::Flags flags)
    {

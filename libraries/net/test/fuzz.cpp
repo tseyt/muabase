@@ -2,8 +2,6 @@
 #include <boost/log/attributes/function.hpp>
 #include "test_util.hpp"
 
-#include <triedent/database.hpp>
-
 using namespace psibase;
 using namespace psibase::test;
 using namespace std::literals::chrono_literals;
@@ -222,7 +220,7 @@ namespace
       TempDatabase                   db;
       std::unique_ptr<SystemContext> systemContext;
       ConstRevisionPtr               initialHead;
-      triedent::shared_root          initialState;
+      veritrie::ArtRoot              initialState;
       mock_clock::time_point         initialClock;
       static StaticDatabaseImpl&     instance(const psibase::ConsensusData* init = nullptr)
       {

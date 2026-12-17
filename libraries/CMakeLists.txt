@@ -1,8 +1,7 @@
 enable_testing()
 
 if(DEFINED IS_NATIVE)
-  add_subdirectory(triedent)
-  add_subdirectory(muabase_db)
+  add_subdirectory(veritrie)
 endif()
 
 add_subdirectory(psio)
