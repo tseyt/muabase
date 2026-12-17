@@ -37,6 +37,13 @@ import {
     evaluateStudioSolvency,
     validateStudioActionInvariants,
 } from "../lib/studio-invariants";
+import {
+    buildStudioCloudIntentPreview,
+    buildStudioPortableExitBundle,
+    createDefaultCloudManifest,
+    evaluateStudioHybridBftTopology,
+    verifyStudioAnchorBundle,
+} from "../lib/studio-cloud";
 
 type AgentTarget =
     | "claude"
@@ -61,7 +68,9 @@ type McpDemoTool =
     | "muabase_fetch_state_proof"
     | "muabase_verify_merkle_proof"
     | "muabase_health"
-    | "muabase_scaffold_app";
+    | "muabase_scaffold_app"
+    | "muabase_cloud_manage"
+    | "muabase_cloud_verify_anchor";
 
 export const AgentsHubPage: React.FC = () => {
     const {
@@ -265,6 +274,18 @@ export const AgentsHubPage: React.FC = () => {
             targetDir: "./my-amanah-coop",
             template: "amanah-cooperative",
             locale,
+        },
+        muabase_cloud_manage: {
+            action: "provision",
+            projectSlug: "amanah-cloud",
+            topology: "hybrid-bft",
+            region: "us-east",
+            custodyMode: "SHURA_CO_CUSTODY",
+            dryRun: true,
+        },
+        muabase_cloud_verify_anchor: {
+            targetChain: "bitcoin_op_return",
+            dryRun: true,
         },
     };
 
@@ -577,7 +598,7 @@ export const AgentsHubPage: React.FC = () => {
                             canonicalServices: STUDIO_CANONICAL_SERVICES.length,
                             canonicalTerminologyKeys:
                                 CANONICAL_TERMINOLOGY.length,
-                            mcpToolCount: 15,
+                            mcpToolCount: 17,
                         },
                         null,
                         2,
@@ -591,6 +612,59 @@ export const AgentsHubPage: React.FC = () => {
                             template: tpl,
                             targetDir: args.targetDir || "./my-amanah-coop",
                             cliEquivalent: `node tools/muabase-cli/bin/muabase.mjs init ${args.targetDir || "./my-amanah-coop"} --template ${tpl} --endpoint ${endpoint} --locale ${args.locale || locale} --json`,
+                        },
+                        null,
+                        2,
+                    ),
+                );
+            } else if (selectedTool === "muabase_cloud_manage") {
+                const manifest = createDefaultCloudManifest({
+                    projectSlug: args.projectSlug || "amanah-cloud",
+                    topology: args.topology || "hybrid-bft",
+                    region: args.region || "us-east",
+                    custodyMode: args.custodyMode || "SHURA_CO_CUSTODY",
+                });
+                const bftEval =
+                    manifest.topology === "hybrid-bft"
+                        ? evaluateStudioHybridBftTopology(
+                              args.validators || manifest.validators,
+                          )
+                        : null;
+                const intentPreview = await buildStudioCloudIntentPreview({
+                    action:
+                        args.action === "export_snapshot"
+                            ? "exportExitSnapshot"
+                            : "provisionInstance",
+                    manifest,
+                    custodyMode: manifest.custodyMode,
+                });
+                setToolOutput(
+                    JSON.stringify(
+                        {
+                            dryRun: args.dryRun !== false,
+                            action: args.action || "provision",
+                            manifest,
+                            bftEval,
+                            intentPreview,
+                        },
+                        null,
+                        2,
+                    ),
+                );
+            } else if (selectedTool === "muabase_cloud_verify_anchor") {
+                const manifest = createDefaultCloudManifest({
+                    targetChain: args.targetChain || "bitcoin_op_return",
+                });
+                const bundle = await buildStudioPortableExitBundle(manifest, 128);
+                const verified = await verifyStudioAnchorBundle(bundle);
+                setToolOutput(
+                    JSON.stringify(
+                        {
+                            dryRun: args.dryRun !== false,
+                            targetChain: manifest.anchoring.targetChain,
+                            ...verified,
+                            bitcoinOpReturnBytes:
+                                bundle.checkpoint.bitcoinOpReturnBytes,
                         },
                         null,
                         2,
@@ -618,7 +692,7 @@ export const AgentsHubPage: React.FC = () => {
                                 Zero-Dependency MCP + Agent Skills + Plugin
                             </Badge>
                             <Badge variant="outline" className="font-mono text-xs">
-                                15 MCP Tools &bull; 11 Resources &bull; 3 Skills &bull; JSON CLI
+                                17 MCP Tools &bull; 11 Resources &bull; 3 Skills &bull; JSON CLI
                             </Badge>
                         </div>
                         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
@@ -771,10 +845,10 @@ export const AgentsHubPage: React.FC = () => {
                     <CardHeader className="pb-3">
                         <CardTitle className="flex items-center gap-2 text-base">
                             <Wrench className="h-4 w-4 text-emerald-400" />
-                            Interactive MCP Tool Tester (All 15 Tools)
+                            Interactive MCP Tool Tester (All 17 Tools)
                         </CardTitle>
                         <CardDescription className="text-xs">
-                            Preview exact JSON responses across all 15{" "}
+                            Preview exact JSON responses across all 17{" "}
                             <code>@muabase/mcp</code> tools directly inside
                             Studio.
                         </CardDescription>

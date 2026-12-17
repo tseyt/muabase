@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
     Activity,
     Bot,
     ChevronDown,
     ChevronUp,
+    Cloud,
     Code2,
     Database,
     Globe,
@@ -34,12 +35,20 @@ import {
     STUDIO_CANONICAL_SERVICES,
     STUDIO_TABLES,
 } from "../lib/studio-data";
+import {
+    STUDIO_ENVIRONMENT_PROFILES,
+    type StudioEnvironmentProfileId,
+} from "../lib/studio-cloud";
+import { AgentParityDrawer } from "./agent-parity-bar";
 import { CommandPalette } from "./command-palette";
 
 export const StudioLayout: React.FC = () => {
+    const location = useLocation();
     const {
         endpoint,
         setEndpoint,
+        environmentProfile,
+        selectEnvironmentProfile,
         transport,
         setTransport,
         connectionStatus,
@@ -63,6 +72,7 @@ export const StudioLayout: React.FC = () => {
     const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
     const [editingEndpoint, setEditingEndpoint] = useState<boolean>(false);
     const [commandOpen, setCommandOpen] = useState<boolean>(false);
+    const [parityOpen, setParityOpen] = useState<boolean>(false);
     const [eventFilterStatus, setEventFilterStatus] = useState<
         "all" | "success" | "reverted"
     >("all");
@@ -146,6 +156,12 @@ export const StudioLayout: React.FC = () => {
             badge: `${CANONICAL_TERMINOLOGY.length} Keys`,
         },
         {
+            to: "/cloud",
+            label: "Managed Cloud",
+            icon: <Cloud className="h-4 w-4" />,
+            badge: "Exit-Ready",
+        },
+        {
             to: "/agents",
             label: "Agents & MCP Hub",
             icon: <Bot className="h-4 w-4" />,
@@ -165,6 +181,11 @@ export const StudioLayout: React.FC = () => {
             <CommandPalette
                 open={commandOpen}
                 onClose={() => setCommandOpen(false)}
+            />
+            <AgentParityDrawer
+                open={parityOpen}
+                onOpenChange={setParityOpen}
+                pathname={location.pathname}
             />
 
             {/* Top Telemetry Bar */}
@@ -209,6 +230,31 @@ export const StudioLayout: React.FC = () => {
 
                     <div className="bg-border mx-1 hidden h-6 w-px xl:block" />
 
+                    {/* Unified Environment / Profile Switcher */}
+                    <div className="border-border bg-muted/40 hidden items-center gap-1.5 rounded-md border px-2 py-1 sm:flex">
+                        <Cloud className="h-3.5 w-3.5 text-sky-400" />
+                        <select
+                            aria-label="Active Environment Profile"
+                            value={environmentProfile}
+                            onChange={(e) =>
+                                selectEnvironmentProfile(
+                                    e.target.value as StudioEnvironmentProfileId,
+                                )
+                            }
+                            className="bg-transparent font-mono text-xs font-medium text-zinc-100 focus:outline-none"
+                        >
+                            {STUDIO_ENVIRONMENT_PROFILES.map((prof) => (
+                                <option
+                                    key={prof.id}
+                                    value={prof.id}
+                                    className="bg-zinc-900 text-white"
+                                >
+                                    {prof.label}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
                     {/* Live RPC Endpoint & Connection Health Pill */}
                     <div className="border-border bg-muted/30 hidden items-center gap-2 rounded-md border px-2.5 py-1 lg:flex">
                         <span
@@ -231,8 +277,8 @@ export const StudioLayout: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={() => setEditingEndpoint(true)}
-                                className="text-muted-foreground hover:text-foreground max-w-[190px] truncate font-mono text-xs transition-colors"
-                                title="Click to change psinode RPC endpoint"
+                                className="text-muted-foreground hover:text-foreground max-w-[175px] truncate font-mono text-xs transition-colors"
+                                title="Click to change psinode or Managed Cloud RPC endpoint"
                             >
                                 {endpoint}
                             </button>
@@ -266,7 +312,7 @@ export const StudioLayout: React.FC = () => {
                                 ? `Live · ${latencyMs ?? 0.2} ms`
                                 : connectionStatus === "checking"
                                   ? "Pinging..."
-                                  : "Local Sandbox"}
+                                  : "Sandbox"}
                         </Badge>
                         <button
                             type="button"
@@ -279,8 +325,19 @@ export const StudioLayout: React.FC = () => {
                     </div>
                 </div>
 
-                {/* Right Controls: Cmd+K, Account Switcher, Dual-Locale Engine, Reset */}
+                {/* Right Controls: CLI/MCP Parity, Cmd+K, Account Switcher, Dual-Locale Engine, Reset */}
                 <div className="flex items-center gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setParityOpen(true)}
+                        title="Inspect 1:1 @muabase/cli --json --dry-run and @muabase/mcp parity commands"
+                        className="hidden gap-1.5 border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-300 hover:bg-emerald-500/20 md:inline-flex"
+                    >
+                        <Terminal className="h-3.5 w-3.5" />
+                        <span>CLI / MCP</span>
+                    </Button>
                     <button
                         type="button"
                         onClick={() => setCommandOpen(true)}
@@ -532,6 +589,9 @@ export const StudioLayout: React.FC = () => {
                                             className="border-border bg-background rounded border px-1.5 py-0.5 font-mono text-[10px]"
                                         >
                                             <option value="all">all svcs</option>
+                                            <option value="muabase.cloud.v1">
+                                                muabase.cloud.v1
+                                            </option>
                                             {STUDIO_CANONICAL_SERVICES.map(
                                                 (s) => (
                                                     <option

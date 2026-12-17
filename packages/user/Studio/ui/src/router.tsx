@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router-dom";
 import { StudioLayout } from "./components/studio-layout";
 import { ActionsPlaygroundPage } from "./pages/actions-playground-page";
 import { AgentsHubPage } from "./pages/agents-hub-page";
+import { CloudConsolePage } from "./pages/cloud-console-page";
 import { InvariantsStudioPage } from "./pages/invariants-studio-page";
 import { OverviewPage } from "./pages/overview-page";
 import { SdkGeneratorPage } from "./pages/sdk-generator-page";
@@ -32,6 +33,10 @@ export const router = createBrowserRouter([
             {
                 path: "/sdk",
                 element: <SdkGeneratorPage />,
+            },
+            {
+                path: "/cloud",
+                element: <CloudConsolePage />,
             },
             {
                 path: "/agents",

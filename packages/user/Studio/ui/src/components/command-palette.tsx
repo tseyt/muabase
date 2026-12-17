@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Bot,
+    Cloud,
     Code2,
     Database,
     Globe,
@@ -18,6 +19,7 @@ import {
 import { Badge } from "@shared/shadcn/ui/badge";
 import { useStudio } from "../context/studio-context";
 import { CANONICAL_TERMINOLOGY, STUDIO_CANONICAL_SERVICES, STUDIO_TABLES } from "../lib/studio-data";
+import { STUDIO_ENVIRONMENT_PROFILES } from "../lib/studio-cloud";
 
 interface CommandItem {
     id: string;
@@ -34,8 +36,15 @@ export const CommandPalette: React.FC<{
     onClose: () => void;
 }> = ({ open, onClose }) => {
     const navigate = useNavigate();
-    const { locale, toggleLocale, checkConnection, resetStudioState, term } =
-        useStudio();
+    const {
+        locale,
+        toggleLocale,
+        environmentProfile,
+        selectEnvironmentProfile,
+        checkConnection,
+        resetStudioState,
+        term,
+    } = useStudio();
     const [query, setQuery] = useState("");
     const [activeIdx, setActiveIdx] = useState(0);
     const inputRef = useRef<HTMLInputElement | null>(null);
@@ -91,6 +100,15 @@ export const CommandPalette: React.FC<{
                 onSelect: () => navigate("/sdk"),
             },
             {
+                id: "nav-cloud",
+                group: "Navigation",
+                title: "Managed Cloud Console",
+                subtitle: "Anchor/Hybrid 3f+1 BFT provisioning, isolated origins, sponsor quotas & snapshot exit",
+                badge: "Cloud",
+                icon: <Cloud className="h-4 w-4 text-sky-400" />,
+                onSelect: () => navigate("/cloud"),
+            },
+            {
                 id: "nav-agents",
                 group: "Navigation",
                 title: "Agents & MCP Hub",
@@ -121,7 +139,18 @@ export const CommandPalette: React.FC<{
             onSelect: () => navigate(`/actions?service=${s.slug}`),
         }));
 
+        const envQuickActions: CommandItem[] = STUDIO_ENVIRONMENT_PROFILES.map((prof) => ({
+            id: `act-env-${prof.id}`,
+            group: "Quick Actions",
+            title: `Switch Environment: ${prof.label}${environmentProfile === prof.id ? " (active)" : ""}`,
+            subtitle: prof.description,
+            badge: prof.executionMode,
+            icon: <Cloud className="h-4 w-4 text-sky-400" />,
+            onSelect: () => selectEnvironmentProfile(prof.id),
+        }));
+
         const quick: CommandItem[] = [
+            ...envQuickActions,
             {
                 id: "act-locale",
                 group: "Quick Actions",
@@ -149,7 +178,7 @@ export const CommandPalette: React.FC<{
         ];
 
         return [...nav, ...tables, ...services, ...quick];
-    }, [navigate, locale, toggleLocale, checkConnection, resetStudioState, term]);
+    }, [navigate, locale, toggleLocale, environmentProfile, selectEnvironmentProfile, checkConnection, resetStudioState, term]);
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
