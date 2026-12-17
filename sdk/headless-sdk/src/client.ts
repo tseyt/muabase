@@ -84,7 +84,7 @@ export {
 export type { MuabaseRpcTransport };
 
 /**
- * Zero-middleware Muabase client aligned 1:1 with Muabase v2 canonical Wasm services.
+ * Zero-middleware Muabase client aligned 1:1 with Muabase's canonical Wasm services.
  * Replaces on-chain `branding` terminology with client-side 30-key `i18n` + segregated `custody`.
  */
 export class MuabaseClient implements MuabaseRpcTransport {

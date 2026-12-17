@@ -427,3 +427,120 @@ test("GIVEN buildSingleEntryReceiptProof WHEN verified by SDK and tools/verify-m
   assert.equal((await verifySingleEntryReceiptProof(tampered)).valid, false);
   assert.equal(verifyAnchoredProof(tampered).valid, false);
 });
+
+test("GIVEN creds.enableGaslessActions and high-level createDiningRecipe methods WHEN invoked THEN internal quotas, 4-decimal scaling, and Circle bindings are encapsulated", async () => {
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  let nextId = 10;
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    calls.push({ url: String(url), body });
+    return new Response(JSON.stringify(++nextId));
+  };
+
+  try {
+    const { createDiningRecipe } = await import("../dist/recipes/index.js");
+    const client = createMuabaseClient({ endpoint: "https://node.muabase.org", account: "alice" });
+
+    await client.creds.enableGaslessActions({
+      allowedActions: ["evals::recordPairwiseVote"],
+      requiredDomainBadge: "verified-diner",
+      allowVoucherOnboarding: true,
+      dailyActionsPerUser: 40,
+      maxDailySponsoredUsers: 200,
+      totalSponsoredDays: 15,
+    });
+    assert.equal(calls[0].url, "https://node.muabase.org/api/creds/action/configureSponsorPolicy");
+    assert.equal(calls[0].body.max_tx_per_epoch, 40);
+    assert.equal(calls[0].body.max_cpu_ns_per_epoch, 10_000_000);
+    assert.equal(calls[0].body.epoch_budget_cpu_ns, 2_000_000_000);
+    assert.equal(calls[0].body.total_budget_cpu_ns, 30_000_000_000);
+
+    const dining = createDiningRecipe(client, {
+      namespace: "dining-guild",
+      hostAccount: "chef-omar",
+      custodianAccount: "dining-custody",
+      paymentTokenId: 1,
+      charitySinkAccount: "charity",
+    });
+
+    const venueA = await dining.fingerprintVenue({
+      slug: "nyc-l-artusi",
+      name: "L'Artusi",
+      city: "New York",
+      photoSha256: "0x" + "1".repeat(64),
+    });
+    const venueB = await dining.fingerprintVenue({
+      slug: "nyc-via-carota",
+      name: "Via Carota",
+      city: "New York",
+    });
+    assert.match(venueA, /^0x[0-9a-f]{64}$/);
+    assert.notEqual(venueA, venueB);
+
+    await dining.openRankingRound({ venueIds: [venueA, venueB] });
+    assert.equal(calls[1].url, "https://node.muabase.org/api/evals/action/createRankingRound");
+    assert.deepEqual(calls[1].body.candidate_digests, [venueA, venueB]);
+    assert.equal(calls[1].body.required_domain, "verified-diner");
+
+    await dining.recordHeadToHeadVote({
+      roundId: 7,
+      preferredVenueId: venueA,
+      comparedVenueId: venueB,
+      receiptHash: "0x" + "2".repeat(64),
+    });
+    assert.equal(calls[2].url, "https://node.muabase.org/api/evals/action/recordPairwiseVote");
+    assert.equal(calls[2].body.winner_digest, venueA);
+    assert.equal(calls[2].body.loser_digest, venueB);
+
+    await dining.finalizeRankingRound(7);
+    assert.equal(calls[3].url, "https://node.muabase.org/api/evals/action/finalizeRankingRound");
+
+    await dining.submitProofOfVisit({
+      receiptBytes: new TextEncoder().encode("POS-RECEIPT-42"),
+      venueAccount: "venue-42",
+    });
+    assert.equal(calls[4].url, "https://node.muabase.org/api/staged-tx/action/proposeEvidenceAttestation");
+    assert.deepEqual(calls[4].body.conflict_set, ["venue-42"]);
+    assert.match(calls[4].body.subject_digest, /^0x[0-9a-f]{64}$/);
+
+    const guide = await dining.createCollaborativeGuide({
+      guideAccount: "nyc-best-guide",
+      name: "NYC Hidden Gems",
+      charterText: "Independent tastemaker dining list",
+      editors: ["alice", "bob", "carol"],
+    });
+    assert.equal(calls[5].url, "https://node.muabase.org/api/groups/action/createGroup");
+    assert.equal(calls[6].url, "https://node.muabase.org/api/groups/action/createCircle");
+    assert.equal(calls[7].url, "https://node.muabase.org/api/groups/action/bindAuthPolicy");
+    assert.equal(calls[7].body.intent_hash, guide.permissionPreview.intentHash);
+
+    const bookingPreview = dining.previewSupperClubBooking({
+      clubId: 5,
+      seats: 2,
+      pricePerSeatCents: 6000,
+      preConditionEvidenceHash: venueA,
+      protocolSaasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      settleImmediately: false,
+      rail: "stripe_connect",
+    });
+    assert.equal(bookingPreview.totalAmountCents, 12000);
+    assert.equal(bookingPreview.splits.hostTakeHomeCents, 11160);
+    assert.ok(bookingPreview.splitPreview?.intentHash);
+
+    await dining.cancelSupperClubBooking({
+      bookingId: 88,
+      kitchenPrepCostCents: 3500,
+      noShowPenaltyCents: 1500,
+      postConditionEvidenceHash: venueB,
+      dinerAgreed: true,
+    });
+    assert.equal(calls[8].url, "https://node.muabase.org/api/lease/action/processLateReturn");
+    assert.deepEqual(calls[8].body.actual_cost, { value: 350_000 });
+    assert.deepEqual(calls[8].body.late_deterrent_penalty, { value: 150_000 });
+    assert.equal(calls[8].body.lessee_co_signed, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

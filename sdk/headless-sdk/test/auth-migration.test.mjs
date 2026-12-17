@@ -9,7 +9,10 @@ const {
   assertValidP256Spki,
   buildOAuthToPasskeyMigrationPlan,
   buildPasskeyRegistrationArgs,
+  createMuabaseClient,
   deriveOAuthSubjectCommitment,
+  extractWebAuthnPasskey,
+  migrateOAuthAccount,
   openSelectiveDisclosureEnvelope,
   parseOidcJwt,
   validateOidcJwtClaims,
@@ -418,4 +421,90 @@ test("GIVEN Supabase & Google OAuth JWTs WHEN building migration plan THEN emits
       }),
     /signature verification failed/i,
   );
+});
+
+test("GIVEN browser PublicKeyCredential and migrateOAuthAccount WHEN called THEN extracts P-256 SPKI and dispatches auth-delg and creds in one call", async () => {
+  const nowSec = 1_780_000_000;
+  const passkeyPair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const spkiBuf = await crypto.subtle.exportKey("spki", passkeyPair.publicKey);
+  const rawId = new Uint8Array([10, 20, 30, 40, 50, 60]).buffer;
+
+  const extracted = extractWebAuthnPasskey({
+    rawId,
+    response: { getPublicKey: () => spkiBuf },
+  });
+  assert.equal(extracted.pubkeySpki.length, P256_SPKI_DER_LEN);
+  assert.equal(extracted.credentialId.length, 6);
+
+  assert.throws(
+    () =>
+      extractWebAuthnPasskey({
+        rawId,
+        response: { getPublicKey: () => null },
+      }),
+    /getPublicKey/,
+  );
+
+  const supaKeys = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const supaJwk = await crypto.subtle.exportKey("jwk", supaKeys.publicKey);
+  const jwt = await signJwtEs256(
+    { alg: "ES256", typ: "JWT" },
+    {
+      iss: "https://starvy-app.supabase.co/auth/v1",
+      sub: "supabase-uid-7711",
+      aud: "authenticated",
+      exp: nowSec + 3600,
+    },
+    supaKeys.privateKey,
+  );
+
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), body: JSON.parse(String(init?.body ?? "{}")) });
+    return new Response(JSON.stringify({ ok: true }));
+  };
+
+  try {
+    const client = createMuabaseClient({ endpoint: "https://node.muabase.org", account: "samira" });
+    const res = await migrateOAuthAccount(client, {
+      provider: "supabase",
+      idToken: jwt,
+      jwk: supaJwk,
+      validation: {
+        expectedIssuer: "https://starvy-app.supabase.co/auth/v1",
+        expectedAudience: "authenticated",
+        nowSec,
+      },
+      appSalt: "starvy-migration-salt-2026",
+      account: "samira",
+      recoveryAccount: "samira-guardian",
+      passkey: {
+        rawId,
+        response: { getPublicKey: () => spkiBuf },
+      },
+      rpId: "starvy.example.com",
+      allowedServices: ["evals", "staged-tx", "groups", "lease"],
+      badgeDomain: "verified-diner",
+    });
+
+    assert.equal(res.account, "samira");
+    assert.equal(res.badgeDomain, "verified-diner");
+    assert.match(res.oauthSubjectCommitment, /^0x[0-9a-f]{64}$/);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, "https://node.muabase.org/api/auth-delg/action/registerPasskey");
+    assert.equal(calls[0].body.recovery_account, "samira-guardian");
+    assert.equal(calls[1].url, "https://node.muabase.org/api/creds/action/issueDomainBadge");
+    assert.equal(calls[1].body.cert_hash, res.oauthSubjectCommitment);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

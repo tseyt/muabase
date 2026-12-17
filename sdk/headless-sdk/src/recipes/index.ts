@@ -10,14 +10,16 @@ import type {
 } from "../types.js";
 import {
   assertNoSilentDefaults,
+  assertNonNegativeInteger,
   assertPositiveInteger,
   assertSettlementTrack,
   assertValidSha256Commitment,
   computeGovernedCommercialSplitCents,
 } from "../guards.js";
+import { computeSha256Hex } from "../privacy.js";
 
 /**
- * Opt-in, dependency-injected blueprint recipes for Muabase v2.
+ * Opt-in, dependency-injected blueprint recipes for Muabase.
  *
  * Every recipe enforces explicit parameters (zero silent `"custodian"`, `"charity"`,
  * `"ZAKAT_TAMLIK_100"`, or numeric score defaults) and supports deterministic pre-flight
@@ -211,17 +213,196 @@ export function createDiningRecipe(client: MuabaseClient, config: DiningRecipeCo
   assertPositiveInteger(config.paymentTokenId, "paymentTokenId");
 
   return {
-    submitProofOfVisit: (input: {
-      receiptDigestHash: string;
+    submitProofOfVisit: async (input: {
+      receiptDigestHash?: string;
+      receiptBytes?: Uint8Array | string;
+      venueAccount?: string;
       requiredDomain?: string;
       witnessQuorum?: number;
-    }) =>
-      client.stagedTx.proposeEvidenceAttestation({
+    }) => {
+      let subjectDigest = input.receiptDigestHash;
+      if (!subjectDigest) {
+        if (input.receiptBytes === undefined) {
+          throw new Error("submitProofOfVisit requires either receiptDigestHash or receiptBytes");
+        }
+        subjectDigest = await computeSha256Hex(input.receiptBytes);
+      }
+      return client.stagedTx.proposeEvidenceAttestation({
         namespace: config.namespace,
-        subjectDigest: input.receiptDigestHash,
+        subjectDigest,
         requiredDomain: input.requiredDomain ?? "verified-diner",
         witnessQuorum: input.witnessQuorum ?? 2,
+        conflictSet: input.venueAccount ? [input.venueAccount] : [],
+      });
+    },
+
+    fingerprintVenue: async (venue: {
+      slug: string;
+      name: string;
+      city: string;
+      photoSha256?: string | null;
+    }): Promise<string> => {
+      const slug = venue.slug?.trim();
+      const name = venue.name?.trim();
+      const city = venue.city?.trim();
+      if (!slug || !name || !city) {
+        throw new Error("fingerprintVenue requires non-empty slug, name, and city");
+      }
+      return computeSha256Hex(
+        JSON.stringify({
+          city,
+          name,
+          photoSha256: venue.photoSha256 ?? null,
+          slug,
+        }),
+      );
+    },
+
+    openRankingRound: (input: {
+      venueIds: string[];
+      requiredBadge?: string | null;
+      excludedAccounts?: string[];
+    }) =>
+      client.evals.createRankingRound({
+        namespace: config.namespace,
+        candidateDigests: input.venueIds,
+        requiredDomain: input.requiredBadge === undefined ? "verified-diner" : input.requiredBadge,
+        conflictSet: input.excludedAccounts ?? [],
       }),
+
+    recordHeadToHeadVote: (input: {
+      roundId: number;
+      preferredVenueId: string;
+      comparedVenueId: string;
+      receiptHash?: string | null;
+    }) =>
+      client.evals.recordPairwiseVote({
+        roundId: input.roundId,
+        winnerDigest: input.preferredVenueId,
+        loserDigest: input.comparedVenueId,
+        evidenceDigest: input.receiptHash ?? null,
+      }),
+
+    finalizeRankingRound: (roundId: number) => client.evals.finalizeRankingRound(roundId),
+
+    createCollaborativeGuide: async (input: {
+      guideAccount: string;
+      name: string;
+      charterText: string;
+      editors: string[];
+      requiredApprovals?: number;
+      editorBadge?: string;
+      intentHash?: string;
+    }) => {
+      const name = input.name?.trim();
+      if (!name) {
+        throw new Error("createCollaborativeGuide requires a non-empty name");
+      }
+      const charterHash = await computeSha256Hex(input.charterText);
+      const editorBadge = input.editorBadge ?? "verified-diner";
+      const groupId = await client.groups.createGroup({
+        account: input.guideAccount,
+        parentGroupId: null,
+        label: name,
+        charterHash,
+        requiredDomain: editorBadge,
+        endsAt: null,
+      });
+      const circleId = await client.groups.createCircle({
+        parentGroupId: groupId,
+        namespace: config.namespace,
+        label: `${name} Editors`,
+        mandateHash: charterHash,
+        lifecycle: "standing",
+        minSize: 3,
+        maxSize: 7,
+        quorumThreshold: input.requiredApprovals ?? 2,
+        requiredDomain: editorBadge,
+        initialMembers: input.editors,
+      });
+      const permissionPreview = client.groups.previewBindAuthPolicy({
+        account: input.guideAccount,
+        serviceName: "evals",
+        methodName: "finalizeRankingRound",
+        circleId,
+      });
+      await client.groups.bindAuthPolicy({
+        account: input.guideAccount,
+        serviceName: "evals",
+        methodName: "finalizeRankingRound",
+        circleId,
+        intentHash: input.intentHash
+          ? assertValidSha256Commitment(input.intentHash, "intentHash")
+          : permissionPreview.intentHash,
+      });
+      return { groupId, circleId, permissionPreview };
+    },
+
+    previewSupperClubBooking: (input: {
+      clubId: number;
+      seats: number;
+      pricePerSeatCents: number;
+      preConditionEvidenceHash: string;
+      protocolSaasFeeBps: number;
+      riskPoolFeeBps: number;
+      custodianFeeBps?: number;
+      settleImmediately: boolean;
+      durationSec?: number;
+      rail?: "stripe_connect" | "evm_safe";
+      settlementTrack?: SettlementTrack;
+    }) => {
+      assertPositiveInteger(input.seats, "seats");
+      assertPositiveInteger(input.pricePerSeatCents, "pricePerSeatCents");
+      const totalAmountCents = input.seats * input.pricePerSeatCents;
+      const split = computeGovernedCommercialSplitCents(
+        totalAmountCents,
+        input.protocolSaasFeeBps,
+        input.riskPoolFeeBps,
+      );
+      const durationSec = input.durationSec ?? 14400;
+      const custodianFeeBps = input.custodianFeeBps ?? 0;
+
+      const leasePreview = client.lease.previewCreateLease({
+        lessor: config.hostAccount,
+        tokenId: input.clubId,
+        durationSec,
+        grossPayment: { value: totalAmountCents * 100 },
+        paymentTokenId: config.paymentTokenId,
+        preConditionEvidenceHash: input.preConditionEvidenceHash,
+        protocolSaasFeeBps: input.protocolSaasFeeBps,
+        riskPoolFeeBps: input.riskPoolFeeBps,
+        custodianAccount: config.custodianAccount,
+        custodianFeeBps,
+        charitySinkAccount: config.charitySinkAccount,
+        settleImmediately: input.settleImmediately,
+      });
+
+      const splitPreview = input.rail
+        ? client.payrails.previewSplitIntent({
+            leaseId: 1,
+            railType: input.rail,
+            grossAmountCents: totalAmountCents,
+            lenderAccount: config.hostAccount,
+            saasFeeBps: input.protocolSaasFeeBps,
+            riskPoolFeeBps: input.riskPoolFeeBps,
+            settlementTrack: assertSettlementTrack(
+              input.settlementTrack ??
+                (input.rail === "stripe_connect" ? "EXTERNAL_ATTESTED" : "CUSTODIAL_ATOMIC"),
+            ),
+          })
+        : undefined;
+
+      return {
+        totalAmountCents,
+        splits: {
+          hostTakeHomeCents: split.ownerAmountCents,
+          riskPoolReserveCents: split.riskPoolReserveCents,
+          platformFeeCents: split.platformFeeCents,
+        },
+        leasePreview,
+        splitPreview,
+      };
+    },
 
     bookSupperClub: async (input: {
       clubId: number;
@@ -324,6 +505,29 @@ export function createDiningRecipe(client: MuabaseClient, config: DiningRecipeCo
           platformFeeCents: split.platformFeeCents,
         },
       };
+    },
+
+    cancelSupperClubBooking: (input: {
+      bookingId: number | string;
+      kitchenPrepCostCents: number;
+      noShowPenaltyCents: number;
+      postConditionEvidenceHash: string;
+      dinerAgreed: boolean;
+      triageCaseId?: number | null;
+    }) => {
+      const leaseId =
+        typeof input.bookingId === "number" ? input.bookingId : Number(input.bookingId);
+      assertPositiveInteger(leaseId, "bookingId");
+      assertNonNegativeInteger(input.kitchenPrepCostCents, "kitchenPrepCostCents");
+      assertNonNegativeInteger(input.noShowPenaltyCents, "noShowPenaltyCents");
+      return client.lease.processLateReturn({
+        leaseId,
+        actualCost: { value: input.kitchenPrepCostCents * 100 },
+        lateDeterrentPenalty: { value: input.noShowPenaltyCents * 100 },
+        postConditionEvidenceHash: input.postConditionEvidenceHash,
+        triageCaseId: input.triageCaseId ?? null,
+        lesseeCoSigned: input.dinerAgreed,
+      });
     },
 
     createTastemakerGroup: (input: {

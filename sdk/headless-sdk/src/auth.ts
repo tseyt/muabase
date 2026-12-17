@@ -601,3 +601,153 @@ export async function buildOAuthToPasskeyMigrationPlan(
     ...(profileEnvelope ? { profileEnvelope } : {}),
   };
 }
+
+export interface WebAuthnCredentialLike {
+  rawId: ArrayBuffer | ArrayBufferView;
+  response: {
+    getPublicKey?: () => ArrayBuffer | null;
+  };
+}
+
+export type PasskeySource =
+  | WebAuthnCredentialLike
+  | {
+      credentialId: Uint8Array | string;
+      pubkeySpki: Uint8Array | string;
+    };
+
+export interface OAuthMigrationClientLike {
+  authDelg: {
+    registerPasskey: (args: PasskeyRegistrationPayload) => Promise<any>;
+  };
+  creds: {
+    issueDomainBadge: (args: {
+      account: string;
+      domain: string;
+      certHash: string;
+    }) => Promise<any>;
+  };
+}
+
+export interface MigrateOAuthAccountInput {
+  provider: OAuthProvider;
+  idToken: string;
+  jwk?: JsonWebKey;
+  validation?: OidcValidationOptions;
+  appSalt: Uint8Array | string;
+  account: string;
+  recoveryAccount: string;
+  passkey: PasskeySource;
+  /** Defaults to globalThis.location.hostname in browser environments when omitted. */
+  rpId?: string;
+  allowedServices: string[];
+  badgeDomain?: string;
+  privateProfile?: Record<string, unknown>;
+  profileViewers?: Array<{ viewerId: string; secret: Uint8Array }>;
+}
+
+export interface MigrateOAuthAccountResult {
+  account: string;
+  provider: OAuthProvider;
+  issuer: string;
+  badgeDomain: string;
+  oauthSubjectCommitment: string;
+  legacyUserIdHash: string;
+  profileEnvelope?: SelectiveDisclosureEnvelope;
+}
+
+/**
+ * Extracts and validates a P-256 passkey credential from either a browser WebAuthn
+ * `PublicKeyCredential` (`rawId` + `response.getPublicKey()`) or explicit credential inputs.
+ */
+export function extractWebAuthnPasskey(passkey: PasskeySource): {
+  credentialId: Uint8Array | string;
+  pubkeySpki: Uint8Array;
+} {
+  if (!passkey || typeof passkey !== "object") {
+    throw new Error("passkey credential is required");
+  }
+  if ("credentialId" in passkey) {
+    return {
+      credentialId: passkey.credentialId,
+      pubkeySpki: assertValidP256Spki(passkey.pubkeySpki),
+    };
+  }
+  if ("rawId" in passkey) {
+    const rawIdBytes =
+      passkey.rawId instanceof ArrayBuffer
+        ? new Uint8Array(passkey.rawId)
+        : ArrayBuffer.isView(passkey.rawId)
+          ? new Uint8Array(
+              passkey.rawId.buffer,
+              passkey.rawId.byteOffset,
+              passkey.rawId.byteLength,
+            )
+          : null;
+    if (!rawIdBytes || rawIdBytes.byteLength === 0) {
+      throw new Error("WebAuthn credential rawId must be a non-empty ArrayBuffer or view");
+    }
+    const spkiBuf = passkey.response?.getPublicKey?.();
+    if (!spkiBuf) {
+      throw new Error(
+        "WebAuthn credential response does not expose getPublicKey(); pass P-256 pubkeySpki bytes",
+      );
+    }
+    return {
+      credentialId: rawIdBytes,
+      pubkeySpki: assertValidP256Spki(new Uint8Array(spkiBuf)),
+    };
+  }
+  throw new Error("Unsupported passkey source; expected WebAuthn credential or credentialId/pubkeySpki");
+}
+
+/**
+ * One-call OAuth / Supabase Auth -> Passkey onboarding helper.
+ * Verifies the OIDC token, binds the scoped WebAuthn passkey in `auth-delg`, issues the
+ * matching `domain_badge` in `creds`, and keeps all PII off-chain.
+ */
+export async function migrateOAuthAccount(
+  client: OAuthMigrationClientLike,
+  input: MigrateOAuthAccountInput,
+): Promise<MigrateOAuthAccountResult> {
+  const browserHostname =
+    typeof globalThis !== "undefined" &&
+    typeof (globalThis as { location?: { hostname?: string } }).location?.hostname === "string"
+      ? (globalThis as { location: { hostname: string } }).location.hostname.trim()
+      : "";
+  const rpId = input.rpId?.trim() || browserHostname;
+  if (!rpId) {
+    throw new Error("rpId is required outside browser environments");
+  }
+
+  const { credentialId, pubkeySpki } = extractWebAuthnPasskey(input.passkey);
+  const plan = await buildOAuthToPasskeyMigrationPlan({
+    provider: input.provider,
+    idToken: input.idToken,
+    jwk: input.jwk,
+    validation: input.validation,
+    appSalt: input.appSalt,
+    account: input.account,
+    credentialId,
+    rpId,
+    pubkeySpki,
+    allowedServices: input.allowedServices,
+    recoveryAccount: input.recoveryAccount,
+    badgeDomain: input.badgeDomain,
+    privateProfile: input.privateProfile,
+    profileViewers: input.profileViewers,
+  });
+
+  await client.authDelg.registerPasskey(plan.passkeyRegistration);
+  await client.creds.issueDomainBadge(plan.domainBadgeArgs);
+
+  return {
+    account: plan.passkeyRegistration.account,
+    provider: plan.provider,
+    issuer: plan.issuer,
+    badgeDomain: plan.badgeDomain,
+    oauthSubjectCommitment: plan.oauthSubjectCommitment,
+    legacyUserIdHash: plan.legacyUserIdHash,
+    ...(plan.profileEnvelope ? { profileEnvelope: plan.profileEnvelope } : {}),
+  };
+}

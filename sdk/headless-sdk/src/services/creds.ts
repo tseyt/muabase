@@ -6,7 +6,7 @@ import { MUABASE_SERVICES } from "./slugs.js";
  * Soulbound domain competence credentials (Ikhtisas), issuer circles,
  * recall-based badge revocation, and anti-Sybil sponsored onboarding quotas ("creds").
  *
- * Numeric human trust_score / precision_score fields are permanently retired in Muabase v2.
+ * Numeric human trust_score / precision_score fields are permanently retired in Muabase.
  */
 export function createCredsNamespace(rpc: MuabaseRpcTransport) {
   return {
@@ -127,6 +127,72 @@ export function createCredsNamespace(rpc: MuabaseRpcTransport) {
 
     configureSponsorPolicy: async (args: Record<string, any>) => {
       return rpc.transact(MUABASE_SERVICES.CREDS, "configureSponsorPolicy", args);
+    },
+
+    /**
+     * Enables gasless sponsored user actions from human-friendly rate limits without
+     * exposing raw nanosecond CPU or byte-quota math.
+     */
+    enableGaslessActions: async (args: {
+      allowedActions: string[];
+      requiredDomainBadge?: string | null;
+      allowVoucherOnboarding: boolean;
+      dailyActionsPerUser: number;
+      maxDailySponsoredUsers?: number;
+      totalSponsoredDays?: number;
+      cpuNsPerAction?: number;
+      maxStorageBytesPerAccount?: number;
+      epochDurationSec?: number;
+    }) => {
+      if (!Array.isArray(args.allowedActions) || args.allowedActions.length === 0) {
+        throw new Error("allowedActions must contain at least one '<service>::<method>' entry");
+      }
+      const allowedActions = args.allowedActions.map((a) => String(a).trim()).filter(Boolean);
+      if (allowedActions.length !== args.allowedActions.length) {
+        throw new Error("allowedActions entries must be non-empty '<service>::<method>' strings");
+      }
+      if (typeof args.allowVoucherOnboarding !== "boolean") {
+        throw new Error("allowVoucherOnboarding boolean is required");
+      }
+      const badge = args.requiredDomainBadge?.trim() || null;
+      if (!badge && !args.allowVoucherOnboarding) {
+        throw new Error(
+          "enableGaslessActions requires either requiredDomainBadge or allowVoucherOnboarding: true",
+        );
+      }
+      assertPositiveInteger(args.dailyActionsPerUser, "dailyActionsPerUser");
+      const cpuNsPerAction = assertPositiveInteger(
+        args.cpuNsPerAction ?? 250_000,
+        "cpuNsPerAction",
+      );
+      const maxDailyUsers = assertPositiveInteger(
+        args.maxDailySponsoredUsers ?? 100,
+        "maxDailySponsoredUsers",
+      );
+      const totalDays = assertPositiveInteger(args.totalSponsoredDays ?? 30, "totalSponsoredDays");
+      const maxStorageBytes = assertPositiveInteger(
+        args.maxStorageBytesPerAccount ?? 65_536,
+        "maxStorageBytesPerAccount",
+      );
+      const epochDurationSec = assertPositiveInteger(
+        args.epochDurationSec ?? 86_400,
+        "epochDurationSec",
+      );
+      const maxCpuNsPerEpoch = args.dailyActionsPerUser * cpuNsPerAction;
+      const epochBudgetCpuNs = maxCpuNsPerEpoch * maxDailyUsers;
+      const totalBudgetCpuNs = epochBudgetCpuNs * totalDays;
+
+      return rpc.transact(MUABASE_SERVICES.CREDS, "configureSponsorPolicy", {
+        required_domain_badge: badge,
+        allow_voucher_onboarding: args.allowVoucherOnboarding,
+        allowed_actions: allowedActions,
+        max_tx_per_epoch: args.dailyActionsPerUser,
+        max_cpu_ns_per_epoch: maxCpuNsPerEpoch,
+        max_storage_bytes_per_account: maxStorageBytes,
+        epoch_duration_sec: epochDurationSec,
+        epoch_budget_cpu_ns: epochBudgetCpuNs,
+        total_budget_cpu_ns: totalBudgetCpuNs,
+      });
     },
 
     authorizeSponsoredAction: async (args: Record<string, any>) => {
