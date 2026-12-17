@@ -17,7 +17,7 @@ export const TOOLS = [
   {
     name: "muabase_list_services",
     description:
-      "List all 15 canonical Muabase Wasm service slugs, Triedent tables, actions, and dual-locale keys. Always call this before writing Muabase SDK or GraphQL code so you never hallucinate a service slug.",
+      "List all 15 canonical Muabase Wasm service slugs, VeriTrie tables, actions, and dual-locale keys. Always call this before writing Muabase SDK or GraphQL code so you never hallucinate a service slug.",
     inputSchema: {
       type: "object",
       properties: {
@@ -231,7 +231,7 @@ export const TOOLS = [
   {
     name: "muabase_query_graphql",
     description:
-      "Execute a live GraphQL query against a Muabase Wasm service on psinode (Triedent storage engine).",
+      "Execute a live GraphQL query against a Muabase Wasm service on psinode (VeriTrie storage engine).",
     inputSchema: {
       type: "object",
       properties: {
@@ -269,7 +269,7 @@ export const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        db: { type: "string", description: "Triedent database name (default 'service')." },
+        db: { type: "string", description: "VeriTrie database name (default 'service')." },
         keyHex: { type: "string", description: "Hex-encoded state key." },
         keyUtf8: { type: "string", description: "UTF-8 state key (alternative to keyHex)." },
         endpoint: { type: "string", description: "Optional psinode endpoint override." },

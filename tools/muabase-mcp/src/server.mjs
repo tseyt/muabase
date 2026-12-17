@@ -531,7 +531,7 @@ export function createMuabaseMcpServer(config = {}) {
               },
               serverInfo: SERVER_INFO,
               instructions:
-                "Muabase MCP Server: use muabase_list_services and muabase_get_invariants before generating code, muabase_validate_action before dispatching writes, and muabase_query_graphql to inspect live Triedent tables.",
+                "Muabase MCP Server: use muabase_list_services and muabase_get_invariants before generating code, muabase_validate_action before dispatching writes, and muabase_query_graphql to inspect live VeriTrie tables.",
             },
           };
         }

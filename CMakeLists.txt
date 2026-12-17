@@ -1130,7 +1130,7 @@ psibase_package(
     OUTPUT ${SERVICE_DIR}/Studio.psi
     NAME Studio
     VERSION ${PSIBASE_VERSION}.0
-    DESCRIPTION "Muabase Studio for Triedent tables, Wasm actions, and invariants"
+    DESCRIPTION "Muabase Studio for VeriTrie tables, Wasm actions, and invariants"
     PACKAGE_DEPENDS
         "Accounts(^${PSIBASE_VERSION}.0)"
         "Branding(^${PSIBASE_VERSION}.0)"

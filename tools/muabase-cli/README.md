@@ -29,7 +29,7 @@ node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/genera
 | `services` | List the 15 canonical Wasm service slugs, tables, and actions |
 | `invariants` | Print hardcoded basis-point floors, unit scales, split formulas, and zero-PII rules |
 | `translate [query]` | Translate between `institutional`, `muamalat`, and canonical Wasm service slugs |
-| `query <svc> <gql>` | Run a GraphQL query against `psinode` Triedent tables |
+| `query <svc> <gql>` | Run a GraphQL query against `psinode` VeriTrie tables |
 | `preview <svc> <act> <json>` | Generate deterministic `muabase.intent.v1` `IntentPreview` & SHA-256 `intentHash` |
 | `call <svc> <act> <json>` | Validate invariants and dispatch a Wasm action (`--dry-run` supported) |
 | `split` | Compute exact integer splits (`COMMERCIAL_93_4_3`, `COMMERCIAL_GOVERNED` <= 500 bps SaaS, or `ZAKAT_TAMLIK_100`) |

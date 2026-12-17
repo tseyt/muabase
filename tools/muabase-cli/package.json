@@ -32,7 +32,7 @@
     "mcp",
     "ai-agents",
     "wasm",
-    "triedent"
+    "veritrie"
   ],
   "license": "Apache-2.0"
 }

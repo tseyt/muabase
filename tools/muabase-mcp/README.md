@@ -1,6 +1,6 @@
 # @muabase/mcp
 
-Zero-dependency Model Context Protocol (MCP) server for **Muabase** (`psibase` + `Triedent` / `muabase_db`).
+Zero-dependency Model Context Protocol (MCP) server for **Muabase** (`psibase` + `VeriTrie` / `libraries/veritrie`).
 
 ## Quick Start
 

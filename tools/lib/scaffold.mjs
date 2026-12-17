@@ -353,7 +353,7 @@ const WORKFLOW_SNIPPETS = {
     amount: 500_000,
     intentHash: depositPreview.intentHash,
   });`,
-  blank: `  // Query live Triedent state directly with zero backend middleware
+  blank: `  // Query live VeriTrie state directly with zero backend middleware
   return client.query("tokens", "{ assetPoolTable { tokenId title tangibleRatioBps } }");`,
 };
 
@@ -508,7 +508,7 @@ test("Public Square offline muabase.dwal_merkle.v1 receipt proof verifies and re
 
     "AGENTS.md": `# ${appName} — Muabase Agent Guide
 
-This app runs directly on **Muabase** (Triedent Wasm-in-Database on \`psibase\`) with **zero intermediate backend servers**.
+This app runs directly on **Muabase** (VeriTrie Wasm-in-Database on \`psibase\`) with **zero intermediate backend servers**.
 
 - **Template**: \`${tpl.id}\` (${tpl.title})
 - **Category**: \`${tpl.category}\`

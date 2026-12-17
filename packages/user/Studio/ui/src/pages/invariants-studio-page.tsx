@@ -628,8 +628,8 @@ export const InvariantsStudioPage: React.FC = () => {
                                 className="text-xs"
                             >
                                 {isTangibleValid
-                                    ? "Register Pool in Triedent"
-                                    : "Test Revert in Triedent"}
+                                    ? "Register Pool in VeriTrie"
+                                    : "Test Revert in VeriTrie"}
                             </Button>
                         </div>
                     </CardContent>

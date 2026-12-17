@@ -115,7 +115,7 @@ impl JournalEntry {
         Ok(())
     }
 
-    /// Computes a deterministic receipt leaf hash aligned with `muabase_db::Merkleizer::hash_entry`.
+    /// Computes a deterministic receipt leaf hash aligned with `veritrie::Merkleizer::hash_entry`.
     pub fn receipt_leaf_hash(&self, key_prefix: &str) -> Result<[u8; 32], String> {
         self.validate_balanced()?;
         let key = format!("{key_prefix}/{}", self.entry_id);

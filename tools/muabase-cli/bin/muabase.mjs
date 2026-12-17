@@ -46,10 +46,10 @@ Commands:
   gen <abi.json>          Generate strict TypeScript client (public tables, #[view]s, branded unit types)
                           --out <dir> (default: ./src/generated)
   doctor                  Check Node, psinode connectivity, MCP handshake, and installed agent configs
-  services                List all 15 canonical Wasm services, Triedent tables, and actions
+  services                List all 15 canonical Wasm services, VeriTrie tables, and actions
   invariants              Print hardcoded mathematical invariants and unit conventions
   translate [query]       Translate institutional <-> muamalat <-> canonical Wasm service slug
-  query <service> <gql>   Run a GraphQL query against psinode Triedent tables
+  query <service> <gql>   Run a GraphQL query against psinode VeriTrie tables
   preview <svc> <act> <json> Build deterministic muabase.intent.v1 IntentPreview + SHA-256 intentHash
                           --custody-mode <SELF_CUSTODY|SHURA_CO_CUSTODY|WADIAH_TRUST>
                           --reversibility <REVERSIBLE|TIMELOCKED_MIGRATION|IRREVERSIBLE_CORPUS_LOCK|DISPUTE_FREEZABLE>

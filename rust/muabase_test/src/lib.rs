@@ -57,7 +57,7 @@ impl TestRng {
     }
 }
 
-/// Ordered in-memory multi-table key-value store matching Triedent/CowArt prefix semantics.
+/// Ordered in-memory multi-table key-value store matching VeriTrie/CowArt prefix semantics.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TableStore {
     tables: BTreeMap<String, BTreeMap<Vec<u8>, Vec<u8>>>,

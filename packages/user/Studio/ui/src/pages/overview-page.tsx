@@ -191,7 +191,7 @@ export const OverviewPage: React.FC = () => {
                             Muabase Studio Console
                         </h1>
                         <p className="text-muted-foreground max-w-3xl text-sm">
-                            Inspect memory-mapped <code className="text-foreground">Triedent</code>{" "}
+                            Inspect verifiable <code className="text-foreground">VeriTrie</code>{" "}
                             tables in real time, dispatch canonical WebAssembly reducers, verify
                             commercial invariants (<code className="text-emerald-400">93%/4%/3%</code>{" "}
                             splits, <code className="text-emerald-400">tangibleRatioBps &ge; 5100</code>
@@ -231,7 +231,7 @@ export const OverviewPage: React.FC = () => {
                 <Card className="studio-containment-panel">
                     <CardHeader className="pb-2">
                         <CardDescription className="flex items-center justify-between text-xs">
-                            <span>Triedent Storage Engine</span>
+                            <span>VeriTrie Storage Engine</span>
                             <Cpu className="h-4 w-4 text-emerald-400" />
                         </CardDescription>
                         <CardTitle className="font-mono text-2xl">
@@ -243,7 +243,7 @@ export const OverviewPage: React.FC = () => {
                     <CardContent className="text-muted-foreground text-xs">
                         {connectionStatus === "live"
                             ? "Live psinode connected across "
-                            : "Local Triedent sandbox with "}
+                            : "Local VeriTrie sandbox with "}
                         <strong className="text-foreground">{totalRows}</strong>{" "}
                         indexed rows in {STUDIO_TABLES.length} tables.
                     </CardContent>
@@ -319,7 +319,7 @@ export const OverviewPage: React.FC = () => {
                         <p className="text-muted-foreground text-xs">
                             Test end-to-end state transitions directly in Studio
                             and watch the{" "}
-                            <code className="text-foreground">Triedent</code>{" "}
+                            <code className="text-foreground">VeriTrie</code>{" "}
                             tables and event stream update in real time.
                         </p>
                     </div>
@@ -381,7 +381,7 @@ export const OverviewPage: React.FC = () => {
                     <div>
                         <h2 className="flex items-center gap-2 text-base font-semibold">
                             <Layers className="h-4 w-4 text-emerald-400" />
-                            Canonical Wasm Services &amp; Triedent Tables
+                            Canonical Wasm Services &amp; VeriTrie Tables
                         </h2>
                         <p className="text-muted-foreground text-xs">
                             Click any table to inspect live rows, filter records,

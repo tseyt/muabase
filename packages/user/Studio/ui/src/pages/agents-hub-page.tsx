@@ -523,7 +523,7 @@ export const AgentsHubPage: React.FC = () => {
                             service: args.service || "custody",
                             table: args.table || "CompartmentTable",
                             key: args.key || "custody:WADIAH_DEPOSIT:1",
-                            hint: "Live Triedent sparse-Merkle proofs are fetched over JSON-RPC from psinode /native/admin/triedent/proof via @muabase/mcp.",
+                            hint: "Live VeriTrie Merkle proofs (muabase.dwal_merkle.v1) are fetched from psinode POST /native/proof/state via @muabase/mcp.",
                         },
                         null,
                         2,
@@ -536,7 +536,7 @@ export const AgentsHubPage: React.FC = () => {
                 setToolOutput(
                     JSON.stringify(
                         {
-                            algorithm: "SHA-256 Triedent Sparse-Merkle",
+                            algorithm: "SHA-256 VeriTrie DWAL-Merkle (muabase.dwal_merkle.v1)",
                             emptyProofRootMatch:
                                 Array.isArray(args.proof) &&
                                 args.proof.length === 0
@@ -612,7 +612,7 @@ export const AgentsHubPage: React.FC = () => {
                             1-command app scaffolding, canonical slugs,{" "}
                             <code>muabase.intent.v1</code> pre-flight intent
                             previews, compartmental solvency checks, live
-                            Triedent GraphQL queries, and offline Merkle proof
+                            VeriTrie GraphQL queries, and offline Merkle proof
                             verification.
                         </p>
                     </div>

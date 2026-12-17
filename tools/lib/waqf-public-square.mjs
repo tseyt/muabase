@@ -759,7 +759,7 @@ export function App() {
       {view === "ledger" && (
         <section className="panel">
           <h2>Public Ledger (principal_lock Conservation)</h2>
-          <pre>{loading ? "Loading live Triedent state..." : JSON.stringify(treasuryData ?? { mode: "OFFLINE SANDBOX — UNANCHORED" }, null, 2)}</pre>
+          <pre>{loading ? "Loading live VeriTrie state..." : JSON.stringify(treasuryData ?? { mode: "OFFLINE SANDBOX — UNANCHORED" }, null, 2)}</pre>
         </section>
       )}
     </div>

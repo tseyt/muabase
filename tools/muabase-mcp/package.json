@@ -1,7 +1,7 @@
 {
   "name": "@muabase/mcp",
   "version": "1.0.0",
-  "description": "Official Model Context Protocol (MCP) server for Muabase — inspect canonical Wasm services, query Triedent tables via GraphQL, validate commercial invariants, dispatch actions, and verify Merkle state proofs.",
+  "description": "Official Model Context Protocol (MCP) server for Muabase — inspect canonical Wasm services, query VeriTrie tables via GraphQL, validate commercial invariants, dispatch actions, and verify Merkle state proofs.",
   "type": "module",
   "bin": {
     "muabase-mcp": "dist/bin/muabase-mcp.mjs"
@@ -34,7 +34,7 @@
     "model-context-protocol",
     "ai-agents",
     "wasm",
-    "triedent",
+    "veritrie",
     "graphql"
   ],
   "license": "Apache-2.0"

@@ -1,7 +1,7 @@
 /**
  * Zero-dependency WebCrypto `muabase.dwal_merkle.v1` receipt proof codec.
  * Cryptographically mirrors `tools/verify-merkle-proof.mjs` and
- * `libraries/muabase_db/src/merkle_verify.cpp` (domain tags 0x01 / 0x03).
+ * `libraries/veritrie/src/merkle_verify.cpp` (domain tags 0x01 / 0x03).
  */
 
 export const DWAL_MERKLE_PROOF_VERSION = "muabase.dwal_merkle.v1";

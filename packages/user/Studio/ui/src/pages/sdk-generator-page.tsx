@@ -29,7 +29,7 @@ export const SdkGeneratorPage: React.FC = () => {
             title: `P2P Rental & Governed 93%/4%/3% Split (${term("lease")})`,
             code: `import { createMuabaseClient, previewIntent } from "@muabase/headless-sdk";
 
-// Connect directly to psinode Triedent Wasm DB (Zero Backend Middleware)
+// Connect directly to psinode VeriTrie Wasm DB (Zero Backend Middleware)
 export const client = createMuabaseClient({
   endpoint: "${endpoint}",
   locale: "${locale}",
@@ -198,7 +198,7 @@ export function LiveLeasesFeed() {
     pollIntervalMs: 2000,
   });
 
-  if (loading) return <div>Syncing Triedent state...</div>;
+  if (loading) return <div>Syncing VeriTrie state...</div>;
 
   return (
     <ul>

@@ -885,7 +885,7 @@ export const INITIAL_TABLE_ROWS: Record<string, Record<string, any>[]> = {
         {
             roundId: 2,
             namespace: "oss-grants",
-            label: "Zero-Copy Triedent B-Tree Compaction Patch",
+            label: "Zero-Copy VeriTrie B-Tree Compaction Patch",
             candidateDigest:
                 "0x3333333333333333333333333333333333333333333333333333333333333333",
             schulzeRank: 1,

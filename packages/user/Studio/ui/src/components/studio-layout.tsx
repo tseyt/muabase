@@ -201,7 +201,7 @@ export const StudioLayout: React.FC = () => {
                                     variant="outline"
                                     className="hidden border-emerald-500/40 bg-emerald-500/10 text-[10px] text-emerald-400 sm:inline-flex"
                                 >
-                                    Triedent Wasm DB
+                                    VeriTrie Wasm DB
                                 </Badge>
                             </div>
                         </div>
@@ -342,7 +342,7 @@ export const StudioLayout: React.FC = () => {
                         variant="ghost"
                         size="sm"
                         onClick={resetStudioState}
-                        title="Reset Triedent sandbox tables to initial seed state"
+                        title="Reset VeriTrie sandbox tables to initial seed state"
                         className="text-muted-foreground hover:text-foreground h-8 px-2"
                     >
                         <RotateCcw className="h-3.5 w-3.5" />
@@ -567,7 +567,7 @@ export const StudioLayout: React.FC = () => {
                                     />
                                     {connectionStatus === "live"
                                         ? "psinode SSE/WS Live"
-                                        : "Triedent Local Sandbox"}
+                                        : "VeriTrie Local Sandbox"}
                                 </span>
                                 <button
                                     type="button"

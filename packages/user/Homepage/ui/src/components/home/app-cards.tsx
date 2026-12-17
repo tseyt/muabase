@@ -35,7 +35,7 @@ const STUDIO: AppLink = {
     service: "studio",
     name: "Muabase Studio",
     description:
-        "SpacetimeDB & Supabase-style console for real-time Triedent tables, Wasm reducers, commercial invariants, and headless SDK generation.",
+        "SpacetimeDB & Supabase-style console for real-time VeriTrie tables, Wasm reducers, commercial invariants, and headless SDK generation.",
     icon: Database,
     color: "hsl(172 72% 45%)",
     packageName: "Studio",

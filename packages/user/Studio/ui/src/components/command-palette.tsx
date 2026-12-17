@@ -21,7 +21,7 @@ import { CANONICAL_TERMINOLOGY, STUDIO_CANONICAL_SERVICES, STUDIO_TABLES } from 
 
 interface CommandItem {
     id: string;
-    group: "Navigation" | "Triedent Tables" | "Wasm Services" | "Quick Actions";
+    group: "Navigation" | "VeriTrie Tables" | "Wasm Services" | "Quick Actions";
     title: string;
     subtitle: string;
     badge?: string;
@@ -62,7 +62,7 @@ export const CommandPalette: React.FC<{
                 id: "nav-tables",
                 group: "Navigation",
                 title: "Table Explorer",
-                subtitle: "Inspect live Triedent tables, schemas, and Merkle proofs",
+                subtitle: "Inspect live VeriTrie tables, schemas, and Merkle proofs",
                 icon: <Database className="h-4 w-4 text-emerald-400" />,
                 onSelect: () => navigate("/tables"),
             },
@@ -103,7 +103,7 @@ export const CommandPalette: React.FC<{
 
         const tables: CommandItem[] = STUDIO_TABLES.map((t) => ({
             id: `tbl-${t.id}`,
-            group: "Triedent Tables",
+            group: "VeriTrie Tables",
             title: t.tableName,
             subtitle: `${term(t.canonicalKey)} — ${t.description}`,
             badge: t.service,
@@ -142,7 +142,7 @@ export const CommandPalette: React.FC<{
                 id: "act-reset",
                 group: "Quick Actions",
                 title: "Reset Local Sandbox Tables",
-                subtitle: "Restore initial Triedent demo seed data and clear synthetic writes",
+                subtitle: "Restore initial VeriTrie demo seed data and clear synthetic writes",
                 icon: <Sparkles className="h-4 w-4 text-purple-400" />,
                 onSelect: () => resetStudioState(),
             },

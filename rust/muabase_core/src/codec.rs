@@ -2,9 +2,9 @@
 
 use sha2::{Digest, Sha256};
 
-/// Domain separation tag for `muabase_db::Merkleizer` leaf entries.
+/// Domain separation tag for `veritrie::Merkleizer` leaf entries.
 pub const DWAL_LEAF_DOMAIN_TAG: u8 = 0x01;
-/// Value tag for `muabase_db::ValueTag::Bytes`.
+/// Value tag for `veritrie::ValueTag::Bytes`.
 pub const DWAL_VALUE_TAG_BYTES: u8 = 0x00;
 
 pub fn sha256_bytes(data: &[u8]) -> [u8; 32] {

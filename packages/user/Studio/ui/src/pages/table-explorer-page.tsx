@@ -281,7 +281,7 @@ export const TableExplorerPage: React.FC = () => {
                 <div>
                     <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
                         <Database className="h-6 w-6 text-emerald-400" />
-                        Triedent Real-Time Table Explorer
+                        VeriTrie Real-Time Table Explorer
                     </h1>
                     <p className="text-muted-foreground text-xs">
                         Browse all {STUDIO_TABLES.length} memory-mapped Wasm
@@ -802,7 +802,7 @@ export const TableExplorerPage: React.FC = () => {
                             <CardHeader className="pb-2">
                                 <div className="flex items-center justify-between gap-2">
                                     <CardTitle className="text-xs font-semibold uppercase">
-                                        Selected Row (Triedent Leaf JSON)
+                                        Selected Row (VeriTrie Leaf JSON)
                                     </CardTitle>
                                     <Button
                                         variant="outline"

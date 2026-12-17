@@ -3486,7 +3486,7 @@ node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/genera
 | `services` | List the 15 canonical Wasm service slugs, tables, and actions |
 | `invariants` | Print hardcoded basis-point floors, unit scales, split formulas, and zero-PII rules |
 | `translate [query]` | Translate between `institutional`, `muamalat`, and canonical Wasm service slugs |
-| `query <svc> <gql>` | Run a GraphQL query against `psinode` Triedent tables |
+| `query <svc> <gql>` | Run a GraphQL query against `psinode` VeriTrie tables |
 | `preview <svc> <act> <json>` | Generate deterministic `muabase.intent.v1` `IntentPreview` & SHA-256 `intentHash` |
 | `call <svc> <act> <json>` | Validate invariants and dispatch a Wasm action (`--dry-run` supported) |
 | `split` | Compute exact integer splits (`COMMERCIAL_93_4_3`, `COMMERCIAL_GOVERNED` <= 500 bps SaaS, or `ZAKAT_TAMLIK_100`) |
@@ -3503,7 +3503,7 @@ Pass `--json` to emit structured JSON across offline and online commands.
 
 # @muabase/mcp
 
-Zero-dependency Model Context Protocol (MCP) server for **Muabase** (`psibase` + `Triedent` / `muabase_db`).
+Zero-dependency Model Context Protocol (MCP) server for **Muabase** (`psibase` + `VeriTrie` / `libraries/veritrie`).
 
 ## Quick Start
 
@@ -8177,7 +8177,7 @@ export function verifyIntentAck(expectedHash: string, providedHash: string): voi
 /**
  * Zero-dependency WebCrypto `muabase.dwal_merkle.v1` receipt proof codec.
  * Cryptographically mirrors `tools/verify-merkle-proof.mjs` and
- * `libraries/muabase_db/src/merkle_verify.cpp` (domain tags 0x01 / 0x03).
+ * `libraries/veritrie/src/merkle_verify.cpp` (domain tags 0x01 / 0x03).
  */
 
 export const DWAL_MERKLE_PROOF_VERSION = "muabase.dwal_merkle.v1";
@@ -15810,9 +15810,9 @@ pub fn validate_bounty_payout_params(
 
 use sha2::{Digest, Sha256};
 
-/// Domain separation tag for `muabase_db::Merkleizer` leaf entries.
+/// Domain separation tag for `veritrie::Merkleizer` leaf entries.
 pub const DWAL_LEAF_DOMAIN_TAG: u8 = 0x01;
-/// Value tag for `muabase_db::ValueTag::Bytes`.
+/// Value tag for `veritrie::ValueTag::Bytes`.
 pub const DWAL_VALUE_TAG_BYTES: u8 = 0x00;
 
 pub fn sha256_bytes(data: &[u8]) -> [u8; 32] {
@@ -17532,7 +17532,7 @@ impl JournalEntry {
         Ok(())
     }
 
-    /// Computes a deterministic receipt leaf hash aligned with `muabase_db::Merkleizer::hash_entry`.
+    /// Computes a deterministic receipt leaf hash aligned with `veritrie::Merkleizer::hash_entry`.
     pub fn receipt_leaf_hash(&self, key_prefix: &str) -> Result<[u8; 32], String> {
         self.validate_balanced()?;
         let key = format!("{key_prefix}/{}", self.entry_id);

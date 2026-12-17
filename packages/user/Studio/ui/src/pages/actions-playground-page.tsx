@@ -828,7 +828,7 @@ export const ActionsPlaygroundPage: React.FC = () => {
         const responseObj = {
             data: res.data,
             extensions: {
-                engine: "Triedent Memory-Mapped Wasm",
+                engine: "VeriTrie Verifiable Wasm",
                 mode: res.mode,
                 executionTimeMs: res.elapsedMs,
             },
@@ -875,7 +875,7 @@ export const ActionsPlaygroundPage: React.FC = () => {
                                 : "text-muted-foreground hover:text-foreground"
                         }`}
                     >
-                        Triedent GraphQL Playground
+                        VeriTrie GraphQL Playground
                     </button>
                 </div>
             </div>
@@ -1298,7 +1298,7 @@ export const ActionsPlaygroundPage: React.FC = () => {
                                         <div>
                                             <div className="font-semibold">
                                                 {lastResult.ok
-                                                    ? `Committed to Triedent (${lastResult.timestamp})`
+                                                    ? `Committed to VeriTrie (${lastResult.timestamp})`
                                                     : `State Transition Reverted (${lastResult.timestamp})`}
                                             </div>
                                             <div className="mt-0.5">
@@ -1312,7 +1312,7 @@ export const ActionsPlaygroundPage: React.FC = () => {
                     </div>
                 </div>
             ) : (
-                /* Triedent GraphQL Playground */
+                /* VeriTrie GraphQL Playground */
                 <div className="grid gap-6 lg:grid-cols-12">
                     <Card className="lg:col-span-6">
                         <CardHeader className="pb-3">
@@ -1387,7 +1387,7 @@ export const ActionsPlaygroundPage: React.FC = () => {
                         <CardHeader className="pb-3">
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-sm font-semibold">
-                                    Triedent GraphQL Response
+                                    VeriTrie GraphQL Response
                                 </CardTitle>
                                 <Badge
                                     variant="outline"
@@ -1406,7 +1406,7 @@ export const ActionsPlaygroundPage: React.FC = () => {
                         <CardContent>
                             <pre className="border-border bg-zinc-950 h-[300px] overflow-auto rounded-lg border p-3 font-mono text-xs text-emerald-300">
                                 {gqlOutput ||
-                                    "// Click 'Run Query' to inspect live Triedent records"}
+                                    "// Click 'Run Query' to inspect live VeriTrie records"}
                             </pre>
                         </CardContent>
                     </Card>
