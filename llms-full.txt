@@ -111,8 +111,8 @@
 | Core Rust Invariants | `rust/muabase_core/` | Shared validation, attestation, triage, Schulze Condorcet, privacy commitments, `#[view]` & zero-RLS live SQL gates, WebAuthn P-256 |
 | In-Process Test Harness | `rust/muabase_test/` | Atomic rollback `TestContext`, private table & live SQL enforcement, deterministic clock/RNG |
 | Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, live SQL (`querySql` / `useMuabaseSql`) & GraphQL (`useMuabaseTable`), offline Merkle verification |
-| Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli`, `@muabase/mcp` (15 tools / 11 resources / 2 prompts), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |
-| Studio UI | `packages/user/Studio/ui/` | Browser-based table inspector, Wasm action playground, invariant simulator, Agents & MCP Hub |
+| Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli` (incl. `cloud`), `@muabase/mcp` (17 tools / 11 resources / 2 prompts), `lib/cloud.mjs` (`muabase.cloud.v1`), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |
+| Studio UI | `packages/user/Studio/ui/` | Unified Local + Managed Cloud console (`/cloud`, environment switcher, 1:1 CLI/MCP parity), table inspector, Wasm action playground, invariant simulator, Agents & MCP Hub |
 | Specs & Blueprints | `spec/`, `blueprints/`, `doc/` | Single-source `protocol-manifest.json`, `blueprints/manifest.json`, 8 reference app blueprints, mdBook docs |
 | Reproducible Benchmarks | `bench/` | C++20 `veritrie_bench` (vs SQLite WAL) and `realtime_fanout_bench` |
 
@@ -158,10 +158,11 @@ Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, c
 2. **Cryptographic State, Range & Diff Proofs**: Rows and ordered ranges can be proven in `O(log N)` directly against live state via `POST /native/proof/state` (`veritrie.state_proof.v1` incl. 3-Zone `valueRedacted` commitments and `veritrie.range_proof.v1`), streamed via `veritrie.diff_proof.v1` SSE transitions, verified offline via `tools/verify-merkle-proof.mjs`, and anchored to Bitcoin/EVM checkpoints (`tools/checkpoint-anchor.mjs`).
 3. **Software-as-Free-Speech + Transparent *Amānah* Custody**: Protocol authors hold **0 keys** and extract **0 rent**. Deployments choose explicitly among `SELF_CUSTODY` (0-key `payrails` splits & `tokens`), `SHURA_CO_CUSTODY` (2-of-3 User + *Amin* Custodian + Guardian Circle with timelocked *Mīrāth* recovery and unilateral user exit), and `WADIAH_TRUST` (100% full-reserve segregated custody via `"custody"` with 7 anti-commingling compartments, live CPA Merkle Proof of Solvency, automatic shortfall/stale inflow circuit breakers keeping user exits open, and *Taṭhīr* 100% float purification to `"charity"`). See [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md).
 4. **Preserved Moral Agency (*Niyyah* / *Ikhtiyār*) & Hard Invariants**: Every consequential action requires a deterministic `muabase.intent.v1` `IntentPreview` and explicit caller-supplied `intent_hash` (zero pre-checked opt-ins or silent defaults), `tangibleRatioBps >= 5100` (`rwa-appraiser` attested), `witnessQuorum >= 2` (badge-only Circle-governed accreditation; zero global numeric person-scoring), `protocolSaasFeeBps <= 500`, `ZAKAT_TAMLIK_100` (`protocolFeeDeduction === 0` + verified *Qabd*), zero-PII SHA-256 commitments, Schulze Condorcet artifact-only ranking, and charity sink deterrence (`"charity"`).
-5. **1-Command Agent Tooling (Zero Runtime Deps)**:
+5. **1-Command Agent Tooling & Zero-Lock-In Verifiable Managed Cloud (`muabase.cloud.v1`)**:
    - Scaffold an app in 1 command: `node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json`
    - Run diagnostics or preview node launch: `node tools/muabase-cli/bin/muabase.mjs doctor --json` / `dev ./my-app --dry-run --json`
-   - Start MCP server (15 tools, 11 resources, 2 prompts): `node tools/muabase-cli/bin/muabase.mjs mcp` (or MCP tool `muabase_scaffold_app`).
+   - Manage Verifiable Managed Cloud (`anchor` default prod, anti-theater Hybrid `3f + 1` `bft` with `external >= floor(2N/3)+1`, isolated `sites`/`supervisor.{{root}}` origins, `creds` sponsor budgets, and 1-command `export-snapshot` exit to self-hosted `psinode`): `node tools/muabase-cli/bin/muabase.mjs cloud init|provision|deploy|status|peers|verify-anchor|export-snapshot --dry-run --json` (never a 16th Wasm service slug).
+   - Start MCP server (17 tools incl. `muabase_cloud_manage` & `muabase_cloud_verify_anchor`, 11 resources, 2 prompts): `node tools/muabase-cli/bin/muabase.mjs mcp`.
    - Full single-file context for large-context LLMs: [`llms-full.txt`](./llms-full.txt) (regenerate with `node tools/generate-llms-full.mjs`, slice with `--section docs|sdk|blueprints|core`, or export multi-file upload folders with `--bundle <dir>`).
 
 ### Supabase / OAuth Migration & Capability Map (Agent Decision Guide)
@@ -544,10 +545,11 @@ node tools/generate-llms-full.mjs --bundle /tmp/muabase-llm-bundle
 - **Composable pull-based primitives over vertical tables in core services.** Core Wasm services should own small, tenant-isolated primitives that emit immutable receipts (`AttestationReceipt`, `TriageReceipt`, `RankingReceipt`) for apps to pull and compose. Reject adding domain-specific or single-vertical tables into core services.
 - **Private-by-default state with explicit `#[view]` gates—zero SQL RLS policy sprawl.** Storage tables are internal implementation details, not an accidental public API. Clients query and subscribe via live SQL-style (`muabase.live_sql.v1`) and GraphQL interfaces strictly over explicitly opted-in `public` tables and deterministic caller-scoped Rust `#[view]` functions (`TableAccessGate` returns `403` on direct reads of private tables)—eliminating per-table SQL Row-Level Security (`CREATE POLICY` / `SECURITY DEFINER`) policy maintenance by construction.
 - **Verifiable frontends belong alongside verifiable state.** A consensus-verified backend fronted by a mutable centralized CDN still lets an operator or compromised deploy silently alter what users see and sign. Close that mutable-CDN supply-chain hole by serving critical signing interfaces and transparent public-square treasury dashboards from consensus-anchored state with isolated key-signing origins, while stating gateway TLS/DNS trust boundaries honestly rather than hand-waving them away.
-- **Progressive trust over all-or-nothing cluster ceremony.** Developers should start locally (`standalone`) with zero cluster overhead, run production single-operator deployments with Merkle checkpoint sealing (`anchor` default production profile), and opt up into `3f + 1` consensus (`bft`) as adversarial multi-party trust demands grow.
+- **Progressive trust over all-or-nothing cluster ceremony.** Developers should start locally (`standalone`) with zero cluster overhead, run production single-operator deployments with Merkle checkpoint sealing (`anchor` default production profile), and opt up into `3f + 1` consensus (`bft`) as adversarial multi-party trust demands grow—never offering fake "managed decentralization" where a single cloud operator or provider controls `>= 3f + 1` or `2f + 1` quorum.
+- **Verifiable Managed Cloud with 1:1 agent parity and cryptographic exit—never BaaS blind trust or lock-in.** Even when AI agents commoditize baseline container provisioning, day-2 operations (wildcard TLS/DNS for isolated `sites` and `supervisor.{{root}}` signing origins, automated `veritrie.state_proof.v1` L1/L2 checkpoint anchoring, `segments.cold` backups, `creds` gasless sponsor budgets, and multi-org Hybrid `3f + 1` BFT peering) remain heavy operational toil. Offloading that drudgery protects human *waqt* and *ʿaql* only when paired with strict exit guarantees: zero protocol-author keys, anti-theater `3f + 1` peer-diversity enforcement (managed nodes stay `< 2f + 1`), deterministic `muabase.intent.v1` previews across Studio `/cloud`, `@muabase/cli --json --dry-run`, and `@muabase/mcp`, and a 1-command `export-snapshot` exit bundle (`VeriTrie` snapshot + `veritrie.state_proof.v1`/`diff_proof.v1` + `SELF_CUSTODY` / `SHURA_CO_CUSTODY` `UNILATERAL_USER_EXIT`) back to self-hosted `psinode`.
 - **Automating toil is the operational engine of freedom (*Waqt* & *ʿAql* protection).** Protecting a human's time (*waqt*), intellect (*ʿaql*), and energy for worship, stewardship, and meaningful work is a core Islamic objective. Software that forces users to manually audit contracts, reconcile ledgers, configure brittle privacy guards, or wire middleware plumbing drains *waqt* and degrades *ikhtiyār*. Deterministic Wasm absorbs mechanical, evidentiary, and compliance toil automatically while reserving moral judgment strictly for the human.
 - **Make deterministic execution fast and low-cost.** Lower the tax of deterministic verification by fusing memory-mapped storage, microsecond offline Merkle proofs, zero-gas resource accounting, fixed-point `u128` math (zero `f64`), progressive trust, and reusable Wasm primitives consumable from plain TypeScript.
-- **Pursue mainstream developer-experience parity without compromising core convictions; own structural trade-offs honestly.** Close everyday ergonomic gaps with conventional BaaS, Wasm-in-DB, and SQL stacks (passkey onboarding, gasless quotas, live SQL-style subscriptions, strict codegen, and over time managed hosting and richer indexed queries) so builders never stay on opaque stacks out of convenience—while naming deliberate boundaries plainly: mutations always route through deterministic exact-integer Wasm actions + `IntentPreview` (never unconstrained client SQL DML or floats), production modes pay durable `fdatasync` + Merkle/consensus overhead instead of chasing unverified ephemeral game ticks, native speculative gas tokens remain permanently off the table (deferring permissionless AMM liquidity to public L1s/L2s), and Zone-3 PII, raw media blobs, IoT streams, and multi-TB OLAP/vector warehousing (PostgreSQL, DuckDB, `PostGIS`, `pgvector`) stay off-chain.
+- **Pursue mainstream developer-experience parity without compromising core convictions; own structural trade-offs honestly.** Close everyday ergonomic gaps with conventional BaaS, Wasm-in-DB, and SQL stacks (passkey onboarding, gasless quotas, live SQL-style subscriptions, strict codegen, Verifiable Managed Cloud `muabase.cloud.v1` hosting, and unified Studio `/cloud` parity) so builders never stay on opaque stacks out of convenience—while naming deliberate boundaries plainly: mutations always route through deterministic exact-integer Wasm actions + `IntentPreview` (never unconstrained client SQL DML or floats), production modes pay durable `fdatasync` + Merkle/consensus overhead instead of chasing unverified ephemeral game ticks, native speculative gas tokens remain permanently off the table (deferring permissionless AMM liquidity to public L1s/L2s), and Zone-3 PII, raw media blobs, IoT streams, and multi-TB OLAP/vector warehousing (PostgreSQL, DuckDB, `PostGIS`, `pgvector`) stay off-chain.
 
 ## Commercial, Custody, Agency & Ethical Invariants
 
@@ -581,8 +583,8 @@ Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-tim
 
 1. **Canonical Machine Context**: Read [`llms.txt`](./llms.txt), [`spec/protocol-manifest.json`](./spec/protocol-manifest.json) (single source of truth for the 15 Wasm service slugs, 30 locale keys, and invariants), and [`blueprints/manifest.json`](./blueprints/manifest.json) (unified capability-tagged reference apps).
 2. **Design Convictions & Regulatory Thesis**: Before making architecture, API, product, or trade-off decisions, read [`OPINIONS.md`](./OPINIONS.md) and [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md) to align with Muabase's durable beliefs (do not silently rewrite `OPINIONS.md` during unrelated feature work; flag tensions instead).
-3. **Muabase MCP Server (15 Tools)**: Zero-dependency Model Context Protocol server at [`tools/muabase-mcp/bin/muabase-mcp.mjs`](./tools/muabase-mcp/bin/muabase-mcp.mjs) (pre-configured in [`.mcp.json`](./.mcp.json)). Use `muabase_list_services`, `muabase_get_invariants`, `muabase_scaffold_app`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_query_sql`, `muabase_call_action`, `muabase_compute_split`, `muabase_preview_intent`, `muabase_check_solvency`, `muabase_hash_evidence`, and `muabase_verify_merkle_proof`.
-4. **Unified JSON-First CLI**: [`tools/muabase-cli/bin/muabase.mjs`](./tools/muabase-cli/bin/muabase.mjs) supports `init`, `dev`, `gen`, `doctor --json`, `services --json`, `invariants`, `translate`, `query`, `sql`, `preview`, `call --dry-run`, `split`, `hash`, `mcp`, and `setup` with zero external dependencies.
+3. **Muabase MCP Server (17 Tools)**: Zero-dependency Model Context Protocol server at [`tools/muabase-mcp/bin/muabase-mcp.mjs`](./tools/muabase-mcp/bin/muabase-mcp.mjs) (pre-configured in [`.mcp.json`](./.mcp.json)). Use `muabase_list_services`, `muabase_get_invariants`, `muabase_scaffold_app`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_query_sql`, `muabase_call_action`, `muabase_compute_split`, `muabase_preview_intent`, `muabase_check_solvency`, `muabase_hash_evidence`, `muabase_verify_merkle_proof`, `muabase_cloud_manage`, and `muabase_cloud_verify_anchor`.
+4. **Unified JSON-First CLI**: [`tools/muabase-cli/bin/muabase.mjs`](./tools/muabase-cli/bin/muabase.mjs) supports `init`, `dev`, `cloud`, `gen`, `doctor --json`, `services --json`, `invariants`, `translate`, `query`, `sql`, `preview`, `call --dry-run`, `split`, `hash`, `mcp`, and `setup` with zero external dependencies.
 5. **Agent Skills**: Reusable skills live under [`.agents/skills/`](./.agents/skills/):
    - `.agents/skills/muabase/SKILL.md` — Core Muabase architecture, slugs, invariants, agency rules, and SDK.
    - `.agents/skills/muabase-studio/SKILL.md` — Muabase Studio (`packages/user/Studio/ui`) development & debugging.
@@ -702,24 +704,24 @@ Credible neutrality means separating **where alternatives lead today** (includin
 
 | Stack | Where That Stack Leads Today (or Fits by Design) | Why Switch to Muabase (Today &amp; Trajectory) |
 | :--- | :--- | :--- |
-| **Supabase / Firebase** | **Today:** Turnkey 1-click managed cloud hosting and integrated blob/CDN storage.<br/>**By design:** Unconstrained client-direct CRUD (`INSERT`/`UPDATE` + per-table SQL RLS) for single-operator apps that do not need counterparty verifiability. | Muabase targets **full-stack BaaS ergonomics without single-operator trust or per-table SQL RLS policy sprawl**. Today it ships 1-call **Google/Apple/Supabase-to-passkey onboarding**, gasless actions, live SQL-style &amp; GraphQL subscriptions over **private-by-default tables with unit-tested Rust `#[view]` gates (zero SQL RLS)**, and built-in **revenue splits (`<= 5%` cap), escrow, full-reserve custody, arbitration, and artifact rankings**—while expanding turnkey hosting and query ergonomics so multi-party SaaS and marketplaces need zero glue servers. |
-| **SpacetimeDB** | **Today:** Managed cloud hosting and game-engine SDKs (Unity/Unreal/C#).<br/>**By design:** Maximum unverified single-server mutable tick rates (e.g., MMO physics or ephemeral spatial loops) without disk-sync or Merkle hashing overhead. | Muabase shares the **zero-middleware Wasm-in-database model and live SQL-style reactive subscriptions** (`SELECT` / bounded `INNER JOIN` over `public` tables &amp; `#[view]`s, zero RLS), and adds what mutable game backends omit by design: **offline-verifiable Merkle receipts** (`29.84 µs` p50 prove / `56.48 µs` p50 verify), consensus-anchored signing UIs that close the mutable-CDN hole, exact-integer financial/custody invariants, and 1-flag progression (`standalone` &rarr; durable `anchor` &rarr; `3f + 1` `bft`) as trust demands grow. |
-| **Ethereum / EVM L2s · Solana** | **By design:** Permissionless composability across thousands of public DeFi contracts, global AMM liquidity pools, and token-incentivized decentralized validator networks. | By conviction, Muabase **refuses volatile gas tokens and speculative tokenomics**—giving applications **consensus truth and cryptographic proofs with Web2 UX**: passkey sign-in, sub-millisecond reads, built-in live SQL-style, GraphQL &amp; SSE queries (no external indexers/subgraphs), consensus-anchored signing UIs, and single-binary day-one ops. When global liquidity or fiat payouts are needed, `payrails` settles directly to **Stripe Connect**, EVM Safe, Solana Squads, or Bitcoin Taproot. |
+| **Supabase / Firebase** | **Today:** Global multi-region managed edge hosting, integrated auth/email, and blob CDN storage.<br/>**By design:** Unconstrained client-direct CRUD (`INSERT`/`UPDATE` + per-table SQL RLS) for single-operator apps that do not need counterparty verifiability. | Muabase targets **full-stack BaaS ergonomics without blind BaaS trust, vendor lock-in, or per-table SQL RLS policy sprawl**. It ships 1-call **Google/Apple/Supabase-to-passkey onboarding**, gasless sponsor budgets (`creds`), live SQL-style &amp; GraphQL subscriptions over **private-by-default tables with unit-tested Rust `#[view]` gates**, **revenue splits (`<= 5%` cap), escrow, full-reserve custody, and artifact rankings**—paired with **Verifiable Managed Cloud (`muabase.cloud.v1`)** (managed `--mode anchor`, isolated `sites`/`supervisor.{{root}}` WebAuthn origins, automated L1/L2 checkpoints, and **1-command `VeriTrie` cryptographic exit** to self-host). |
+| **SpacetimeDB** | **Today:** Low-latency managed cloud hosting and game-engine SDKs (Unity/Unreal/C#).<br/>**By design:** Maximum unverified single-server mutable tick rates (e.g., MMO physics or ephemeral spatial loops) without disk-sync or Merkle hashing overhead. | Muabase shares the **zero-middleware Wasm-in-database model and live SQL-style reactive subscriptions** (`SELECT` / bounded `INNER JOIN` over `public` tables &amp; `#[view]`s, zero RLS), and adds what mutable game backends omit by design: **offline-verifiable Merkle receipts** (`29.84 µs` p50 prove / `56.48 µs` p50 verify), consensus-anchored signing UIs that close the mutable-CDN hole, exact-integer financial/custody invariants, and **Hybrid `3f + 1` `bft`** peering (`anchor` &rarr; anti-theater multi-org `bft`) with portable snapshot exit. |
+| **Ethereum / EVM L2s · Solana** | **By design:** Permissionless composability across thousands of public DeFi contracts, global AMM liquidity pools, and token-incentivized decentralized validator networks. | By conviction, Muabase **refuses volatile gas tokens and speculative tokenomics**—giving applications **consensus truth and cryptographic proofs with Web2 UX**: passkey sign-in, sub-millisecond reads, built-in live SQL-style, GraphQL &amp; SSE queries (no external indexers/subgraphs), consensus-anchored signing UIs, and single-binary or Managed Cloud day-2 ops. When global liquidity or fiat payouts are needed, `payrails` settles directly to **Stripe Connect**, EVM Safe, Solana Squads, or Bitcoin Taproot. |
 | **PostgreSQL / DuckDB** | **Today:** Arbitrary relational SQL (`GROUP BY`, CTEs, window functions, multi-table query planners) and >100 GB disk-paged OLTP.<br/>**By design:** Multi-TB Zone-3 OLAP/BI warehousing, specialized extensions (`PostGIS`, `pgvector`), and high-volume IoT telemetry. | Muabase already ships **bounded live transactional SQL-style queries &amp; reactive subscriptions** (`muabase.live_sql.v1`: `SELECT`, `<= 2` `INNER JOIN`s, caller-scoped `#[view]`s, exact integers) with cold-segment spill (`segments.cold`), and aims to broaden indexed transactional query ergonomics—while deliberately routing writes through deterministic Wasm invariants instead of raw SQL DML, and pairing cleanly with Zone-3 Postgres/DuckDB replicas for heavy BI warehousing. |
 
-> **Current maturity &amp; adoption paths:** Self-hosting `psinode` via binary or container is required today while turnkey managed hosting and broader indexed `muabase.live_sql.v1` query planners mature ([doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md)). Teams can build greenfield on Muabase with zero middleware, or adopt it **incrementally alongside an existing Supabase/Postgres app** for the surfaces where operator trust breaks down—verifiable rankings, creator/club payouts, escrow, endowments, or full-reserve custody—validating schemas, CLI workflows, and offline Merkle proofs locally on Node.js 20+ first.
+> **Zero lock-in across local, Managed Cloud, and self-hosted deployments:** Run locally on Node.js 20+ or `psinode --mode standalone` ([doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md)), automate day-2 ops (wildcard `sites` TLS, isolated `supervisor.{{root}}` WebAuthn origins, `veritrie.state_proof.v1` L1/L2 anchoring, `segments.cold` backups, and `creds` sponsor budgets) via **Verifiable Managed Cloud (`muabase.cloud.v1`)**, or export a verified `muabase.exit_snapshot.v1` bundle in 1 command to restore onto self-hosted `psinode`. Teams can build greenfield with zero middleware or adopt Muabase **incrementally alongside an existing Supabase/Postgres app** for verifiable rankings, creator/club payouts, escrow, endowments, or full-reserve custody.
 
 ---
 
 ## Execution Modes
 
-`psinode --mode` lets an application move from local prototyping to multi-validator consensus without rewriting service code:
+`psinode --mode` and Managed Cloud (`muabase.cloud.v1`) let an application scale from local prototyping to multi-org consensus without rewriting service code—while forbidding fake single-vendor "managed decentralization":
 
-| Mode | Flag | Durability & Consensus | Verifiability | Best For |
+| Mode | Flag / Control-Plane | Durability & Consensus | Verifiability | Best For |
 | :--- | :--- | :--- | :--- | :--- |
-| **Anchor** *(default production)* | `--mode anchor --anchor-interval 64` | Single-node DWAL + periodic group-commit `fdatasync` | Periodic `veritrie.state_proof.v1` checkpoints (`tools/checkpoint-anchor.mjs`) | Auditable production ledgers without 4-node cluster ceremony |
+| **Anchor** *(default production)* | `--mode anchor --anchor-interval 64` *(or Managed Cloud `anchor`)* | Single-node DWAL + periodic group-commit `fdatasync` + `segments.cold` backup | Periodic `veritrie.state_proof.v1` checkpoints (`tools/checkpoint-anchor.mjs` / `muabase cloud verify-anchor`) | Auditable production ledgers without 4-node cluster ceremony |
 | **Standalone** *(local dev)* | `--mode standalone` | Single-node DWAL (`127.0.0.1:8080`, producer `"local"`), crash recovery on restart | On-demand `/native/proof/state` | Local dev, single-operator prototypes |
-| **BFT** *(adversarial opt-in)* | `--mode bft` | `3f + 1` Byzantine validator quorum (`validator_count >= 4`) + Joint Consensus | Per-block sealed Merkle root + external L1/L2 anchors | Multi-party adversarial markets, escrow, endowments, corridors |
+| **BFT / Hybrid BFT** *(adversarial opt-in)* | `--mode bft` *(or Managed Cloud `hybrid-bft` `3f + 1`)* | `3f + 1` Byzantine validator quorum (`N >= 4`) + Joint Consensus; anti-theater guard blocks single-operator/provider quorum (`external >= floor(2N/3) + 1`) | Per-block sealed Merkle root + external L1/L2 anchors + portable `export-snapshot` exit | Multi-party adversarial markets, escrow, endowments, corridors |
 
 See [bench/README.md](bench/README.md) for reproducible in-process `VeriTrie` throughput, SSE fanout, and Merkle latency benchmarks across these sealing profiles.
 
@@ -732,7 +734,7 @@ See [bench/README.md](bench/README.md) for reproducible in-process `VeriTrie` th
 1. **TypeScript-only path (no Rust required):** Compose the 15 built-in Wasm services directly from Next.js, Vite, or React Native using `@muabase/headless-sdk` and the zero-dependency CLI.
 2. **Custom Wasm path:** Write custom Rust Wasm services with private-by-default tables (`#[table(..., public)]` to opt in), caller-scoped `#[view]` readers, and strict TypeScript client codegen (`muabase gen`).
 
-All scaffolding, invariant checks, split math, evidence hashing, typed client generation, and MCP tools run immediately with **Node.js 20+** and zero external runtime dependencies:
+All scaffolding, invariant checks, split math, evidence hashing, typed client generation, Managed Cloud preflight/exit tooling, and MCP tools run immediately with **Node.js 20+** and zero external runtime dependencies:
 
 ```bash
 # 1. Scaffold a zero-middleware app (rental, dining, coop, forecasting, humanitarian, waqf, escrow, amanah, blank)
@@ -743,6 +745,11 @@ node tools/muabase-cli/bin/muabase.mjs doctor --json
 
 # 3. Preview local node + Studio + file-watcher plan (--dry-run works without a local psinode binary)
 node tools/muabase-cli/bin/muabase.mjs dev ./my-app --mode standalone --port 8080 --dry-run
+
+# 4. Initialize, preflight Managed Cloud (anchor or hybrid-bft), and verify 1-command exit snapshot
+node tools/muabase-cli/bin/muabase.mjs cloud init ./my-app --topology anchor --custody-mode SHURA_CO_CUSTODY
+node tools/muabase-cli/bin/muabase.mjs cloud provision --config ./my-app/muabase.cloud.json --dry-run --json
+node tools/muabase-cli/bin/muabase.mjs cloud export-snapshot --config ./my-app/muabase.cloud.json --out ./exit.json --dry-run --json
 ```
 
 > **Native runtime note:** Offline CLI, MCP, codegen, and proof-verification workflows require only Node.js 20+. Booting a live `psinode` locally uses a compiled `psinode` binary (via `--binary` or `PATH`; see [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md)). Tagged releases in [`.github/workflows/release-psinode.yml`](.github/workflows/release-psinode.yml) and [`Dockerfile.psinode`](Dockerfile.psinode) currently package the standalone `VeriTrie` proof and benchmark tools.
@@ -881,7 +888,7 @@ AI coding agents are probabilistic—they excel at generating interfaces, integr
 Muabase ships a zero-dependency **Agent Experience (AX)** layer across Claude Code, Cursor, OpenAI Codex, Antigravity, VS Code, and Windsurf (with [`llms.txt`](llms.txt), `--json` / `--dry-run` preflight checks, and strict TypeScript codegen):
 
 ```bash
-# Configure MCP server (15 tools, 11 resources, 2 prompts) + 3 Agent Skills
+# Configure MCP server (17 tools, 11 resources, 2 prompts) + 3 Agent Skills
 node tools/muabase-cli/bin/muabase.mjs setup --target all --dry-run
 
 # Or start the MCP stdio server directly
@@ -889,7 +896,8 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 ```
 
 - **MCP & Skills:** [`tools/muabase-mcp/bin/muabase-mcp.mjs`](tools/muabase-mcp/bin/muabase-mcp.mjs), [`.mcp.json`](.mcp.json), [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json), [`.agents/skills/`](.agents/skills/muabase/SKILL.md), and [`doc/AGENT_SETUP.md`](doc/AGENT_SETUP.md).
-- **Muabase Studio (`packages/user/Studio/ui`):** Browser console featuring a `Cmd+K` palette, VeriTrie table explorer (`/tables`) with Merkle proof inspection, Actions & GraphQL playground (`/actions`), invariant simulators (`/invariants`), Headless SDK generator (`/sdk`), and Agents & MCP Hub (`/agents`).
+- **Agent-First Cloud CLI (`@muabase/cli` + `@muabase/mcp`):** `muabase cloud <init|provision|deploy|status|peers|verify-anchor|export-snapshot>` and MCP `muabase_cloud_manage` / `muabase_cloud_verify_anchor` support `--json`, `--dry-run`, `muabase.intent.v1` previews, Hybrid `3f + 1` peer checks, and 1-command snapshot exit.
+- **Muabase Studio (`packages/user/Studio/ui`):** Unified Local + Managed Cloud console with an environment switcher (`Local psinode` | `Managed Cloud (anchor)` | `Hybrid BFT` | `Sandbox`), `Cmd+K` palette, VeriTrie table explorer (`/tables`), Actions & GraphQL playground (`/actions`), invariant simulators (`/invariants`), Headless SDK generator (`/sdk`), Managed Cloud console (`/cloud`) with 1:1 `@muabase/cli`/`@muabase/mcp` parity on every panel, and Agents & MCP Hub (`/agents`).
 
 ---
 
@@ -1778,7 +1786,7 @@ flowchart LR
 
 1. **`anchor` (default production):** Single-node DWAL with group-commit `fdatasync` and periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits (`anchor_interval_commits >= 1`). Emits offline-verifiable `veritrie.state_proof.v1` (including 3-Zone `valueRedacted` commitments), `veritrie.range_proof.v1`, and `veritrie.diff_proof.v1` bundles for external checkpointing via `tools/checkpoint-anchor.mjs` and `Producers::recordExternalAnchor`.
 2. **`standalone` (local dev):** Single-node DWAL execution (`127.0.0.1:8080`, producer `"local"`) with zero peer configuration and crash recovery on restart.
-3. **`bft` (adversarial opt-in):** $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
+3. **`bft` (adversarial opt-in):** $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing. Under Managed Cloud (`muabase.cloud.v1`), `hybrid-bft` enforces anti-theater peer diversity: managed cloud node(s) never control $\ge Q = \lfloor 2N / 3 \rfloor + 1$ finality quorum and external independent operators meet $E \ge Q$ across distinct infrastructure providers.
 4. **Resource Accounting:** Capacity across all modes uses bounded `cpu-limit` quotas and anti-Sybil sponsor policies (`creds::configureSponsorPolicy`), with zero native volatile gas tokens.
 
 ---
@@ -1854,6 +1862,14 @@ Implemented in parallel across `libraries/veritrie/include/veritrie/live_sql.hpp
 - **Bounded Read-Only Grammar:** Supports single-statement `SELECT` queries over explicitly `public` tables (with up to `MAX_LIVE_SQL_JOINS = 2` `INNER JOIN ... ON` clauses) or caller-scoped `#[view]` functions (`FROM viewName(arg1, ...)`), alongside `WHERE` (`=`, `!=`/`<>`, `<`, `<=`, `>`, `>=`, `BETWEEN`, `IN`, `IS NULL`/`IS NOT NULL`, `LIKE`, `AND`/`OR`/`NOT`), `ORDER BY`, `LIMIT`, `OFFSET`, and positional parameter bindings `` `$1` ``..`` `$N` ``.
 - **Safety & Determinism Rejections:** Rejects DML/DDL/DCL/RLS statements (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `CREATE`, `TRUNCATE`, `POLICY`, `GRANT`, `REVOKE`), multi-statement semicolons, `LEFT`/`RIGHT`/`FULL`/`CROSS` or unconditioned joins, and floating-point literals (`12.5`, `1e3`) across money and predicate paths.
 - **Zero SQL RLS Enforcement:** Direct SQL queries referencing any private table abort at `authorize_live_sql` / `TableAccessGate` with `403 Forbidden`; per-caller row scoping executes deterministically inside Rust `#[view]` code without database `CREATE POLICY` / `SECURITY DEFINER` rules, while reactive subscriptions push invalidations via `RealtimeEventBus` (`sql=` / `tables=` query filters).
+
+### 4.5 Managed Cloud Control-Plane & Portable Exit Formats (`muabase.cloud.v1`, `muabase.exit_snapshot.v1`)
+
+Implemented strictly off-chain in `tools/lib/cloud.mjs`, `@muabase/cli` (`muabase cloud`), `@muabase/mcp` (`muabase_cloud_manage`, `muabase_cloud_verify_anchor`), and Studio (`/cloud`), never as a 16th Wasm service slug:
+
+- **Control-Plane Manifest (`muabase.cloud.v1`):** Declares `projectSlug`, `topology` (`anchor` | `hybrid-bft`), `region`, `custodyMode`, `origins` (`sitesWildcard: "*.<root>"`, isolated `supervisorOrigin: "https://supervisor.<root>"`, `isolatedWebAuthn: true`), `anchoring` (`enabled: true`, `anchorIntervalCommits >= 1`, `targetChain`, `coldSegmentBackup: "segments.cold"`), `sponsorPolicy` (compiled to `creds::configureSponsorPolicy` over canonical service slugs only), and `validators` (for `hybrid-bft`). Consequential control-plane calls target `` `$MUABASE_CLOUD_API` `` and bind a caller-confirmed `muabase.intent.v1` `intentHash` (`service=muabase.cloud.v1`).
+- **Hybrid $3f + 1$ BFT Anti-Theater Invariant:** For $N \ge 4$ validators with quorum $Q = \lfloor 2N / 3 \rfloor + 1$, every `hybrid-bft` set enforces $C_{\text{managed}} \ge 1$, $C_{\text{external}} \ge Q$, unique external `operatorId`s distinct from `muabase-cloud`, and $\max(\text{count}_{\text{operator}}), \max(\text{count}_{\text{provider}}) < Q$.
+- **Portable Cryptographic Exit (`muabase.exit_snapshot.v1`):** Bundles `manifest`, `coldSegments`, `veritrie.state_proof.v1`, `veritrie.diff_proof.v1`, `muabase.checkpoint_anchor.v1`, `snapshotDigest`, `selfHostRestore` (`psibase-load-snapshot` + `psinode --mode anchor`), and `unilateralExitAction` (`SELF_CUSTODY` client keys or `SHURA_CO_CUSTODY` `UNILATERAL_USER_EXIT`).
 
 ---
 
@@ -2440,6 +2456,11 @@ Muabase cleanly separates **publishing open-source software** from **operating a
    - **`SELF_CUSTODY`:** 0-key non-custodial execution (`payrails` client-side Bitcoin Taproot Miniscript, EVM Safe, Solana Squads, Stripe Connect destination splits; `tokens` direct settlement).
    - **`SHURA_CO_CUSTODY`:** 2-of-3 governance among **User**, ***Amin* Custodian**, and a **Community Guardian Circle** (`groups`). Supports timelocked `LOST_KEY` recovery, *Fara’id*-aligned `MIRATH_ESTATE` recovery (requiring a pre-registered `mirath_directive_hash`), and **`UNILATERAL_USER_EXIT`** (`user_approved && guardian_approved` after `timelock_sec`), which guarantees the user can exit *without custodian permission*.
    - **`WADIAH_TRUST`:** 100% full-reserve segregated institutional custody (*Wadi‘ah Yad Amanah*) enforced continuously by the `custody` Wasm service.
+3. **Verifiable Managed Cloud Infrastructure Host (`muabase.cloud.v1` — Constrained *Amīn*, Never Sovereign Intermediary):**
+   Operating managed `psinode --mode anchor` or Hybrid `3f + 1` `bft` infrastructure automates day-2 operational drudgery (wildcard TLS for `sites`, isolated `supervisor.{{root}}` WebAuthn signing origins, L1/L2 `veritrie.state_proof.v1` anchoring, `segments.cold` backups, and `creds::configureSponsorPolicy` budgets) without creating custodial or platform lock-in:
+   - **No Single-Vendor BFT Theater:** Hybrid `bft` configurations prohibit the cloud operator or any single infrastructure provider from controlling `>= 2f + 1` quorum or holding a liveness/Joint-Consensus exit veto (`externalCount >= floor(2N/3) + 1`).
+   - **Cryptographic State Portability (`muabase.exit_snapshot.v1`):** Builders can verify checkpoints offline and export a `VeriTrie` snapshot + `veritrie.state_proof.v1`/`diff_proof.v1` bundle via 1-command `muabase cloud export-snapshot` or Studio `/cloud`, restoring directly onto self-hosted `psinode` with `SELF_CUSTODY` or `SHURA_CO_CUSTODY` (`UNILATERAL_USER_EXIT`) intact.
+   - **Control-Plane Agency (`muabase.intent.v1`):** Provisioning, consensus peer changes, sponsor budget updates, and snapshot exports require deterministic `IntentPreview` verification and caller-supplied `intent_hash` (`64-hex`) with 1:1 Studio/CLI/MCP parity.
 
 ---
 
@@ -2923,6 +2944,8 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_verify_merkle_proof` | Offline cryptographic Merkle proof verification |
 | Tool | `muabase_health` | Check `psinode` connectivity, RTT latency, and active transport |
 | Tool | `muabase_scaffold_app` | Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `amanah`, `blank`) in 1 call |
+| Tool | `muabase_cloud_manage` | Manage Verifiable Managed Cloud (`muabase.cloud.v1`: `init`, `provision`, `deploy`, `status`, `peers`, `configure_sponsor`, `export_snapshot`) with `dryRun` and Hybrid `3f + 1` peer validation |
+| Tool | `muabase_cloud_verify_anchor` | Verify external Bitcoin `OP_RETURN` / EVM / transparency checkpoint anchors against `veritrie.state_proof.v1` |
 | Resource | `muabase://llms.txt` | Full machine context reference |
 | Resource | `muabase://services` | Structured JSON manifest of all 15 services |
 | Resource | `muabase://terminology` | 30-key dual-locale dictionary JSON |
@@ -2930,11 +2953,13 @@ MUABASE_LOCALE = "institutional"
 | Prompt | `build-muabase-app` | Guided zero-middleware app scaffolding |
 | Prompt | `audit-muabase-invariants` | Protocol invariant & slug compliance audit |
 
+> Optional: Set `MUABASE_CLOUD_API` (default `https://api.cloud.muabase.dev`) and `MUABASE_CLOUD_TOKEN` when targeting a live Managed Cloud control-plane endpoint, or pass `dryRun: true` / `--dry-run --json` for zero-network preflight & verification.
+
 ## 5. Verification Checklist
 
-1. Run `node tools/muabase-cli/bin/muabase.mjs setup --verify` and `node tools/muabase-cli/bin/muabase.mjs doctor --json` to confirm the MCP server responds to `initialize` and `tools/list`.
-2. In your agent, call `muabase_health` and `muabase_list_services`.
-3. Open **Muabase Studio → Agents & MCP Hub (`/agents`)** for interactive MCP tool testing and live config snippets bound to your active endpoint and locale.
+1. Run `node tools/muabase-cli/bin/muabase.mjs setup --verify` and `node tools/muabase-cli/bin/muabase.mjs doctor --json` to confirm the MCP server responds to `initialize` and `tools/list` (`17` tools).
+2. In your agent, call `muabase_health`, `muabase_list_services`, and `muabase_cloud_manage` (`action: "init"`, `dryRun: true`).
+3. Open **Muabase Studio → Agents & MCP Hub (`/agents`)** or **Managed Cloud (`/cloud`)** for interactive MCP tool testing, 1:1 CLI/MCP parity drawers, and environment-bound config snippets.
 
 ---
 
@@ -3162,12 +3187,14 @@ Never reinvent escrow ledgers, custody segregation, split math, Merkle proofs, o
 - `muabase_validate_action` / `muabase_call_action` — Pre-flight validate invariants and dispatch to `psinode`.
 - `muabase_query_graphql` / `muabase_query_sql` — Query live VeriTrie public tables or caller-scoped `#[view]`s directly via GraphQL or `muabase.live_sql.v1` (zero SQL RLS).
 - `muabase_verify_merkle_proof` — Offline cryptographic verification of `veritrie.state_proof.v1` proofs.
+- `muabase_cloud_manage` / `muabase_cloud_verify_anchor` — Preflight/manage Verifiable Managed Cloud (`muabase.cloud.v1`: `anchor` or anti-theater Hybrid `3f + 1` `bft`), verify L1/L2 checkpoints, and export 1-command `VeriTrie` snapshots to self-host (off-chain control plane only, never a 16th Wasm slug).
 
 Or use the zero-dependency JSON-first CLI directly:
 ```bash
 node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json
 node tools/muabase-cli/bin/muabase.mjs doctor --json
 node tools/muabase-cli/bin/muabase.mjs sql lease "SELECT id, rent_cents FROM LeaseTable LIMIT 10" --dry-run --json
+node tools/muabase-cli/bin/muabase.mjs cloud provision --topology anchor --custody-mode SHURA_CO_CUSTODY --dry-run --json
 ```
 
 ## 2. Canonical Wasm Service Slugs (Never Hallucinate)
@@ -3277,11 +3304,12 @@ Muabase Studio (`packages/user/Studio/ui`) is the browser-based developer consol
 
 ## Key Capabilities in Studio
 
-- **Command Palette (`Cmd+K` / `Ctrl+K`)**: Jump directly to any VeriTrie table, Wasm service action, GraphQL query, invariant simulator, or agent setup tab.
+- **Unified Environment Switcher (`Local psinode` | `Managed Cloud (anchor)` | `Hybrid BFT` | `Sandbox`) & `Cmd+K` Palette**: Switch all Studio consoles (`/tables`, `/actions`, `/invariants`, `/sdk`, `/cloud`, `/agents`) cleanly between local `psinode`, Managed Cloud endpoints, and the offline sandbox, and open the `CLI / MCP` 1:1 parity drawer from any route.
 - **Table Explorer (`/tables`)**: Browse core VeriTrie tables (including `custody` compartments, `ReserveAttestationTable`, `PurificationLedgerTable`, `EvidenceAttestationTable`, `TriageCaseTable`, `RankingRoundTable`) with sorting, filtering, JSON/CSV export, Schema view, Live Subscription snippet copy, and Slide-over Row Inspector with `veritrie.state_proof.v1` state proof checks.
 - **Actions & GraphQL Playground (`/actions`)**: Switch between schema-driven Form Mode and JSON Mode for every canonical action across all 15 services (`tokens` through `groups` and `custody`), test live GraphQL queries against `psinode` (including `prudential_snapshot`), and export Headless SDK TypeScript, `curl`, or MCP JSON calls.
 - **Invariants Studio (`/invariants`)**: Interactive simulators for `COMMERCIAL_93_4_3` (with `<= 500 bps` SaaS ceiling), `ZAKAT_TAMLIK_100` zero-fee humanitarian splits, `>= 5100 bps` tangible asset floors, Dual-Witness SHA-256 gates, Schulze Condorcet artifact-only tournaments, `custody` continuous solvency & *Taṭhīr*, and `muabase.intent.v1` `IntentPreview` hashes.
-- **Agents & MCP Hub (`/agents`)**: 1-click setup snippets for Claude Code, Cursor, Codex, Antigravity, Windsurf, and VS Code, plus an interactive MCP Tool Tester.
+- **Managed Cloud Console (`/cloud`)**: Provision `anchor` or multi-org Hybrid `3f + 1` `bft` deployments, visually block single-vendor BFT quorum concentration (`externalCount < floor(2N/3) + 1`), verify `veritrie.state_proof.v1` L1/L2 checkpoints and isolated `sites`/`supervisor.{{root}}` WebAuthn origins, configure `creds` gasless sponsor budgets, export verified `muabase.exit_snapshot.v1` bundles to self-host, sign off via `ExplicitIntentDrawer`, and copy 1:1 `@muabase/cli --json --dry-run` and `@muabase/mcp` commands from every panel.
+- **Agents & MCP Hub (`/agents`)**: 1-click setup snippets for Claude Code, Cursor, Codex, Antigravity, Windsurf, and VS Code, plus an interactive MCP Tool Tester covering all 17 `@muabase/mcp` tools.
 
 ## Agency, Anti-Coercion & Toil-Automation Rule in Studio
 
@@ -3298,7 +3326,7 @@ cd packages/user/Studio/ui
 yarn dev
 ```
 
-Always verify canonical service slugs and quickstarts with `node --test tools/test-quickstarts.mjs` after editing Studio files.
+Always verify canonical service slugs and quickstarts with `node --test tools/test-quickstarts.mjs tools/test-studio-cloud.mjs` after editing Studio files.
 
 ---
 
@@ -3387,6 +3415,11 @@ node tools/muabase-cli/bin/muabase.mjs doctor --json
 # Preview or boot local psinode (standalone | anchor | bft) + Studio + file watcher
 node tools/muabase-cli/bin/muabase.mjs dev ./my-app --mode standalone --dry-run --json
 
+# Initialize, preflight Managed Cloud (anchor or hybrid-bft), and export portable VeriTrie exit snapshot
+node tools/muabase-cli/bin/muabase.mjs cloud init ./my-app --topology anchor --custody-mode SHURA_CO_CUSTODY --json
+node tools/muabase-cli/bin/muabase.mjs cloud provision --config ./my-app/muabase.cloud.json --dry-run --json
+node tools/muabase-cli/bin/muabase.mjs cloud export-snapshot --config ./my-app/muabase.cloud.json --out ./exit.json --dry-run --json
+
 # Generate strict TypeScript client from a muabase.service_abi.v1 schema
 node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/generated
 ```
@@ -3397,11 +3430,12 @@ node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/genera
 | :--- | :--- |
 | `init <dir>` | Scaffold a project with `AGENTS.md`, `.mcp.json`, SDK client, and invariant tests |
 | `dev [dir]` | Launch or `--dry-run` validate local `psinode` (`standalone \| anchor \| bft`) + Studio |
+| `cloud <subcmd>` | Manage Verifiable Managed Cloud (`muabase.cloud.v1`: `init`, `provision`, `deploy`, `status`, `peers`, `verify-anchor`, `export-snapshot`) |
 | `gen <abi.json>` | Emit strict TypeScript client (`public` tables, `#[view]` readers, integer unit types) |
 | `doctor` | Verify Node.js, 15-service/30-key catalog, MCP handshake, node RTT, and agent configs |
 | `services` | List the 15 canonical Wasm service slugs, tables, and actions |
 | `invariants` | Print hardcoded basis-point floors, unit scales, split formulas, and zero-PII rules |
-| `translate [query]` | Translate between `institutional`, `muamalat`, and canonical Wasm service slugs |
+| `translate [query]` | Translate between `institutional`, `muamalat`, and canonical Wasm service slug |
 | `query <svc> <gql>` | Run a GraphQL query against `psinode` VeriTrie tables |
 | `sql <svc> "<SELECT>"` | Validate or run a read-only `muabase.live_sql.v1` query (`--params`, `--dry-run`) |
 | `preview <svc> <act> <json>` | Generate deterministic `muabase.intent.v1` `IntentPreview` & SHA-256 `intentHash` |
@@ -3430,7 +3464,7 @@ node tools/muabase-mcp/bin/muabase-mcp.mjs --endpoint http://localhost:8080
 
 ## Capabilities
 
-- **15 Tools**: `muabase_list_services`, `muabase_get_invariants`, `muabase_translate_term`, `muabase_compute_split`, `muabase_hash_evidence`, `muabase_preview_intent`, `muabase_check_solvency`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_query_sql`, `muabase_call_action`, `muabase_fetch_state_proof`, `muabase_verify_merkle_proof`, `muabase_health`, `muabase_scaffold_app`.
+- **17 Tools**: `muabase_list_services`, `muabase_get_invariants`, `muabase_translate_term`, `muabase_compute_split`, `muabase_hash_evidence`, `muabase_preview_intent`, `muabase_check_solvency`, `muabase_validate_action`, `muabase_query_graphql`, `muabase_query_sql`, `muabase_call_action`, `muabase_fetch_state_proof`, `muabase_verify_merkle_proof`, `muabase_health`, `muabase_scaffold_app`, `muabase_cloud_manage`, `muabase_cloud_verify_anchor`.
 - **11 Resources**: `muabase://llms.txt`, `muabase://services`, `muabase://terminology`, `muabase://quickstarts/*` (8 blueprint guides).
 - **2 Prompts**: `build-muabase-app`, `audit-muabase-invariants`.
 

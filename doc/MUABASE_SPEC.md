@@ -36,7 +36,7 @@ flowchart LR
 
 1. **`anchor` (default production):** Single-node DWAL with group-commit `fdatasync` and periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits (`anchor_interval_commits >= 1`). Emits offline-verifiable `veritrie.state_proof.v1` (including 3-Zone `valueRedacted` commitments), `veritrie.range_proof.v1`, and `veritrie.diff_proof.v1` bundles for external checkpointing via `tools/checkpoint-anchor.mjs` and `Producers::recordExternalAnchor`.
 2. **`standalone` (local dev):** Single-node DWAL execution (`127.0.0.1:8080`, producer `"local"`) with zero peer configuration and crash recovery on restart.
-3. **`bft` (adversarial opt-in):** $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
+3. **`bft` (adversarial opt-in):** $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing. Under Managed Cloud (`muabase.cloud.v1`), `hybrid-bft` enforces anti-theater peer diversity: managed cloud node(s) never control $\ge Q = \lfloor 2N / 3 \rfloor + 1$ finality quorum and external independent operators meet $E \ge Q$ across distinct infrastructure providers.
 4. **Resource Accounting:** Capacity across all modes uses bounded `cpu-limit` quotas and anti-Sybil sponsor policies (`creds::configureSponsorPolicy`), with zero native volatile gas tokens.
 
 ---
@@ -112,6 +112,14 @@ Implemented in parallel across `libraries/veritrie/include/veritrie/live_sql.hpp
 - **Bounded Read-Only Grammar:** Supports single-statement `SELECT` queries over explicitly `public` tables (with up to `MAX_LIVE_SQL_JOINS = 2` `INNER JOIN ... ON` clauses) or caller-scoped `#[view]` functions (`FROM viewName(arg1, ...)`), alongside `WHERE` (`=`, `!=`/`<>`, `<`, `<=`, `>`, `>=`, `BETWEEN`, `IN`, `IS NULL`/`IS NOT NULL`, `LIKE`, `AND`/`OR`/`NOT`), `ORDER BY`, `LIMIT`, `OFFSET`, and positional parameter bindings `` `$1` ``..`` `$N` ``.
 - **Safety & Determinism Rejections:** Rejects DML/DDL/DCL/RLS statements (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `CREATE`, `TRUNCATE`, `POLICY`, `GRANT`, `REVOKE`), multi-statement semicolons, `LEFT`/`RIGHT`/`FULL`/`CROSS` or unconditioned joins, and floating-point literals (`12.5`, `1e3`) across money and predicate paths.
 - **Zero SQL RLS Enforcement:** Direct SQL queries referencing any private table abort at `authorize_live_sql` / `TableAccessGate` with `403 Forbidden`; per-caller row scoping executes deterministically inside Rust `#[view]` code without database `CREATE POLICY` / `SECURITY DEFINER` rules, while reactive subscriptions push invalidations via `RealtimeEventBus` (`sql=` / `tables=` query filters).
+
+### 4.5 Managed Cloud Control-Plane & Portable Exit Formats (`muabase.cloud.v1`, `muabase.exit_snapshot.v1`)
+
+Implemented strictly off-chain in `tools/lib/cloud.mjs`, `@muabase/cli` (`muabase cloud`), `@muabase/mcp` (`muabase_cloud_manage`, `muabase_cloud_verify_anchor`), and Studio (`/cloud`), never as a 16th Wasm service slug:
+
+- **Control-Plane Manifest (`muabase.cloud.v1`):** Declares `projectSlug`, `topology` (`anchor` | `hybrid-bft`), `region`, `custodyMode`, `origins` (`sitesWildcard: "*.<root>"`, isolated `supervisorOrigin: "https://supervisor.<root>"`, `isolatedWebAuthn: true`), `anchoring` (`enabled: true`, `anchorIntervalCommits >= 1`, `targetChain`, `coldSegmentBackup: "segments.cold"`), `sponsorPolicy` (compiled to `creds::configureSponsorPolicy` over canonical service slugs only), and `validators` (for `hybrid-bft`). Consequential control-plane calls target `` `$MUABASE_CLOUD_API` `` and bind a caller-confirmed `muabase.intent.v1` `intentHash` (`service=muabase.cloud.v1`).
+- **Hybrid $3f + 1$ BFT Anti-Theater Invariant:** For $N \ge 4$ validators with quorum $Q = \lfloor 2N / 3 \rfloor + 1$, every `hybrid-bft` set enforces $C_{\text{managed}} \ge 1$, $C_{\text{external}} \ge Q$, unique external `operatorId`s distinct from `muabase-cloud`, and $\max(\text{count}_{\text{operator}}), \max(\text{count}_{\text{provider}}) < Q$.
+- **Portable Cryptographic Exit (`muabase.exit_snapshot.v1`):** Bundles `manifest`, `coldSegments`, `veritrie.state_proof.v1`, `veritrie.diff_proof.v1`, `muabase.checkpoint_anchor.v1`, `snapshotDigest`, `selfHostRestore` (`psibase-load-snapshot` + `psinode --mode anchor`), and `unilateralExitAction` (`SELF_CUSTODY` client keys or `SHURA_CO_CUSTODY` `UNILATERAL_USER_EXIT`).
 
 ---
 

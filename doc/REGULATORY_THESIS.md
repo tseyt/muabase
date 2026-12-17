@@ -65,6 +65,11 @@ Muabase cleanly separates **publishing open-source software** from **operating a
    - **`SELF_CUSTODY`:** 0-key non-custodial execution (`payrails` client-side Bitcoin Taproot Miniscript, EVM Safe, Solana Squads, Stripe Connect destination splits; `tokens` direct settlement).
    - **`SHURA_CO_CUSTODY`:** 2-of-3 governance among **User**, ***Amin* Custodian**, and a **Community Guardian Circle** (`groups`). Supports timelocked `LOST_KEY` recovery, *Fara’id*-aligned `MIRATH_ESTATE` recovery (requiring a pre-registered `mirath_directive_hash`), and **`UNILATERAL_USER_EXIT`** (`user_approved && guardian_approved` after `timelock_sec`), which guarantees the user can exit *without custodian permission*.
    - **`WADIAH_TRUST`:** 100% full-reserve segregated institutional custody (*Wadi‘ah Yad Amanah*) enforced continuously by the `custody` Wasm service.
+3. **Verifiable Managed Cloud Infrastructure Host (`muabase.cloud.v1` — Constrained *Amīn*, Never Sovereign Intermediary):**
+   Operating managed `psinode --mode anchor` or Hybrid `3f + 1` `bft` infrastructure automates day-2 operational drudgery (wildcard TLS for `sites`, isolated `supervisor.{{root}}` WebAuthn signing origins, L1/L2 `veritrie.state_proof.v1` anchoring, `segments.cold` backups, and `creds::configureSponsorPolicy` budgets) without creating custodial or platform lock-in:
+   - **No Single-Vendor BFT Theater:** Hybrid `bft` configurations prohibit the cloud operator or any single infrastructure provider from controlling `>= 2f + 1` quorum or holding a liveness/Joint-Consensus exit veto (`externalCount >= floor(2N/3) + 1`).
+   - **Cryptographic State Portability (`muabase.exit_snapshot.v1`):** Builders can verify checkpoints offline and export a `VeriTrie` snapshot + `veritrie.state_proof.v1`/`diff_proof.v1` bundle via 1-command `muabase cloud export-snapshot` or Studio `/cloud`, restoring directly onto self-hosted `psinode` with `SELF_CUSTODY` or `SHURA_CO_CUSTODY` (`UNILATERAL_USER_EXIT`) intact.
+   - **Control-Plane Agency (`muabase.intent.v1`):** Provisioning, consensus peer changes, sponsor budget updates, and snapshot exports require deterministic `IntentPreview` verification and caller-supplied `intent_hash` (`64-hex`) with 1:1 Studio/CLI/MCP parity.
 
 ---
 

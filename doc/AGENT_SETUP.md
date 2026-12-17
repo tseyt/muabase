@@ -99,6 +99,8 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_verify_merkle_proof` | Offline cryptographic Merkle proof verification |
 | Tool | `muabase_health` | Check `psinode` connectivity, RTT latency, and active transport |
 | Tool | `muabase_scaffold_app` | Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `amanah`, `blank`) in 1 call |
+| Tool | `muabase_cloud_manage` | Manage Verifiable Managed Cloud (`muabase.cloud.v1`: `init`, `provision`, `deploy`, `status`, `peers`, `configure_sponsor`, `export_snapshot`) with `dryRun` and Hybrid `3f + 1` peer validation |
+| Tool | `muabase_cloud_verify_anchor` | Verify external Bitcoin `OP_RETURN` / EVM / transparency checkpoint anchors against `veritrie.state_proof.v1` |
 | Resource | `muabase://llms.txt` | Full machine context reference |
 | Resource | `muabase://services` | Structured JSON manifest of all 15 services |
 | Resource | `muabase://terminology` | 30-key dual-locale dictionary JSON |
@@ -106,8 +108,10 @@ MUABASE_LOCALE = "institutional"
 | Prompt | `build-muabase-app` | Guided zero-middleware app scaffolding |
 | Prompt | `audit-muabase-invariants` | Protocol invariant & slug compliance audit |
 
+> Optional: Set `MUABASE_CLOUD_API` (default `https://api.cloud.muabase.dev`) and `MUABASE_CLOUD_TOKEN` when targeting a live Managed Cloud control-plane endpoint, or pass `dryRun: true` / `--dry-run --json` for zero-network preflight & verification.
+
 ## 5. Verification Checklist
 
-1. Run `node tools/muabase-cli/bin/muabase.mjs setup --verify` and `node tools/muabase-cli/bin/muabase.mjs doctor --json` to confirm the MCP server responds to `initialize` and `tools/list`.
-2. In your agent, call `muabase_health` and `muabase_list_services`.
-3. Open **Muabase Studio → Agents & MCP Hub (`/agents`)** for interactive MCP tool testing and live config snippets bound to your active endpoint and locale.
+1. Run `node tools/muabase-cli/bin/muabase.mjs setup --verify` and `node tools/muabase-cli/bin/muabase.mjs doctor --json` to confirm the MCP server responds to `initialize` and `tools/list` (`17` tools).
+2. In your agent, call `muabase_health`, `muabase_list_services`, and `muabase_cloud_manage` (`action: "init"`, `dryRun: true`).
+3. Open **Muabase Studio → Agents & MCP Hub (`/agents`)** or **Managed Cloud (`/cloud`)** for interactive MCP tool testing, 1:1 CLI/MCP parity drawers, and environment-bound config snippets.

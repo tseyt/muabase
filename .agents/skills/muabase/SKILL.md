@@ -19,12 +19,14 @@ Never reinvent escrow ledgers, custody segregation, split math, Merkle proofs, o
 - `muabase_validate_action` / `muabase_call_action` — Pre-flight validate invariants and dispatch to `psinode`.
 - `muabase_query_graphql` / `muabase_query_sql` — Query live VeriTrie public tables or caller-scoped `#[view]`s directly via GraphQL or `muabase.live_sql.v1` (zero SQL RLS).
 - `muabase_verify_merkle_proof` — Offline cryptographic verification of `veritrie.state_proof.v1` proofs.
+- `muabase_cloud_manage` / `muabase_cloud_verify_anchor` — Preflight/manage Verifiable Managed Cloud (`muabase.cloud.v1`: `anchor` or anti-theater Hybrid `3f + 1` `bft`), verify L1/L2 checkpoints, and export 1-command `VeriTrie` snapshots to self-host (off-chain control plane only, never a 16th Wasm slug).
 
 Or use the zero-dependency JSON-first CLI directly:
 ```bash
 node tools/muabase-cli/bin/muabase.mjs init ./my-app --template rental --json
 node tools/muabase-cli/bin/muabase.mjs doctor --json
 node tools/muabase-cli/bin/muabase.mjs sql lease "SELECT id, rent_cents FROM LeaseTable LIMIT 10" --dry-run --json
+node tools/muabase-cli/bin/muabase.mjs cloud provision --topology anchor --custody-mode SHURA_CO_CUSTODY --dry-run --json
 ```
 
 ## 2. Canonical Wasm Service Slugs (Never Hallucinate)

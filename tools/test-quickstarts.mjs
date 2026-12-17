@@ -193,6 +193,8 @@ test('GIVEN llms.txt, compliance.md, README.md, MUABASE_SPEC.md, AGENTS.md, and 
     'veritrie.range_proof.v1',
     'veritrie.diff_proof.v1',
     'muabase.service_abi.v1',
+    'muabase.cloud.v1',
+    'muabase.exit_snapshot.v1',
   ]) {
     assert.ok(muabaseSpec.includes(wireId), `doc/MUABASE_SPEC.md missing normative schema '${wireId}'`);
   }
