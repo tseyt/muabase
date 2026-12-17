@@ -31,7 +31,7 @@ export const CANONICAL_TERMINOLOGY: readonly TerminologyEntry[] = [
     muamalat: "Ijarah al-A‘yan wa al-Manafi‘",
     service: "lease",
     description:
-      "Separation of permanent asset ownership from temporary right-of-use with 93%/4%/3% splits.",
+      "Separation of permanent asset ownership from temporary right-of-use with governed commercial splits.",
   },
   {
     key: "equity_lease",
@@ -87,7 +87,7 @@ export const CANONICAL_TERMINOLOGY: readonly TerminologyEntry[] = [
     muamalat: "Masraf al-Sadaqah",
     service: "lease",
     description:
-      "100% of punitive late penalties and cancellation surcharges route to 'charity'.",
+      "100% of punitive late penalties, cancellation surcharges, and purified float interest route to 'charity'.",
   },
   {
     key: "netting",
@@ -102,7 +102,7 @@ export const CANONICAL_TERMINOLOGY: readonly TerminologyEntry[] = [
     muamalat: "Wajahah & Hawalah",
     service: "netting",
     description:
-      "Debt novation and liquidity routing backed by verified commercial reputation.",
+      "Debt novation and liquidity routing backed by verified 90-day settled commercial volume, clearing audit hashes, and locked Waqf reserves.",
   },
   {
     key: "domain_badge",
@@ -110,7 +110,7 @@ export const CANONICAL_TERMINOLOGY: readonly TerminologyEntry[] = [
     muamalat: "Ikhtisas (Domain Specialization)",
     service: "creds",
     description:
-      "Soulbound specialization credential (e.g., humanitarian-verifier, rwa-appraiser, cpa-auditor).",
+      "Circle-governed soulbound specialization credential (\"humanitarian-verifier\", \"cpa-auditor\", \"shariah-reviewer\", \"rwa-appraiser\", \"amanah-custodian\").",
   },
   {
     key: "tangible_floor",
@@ -150,7 +150,7 @@ export const CANONICAL_TERMINOLOGY: readonly TerminologyEntry[] = [
     muamalat: "Halaqat al-Shura / Majlis",
     service: "groups",
     description:
-      "Bounded deliberation unit (default 3–7 peers, flexible 1–64) executing quorum governance, evidence-gated recall, and opt-in Shura delegation.",
+      "Bounded multi-call deliberation unit (default 3–7 peers, flexible 1–64) executing quorum governance, evidence-gated recall, and opt-in Shura delegation.",
   },
   {
     key: "zakat_tamlik",
@@ -158,7 +158,7 @@ export const CANONICAL_TERMINOLOGY: readonly TerminologyEntry[] = [
     muamalat: "Zakat Tamlik Vault (Tamlik al-Asnaf 100%)",
     service: "payrails",
     description:
-      "100% principal delivery to verified beneficiaries (protocolFeeDeduction MUST be 0).",
+      "100% principal delivery to verified beneficiaries with confirmed Qabd (protocolFeeDeduction MUST be 0).",
   },
   {
     key: "asnaf_gate",
@@ -166,7 +166,7 @@ export const CANONICAL_TERMINOLOGY: readonly TerminologyEntry[] = [
     muamalat: "Asnaf Verification Gate (Bayyinat Istihqaq al-Zakat)",
     service: "staged-tx",
     description:
-      "Salted SHA-256 beneficiary commitment verified by >= 2 humanitarian-verifier witnesses.",
+      "Salted SHA-256 beneficiary commitment verified by >= 2 accredited humanitarian-verifier witnesses with confirmed Qabd receipt.",
   },
   {
     key: "fx_bridge",
@@ -205,55 +205,55 @@ export const CANONICAL_TERMINOLOGY: readonly TerminologyEntry[] = [
     muamalat: "Commercial Muamalat & Native Tahkim Arbitration",
     service: "escrow",
     description:
-      "Scholar-attested Istisna' / Mudarabah milestone escrow with odd-panel (>= 3) Tahkim dispute resolution.",
+      "Scholar-attested Istisna' / Mudarabah milestone escrow with 2-of-3 Tahkim dispute resolution.",
   },
   {
     key: "amanah_custody",
-    institutional: "Segregated Full-Reserve Custody",
-    muamalat: "Wadi‘ah Yad Amanah",
+    institutional: "Full-Reserve Segregated Custody",
+    muamalat: "Wadi‘ah Yad Amanah & Bayt al-Mal",
     service: "custody",
     description:
-      "Segregated full-reserve fiduciary custody with strict compartment isolation (zero commingling).",
+      "Full-reserve 7-compartment custodial ledger prohibiting commingling (khalt), rehypothecation, or shadow credit.",
   },
   {
     key: "shura_cocustody",
-    institutional: "2-of-3 Multi-Party Co-Custody",
-    muamalat: "Shura Co-Custody (2-of-3)",
+    institutional: "2-of-3 Co-Custody & Exit Protection",
+    muamalat: "Shura Co-Custody (Amin + Guardian)",
     service: "custody",
     description:
-      "2-of-3 collaborative custody posture across user, custodian, and guardian circle with timelocked unilateral exit.",
+      "2-of-3 co-custody between User, Amin Custodian, and Guardian Circle ensuring unilateral user exit without custodian lock-in.",
   },
   {
     key: "solvency_proof",
-    institutional: "Continuous Proof of Reserve & Solvency Freeze",
-    muamalat: "Bayyinat al-Mala’ah (Reserve Solvency Proof)",
+    institutional: "Continuous Merkle Proof of Solvency",
+    muamalat: "Bayyinat al-Mala’ah (100% Reserve Proof)",
     service: "custody",
     description:
-      "Accredited CPA reserve attestations freezing new inflows/fee draws on shortfall or stale proof while keeping depositor withdrawals open.",
+      "Real-time CPA-attested verified_reserve >= total_liabilities with automatic shortfall/stale inflow & fee circuit breakers.",
   },
   {
     key: "tathir_purification",
-    institutional: "Non-Operating Float Interest Purification",
-    muamalat: "Tathir (Float Interest Purification)",
+    institutional: "Automated Float & Penalty Purification",
+    muamalat: "Tathir al-Mal (100% Charity Sink)",
     service: "custody",
     description:
-      "100% deterministic sweep of unavoidable legacy float interest directly to the canonical 'charity' sink.",
+      "Deterministic routing of 100% of unavoidable legacy banking float interest and punitive penalties to 'charity'.",
   },
   {
     key: "mirath_recovery",
-    institutional: "Timelocked Inheritance & Key Recovery",
-    muamalat: "Mirath Estate & Key Recovery",
+    institutional: "Estate & Account Recovery Policy",
+    muamalat: "Mirath & Hifz al-Mal (Fara’id Recovery)",
     service: "custody",
     description:
-      "Timelocked, quorum-approved custody transfer for lost keys, Mirath estate directives, or unilateral user exit.",
+      "Timelocked 2-of-3 lost-key and estate inheritance migration governed by pre-registered mirath_directive_hash.",
   },
   {
     key: "intent_preview",
     institutional: "Deterministic Pre-Flight Intent Receipt",
-    muamalat: "Niyyah & Ikhtiyar (Intent Preview)",
-    service: "custody",
+    muamalat: "Legible Niyyah & Ikhtiyar Summary",
+    service: "staged-tx",
     description:
-      "Deterministic muabase.intent.v1 pre-flight consequence summary and SHA-256 intent_hash signed before state mutation.",
+      "Canonical muabase.intent.v1 consequence preview separating system guarantees from user choices prior to signing intent_hash.",
   },
 ];
 
@@ -295,15 +295,27 @@ const TERMINOLOGY_ALIASES: Record<string, string> = {
   tahkim: "escrow",
   custody: "amanah_custody",
   wadiah: "amanah_custody",
+  "wadi‘ah yad amanah": "amanah_custody",
+  "wadi'ah yad amanah": "amanah_custody",
+  "segregated full-reserve custody": "amanah_custody",
   shura: "shura_cocustody",
   co_custody: "shura_cocustody",
+  "2-of-3 multi-party co-custody": "shura_cocustody",
+  "shura co-custody (2-of-3)": "shura_cocustody",
   solvency: "solvency_proof",
   proof_of_reserve: "solvency_proof",
+  "continuous proof of reserve & solvency freeze": "solvency_proof",
+  "bayyinat al-mala’ah (reserve solvency proof)": "solvency_proof",
   tathir: "tathir_purification",
   purification: "tathir_purification",
+  "non-operating float interest purification": "tathir_purification",
+  "tathir (float interest purification)": "tathir_purification",
   mirath: "mirath_recovery",
   inheritance_recovery: "mirath_recovery",
+  "timelocked inheritance & key recovery": "mirath_recovery",
+  "mirath estate & key recovery": "mirath_recovery",
   intent: "intent_preview",
+  "niyyah & ikhtiyar (intent preview)": "intent_preview",
 };
 
 const BY_KEY = new Map<string, TerminologyEntry>(

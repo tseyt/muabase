@@ -112,8 +112,8 @@ test("GIVEN 1:1 canonical Wave 2 service namespaces and opt-in recipes WHEN invo
     assert.equal(typeof client.authDelg.setEndowmentPolicy, "function");
 
     // Client-side 30-key i18n replaces on-chain branding RPC
-    assert.equal(client.translateTerm("amanah_custody", "muamalat"), "Wadi‘ah Yad Amanah");
-    assert.equal(client.translateTerm("amanah_custody", "institutional"), "Segregated Full-Reserve Custody");
+    assert.equal(client.translateTerm("amanah_custody", "muamalat"), "Wadi‘ah Yad Amanah & Bayt al-Mal");
+    assert.equal(client.translateTerm("amanah_custody", "institutional"), "Full-Reserve Segregated Custody");
 
     const rental = createRentalRecipe(client, {
       namespace: "fashion-guild",

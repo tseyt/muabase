@@ -157,10 +157,14 @@ test("Client-side 30-key i18n dictionary omits retired numeric scores and includ
     assert.equal(keys.has(requiredKey), true, `missing i18n key: ${requiredKey}`);
   }
 
-  assert.equal(translateTerm("amanah_custody", "muamalat"), "Wadi‘ah Yad Amanah");
-  assert.equal(translateTerm("Wadi‘ah Yad Amanah", "institutional"), "Segregated Full-Reserve Custody");
+  assert.equal(translateTerm("amanah_custody", "muamalat"), "Wadi‘ah Yad Amanah & Bayt al-Mal");
+  assert.equal(
+    translateTerm("Wadi‘ah Yad Amanah & Bayt al-Mal", "institutional"),
+    "Full-Reserve Segregated Custody",
+  );
+  assert.equal(translateTerm("Wadi‘ah Yad Amanah", "institutional"), "Full-Reserve Segregated Custody");
   assert.equal(translateTerm("intent_preview", "institutional"), "Deterministic Pre-Flight Intent Receipt");
-  assert.equal(translateTerm("intent_preview", "muamalat"), "Niyyah & Ikhtiyar (Intent Preview)");
+  assert.equal(translateTerm("intent_preview", "muamalat"), "Legible Niyyah & Ikhtiyar Summary");
   assert.equal(translateTerm("unknown-custom-term", "muamalat"), "unknown-custom-term");
 });
 
