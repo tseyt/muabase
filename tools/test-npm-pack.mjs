@@ -67,6 +67,17 @@ test("GIVEN @muabase/cli packed via npm pack WHEN extracted outside the repo THE
     assert.equal(doctor.agents.skillsCount, 3);
     assert.equal(doctor.mcp.ok, true);
     assert.equal(doctor.mcp.toolCount, 15);
+
+    const cloudDry = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [cliBin, "cloud", "init", scaffoldDir, "--topology", "hybrid-bft", "--dry-run", "--json"],
+        { cwd: workDir, encoding: "utf8" },
+      ),
+    );
+    assert.equal(cloudDry.ok, true);
+    assert.equal(cloudDry.manifest.topology, "hybrid-bft");
+    assert.equal(cloudDry.manifest.validators.length, 4);
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { existsSync } from "node:fs";
-import { resolve, basename, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve, basename, dirname, join } from "node:path";
 import { parseArgs as nodeParseArgs } from "node:util";
 import {
   MUABASE_SERVICES,
@@ -15,6 +15,15 @@ import {
   computeZakatTamlikSplit,
   previewIntent,
 } from "../../lib/invariants.mjs";
+import {
+  CLOUD_MANIFEST_VERSION,
+  DEFAULT_CLOUD_API_ENDPOINT,
+  buildCloudIntentPreview,
+  buildCloudManifest,
+  buildDefaultHybridValidators,
+  buildSponsorPolicyWasmAction,
+  createCloudControlPlaneClient,
+} from "../../lib/cloud.mjs";
 import { checkNodeHealth } from "../../lib/http.mjs";
 import {
   REPO_ROOT,
@@ -43,6 +52,14 @@ Commands:
   dev [dir]               Boot local psinode (standalone|anchor|bft) + Studio + hot-reload watcher
                           --mode <standalone|anchor|bft>  --port <8080>  --studio-port <54323>
                           --anchor-interval <64>  --data <dir>  --binary <path>  --no-studio  --dry-run
+  cloud <subcommand>      Manage Verifiable Managed Cloud (muabase.cloud.v1):
+                          init [dir]              Generate muabase.cloud.json (--topology anchor|hybrid-bft)
+                          provision               Provision managed anchor or hybrid 3f+1 BFT deployment
+                          deploy                  Deploy canonical Wasm services (--services) & sites (--sites)
+                          status                  Inspect finality, checkpoint lag, cold backups & origin health
+                          peers                   Validate/configure external 3f+1 BFT peers (--peers|--peers-file)
+                          verify-anchor           Verify L1/L2 checkpoint anchor against veritrie.state_proof.v1
+                          export-snapshot         Export & verify portable VeriTrie exit bundle (--out <file>)
   gen <abi.json>          Generate strict TypeScript client (public tables, #[view]s, branded unit types)
                           --out <dir> (default: ./src/generated)
   doctor                  Check Node, psinode connectivity, MCP handshake, and installed agent configs
@@ -64,6 +81,7 @@ Commands:
 Global Flags:
   --json                  Emit pure machine-readable JSON (ideal for AI agents)
   --endpoint <url>        psinode RPC endpoint (default: $MUABASE_ENDPOINT or http://localhost:8080)
+  --cloud-endpoint <url>  Managed Cloud API URL (default: $MUABASE_CLOUD_API or ${DEFAULT_CLOUD_API_ENDPOINT})
   --transport <mode>      gateway | subdomain (default: gateway)
   --account <name>        Active account (default: alice)
   --locale <locale>       institutional | muamalat (default: institutional)
@@ -84,6 +102,10 @@ function parseFlags(argv) {
       help: { type: "boolean", short: "h", default: false },
       version: { type: "boolean", short: "v", default: false },
       endpoint: { type: "string", default: process.env.MUABASE_ENDPOINT || "http://localhost:8080" },
+      "cloud-endpoint": {
+        type: "string",
+        default: process.env.MUABASE_CLOUD_API || DEFAULT_CLOUD_API_ENDPOINT,
+      },
       transport: { type: "string", default: process.env.MUABASE_TRANSPORT || "gateway" },
       account: { type: "string", default: process.env.MUABASE_ACCOUNT || "alice" },
       locale: { type: "string", default: process.env.MUABASE_LOCALE || "institutional" },
@@ -107,6 +129,21 @@ function parseFlags(argv) {
       "custodian-bps": { type: "string" },
       salt: { type: "string" },
       params: { type: "string" },
+      config: { type: "string" },
+      topology: { type: "string" },
+      region: { type: "string" },
+      "anchor-target": { type: "string" },
+      "target-chain": { type: "string" },
+      "intent-hash": { type: "string" },
+      peers: { type: "string" },
+      "peers-file": { type: "string" },
+      proof: { type: "string" },
+      "anchor-bundle": { type: "string" },
+      "expected-root": { type: "string" },
+      services: { type: "string" },
+      sites: { type: "string" },
+      "key-utf8": { type: "string" },
+      "block-num": { type: "string" },
     },
   });
 
@@ -122,6 +159,14 @@ function parseFlags(argv) {
       saasBps: values["saas-bps"],
       riskPoolBps: values["risk-pool-bps"],
       custodianBps: values["custodian-bps"],
+      cloudEndpoint: values["cloud-endpoint"],
+      anchorTarget: values["anchor-target"] || values["target-chain"],
+      intentHash: values["intent-hash"],
+      peersFile: values["peers-file"],
+      anchorBundle: values["anchor-bundle"],
+      expectedRoot: values["expected-root"],
+      keyUtf8: values["key-utf8"],
+      blockNum: values["block-num"],
     },
   };
 }
@@ -180,6 +225,243 @@ async function runDoctor(flags) {
     `  psinode RPC:      ${nodeHealth.connected ? `LIVE at ${nodeHealth.endpoint} (${nodeHealth.latencyMs} ms)` : `Offline (${nodeHealth.endpoint}) — offline catalog & sandbox ready`}`,
     `  Repo Agent Files: .mcp.json=${agents.repoMcpJson}, plugin=${agents.claudePlugin}, AGENTS.md=${agents.agentsMd}, skills=${agents.skillsCount}/${SKILL_NAMES.length}`,
   ]);
+}
+
+function loadCloudManifestFromFlags(flags, fallbackDir = ".") {
+  const explicitConfig = flags.config ? resolve(flags.config) : null;
+  if (explicitConfig && !existsSync(explicitConfig)) {
+    throw new Error(`Cloud config file not found: ${explicitConfig}`);
+  }
+  const defaultConfig = resolve(fallbackDir, "muabase.cloud.json");
+  const configPath = explicitConfig || (existsSync(defaultConfig) ? defaultConfig : null);
+  const existing = configPath ? JSON.parse(readFileSync(configPath, "utf8")) : {};
+
+  return buildCloudManifest({
+    ...existing,
+    ...(flags.name ? { projectSlug: flags.name } : {}),
+    ...(flags.topology ? { topology: flags.topology } : {}),
+    ...(flags.region ? { region: flags.region } : {}),
+    ...(flags.custodyMode ? { custodyMode: flags.custodyMode } : {}),
+    ...(flags.anchorTarget ? { targetChain: flags.anchorTarget } : {}),
+    ...(flags.anchorInterval ? { anchorIntervalCommits: Number(flags.anchorInterval) } : {}),
+  });
+}
+
+function parseValidatorsFromFlags(flags, manifest) {
+  if (flags.peersFile) {
+    return JSON.parse(readFileSync(resolve(flags.peersFile), "utf8"));
+  }
+  if (flags.peers) {
+    const raw = flags.peers.trim();
+    if (raw.startsWith("[") || raw.startsWith("{")) {
+      return JSON.parse(raw);
+    }
+    return JSON.parse(readFileSync(resolve(raw), "utf8"));
+  }
+  if (Array.isArray(manifest.validators) && manifest.validators.length > 0) {
+    return manifest.validators;
+  }
+  return buildDefaultHybridValidators(manifest.projectSlug, manifest.region);
+}
+
+async function runCloudCommand(rest, flags) {
+  const [subcmd, ...subRest] = rest;
+  if (!subcmd) {
+    throw new Error(
+      "Usage: muabase cloud <init|provision|deploy|status|peers|verify-anchor|export-snapshot> [options]",
+    );
+  }
+
+  const cloudClient = createCloudControlPlaneClient({
+    cloudEndpoint: flags.cloudEndpoint,
+  });
+
+  switch (subcmd) {
+    case "init": {
+      const targetDir = subRest[0] || ".";
+      const configPath = resolve(targetDir, "muabase.cloud.json");
+      const projectSlug = flags.name || basename(resolve(targetDir));
+      const manifest = buildCloudManifest({
+        projectSlug,
+        topology: flags.topology || "anchor",
+        region: flags.region || "us-east",
+        custodyMode: flags.custodyMode || "SHURA_CO_CUSTODY",
+        targetChain: flags.anchorTarget || "bitcoin_op_return",
+        anchorIntervalCommits: flags.anchorInterval ? Number(flags.anchorInterval) : 64,
+      });
+      const intentPreview = buildCloudIntentPreview({
+        action: "provisionInstance",
+        manifest,
+        custodyMode: manifest.custodyMode,
+      });
+      const sponsorAction = buildSponsorPolicyWasmAction(manifest, flags.account);
+      if (!flags.dryRun) {
+        mkdirSync(dirname(configPath), { recursive: true });
+        writeFileSync(configPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+      }
+      emit(
+        {
+          ok: true,
+          dryRun: flags.dryRun,
+          version: CLOUD_MANIFEST_VERSION,
+          configPath,
+          manifest,
+          intentPreview,
+          sponsorAction,
+        },
+        flags.json,
+        [
+          `${flags.dryRun ? "[dry-run] " : ""}Initialized ${CLOUD_MANIFEST_VERSION} manifest -> ${configPath}`,
+          `  Topology:   ${manifest.topology} (region=${manifest.region}, custody=${manifest.custodyMode})`,
+          `  Origins:    ${manifest.origins.sitesWildcard} | WebAuthn=${manifest.origins.supervisorOrigin}`,
+          `  Anchor:     ${manifest.anchoring.targetChain} every ${manifest.anchoring.anchorIntervalCommits} commits`,
+          `  IntentHash: ${intentPreview.intentHash}`,
+        ],
+      );
+      return;
+    }
+
+    case "provision": {
+      const manifest = loadCloudManifestFromFlags(flags, subRest[0] || ".");
+      const res = await cloudClient.provision({
+        manifest,
+        custodyMode: flags.custodyMode || manifest.custodyMode,
+        intentHash: flags.intentHash,
+        dryRun: flags.dryRun,
+      });
+      emit(res, flags.json, [
+        `Muabase Cloud Provision (${manifest.topology}${res.dryRun ? ", dry-run" : ""})`,
+        `  Project:    ${manifest.projectSlug}`,
+        `  Endpoint:   ${manifest.origins.rpcEndpoint}`,
+        `  IntentHash: ${res.intentPreview.intentHash}`,
+      ]);
+      return;
+    }
+
+    case "deploy": {
+      const manifest = loadCloudManifestFromFlags(flags);
+      const wasmServices = flags.services
+        ? flags.services.trim().startsWith("[")
+          ? JSON.parse(flags.services)
+          : flags.services
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+        : [];
+      const res = await cloudClient.deploy({
+        manifest,
+        projectSlug: manifest.projectSlug,
+        wasmServices,
+        sitesBundleDigest: flags.sites,
+        strictCsp: true,
+        custodyMode: flags.custodyMode || manifest.custodyMode,
+        intentHash: flags.intentHash,
+        dryRun: flags.dryRun,
+      });
+      emit(res, flags.json, [
+        `Muabase Cloud Deploy (${manifest.projectSlug}${res.dryRun ? ", dry-run" : ""})`,
+        `  Services:   ${wasmServices.join(", ") || "(none)"}`,
+        `  Sites CSP:  strict (${manifest.origins.sitesWildcard})`,
+        `  IntentHash: ${res.intentPreview.intentHash}`,
+      ]);
+      return;
+    }
+
+    case "status": {
+      const manifest = loadCloudManifestFromFlags(flags, subRest[0] || ".");
+      const res = await cloudClient.status({
+        manifest,
+        projectSlug: manifest.projectSlug,
+        dryRun: flags.dryRun,
+      });
+      const st = res.simulatedStatus || res.data;
+      emit(res, flags.json, [
+        `Muabase Cloud Status (${manifest.projectSlug}${res.dryRun ? ", dry-run" : ""})`,
+        `  Topology:   ${st?.topology || manifest.topology} (${st?.health || "unknown"})`,
+        `  Origins:    ${manifest.origins.sitesWildcard} | ${manifest.origins.supervisorOrigin}`,
+      ]);
+      return;
+    }
+
+    case "peers": {
+      const manifest = loadCloudManifestFromFlags(flags);
+      const validators = parseValidatorsFromFlags(flags, manifest);
+      const mode = flags.mode === "configure" ? "configure" : "inspect";
+      const res = await cloudClient.peers({
+        manifest,
+        projectSlug: manifest.projectSlug,
+        validators,
+        mode,
+        custodyMode: flags.custodyMode || manifest.custodyMode,
+        intentHash: flags.intentHash,
+        dryRun: flags.dryRun,
+      });
+      emit(res, flags.json, [
+        `Hybrid 3f + 1 BFT Validator Topology (${manifest.projectSlug})`,
+        `  Validators: N=${res.evaluation.validatorCount} (f=${res.evaluation.faultToleranceF}, quorum=${res.evaluation.quorumThreshold})`,
+        `  Mix:        managed=${res.evaluation.managedCount}, external=${res.evaluation.externalCount}`,
+        `  Anti-Theater Guard: PASS`,
+      ]);
+      return;
+    }
+
+    case "verify-anchor": {
+      const stateProof = flags.proof ? JSON.parse(readFileSync(resolve(flags.proof), "utf8")) : undefined;
+      const checkpointBundle = flags.anchorBundle
+        ? JSON.parse(readFileSync(resolve(flags.anchorBundle), "utf8"))
+        : undefined;
+      const res = await cloudClient.verifyAnchor({
+        stateProof,
+        checkpointBundle,
+        targetChain: flags.anchorTarget || "bitcoin_op_return",
+        expectedStateRoot: flags.expectedRoot,
+        endpoint: flags.proof || flags.dryRun ? undefined : flags.endpoint,
+        keyUtf8: flags.keyUtf8 || "cloud/checkpoint/latest",
+        dryRun: flags.dryRun,
+      });
+      if (!res.valid) {
+        process.stderr.write(JSON.stringify(res, null, 2) + "\n");
+        process.exit(1);
+      }
+      emit(res, flags.json, [
+        `Verified External Checkpoint Anchor (${res.targetChain})`,
+        `  Block #${res.blockNum} | stateRoot: ${res.stateRoot}`,
+        `  Anchor Digest: ${res.anchorDigest}`,
+      ]);
+      return;
+    }
+
+    case "export-snapshot": {
+      const manifest = loadCloudManifestFromFlags(flags, subRest[0] || ".");
+      const res = await cloudClient.exportSnapshot({
+        manifest,
+        projectSlug: manifest.projectSlug,
+        custodyMode: flags.custodyMode || manifest.custodyMode,
+        intentHash: flags.intentHash,
+        blockNum: flags.blockNum ? Number(flags.blockNum) : 128,
+        dryRun: flags.dryRun,
+      });
+      if (flags.out && res.exitBundle) {
+        const outPath = resolve(flags.out);
+        mkdirSync(dirname(outPath), { recursive: true });
+        writeFileSync(outPath, JSON.stringify(res.exitBundle, null, 2) + "\n", "utf8");
+        res.writtenFile = outPath;
+      }
+      emit(res, flags.json, [
+        `Exported Portable VeriTrie Exit Snapshot (${res.exitBundle.projectSlug}${res.dryRun ? ", dry-run" : ""})`,
+        `  Block #${res.exitBundle.blockNum} | stateRoot: ${res.exitBundle.stateRoot}`,
+        `  Verified:   stateProof=${res.verification.stateProofValid}, diffProof=${res.verification.diffProofValid}, checkpoint=${res.verification.checkpointValid}`,
+        `  IntentHash: ${res.intentPreview.intentHash}`,
+        ...(res.writtenFile ? [`  Saved to:   ${res.writtenFile}`] : []),
+      ]);
+      return;
+    }
+
+    default:
+      throw new Error(
+        `Unknown cloud subcommand '${subcmd}'. Expected: init, provision, deploy, status, peers, verify-anchor, export-snapshot.`,
+      );
+  }
 }
 
 async function main() {
@@ -492,6 +774,10 @@ async function main() {
       emit(parsed, true);
       return;
     }
+
+    case "cloud":
+      await runCloudCommand(rest, flags);
+      return;
 
     case "mcp":
       startStdioServer({

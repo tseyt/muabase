@@ -1,11 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMuabaseMcpServer } from "./muabase-mcp/src/server.mjs";
 import { getAgentConfigPaths, SKILL_NAMES } from "./lib/agent-targets.mjs";
+import {
+  buildDefaultHybridValidators,
+  buildSyntheticAnchoredStateProof,
+  verifyPortableExitBundle,
+} from "./lib/cloud.mjs";
 
 const CLI = "tools/muabase-cli/bin/muabase.mjs";
 
@@ -317,6 +322,153 @@ test("GIVEN muabase init --template waqf WHEN scaffolded THEN ships strict-CSP P
     );
     assert.equal(devPlan.ok, true);
     assert.equal(devPlan.mode, "standalone");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("GIVEN muabase cloud CLI subcommands WHEN running init, provision, deploy, status, peers, verify-anchor, and export-snapshot THEN handles dry-run, anti-theater guards, and exit verification", () => {
+  const dir = mkdtempSync(join(tmpdir(), "muabase-cloud-cli-"));
+  try {
+    const initRes = JSON.parse(
+      runCli([
+        "cloud",
+        "init",
+        dir,
+        "--name",
+        "waqf-cloud",
+        "--topology",
+        "hybrid-bft",
+        "--region",
+        "eu-central",
+        "--custody-mode",
+        "SHURA_CO_CUSTODY",
+        "--anchor-target",
+        "bitcoin_op_return",
+        "--json",
+      ]),
+    );
+    assert.equal(initRes.ok, true);
+    const configPath = join(dir, "muabase.cloud.json");
+    assert.ok(existsSync(configPath));
+    assert.equal(initRes.manifest.topology, "hybrid-bft");
+    assert.equal(initRes.manifest.validators.length, 4);
+
+    const provDry = JSON.parse(
+      runCli(["cloud", "provision", "--config", configPath, "--dry-run", "--json"]),
+    );
+    assert.equal(provDry.dryRun, true);
+    assert.equal(provDry.intentPreview.version, "muabase.intent.v1");
+    assert.equal(provDry.intentPreview.service, "muabase.cloud.v1");
+    assert.match(provDry.intentPreview.intentHash, /^0x[0-9a-f]{64}$/);
+
+    const deployDry = JSON.parse(
+      runCli([
+        "cloud",
+        "deploy",
+        "--config",
+        configPath,
+        "--services",
+        "waqf,custody,staged-tx",
+        "--sites",
+        "0x" + "a".repeat(64),
+        "--dry-run",
+        "--json",
+      ]),
+    );
+    assert.equal(deployDry.dryRun, true);
+    assert.deepEqual(deployDry.request.body.wasmServices, ["waqf", "custody", "staged-tx"]);
+
+    assert.throws(
+      () =>
+        runCli([
+          "cloud",
+          "deploy",
+          "--config",
+          configPath,
+          "--services",
+          "non-canonical-svc",
+          "--dry-run",
+          "--json",
+        ]),
+      /Non-canonical Wasm service slug/,
+    );
+
+    const statusDry = JSON.parse(
+      runCli(["cloud", "status", "--config", configPath, "--dry-run", "--json"]),
+    );
+    assert.equal(statusDry.simulatedStatus.topology, "hybrid-bft");
+    assert.equal(statusDry.simulatedStatus.hybridBft.quorumThreshold, 3);
+
+    const peersOk = JSON.parse(
+      runCli(["cloud", "peers", "--config", configPath, "--dry-run", "--json"]),
+    );
+    assert.equal(peersOk.evaluation.valid, true);
+    assert.equal(peersOk.evaluation.externalCount, 3);
+
+    const badPeers = buildDefaultHybridValidators("waqf-cloud").map((v) => ({
+      ...v,
+      operatorId: "muabase-cloud",
+      role: "managed",
+    }));
+    const badPeersFile = join(dir, "bad-peers.json");
+    writeFileSync(badPeersFile, JSON.stringify(badPeers), "utf8");
+    assert.throws(
+      () =>
+        runCli([
+          "cloud",
+          "peers",
+          "--config",
+          configPath,
+          "--peers-file",
+          badPeersFile,
+          "--dry-run",
+          "--json",
+        ]),
+      /Hybrid BFT Anti-Theater Violation/,
+    );
+
+    const { stateProof } = buildSyntheticAnchoredStateProof({
+      keyUtf8: "cloud/checkpoint/waqf-cloud",
+      valuePayload: { blockNum: 256 },
+      blockNum: 256,
+    });
+    const proofFile = join(dir, "state-proof.json");
+    writeFileSync(proofFile, JSON.stringify(stateProof), "utf8");
+    const verifyRes = JSON.parse(
+      runCli([
+        "cloud",
+        "verify-anchor",
+        "--proof",
+        proofFile,
+        "--anchor-target",
+        "evm_l2_calldata",
+        "--json",
+      ]),
+    );
+    assert.equal(verifyRes.valid, true);
+    assert.equal(verifyRes.stateProofValid, true);
+    assert.equal(verifyRes.checkpointValid, true);
+    assert.equal(verifyRes.blockNum, 256);
+
+    const exitFile = join(dir, "exit-snapshot.json");
+    const exportRes = JSON.parse(
+      runCli([
+        "cloud",
+        "export-snapshot",
+        "--config",
+        configPath,
+        "--out",
+        exitFile,
+        "--dry-run",
+        "--json",
+      ]),
+    );
+    assert.equal(exportRes.dryRun, true);
+    assert.equal(exportRes.verification.valid, true);
+    assert.ok(existsSync(exitFile));
+    const exitBundle = JSON.parse(readFileSync(exitFile, "utf8"));
+    assert.equal(verifyPortableExitBundle(exitBundle).valid, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
