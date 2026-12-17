@@ -4,7 +4,7 @@
 > Muabase is a verifiable, real-time backend—fusing a deterministic WebAssembly application runtime, memory-mapped database (`Triedent` / `muabase_db`), GraphQL/SSE subscriptions, verifiable on-chain frontends (`sites`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and `3f + 1` BFT consensus into one runtime with zero backend middleware.
 >
 > - Compact machine index: `llms.txt`
-> - Included authoritative sources: 79 files across 7 parts
+> - Included authoritative sources: 80 files across 7 parts
 > - Regenerate deterministically: `node tools/generate-llms-full.mjs` (verify with `--check`, slice with `--section`, or export multi-file folders with `--bundle <dir>`)
 
 ## Table of Contents
@@ -42,7 +42,8 @@
   - `blueprints/waqf-masjid-treasury.md` — Programmable Waqf & Public Square Treasury OS (`waqf`)
   - `blueprints/escrow-tahkim.md` — Commercial Milestone Escrow + 2-of-3 Tahkim Arbitration (`escrow`)
   - `blueprints/amanah-cooperative.md` — Amanah Full-Reserve Custody & Shura Co-Custody Cooperative (`amanah`)
-- **Part 6: `@muabase/headless-sdk` Public API & Service Clients** (30 files, `--section sdk`)
+- **Part 6: `@muabase/headless-sdk` Public API & Service Clients** (31 files, `--section sdk`)
+  - `sdk/headless-sdk/src/auth.ts`
   - `sdk/headless-sdk/src/client.ts`
   - `sdk/headless-sdk/src/core.ts`
   - `sdk/headless-sdk/src/guards.ts`
@@ -156,6 +157,17 @@ Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, c
    - Run diagnostics or preview node launch: `node tools/muabase-cli/bin/muabase.mjs doctor --json` / `dev ./my-app --dry-run --json`
    - Start MCP server (12 tools, 10 resources, 2 prompts): `node tools/muabase-cli/bin/muabase.mjs mcp` (or MCP tool `muabase_scaffold_app`).
    - Full single-file context for large-context LLMs: [`llms-full.txt`](./llms-full.txt) (regenerate with `node tools/generate-llms-full.mjs`, slice with `--section docs|sdk|blueprints|core`, or export multi-file upload folders with `--bundle <dir>`).
+
+### Supabase / OAuth Migration & Capability Map (Agent Decision Guide)
+
+| App Requirement | Muabase v2 Primitive / Path | Scope & Non-Goals |
+| :--- | :--- | :--- |
+| **OAuth / Social Sign-In (Google, Apple, Supabase Auth)** | `@muabase/headless-sdk/auth` (`buildOAuthToPasskeyMigrationPlan`) + `"auth-delg"` (`registerPasskey`) + `"creds"` (`configureSponsorPolicy`) | Verifies OIDC JWTs via WebCrypto (`RS256`/`ES256`), hashes `sub` off-PII, and registers synced P-256 passkeys with gasless sponsorship. |
+| **Permissions & Row-Level Access (RLS)** | `"groups"` (`createGroup`, 3–7 peer `createCircle`, `bindAuthPolicy`) + `"creds"` `domain_badge` + private-by-default `#[table]` / `#[view]` | Replaces SQL RLS policies for shared guides, clubs, and multi-party approvals; zero numeric person-scoring. |
+| **Realtime Subscriptions** | Native `psinode` GraphQL + SSE/WebSocket (`useMuabaseTable`) | Direct reactive updates from memory-mapped `Triedent` storage without a separate realtime server. |
+| **Photos, Blobs & Private Metadata** | Zone 3 CDN/object storage + `computeSha256Hex` Zone 1 commitments + `privacy.ts` AES-256-GCM envelopes | Keep heavy image/video bytes in CDN/R2/S3 (Zone 3); store only 32-byte commitments on-chain. |
+| **Payments, Splits & Verifiable Rankings** | `"lease"`, `"payrails"` (`COMMERCIAL_93_4_3` `<= 500 bps`), `"evals"` (Condorcet over 32-byte digests), `"escrow"`, `"custody"` | Adopt incrementally (verifiable sidecar alongside Postgres) or greenfield (`psinode --mode anchor` / `bft`). |
+| **Non-Goals (Keep Existing Stack)** | Keep AWS IoT / hardware device telemetry, heavy SQL OLAP analytics (`Postgres`/`DuckDB`), or raw image transcoding off-chain | Muabase handles deterministic multi-party state, custody, and verifiable proofs—not IoT fleets or multi-TB BI warehouses. |
 
 ---
 
@@ -442,6 +454,29 @@ Generate a `tsc --strict` TypeScript client with branded integer units (`Cents`,
 node tools/muabase-cli/bin/muabase.mjs gen ./service.abi.json --out ./src/generated --json
 ```
 
+### Pattern 8: Zero-PII OAuth / Supabase Auth -> Passkey Migration (`@muabase/headless-sdk/auth` + `"auth-delg"` + `"creds"`)
+Reference Guide: `blueprints/beli-competitor.md`
+```typescript
+import { buildOAuthToPasskeyMigrationPlan } from "@muabase/headless-sdk/auth";
+
+const plan = await buildOAuthToPasskeyMigrationPlan({
+  provider: "supabase",
+  idToken: sessionJwt,
+  jwk: providerPublicJwk,
+  validation: { expectedIssuer: "https://your-app.supabase.co/auth/v1", expectedAudience: "authenticated" },
+  appSalt: process.env.MUABASE_OAUTH_SALT!,
+  account: "alice",
+  credentialId,
+  rpId: "app.example.com",
+  pubkeySpki,
+  allowedServices: ["evals", "staged-tx", "groups", "lease"],
+  recoveryAccount: "alice-guardian",
+});
+
+await client.authDelg.registerPasskey(plan.passkeyRegistration);
+await client.creds.issueDomainBadge(plan.domainBadgeArgs);
+```
+
 ---
 
 ## 5. Documentation Index & Feeding Muabase into Any LLM (`llmstxt.org`)
@@ -659,7 +694,7 @@ Credible neutrality means naming exactly where existing stacks win—and showing
 
 | Stack | Where It Wins (Keep Using It) | Why Switch to Muabase |
 | :--- | :--- | :--- |
-| **Supabase / Firebase** | Managed 1-click cloud hosting, turnkey auth/storage, and ad-hoc queries for standard CRUD apps and internal dashboards. | The moment your app handles multi-party money, marketplaces, escrow, cooperatives, custody, or auditable state, BaaS stacks force you into brittle edge functions, webhook spaghetti, and operator-controlled rules users must blindly trust. Muabase eliminates that plumbing with 15 built-in Wasm primitives, microsecond offline Merkle proofs, zero-PII state, and non-extractive guarantees users can independently verify. |
+| **Supabase / Firebase** | Managed 1-click cloud hosting and turnkey CRUD dashboards when an app has zero multi-party verification, custody, or fairness needs. | Compete head-to-head on real consumer & financial apps without middleware: **Auth** migrates existing Google/Apple/Supabase JWT users via `@muabase/headless-sdk/auth` into zero-PII synced WebAuthn P-256 passkeys (`auth-delg`) + gasless sponsorship (`creds`); **Media** keeps fast CDN blobs in Zone 3 anchored by SHA-256 Zone 1 digests; **Permissions** replace brittle SQL RLS with concentric `groups` Circles (`bindAuthPolicy`) and private-by-default `#[view]` gates; and **Trust** ships 15 Wasm primitives (`93/4/3` splits, Condorcet `evals`, full-reserve `custody`, `21 µs` Merkle proofs) with zero operator lock-in. |
 | **SpacetimeDB** | Maximum raw single-node mutable throughput (e.g., MMO state or physics) where Merkle proofs and BFT consensus aren't needed. | Keep **in-memory / memory-mapped speed and zero-middleware DX**, while gaining offline SHA-256 Merkle proofs (`21 µs` p50), consensus-hosted signing consoles (`sites`), and progressive `standalone` → `anchor` → `bft` trust—so you never hit a wall when users, partners, or auditors demand cryptographic proof. |
 | **Ethereum / EVM L2s · Solana** | Permissionless global DeFi, AMM liquidity, and token-incentivized public networks. | Get **consensus truth and deterministic state without the crypto tax**—no volatile gas tokens, no multi-second finality, no external indexers/subgraphs, no centralized CDN front-end hole, and no forced multi-node ops on day one. When you *do* need EVM, Solana, or Bitcoin rails, `payrails` settles directly to Safe, Squads, Taproot, or Stripe Connect. |
 | **PostgreSQL / DuckDB** | Ad-hoc SQL analytics, complex relational OLAP joins, and multi-TB BI reporting. | Keep Postgres/DuckDB for offline BI, and put Muabase at the **transactional system of record** where deterministic state transitions, real-time GraphQL/SSE subscriptions, and offline-verifiable audit receipts matter more than ad-hoc SQL joins. |
@@ -714,6 +749,33 @@ export const client = createMuabaseClient({
   locale: "institutional", // or "muamalat" (see compliance.md)
 });
 ```
+
+### Migrating from Supabase / OAuth Apps
+
+Existing Google, Apple, or Supabase Auth apps can onboard users onto Muabase without password resets or putting emails/raw OAuth `sub` IDs on-chain. `@muabase/headless-sdk/auth` verifies OIDC JWTs via WebCrypto (`RS256` / `ES256`), derives salted commitments, binds a scoped WebAuthn P-256 passkey in `auth-delg`, and seals private profile fields into an off-chain AES-256-GCM envelope:
+
+```typescript
+import { buildOAuthToPasskeyMigrationPlan } from "@muabase/headless-sdk/auth";
+
+const plan = await buildOAuthToPasskeyMigrationPlan({
+  provider: "supabase", // or "google" | "apple" | "oidc"
+  idToken: supabaseSessionJwt,
+  jwk: providerPublicJwk,
+  validation: { expectedIssuer: "https://your-app.supabase.co/auth/v1", expectedAudience: "authenticated" },
+  appSalt: process.env.MUABASE_OAUTH_SALT!,
+  account: "alice",
+  credentialId,
+  rpId: "app.example.com",
+  pubkeySpki,
+  allowedServices: ["evals", "staged-tx", "groups", "lease"],
+  recoveryAccount: "alice-guardian",
+});
+
+await client.authDelg.registerPasskey(plan.passkeyRegistration);
+await client.creds.issueDomainBadge(plan.domainBadgeArgs);
+```
+
+See [blueprints/beli-competitor.md](blueprints/beli-competitor.md) for a full end-to-end walkthrough covering OAuth-to-passkey migration, 3-Zone photo commitments, `groups` permissions, and `evals` Condorcet rankings.
 
 For custom Rust Wasm services, generate a `tsc --strict` client with branded integer units (`Cents`, `Bps`, `TokenUnits4`, `Hex32`):
 
@@ -1513,12 +1575,12 @@ Muabase is released under the [MIT License](LICENSE).
       "category": "curation",
       "title": "Verified Dining & Curation (Bayyinah + Condorcet)",
       "users": "Diners, Critics, Tastemakers, Supper Club Hosts",
-      "services": ["staged-tx", "evals", "lease", "creds", "payrails", "groups"],
+      "services": ["staged-tx", "evals", "lease", "creds", "payrails", "groups", "auth-delg"],
       "invariants": ["COMMERCIAL_93_4_3", "witness-quorum-2", "artifact-only-ranking", "charity-sink", "explicit-intent-hash"],
       "features": [],
       "quickstartPath": "blueprints/beli-competitor.md",
       "hasActionJson": false,
-      "description": "POS receipt SHA-256 dual-witness attestation + Wasm Schulze Condorcet pairwise venue ranking (zero people-ranking), Circle-governed domain badges, and non-custodial supper club splits."
+      "description": "Zero-PII OAuth-to-passkey onboarding (auth-delg + creds), collaborative Circle guide permissions (groups), 3-Zone photo commitments + Wasm Schulze Condorcet pairwise venue ranking (evals), tiered Bayyinah verification, and non-custodial 93/4/3 supper club splits."
     },
     {
       "id": "coop",
@@ -3207,6 +3269,27 @@ export const client = createMuabaseClient({
 });
 ```
 
+### Zero-PII OAuth / Supabase Auth Migration (`@muabase/headless-sdk/auth`)
+Verify Google, Apple, or Supabase OIDC JWTs via WebCrypto, register scoped P-256 passkeys in `"auth-delg"`, issue a recallable `"creds"` `domain_badge`, and seal PII off-chain in AES-256-GCM:
+```ts
+import { buildOAuthToPasskeyMigrationPlan } from "@muabase/headless-sdk/auth";
+
+const plan = await buildOAuthToPasskeyMigrationPlan({
+  provider: "supabase",
+  idToken: sessionJwt,
+  jwk: providerPublicJwk,
+  appSalt: process.env.MUABASE_OAUTH_SALT!,
+  account: "alice",
+  credentialId,
+  rpId: "app.example.com",
+  pubkeySpki,
+  allowedServices: ["evals", "staged-tx", "groups", "lease"],
+  recoveryAccount: "alice-guardian",
+});
+await client.authDelg.registerPasskey(plan.passkeyRegistration);
+await client.creds.issueDomainBadge(plan.domainBadgeArgs);
+```
+
 For full reference, read `llms.txt` in the repository root.
 
 ---
@@ -3684,49 +3767,76 @@ export function LocaleToggle() {
 ### FILE: `blueprints/beli-competitor.md`
 > Verified Dining & Curation (Bayyinah + Condorcet) (`dining`)
 
-# Quickstart: Build a Verifiable Dining & Pairwise Curation App on Muabase
+# Quickstart: Build a Verifiable Dining & Pairwise Curation App on Muabase v2
 
-This quickstart walks through building a social restaurant ranking and dining curation application—combining pairwise comparisons, cryptographic proof-of-visit, and non-custodial supper club payouts—using `@muabase/headless-sdk`.
+This quickstart walks through building a social dining and pairwise restaurant ranking app (a Beli-style competitor) on **Muabase v2**—combining **zero-PII OAuth/OIDC-to-Passkey sign-in**, **3-Zone photo commitments**, **Circle-governed collaborative guide permissions**, **anti-pay-to-play Condorcet rankings**, and **non-custodial 93/4/3 supper club payouts**—with zero intermediate API servers.
 
-Social dining apps often face five architectural trade-offs when built on conventional multi-tier stacks:
-1. **Uncompensated Curation:** Contributors spend time and money dining and curating lists without built-in revenue sharing for paid guides or supper clubs.
-2. **Unverified Visit Claims:** Self-reported reviews without receipt or point-of-sale commitments are susceptible to astroturfing and Sybil accounts.
-3. **Opaque Ranking Logic:** Centralized recommendation scores cannot be independently verified by diners or restaurants.
-4. **Multi-Tier Infrastructure Overhead:** Running a relational database, cache, API server, and real-time sync layer adds operational complexity before product validation.
-5. **Payment & Escrow Friction:** Facilitating supper club deposits or tasting-menu reservations directly often creates custodial payment obligations.
+Why build directly on Muabase v2 instead of a conventional Supabase / Postgres + Edge Functions stack?
 
-Muabase addresses these with embedded Wasm execution over memory-mapped storage (`Triedent` + `libraries/muabase_db`), receipt SHA-256 attestations, Condorcet-consistent pairwise tournaments over 32-byte artifact digests (zero people-ranking), explicit `muabase.intent.v1` previews, and non-custodial 93/4/3 splits.
+1. **Frictionless OAuth Migration Without PII Leakage:** Existing Google, Apple, or Supabase Auth users migrate in one step to hardware-backed WebAuthn P-256 passkeys (`auth-delg`) with sponsored gasless onboarding (`creds`) and zero emails or raw OAuth `sub` IDs ever written on-chain.
+2. **Photos Stay Fast in Zone 3; Integrity Lives in Zone 1:** High-resolution dish photos and restaurant galleries stream from your CDN or object store (Zone 3), while deterministic SHA-256 media and POS receipt digests live in Wasm state (`Triedent` + `muabase_db`) and strict-CSP `sites` consoles.
+3. **Collaborative Guide Permissions Without Fragile RLS Policies:** Instead of sprawling Postgres Row-Level Security SQL, shared dining lists, city chapters, and tasting panels use concentric `groups` + 3–7 peer Circles with scoped `auth-dyn` quorum bindings (`bindAuthPolicy`), private-by-default `#[view]` gates, and Circle-governed `domain_badge` credentials (`creds`)—with **zero numeric people-ranking**.
+4. **Provably Non-Pay-to-Play Venue Rankings:** Instead of opaque server-side Elo scores that users suspect are pay-to-play, `evals` runs deterministic Schulze Condorcet tournaments strictly over **32-byte venue artifact digests** and anchors verifiable receipts (`RankingReceipt` + `muabase.dwal_merkle.v1` proofs).
+5. **Creator Monetization Without Custodial Liability:** Paid guides and supper-club seat bookings enforce explicit pre-flight `IntentPreview` (`muabase.intent.v1` + `intent_hash`), `93%` creator / `4%` mutual risk pool / `3%` operator (`<= 500 bps` SaaS ceiling) splits via `lease` + `payrails`, and zero-*riba* `charity_sink` cancellation guards.
 
 ---
 
-## Architectural Comparison: Centralized Review Platforms vs. Verifiable Curation on Muabase
+## Architecture: Supabase / Web2 Stack vs. Muabase v2
 
-| Dimension | Typical Multi-Tier Review Stack | App Built on Muabase |
+```mermaid
+flowchart LR
+    Client["Web & Mobile Client (@muabase/headless-sdk)"] -->|"OAuth JWT -> P-256 Passkey + IntentPreview"| Auth["auth-delg + creds (Passkeys, Badges & Gasless Sponsor)"]
+    Client -->|"Upload Bytes & Read CDN URLs (Zone 3)"| Media["CDN / Object Storage (Photos, Menus, Profiles)"]
+    Media -->|"SHA-256 Digest Commitments"| State
+    Client -->|"Direct GraphQL, SSE & Signed Actions"| State
+
+    subgraph State ["Single psinode Binary (Zone 1 & Zone 2)"]
+        Evals["evals (Condorcet over 32-byte Venue Digests)"]
+        Groups["groups (3-7 Peer Guide Circles + bindAuthPolicy)"]
+        StagedTx["staged-tx (2-Witness Bayyinah Verification)"]
+        Commerce["lease + payrails + claims (93/4/3 & charity_sink)"]
+        Sites["sites (Strict-CSP Signing & Treasury UI)"]
+    end
+
+    State -->|"POST /native/proof/state"| Proof["Offline Merkle Proof (muabase.dwal_merkle.v1)"]
+```
+
+| Capability | Conventional Supabase / Web2 Stack | App Built on Muabase v2 |
 | :--- | :--- | :--- |
-| **Creator Revenue** | **0% built-in split:** Curators typically rely on external monetization tools. | **93% Curator Payout:** Paid guides and supper clubs execute governed `93/4/3` splits (`93%` host/creator, `4%` mutual risk pool, `3%` operator, `<= 500 bps` SaaS ceiling). |
-| **Visit Verification** | **Self-reported:** Reviews generally lack cryptographic proof of transaction. | **Cryptographic *Bayyinah*:** POS receipt SHA-256 hashes with dual-witness attestation (`staged-tx`). |
-| **Identity & Accreditation** | Mutable follower counts and platform badges. | **Circle-Governed Domain Badges (`creds`):** Non-transferable, recallable specialization badges (`domain_badge`) without global numeric person-scoring. |
-| **Pairwise Ranking** | Server-side proprietary scoring in an application database. | **Wasm Condorcet Tournaments (`evals`):** Deterministic Schulze pairwise ranking strictly over 32-byte artifact digests (never people). |
-| **Supper Clubs & Escrow** | External payment links or manual group settlement. | **Non-Custodial Splits (`payrails`):** Client-authorized Stripe Connect, EVM Safe, or Bitcoin Taproot splits with 0 operator keys and explicit `intent_hash`. |
-| **Cancellation / Late Handling** | Platform-retained or discretionary cancellation fees. | **Charity Sink Deterrence (`charity_sink`):** Direct prep costs reimburse the kitchen via `processLateReturn`; punitive surcharges route 100% to `"charity"`. |
-| **Backend Topology** | Separate API server, DB, cache, and real-time worker. | **Single-Runtime Wasm + Trie:** Direct GraphQL, reactive SSE, and `/native/proof/state` Merkle proofs from `psinode`. |
-| **Software Design Profile** | Platform-hosted payment flows may trigger custodial obligations. | **Software-as-Free-Speech & Explicit Custody (`doc/REGULATORY_THESIS.md`):** Zero protocol-author keys (`SELF_CUSTODY` / `EXTERNAL_ATTESTED`; not legal advice). |
+| **Sign-In & OAuth Migration** | Managed OAuth/JWT coupled to operator DB; migrating away breaks sessions. | **Zero-PII OAuth -> Passkey (`auth-delg` + `@muabase/headless-sdk/auth`):** Verify Google/Apple/Supabase JWTs, commit salted OAuth `sub` hashes off-PII, register synced WebAuthn P-256 passkeys with `recovery_account`, and sponsor initial actions via `creds::configureSponsorPolicy`. |
+| **Photo & Media Handling** | Postgres `text` URLs + Storage bucket policies. | **3-Zone Media Separation:** Store image bytes in fast CDN/object storage (Zone 3) and anchor immutable SHA-256 photo/receipt commitments in Zone 1 (`evals`, `staged-tx`, `lease`) + AES-256-GCM selective-disclosure envelopes for private notes. |
+| **Guide Permissions & ACLs** | Custom join tables + handwritten SQL RLS rules per table. | **Fractal `groups` + 3–7 Peer Circles:** Model city guides, supper clubs, and critic panels as concentric `Group` / `Circle` policies (`bindAuthPolicy`), private-by-default `#[view]` tables, and recallable `domain_badge` credentials (`creds`). |
+| **Rankings & Leaderboards** | Proprietary server scoring; users cannot audit sponsored boosts. | **Deterministic Condorcet (`evals`):** Schulze pairwise ranking strictly over 32-byte venue artifact digests (`RankingReceipt`) + offline `muabase.dwal_merkle.v1` state proofs (humans are never ranked). |
+| **Paid Guides & Supper Clubs** | Stripe webhooks + custom escrow tables + operator custodial risk. | **Non-Custodial `93/4/3` Splits (`lease` + `payrails`):** Explicit `muabase.intent.v1` `IntentPreview` + `intent_hash`, `<= 500 bps` SaaS ceiling, Stripe Connect / Safe / Taproot settlement, and `0`-fee author code. |
+| **Cancellation / No-Show Fees** | Platform pockets discretionary cancellation penalties. | **Zero-*Riba* `charity_sink` Guard:** `lease::processLateReturn` reimburses proven prep costs (`lesseeCoSigned` or `claims` `TriageReceipt`) and routes 100% of punitive surcharges to `"charity"`. |
+| **Backend Topology** | Auth server + Postgres + RLS + Edge Functions + Realtime worker. | **Single `psinode` Runtime:** Embedded Wasm services over memory-mapped `Triedent` / `muabase_db` with native GraphQL, SSE (`useMuabaseTable`), and `anchor` / `bft` progressive trust. |
 
 ---
 
-## 1. Installation
+## 1. Scaffold & Install
 
-Install `@muabase/headless-sdk` and its peer dependencies in your Next.js, Vite, or React Native project:
+Scaffold a clean TypeScript project wired to `.mcp.json`, `AGENTS.md`, and `@muabase/headless-sdk` in one command, or install the SDK into an existing Next.js, Vite, or React Native app:
 
 ```bash
+# Option A: Scaffold a ready-to-run dining starter (Node.js 20+, zero runtime deps)
+node tools/muabase-cli/bin/muabase.mjs init ./my-dining-app --template dining
+
+# Option B: Add to an existing frontend app
 npm install @muabase/headless-sdk
+```
+
+Verify your local setup and preview the `psinode` development stack (`--dry-run` works even before installing Docker or building `psinode`):
+
+```bash
+node tools/muabase-cli/bin/muabase.mjs doctor --json
+node tools/muabase-cli/bin/muabase.mjs dev ./my-dining-app --mode standalone --port 8080 --dry-run
 ```
 
 ---
 
 ## 2. Initialize the Muabase Client
 
-Connect your frontend directly to your local `psinode` or hosted cluster. No Express, Fastify, or intermediate backend API is required:
+Connect directly to `psinode` (`--mode standalone` locally or `--mode anchor` in production)—no Express, Fastify, or Postgres middleware required:
 
 ```typescript
 // lib/muabase.ts
@@ -3734,102 +3844,135 @@ import { createMuabaseClient } from '@muabase/headless-sdk';
 
 export const client = createMuabaseClient({
   endpoint: process.env.NEXT_PUBLIC_PSIBASE_RPC_URL || 'http://localhost:8080',
-  locale: 'institutional', // Toggle seamlessly between 'institutional' and 'muamalat'
+  locale: 'institutional', // Switch client-side between 'institutional' and 'muamalat'
   account: 'alice-foodie',
+  transport: 'gateway',    // Use 'subdomain' for native *.domain routing
 });
 ```
 
 ---
 
-## Architectural Note: Mechanism vs. Policy
+## 3. Sign-In & Zero-PII OAuth / Supabase Migration (`auth-delg` + `creds`)
 
-> **You control the client stack; Muabase guarantees the invariants.**  
-> Notice that Muabase does not enforce a rigid, vertical-specific backend schema. Instead of bundling bespoke server logic, your client application maps its dining concepts directly onto Muabase's universal canonical primitives:
-> - **Restaurant Profiles:** Mapped to canonical `asset_pool` via `client.tokens.configureAssetPool`.
-> - **Proof-of-Visit Verification:** Mapped to canonical `evidence_gate` via `client.stagedTx.proposeEvidenceAttestation` (emits immutable `AttestationReceipt`).
-> - **Pairwise Tastemaker Rankings:** Mapped to canonical `evals` via `client.evals.recordPairwiseVote`.
-> - **Supper Club Escrow & 93% Splits:** Mapped to canonical `lease` via `client.lease.createLease` and `client.payrails.generateSplitIntent` (both gated by explicit `intentHash`).
-> - **Zero-Riba Late/Cancellation Guard:** Mapped to canonical `charity_sink` via `client.lease.processLateReturn`.
-
----
-
-## 3. Register Verified Restaurants into the Registry Pool
-
-Restaurants are registered into the on-chain asset registry (`AssetPoolConfig`) with 100% tangible physical backing (`tangibleRatioBps: 10000`) attested by an accredited `"rwa-appraiser"` in `creds`:
+Many teams already use Google Sign-In, Apple Sign-In, or Supabase Auth. With `@muabase/headless-sdk/auth`, users keep their existing social sign-in on day one and seamlessly bind a synced WebAuthn P-256 passkey (`auth-delg::registerPasskey`) without writing emails or raw OAuth IDs onto the ledger:
 
 ```typescript
-// actions/registerRestaurant.ts
+// actions/migrateOAuthUser.ts
+import {
+  OIDC_ISSUERS,
+  buildOAuthToPasskeyMigrationPlan,
+} from '@muabase/headless-sdk/auth';
 import { client } from '@/lib/muabase';
 
-export async function registerRestaurant(params: {
-  name: string;
-  appraiserAccount: string;
-  appraiserAttestationHash: string;
+export async function onboardWithOAuthAndPasskey(params: {
+  idToken: string;         // Google, Apple, or Supabase Auth JWT
+  jwksPublicKey: JsonWebKey;
+  account: string;         // Muabase account handle (e.g. 'alice-foodie')
+  recoveryAccount: string; // Distinct guardian/recovery account
+  credentialId: Uint8Array;
+  pubkeySpki: Uint8Array;  // 91-byte P-256 SPKI DER from navigator.credentials.create()
+  userEncryptionSecret: Uint8Array; // 32-byte key derived client-side
 }) {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(params.name),
-  );
-  const legalWrapperHash =
-    "0x" +
-    Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-
-  // Call Muabase canonical tokens service directly
-  return await client.tokens.configureAssetPool({
-    tokenId: 3001,
-    legalWrapperHash,
-    maxHolders: 10000,
-    requiredDomainBadge: null,
-    appraiserAccount: params.appraiserAccount,
-    appraiserAttestationHash: params.appraiserAttestationHash,
-    tangibleRatioBps: 10000, // 100% physical tangible dining experience (tangible_floor >= 5100)
-    priorityWindowSec: 86400,// 24h Right of First Refusal window
-    custodianAccount: "restaurant-registry",
-    custodianFeeBps: 0,
-    charitySinkAccount: "charity",
+  // 1. Verify OIDC JWT signature + claims in WebCrypto and derive zero-PII commitments
+  const plan = await buildOAuthToPasskeyMigrationPlan({
+    provider: 'supabase', // or 'google' / 'apple'
+    idToken: params.idToken,
+    jwk: params.jwksPublicKey,
+    validation: {
+      expectedIssuer: process.env.NEXT_PUBLIC_OIDC_ISSUER || OIDC_ISSUERS.google,
+      expectedAudience: process.env.NEXT_PUBLIC_OIDC_AUDIENCE || 'authenticated',
+    },
+    appSalt: process.env.MUABASE_OAUTH_SALT!, // >= 16-char deployment salt (kept off-chain)
+    account: params.account,
+    credentialId: params.credentialId,
+    rpId: 'dining.example.com',
+    pubkeySpki: params.pubkeySpki,
+    allowedServices: ['evals', 'staged-tx', 'groups', 'lease'], // Scoped passkey permissions
+    recoveryAccount: params.recoveryAccount,
+    badgeDomain: 'verified-diner',
+    // Private email / saved bookmarks stay off-chain inside AES-256-GCM ciphertext
+    privateProfile: { email: 'user@example.com', dietaryNotes: 'Halal-only' },
+    profileViewers: [{ viewerId: params.account, secret: params.userEncryptionSecret }],
   });
+
+  // 2. Register scoped P-256 passkey in auth-delg (0 plaintext PII on-chain)
+  await client.authDelg.registerPasskey(plan.passkeyRegistration);
+
+  // 3. Issue recallable domain_badge anchored to salted OAuth commitment
+  await client.creds.issueDomainBadge(plan.domainBadgeArgs);
+
+  // 4. Store plan.profileEnvelope in Zone 3 object/IPFS storage or local encrypted cache
+  return plan;
 }
 ```
 
----
+### Gasless Onboarding Without Friction (`creds::configureSponsorPolicy`)
 
-## 4. Cryptographic Proof-of-Visit (*Bayyinah* Receipt Attestation)
-
-When a user logs a visit, your app hashes their itemized POS receipt (`receiptDigest`) and proposes a tenant-isolated 2-witness *Bayyinah* attestation in `staged-tx`. Once two independent witnesses holding the Circle-governed `"verified-diner"` `domain_badge` (and outside `conflictSet`) attest, `staged-tx` writes an immutable pull-based `AttestationReceipt`:
+New diners shouldn't manage tokens or gas just to rank restaurants. App operators sponsor CPU/storage quotas for badged or walk-up voucher users via `creds`:
 
 ```typescript
-// actions/logVisit.ts
-import { client, computeSha256Hex } from '@/lib/muabase';
+// actions/configureDiningSponsorship.ts
+import { client } from '@/lib/muabase';
 
-export async function logVerifiedDiningExperience(params: {
-  receiptImageBuffer: ArrayBuffer;
-  venueAccount: string;
-}) {
-  const receiptDigest = await computeSha256Hex(new Uint8Array(params.receiptImageBuffer));
-
-  // Propose a tenant-isolated 2-witness Bayyinah attestation (zero PII on-chain)
-  return await client.stagedTx.proposeEvidenceAttestation({
-    namespace: 'dining-guild',
-    subjectDigest: receiptDigest,
-    requiredDomain: 'verified-diner',
-    witnessQuorum: 2, // Hard protocol floor >= 2
-    conflictSet: [params.venueAccount], // Venue cannot witness its own review
+export async function enableGaslessDiningActions() {
+  return client.creds.configureSponsorPolicy({
+    required_domain_badge: 'verified-diner',
+    allow_voucher_onboarding: true,
+    allowed_actions: ['evals::recordPairwiseVote', 'staged-tx::attestEvidence'],
+    max_tx_per_epoch: 50,
+    max_cpu_ns_per_epoch: 5_000_000,
+    max_storage_bytes_per_account: 65_536,
+    epoch_duration_sec: 86_400,
+    epoch_budget_cpu_ns: 500_000_000,
+    total_budget_cpu_ns: 10_000_000_000,
   });
 }
 ```
 
 ---
 
-## 5. Pairwise Condorcet Comparison Engine
+## 4. Restaurant Profiles & Photo Commitments (3-Zone Media Boundary)
 
-When a diner logs a spot, present them with head-to-head comparisons against places they’ve previously visited. Instead of an opaque black-box Elo, Muabase resolves rankings via **Schulze Condorcet rounds** directly inside `evals` over **32-byte artifact digests** (structurally preventing human ranking) and emits an immutable `RankingReceipt`:
+In Muabase v2, **do not** force casual restaurant map pins into RWA financial pools. Keep restaurant names, geolocation, menus, and dish photos in fast **Zone 3** CDN/object storage (e.g., S3, Cloudflare R2, IPFS, or existing Postgres metadata), and anchor deterministic **32-byte SHA-256 artifact digests** in Zone 1 (`evals`) so rankings stay tamper-evident and cheap:
+
+```typescript
+// actions/registerVenueDigest.ts
+import { computeSha256Hex } from '@muabase/headless-sdk';
+
+export interface VenueMetadata {
+  canonicalSlug: string;   // e.g. "us-nyc-tatiana-by-kwame"
+  name: string;
+  city: string;
+  coverPhotoSha256: string; // SHA-256 of image bytes stored on CDN/R2
+}
+
+export async function buildVenueArtifactDigest(venue: VenueMetadata): Promise<string> {
+  // Deterministic 32-byte digest used as candidateDigest in evals
+  return computeSha256Hex(
+    JSON.stringify({
+      canonicalSlug: venue.canonicalSlug,
+      city: venue.city,
+      coverPhotoSha256: venue.coverPhotoSha256,
+      name: venue.name,
+    }),
+  );
+}
+```
+
+> **When to use `tokens::configureAssetPool`:** Reserve `tokens` (`asset_pool` with `tangibleRatioBps >= 5100` and accredited `"rwa-appraiser"` attestation) strictly for **tokenized Supper Club / Chef's Table Event Series** or fractional culinary co-op memberships—never for casual map listings.
+
+---
+
+## 5. Anti-Pay-to-Play Condorcet Rankings & Offline Merkle Proofs (`evals`)
+
+When a diner logs a spot, present head-to-head comparisons against places they have visited. Instead of a proprietary server-side Elo that anyone can suspect of pay-to-play boosting, `evals` runs **Schulze Condorcet pairwise rounds** strictly over **32-byte venue artifact digests** (structurally preventing numeric human ranking) and emits an immutable `RankingReceipt`:
 
 ```typescript
 // actions/rankComparison.ts
 import { client } from '@/lib/muabase';
 
 export async function openVenueRankingRound(venueDigests: string[]) {
-  return await client.evals.createRankingRound({
+  return client.evals.createRankingRound({
     namespace: 'dining-guild',
     candidateDigests: venueDigests, // >= 2 distinct 32-byte SHA-256 venue artifact digests
     requiredDomain: 'verified-diner',
@@ -3840,23 +3983,127 @@ export async function submitHeadToHeadChoice(params: {
   roundId: number;
   winnerDigest: string;
   loserDigest: string;
-  receiptDigestHash?: string;
+  receiptDigestHash?: string; // Optional POS receipt hash
 }) {
-  // Submits pairwise ballot over artifact digests to canonical Wasm `evals` service
-  return await client.evals.recordPairwiseVote({
+  return client.evals.recordPairwiseVote({
     roundId: params.roundId,
     winnerDigest: params.winnerDigest,
     loserDigest: params.loserDigest,
-    evidenceDigest: params.receiptDigestHash || null,
+    evidenceDigest: params.receiptDigestHash ?? null,
+  });
+}
+
+export async function publishAuditableCityRanking(roundId: number) {
+  const receipt = await client.evals.finalizeRankingRound(roundId);
+  // Fetch raw Trie proof from psinode (verify offline via tools/verify-merkle-proof.mjs or MCP)
+  const proofBundle = await client.fetchStateProof({
+    db: 'service',
+    keyUtf8: `evals:receipt:${roundId}`,
+  });
+  return { receipt, proofBundle };
+}
+```
+
+> **High-throughput city feeds:** If a global city leaderboard handles thousands of casual swipes per minute off-chain, tally ballots off-chain in Zone 3 and commit the deterministic Schulze result on-chain via `client.evals.anchorOffchainRankingReceipt(...)` with a verifiable `verifierQuorumHash`.
+
+---
+
+## 6. Collaborative Guide Permissions via `groups` & 3–7 Peer Circles
+
+Replace brittle Postgres Row-Level Security policies for shared city guides, *"Best Halal Tacos NYC"* lists, and editorial boards with fractal concentric `groups` and bounded **3–7 peer Circles** (`bindAuthPolicy`):
+
+```typescript
+// actions/guidePermissions.ts
+import { computeSha256Hex } from '@muabase/headless-sdk';
+import { client } from '@/lib/muabase';
+
+export async function setupEditorialGuideCircle(params: {
+  guideAccount: string;
+  guideName: string;
+  charterText: string;
+  coEditors: string[]; // Recommended 3–7 peers per Circle
+}) {
+  const charterHash = await computeSha256Hex(params.charterText);
+
+  // 1. Create the standing curation Group
+  const groupId = await client.groups.createGroup({
+    account: params.guideAccount,
+    parentGroupId: null,
+    label: params.guideName,
+    charterHash,
+    requiredDomain: 'verified-diner',
+    endsAt: null,
+  });
+
+  // 2. Create a 3–7 peer editorial Circle for co-signing guide updates
+  const circleId = await client.groups.createCircle({
+    parentGroupId: groupId,
+    namespace: 'dining-guild',
+    label: `${params.guideName} Editors`,
+    mandateHash: charterHash,
+    lifecycle: 'STANDING',
+    minSize: 3,
+    maxSize: 7,
+    quorumThreshold: 2,
+    requiredDomain: 'verified-diner',
+    initialMembers: params.coEditors,
+  });
+
+  // 3. Preview explicit intent_hash and bind Circle as auth-dyn permission policy
+  const preview = client.groups.previewBindAuthPolicy({
+    account: params.guideAccount,
+    serviceName: 'evals',
+    methodName: 'finalizeRankingRound',
+    circleId,
+  });
+
+  await client.groups.bindAuthPolicy({
+    account: params.guideAccount,
+    serviceName: 'evals',
+    methodName: 'finalizeRankingRound',
+    circleId,
+    intentHash: preview.intentHash,
+  });
+
+  return { groupId, circleId };
+}
+```
+
+Any member can later be recalled via evidence-gated `client.groups.proposeRecall` (`quorum >= 2` with target recusal), and private editorial drafts stay protected behind `#[table(..., index = N)]` (private by default) + caller-scoped `#[view]` gates.
+
+---
+
+## 7. Tiered Proof-of-Visit *Bayyinah* (`staged-tx`)
+
+Keep everyday bookmarking and personal notes instant; use **2-witness *Bayyinah* attestations** (`staged-tx`) specifically where high-trust verification matters: accrediting paid city critics, verifying Michelin/James Beard-tier dining challenges, or resolving disputed venue claims:
+
+```typescript
+// actions/logVisit.ts
+import { computeSha256Hex } from '@muabase/headless-sdk';
+import { client } from '@/lib/muabase';
+
+export async function proposeVerifiedVisitEvidence(params: {
+  receiptImageBuffer: Uint8Array;
+  venueAccount: string;
+}) {
+  // Hash itemized POS receipt bytes client-side (zero plaintext PII on-chain)
+  const receiptDigest = await computeSha256Hex(params.receiptImageBuffer);
+
+  return client.stagedTx.proposeEvidenceAttestation({
+    namespace: 'dining-guild',
+    subjectDigest: receiptDigest,
+    requiredDomain: 'verified-diner',
+    witnessQuorum: 2,                    // Hard protocol floor >= 2
+    conflictSet: [params.venueAccount],  // Venue cannot witness its own review
   });
 }
 ```
 
 ---
 
-## 6. Real-Time Reactive Tastemaker Feed Hook
+## 8. Real-Time Reactive Tastemaker Feed Hook (`useMuabaseTable`)
 
-Subscribe your mobile UI or React web app directly to live namespace-scoped attestations and finalized rankings using `useMuabaseTable`. State changes stream via Server-Sent Events (SSE) directly from memory-mapped Trie storage (`Triedent`) with microsecond latency:
+Subscribe React web or mobile UIs directly to live `psinode` Server-Sent Events (SSE) using canonical GraphQL queries (`evidenceAttestations` in `staged-tx`, or `rankingRounds` in `evals`):
 
 ```tsx
 // components/TastemakerFeed.tsx
@@ -3870,8 +4117,22 @@ export function TastemakerFeed() {
   const { data: logs, loading, error } = useMuabaseTable({
     client,
     service: 'staged-tx',
-    table: 'EvidenceAttestationTable',
-    query: '{ evidenceAttestationTable { attestationId namespace proposer subjectDigest witnessQuorum quorumSatisfied } }',
+    table: 'evidenceAttestations',
+    query: `query DiningAttestations($namespace: String!) {
+      evidenceAttestations(namespace: $namespace, first: 25) {
+        edges {
+          node {
+            attestationId
+            namespace
+            proposer
+            subjectDigest
+            witnessQuorum
+            quorumSatisfied
+          }
+        }
+      }
+    }`,
+    variables: { namespace: 'dining-guild' },
     pollIntervalMs: 3000,
   });
 
@@ -3880,7 +4141,7 @@ export function TastemakerFeed() {
 
   return (
     <div className="max-w-xl mx-auto space-y-4">
-      <h2 className="text-2xl font-bold tracking-tight">🍽️ Live Verified Dining Feed</h2>
+      <h2 className="text-2xl font-bold tracking-tight">Live Verified Dining Feed</h2>
       {logs.map((log: any) => (
         <div key={log.attestationId} className="p-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm">
           <div className="flex justify-between items-center">
@@ -3906,47 +4167,9 @@ export function TastemakerFeed() {
 
 ---
 
-## 7. Launch a Monetized Tastemaker Group (The 93% Creator Moat)
+## 9. Monetized Supper Clubs & Paid Guides (`93%` Creator Split + `IntentPreview`)
 
-Top food critics and curators create Curation Groups (e.g., *"NYC Natural Wine Syndicate"*, *"Tokyo Omakase Club"*), organize member tasting panels via 3–7 peer Circles (`groups`), gate participation via Circle-governed `domain_badge` credentials (`creds`), and collect **93% Direct Payout / 4% Mutual Risk Pool / 3% Platform Ops** via `payrails`:
-
-```typescript
-// actions/createGroup.ts
-import { computeSha256Hex } from '@muabase/headless-sdk/core';
-import { client } from '@/lib/muabase';
-
-export async function launchTastemakerGroup(params: {
-  groupName: string;
-  charterText: string;
-  curatorBadge: string; // e.g. "sommelier_l3", "michelin_inspector"
-}) {
-  const charterHash = await computeSha256Hex(params.charterText);
-  return await client.groups.createGroup({
-    account: null,
-    parentGroupId: null,
-    label: params.groupName,
-    charterHash,
-    requiredDomain: params.curatorBadge,
-    endsAt: null,
-  });
-}
-```
-
-### Fee Distribution Breakdown:
-
-$$
-\text{Gross Membership Revenue} = 100\%
-$$
-
-- **93% $\rightarrow$ Tastemaker / Curator:** Autonomous instant payout.
-- **4% $\rightarrow$ Mutual Risk Pool (*Takaful*):** Underwrites chef cancellations, bad reservation experiences, or fraudulent claims.
-- **3% $\rightarrow$ Your App Platform:** Sustainable SaaS fee (`<= 500 bps` governed cap) without advertising extraction.
-
----
-
-## 8. Non-Custodial Supper Club & Group Reservation Escrow
-
-Your app can host intimate Chef's Table dinners and private dining clubs. Diners inspect a pre-flight `IntentPreview` (`muabase.intent.v1`) and submit its `intentHash`; payments split non-custodially via Stripe Connect or native crypto with **zero operator custody liability**:
+Facilitate intimate Chef's Table dinners or paid tastemaker guides with deterministic pre-flight `IntentPreview` receipts (`muabase.intent.v1` + explicit `intentHash`) and governed `93/4/3` payouts via Stripe Connect or crypto rails (`<= 500 bps` SaaS ceiling). You can call the lower-level services directly (shown below) or use `createDiningRecipe` from `@muabase/headless-sdk/recipes`:
 
 ```typescript
 // actions/bookSupperClub.ts
@@ -3957,71 +4180,86 @@ export async function reserveSupperClubSeats(params: {
   seats: number;
   pricePerSeatCents: number;
   preConditionEvidenceHash: string;
-  intentHash: string;
 }) {
   const totalAmountCents = params.seats * params.pricePerSeatCents;
-
-  // 1. Create dining usufruct lease directly on lease Wasm service
-  const lease = await client.lease.createLease({
+  const commonLease = {
     lessor: 'host-chef',
     tokenId: params.clubId,
-    durationSec: 14400, // 4-hour dining usufruct
-    grossPayment: { value: totalAmountCents * 100 },
-    paymentTokenId: 1,  // USD stablecoin
+    durationSec: 14_400, // 4-hour dining usufruct
+    grossPayment: { value: totalAmountCents * 100 }, // 4-decimal integer units
+    paymentTokenId: 1,
     preConditionEvidenceHash: params.preConditionEvidenceHash,
-    protocolSaasFeeBps: 300,
-    riskPoolFeeBps: 400,
+    protocolSaasFeeBps: 300,   // 3% platform fee (hard ceiling <= 500 bps)
+    riskPoolFeeBps: 400,       // 4% mutual protection pool
+    custodianAccount: 'dining-custody',
+    custodianFeeBps: 0,
     charitySinkAccount: 'charity',
     settleImmediately: false,
-    intentHash: params.intentHash,
+  };
+
+  // 1. Render deterministic IntentPreview (What System Guarantees vs What You Choose)
+  const leasePreview = client.lease.previewCreateLease(commonLease);
+
+  // 2. Commit dining usufruct lease with explicit caller-supplied intentHash
+  const lease = await client.lease.createLease({
+    ...commonLease,
+    intentHash: leasePreview.intentHash,
   });
 
-  // 2. Dispatch non-custodial Stripe Connect multi-party split intent
-  const split = await client.payrails.generateSplitIntent({
-    leaseId: lease.leaseId || 401,
+  // 3. Preview & emit non-custodial Stripe Connect 93/4/3 split intent
+  const splitInput = {
+    leaseId: Number(lease.leaseId || 401),
     railType: 'stripe_connect',
     grossAmountCents: totalAmountCents,
     lenderAccount: 'host-chef',
     saasFeeBps: 300,
     riskPoolFeeBps: 400,
-    settlementTrack: 'EXTERNAL_ATTESTED',
-    intentHash: params.intentHash,
+    settlementTrack: 'EXTERNAL_ATTESTED' as const,
+  };
+  const splitPreview = client.payrails.previewSplitIntent(splitInput);
+
+  const split = await client.payrails.generateSplitIntent({
+    ...splitInput,
+    intentHash: splitPreview.intentHash,
   });
 
-  console.log(`Booking confirmed: #${lease.leaseId}`);
-  console.log(`Chef Payout (93%): $${((totalAmountCents * 0.93) / 100).toFixed(2)}`);
-  console.log(`Mutual Risk Pool (4%): $${((totalAmountCents * 0.04) / 100).toFixed(2)}`);
-  console.log(`Platform Fee (3%): $${((totalAmountCents * 0.03) / 100).toFixed(2)}`);
-
-  return { lease, split };
+  return { lease, split, leasePreview, splitPreview };
 }
 ```
 
+### Fee Distribution Breakdown
+
+$$
+\text{Gross Booking Revenue} = 100\%
+$$
+
+- **93% $\rightarrow$ Host Chef / Tastemaker:** Autonomous payout with integer remainder protection.
+- **4% $\rightarrow$ Mutual Risk Pool (`riskpool`):** Underwrites verified kitchen cancellations or bad event claims via `claims` `TriageReceipt`.
+- **3% $\rightarrow$ Your App Platform:** Sustainable SaaS revenue (`<= 500 bps` governed cap) without pay-to-play ad extraction.
+
 ---
 
-## 9. Zero-*Riba* Fair Late / Cancellation Guard (Kitchen Restitution + Charity Sink)
+## 10. Zero-*Riba* Cancellation Guard (`lease::processLateReturn`)
 
-Late cancellations and no-shows destroy restaurant economics, but Web2 platforms make enemies of their diners by pocketing 100% of cancellation penalties as platform profit.
+Web2 reservation platforms make enemies of diners by pocketing 100% of cancellation penalties as platform revenue. Muabase enforces a deterministic two-part invariant in `lease::processLateReturn`:
 
-Muabase enforces a hard invariant in `lease::processLateReturn`:
-1. **Direct Restitution:** The restaurant is compensated for actual perishable food and prep costs incurred (verified either by bilateral `lesseeCoSigned: true` or by an approved `claims::getTriageReceipt`).
-2. **Punitive Deterrence:** Any additional penalty routes 100% to a community food rescue charity sink (`charity_sink_account` / *Masraf al-Sadaqah*). Neither your platform nor the host profits from misfortune:
+1. **Direct Kitchen Restitution:** Reimburses verified perishable prep costs (`actualCost`), gated by either bilateral `lesseeCoSigned: true` or an independent `claims` `TriageReceipt` (`triageCaseId`).
+2. **Charity Sink Deterrence:** Routes 100% of any punitive no-show surcharge (`lateDeterrentPenalty`) to `"charity"` (`charity_sink`), guaranteeing neither your platform nor the host profits from misfortune.
 
 ```typescript
 // actions/cancelBooking.ts
 import { client } from '@/lib/muabase';
 
 export async function cancelDiningReservation(params: {
-  bookingId: string;
-  actualKitchenCostCents: number; // Reimbursed to chef for food purchased
-  punitiveLateFeeCents: number;   // Punitive penalty routed 100% to "charity"
+  leaseId: number;
+  actualKitchenCostCents: number;
+  punitiveLateFeeCents: number;
   postConditionEvidenceHash: string;
   triageCaseId?: number;
   lesseeCoSigned: boolean;
 }) {
-  // Settle via canonical lease::processLateReturn with zero creditor enrichment
-  return await client.lease.processLateReturn({
-    leaseId: parseInt(params.bookingId, 10),
+  return client.lease.processLateReturn({
+    leaseId: params.leaseId,
     actualCost: { value: params.actualKitchenCostCents * 100 },
     lateDeterrentPenalty: { value: params.punitiveLateFeeCents * 100 },
     postConditionEvidenceHash: params.postConditionEvidenceHash,
@@ -4033,9 +4271,9 @@ export async function cancelDiningReservation(params: {
 
 ---
 
-## 10. Dual-Locale Terminology Switcher
+## 11. Dual-Locale Terminology Switcher
 
-Support both modern consumer dining labels and authentic *Fiqh al-Mu‘amalat* terms with an off-chain client toggle (`spec/protocol-manifest.json` + `@muabase/headless-sdk`):
+Present identical Wasm invariants in either consumer/institutional wording (`"institutional"`) or *Fiqh al-Mu‘amalat* terminology (`"muamalat"`) via the off-chain dictionary in `@muabase/headless-sdk`:
 
 ```tsx
 // components/LocaleToggle.tsx
@@ -4055,47 +4293,26 @@ export function LocaleToggle() {
 
   return (
     <div className="flex items-center space-x-2">
-      <button 
+      <button
         onClick={toggle}
         className="px-3 py-1 text-xs font-medium rounded-lg bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition"
       >
-        {locale === 'institutional' ? '🍴 Tastemaker Mode' : '⚖️ Fiqh al-Mu‘amalat Mode'}
+        {locale === 'institutional' ? 'Tastemaker Mode' : 'Fiqh al-Muamalat Mode'}
       </button>
       <span className="text-xs text-zinc-400">
-        Active: <code className="font-mono">{locale}</code>
+        {client.translateTerm('evals', locale)} ({locale})
       </span>
     </div>
   );
 }
 ```
 
-| Canonical Concept | Consumer / Institutional Locale (`"institutional"`) | Jurisprudential Locale (`"muamalat"`) |
-| :--- | :--- | :--- |
-| `asset_pool` | RWA Asset Series / Series LLC | *Sukuk al-Qirad / Musharakah* |
-| `lease` | Fixed Lease / P2P Rental | *Ijarah al-A‘yan wa al-Manafi‘* |
-| `risk_pool` | Mutual Risk Pool | *Takaful (Tabarru‘ & Ta‘awun)* |
-| `claim_council` | Peer Triage Committee | *Majlis al-Tahkim & Shura* |
-| `evals` | Objective Bounty & Claim Ranking | *Ju‘alah Halaqa* |
-| `domain_badge` | Domain Competence Credential | *Ikhtisas (Domain Specialization)* |
-| `charity_sink` | Public Endowment Charity Sink | *Masraf al-Sadaqah* |
-| `tangible_floor` | Tangible Asset Backing Floor (>= 51%) | *Nisbat al-‘Ayn al-Haqiqiyyah* |
-| `intent_preview` | Deterministic Pre-Flight Intent Receipt | *Legible Niyyah & Ikhtiyar Summary* |
-
----
-
-## 11. Summary of Architectural Guarantees & Design Profile
-
-1. **Zero Native Speculative Token:** No volatile gas or governance tokens. Bandwidth is governed via `cpu-limit` resource quotas rather than speculative fee markets.
-2. **Software-as-Free-Speech & Explicit Custody (`doc/REGULATORY_THESIS.md`; not legal advice):** Your app provides non-custodial interfaces (`SELF_CUSTODY` / `EXTERNAL_ATTESTED`) to Wasm state machines and multi-party payment rails (Stripe Connect / Taproot / Safe) with **zero operator keys** controlling user funds—or opts explicitly into full-reserve `custody` when holding deposits.
-3. **Sybil Resistance Without People-Ranking:** `domain_badge` credentials in `creds` are Circle-governed, non-transferable, and recallable via evidence; `evals` ranks 32-byte venue/dish artifact digests only.
-4. **Embedded Memory-Mapped State:** Queries and mutations execute inside Wasm over memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`), exposing direct GraphQL, SSE streams, and offline-verifiable Merkle proofs.
-
 ---
 
 ## Next Steps
 
-- Explore the [P2P Rental Blueprint](fashion-guild.md), [Cooperative Blueprint](mizanvest.md), or [Amanah Full-Reserve Cooperative Blueprint](amanah-cooperative.md).
-- Read the complete protocol specification in [MUABASE_SPEC.md](../doc/MUABASE_SPEC.md) and thesis in [REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md).
+- Inspect the [P2P Rental Blueprint](fashion-guild.md), [Cooperative Blueprint](mizanvest.md), or [Amanah Full-Reserve Cooperative Blueprint](amanah-cooperative.md).
+- Read the complete protocol specification in [MUABASE_SPEC.md](../doc/MUABASE_SPEC.md) and design thesis in [REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md).
 
 ---
 
@@ -5925,6 +6142,616 @@ cargo check --manifest-path packages/user/Cargo.toml -p custody --target wasm32-
 ================================================================================
 ---
 
+### FILE: `sdk/headless-sdk/src/auth.ts`
+
+```typescript
+import {
+  assertValidSha256Commitment,
+} from "./guards.js";
+import { bytesToHex, hexToBytes } from "./merkle.js";
+import {
+  sealSelectiveDisclosureEnvelope,
+  type SelectiveDisclosureEnvelope,
+} from "./privacy.js";
+
+/**
+ * Zero-dependency OAuth / OIDC / Supabase Auth -> WebAuthn P-256 Passkey migration helpers.
+ *
+ * Keeps raw OAuth `sub`, email addresses, and user profiles strictly off-chain (Zone 3) while
+ * registering scoped NIST P-256 passkeys (`auth-delg::registerPasskey`), issuing domain
+ * competence badges (`creds::issueDomainBadge`), and sealing selective-disclosure envelopes.
+ */
+
+export const OAUTH_COMMITMENT_DOMAIN = "muabase.oauth.v1";
+
+export const OIDC_ISSUERS = {
+  google: "https://accounts.google.com",
+  apple: "https://appleid.apple.com",
+} as const;
+
+/** X.509 SPKI DER byte length for uncompressed NIST P-256 (`secp256r1`) public keys. */
+export const P256_SPKI_DER_LEN = 91;
+
+/** Fixed ASN.1 DER prefix matching `rust/muabase_core/src/webauthn.rs` & `PasskeyAuth.hpp`. */
+export const P256_SPKI_PREFIX = new Uint8Array([
+  0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
+  0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+]);
+
+export type OAuthProvider = "google" | "apple" | "github" | "supabase" | "oidc";
+
+export interface OidcJwtHeader {
+  alg: string;
+  kid?: string;
+  typ?: string;
+  [key: string]: unknown;
+}
+
+export interface OidcJwtClaims {
+  iss?: string;
+  sub?: string;
+  aud?: string | string[];
+  exp?: number;
+  nbf?: number;
+  iat?: number;
+  nonce?: string;
+  email?: string;
+  email_verified?: boolean;
+  role?: string;
+  app_metadata?: Record<string, unknown>;
+  user_metadata?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface OidcValidationOptions {
+  expectedIssuer?: string;
+  expectedAudience?: string | string[];
+  expectedNonce?: string;
+  nowSec?: number;
+  clockSkewSec?: number;
+}
+
+export interface PasskeyRegistrationPayload {
+  account: string;
+  credential_id_hash: string;
+  rp_id_hash: string;
+  pubkey_spki: string;
+  allowed_services: string[];
+  recovery_account: string;
+}
+
+export interface OAuthMigrationPlanInput {
+  provider: OAuthProvider;
+  idToken: string;
+  jwk?: JsonWebKey;
+  validation?: OidcValidationOptions;
+  appSalt: Uint8Array | string;
+  account: string;
+  credentialId: Uint8Array | string;
+  rpId: string;
+  pubkeySpki: Uint8Array | string;
+  allowedServices: string[];
+  recoveryAccount: string;
+  badgeDomain?: string;
+  privateProfile?: Record<string, unknown>;
+  profileViewers?: Array<{ viewerId: string; secret: Uint8Array }>;
+}
+
+export interface OAuthMigrationPlan {
+  provider: OAuthProvider;
+  issuer: string;
+  oauthSubjectCommitment: string;
+  legacyUserIdHash: string;
+  badgeDomain: string;
+  passkeyRegistration: PasskeyRegistrationPayload;
+  domainBadgeArgs: {
+    account: string;
+    domain: string;
+    certHash: string;
+  };
+  claims: OidcJwtClaims;
+  profileEnvelope?: SelectiveDisclosureEnvelope;
+}
+
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder("utf-8", { fatal: true });
+
+const B64_LOOKUP = (() => {
+  const table = new Int16Array(256).fill(-1);
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  for (let i = 0; i < alphabet.length; i++) {
+    table[alphabet.charCodeAt(i)] = i;
+  }
+  table["-".charCodeAt(0)] = 62;
+  table["_".charCodeAt(0)] = 63;
+  return table;
+})();
+
+function decodeBase64Url(segment: string): Uint8Array<ArrayBuffer> {
+  if (typeof segment !== "string" || segment.length === 0) {
+    throw new Error("Base64url segment must be non-empty");
+  }
+  const clean = segment.replace(/=+$/, "");
+  if (clean.length % 4 === 1) {
+    throw new Error("Invalid base64url segment length");
+  }
+  const outLen = Math.floor((clean.length * 3) / 4);
+  const out = new Uint8Array(new ArrayBuffer(outLen));
+  let outIdx = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const c0 = clean.charCodeAt(i);
+    const c1 = clean.charCodeAt(i + 1);
+    const c2 = i + 2 < clean.length ? clean.charCodeAt(i + 2) : -1;
+    const c3 = i + 3 < clean.length ? clean.charCodeAt(i + 3) : -1;
+    const v0 = c0 < 256 ? B64_LOOKUP[c0] : -1;
+    const v1 = c1 < 256 ? B64_LOOKUP[c1] : -1;
+    const v2 = c2 === -1 ? 0 : c2 < 256 ? B64_LOOKUP[c2] : -1;
+    const v3 = c3 === -1 ? 0 : c3 < 256 ? B64_LOOKUP[c3] : -1;
+    if (v0 === -1 || v1 === -1 || v2 === -1 || v3 === -1) {
+      throw new Error("Invalid base64url character");
+    }
+    const n = (v0 << 18) | (v1 << 12) | (v2 << 6) | v3;
+    out[outIdx++] = (n >>> 16) & 0xff;
+    if (c2 !== -1 && outIdx < outLen) out[outIdx++] = (n >>> 8) & 0xff;
+    if (c3 !== -1 && outIdx < outLen) out[outIdx++] = n & 0xff;
+  }
+  return out;
+}
+
+function concatBytes(...chunks: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const total = chunks.reduce((sum, c) => sum + c.length, 0);
+  const out = new Uint8Array(new ArrayBuffer(total));
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return out;
+}
+
+async function sha256Digest(bytes: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  const copy = new Uint8Array(new ArrayBuffer(bytes.byteLength));
+  copy.set(bytes);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", copy);
+  return new Uint8Array(digest);
+}
+
+function normalizeIssuer(issuer: string): string {
+  const clean = typeof issuer === "string" ? issuer.trim().replace(/\/+$/, "") : "";
+  if (clean.length === 0) {
+    throw new Error("OIDC issuer must be non-empty");
+  }
+  return clean;
+}
+
+function normalizeAppSalt(appSalt: Uint8Array | string): Uint8Array<ArrayBuffer> {
+  if (typeof appSalt === "string") {
+    if (appSalt.length < 16 || appSalt.trim().length === 0) {
+      throw new Error("appSalt string must be at least 16 characters");
+    }
+    const encoded = textEncoder.encode(appSalt);
+    const out = new Uint8Array(new ArrayBuffer(encoded.byteLength));
+    out.set(encoded);
+    return out;
+  }
+  if (!(appSalt instanceof Uint8Array) || appSalt.byteLength < 16) {
+    throw new Error("appSalt Uint8Array must be at least 16 bytes");
+  }
+  const out = new Uint8Array(new ArrayBuffer(appSalt.byteLength));
+  out.set(appSalt);
+  return out;
+}
+
+/**
+ * Validates that `spki` is a canonical 91-byte uncompressed NIST P-256 SubjectPublicKeyInfo
+ * matching `rust/muabase_core/src/webauthn.rs` and `PasskeyAuth.hpp`.
+ */
+export function assertValidP256Spki(spki: Uint8Array | string): Uint8Array {
+  const bytes = typeof spki === "string" ? hexToBytes(spki) : spki;
+  if (!(bytes instanceof Uint8Array)) {
+    throw new Error("pubkeySpki must be a Uint8Array or hex string");
+  }
+  if (bytes.length !== P256_SPKI_DER_LEN) {
+    throw new Error(
+      `Passkey pubkey_spki must be ${P256_SPKI_DER_LEN} bytes (P-256 SPKI DER), got ${bytes.length}`,
+    );
+  }
+  for (let i = 0; i < P256_SPKI_PREFIX.length; i++) {
+    if (bytes[i] !== P256_SPKI_PREFIX[i]) {
+      throw new Error(
+        "Passkey pubkey_spki does not match P-256 (secp256r1) ASN.1 SPKI header",
+      );
+    }
+  }
+  if (bytes[P256_SPKI_PREFIX.length] !== 0x04) {
+    throw new Error("Passkey P-256 public key point must use uncompressed 0x04 prefix");
+  }
+  return new Uint8Array(bytes);
+}
+
+/**
+ * Computes a domain-separated, salted SHA-256 commitment over an OIDC issuer + subject (`sub`),
+ * keeping plaintext OAuth subjects and emails completely off-chain.
+ */
+export async function deriveOAuthSubjectCommitment(params: {
+  issuer: string;
+  subject: string;
+  appSalt: Uint8Array | string;
+}): Promise<string> {
+  const issuer = normalizeIssuer(params.issuer);
+  if (typeof params.subject !== "string" || params.subject.trim().length === 0) {
+    throw new Error("OIDC subject (sub) must be non-empty");
+  }
+  const saltBytes = normalizeAppSalt(params.appSalt);
+  const sep = new Uint8Array([0x1f]);
+  const preimage = concatBytes(
+    textEncoder.encode(OAUTH_COMMITMENT_DOMAIN),
+    sep,
+    textEncoder.encode(issuer),
+    sep,
+    textEncoder.encode(params.subject),
+    sep,
+    saltBytes,
+  );
+  const digest = await sha256Digest(preimage);
+  return `0x${bytesToHex(digest)}`;
+}
+
+async function deriveLegacyUserIdHash(
+  subject: string,
+  appSalt: Uint8Array | string,
+): Promise<string> {
+  const saltBytes = normalizeAppSalt(appSalt);
+  const sep = new Uint8Array([0x1f]);
+  const preimage = concatBytes(
+    textEncoder.encode("muabase.legacy_uid.v1"),
+    sep,
+    textEncoder.encode(subject),
+    sep,
+    saltBytes,
+  );
+  const digest = await sha256Digest(preimage);
+  return `0x${bytesToHex(digest)}`;
+}
+
+/**
+ * Parses a compact 3-part JWS/OIDC JWT (`header.payload.signature`).
+ */
+export function parseOidcJwt(idToken: string): {
+  header: OidcJwtHeader;
+  claims: OidcJwtClaims;
+  signingInput: string;
+  signatureBytes: Uint8Array<ArrayBuffer>;
+} {
+  if (typeof idToken !== "string" || idToken.trim().length === 0) {
+    throw new Error("OIDC idToken must be a non-empty JWT string");
+  }
+  const parts = idToken.split(".");
+  if (parts.length !== 3 || !parts[0] || !parts[1] || parts[2] === undefined) {
+    throw new Error("OIDC idToken must be a 3-part compact JWS");
+  }
+
+  let header: unknown;
+  let claims: unknown;
+  try {
+    header = JSON.parse(textDecoder.decode(decodeBase64Url(parts[0])));
+    claims = JSON.parse(textDecoder.decode(decodeBase64Url(parts[1])));
+  } catch (err) {
+    throw new Error(
+      `Malformed OIDC JWT JSON payload: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  if (!header || typeof header !== "object" || Array.isArray(header)) {
+    throw new Error("OIDC JWT header must be a JSON object");
+  }
+  if (!claims || typeof claims !== "object" || Array.isArray(claims)) {
+    throw new Error("OIDC JWT claims must be a JSON object");
+  }
+  const typedHeader = header as OidcJwtHeader;
+  if (typeof typedHeader.alg !== "string" || typedHeader.alg.trim().length === 0) {
+    throw new Error("OIDC JWT header missing alg");
+  }
+
+  const signatureBytes =
+    parts[2].length === 0 ? new Uint8Array(new ArrayBuffer(0)) : decodeBase64Url(parts[2]);
+
+  return {
+    header: typedHeader,
+    claims: claims as OidcJwtClaims,
+    signingInput: `${parts[0]}.${parts[1]}`,
+    signatureBytes,
+  };
+}
+
+/**
+ * Validates standard OIDC / Supabase JWT claims (`iss`, `sub`, `aud`, `nonce`, `exp`, `nbf`).
+ */
+export function validateOidcJwtClaims(
+  idToken: string,
+  options: OidcValidationOptions = {},
+): { header: OidcJwtHeader; claims: OidcJwtClaims } {
+  const { header, claims } = parseOidcJwt(idToken);
+
+  if (typeof claims.iss !== "string" || claims.iss.trim().length === 0) {
+    throw new Error("OIDC JWT missing non-empty iss claim");
+  }
+  if (typeof claims.sub !== "string" || claims.sub.trim().length === 0) {
+    throw new Error("OIDC JWT missing non-empty sub claim");
+  }
+
+  if (options.expectedIssuer !== undefined) {
+    const actualIss = normalizeIssuer(claims.iss);
+    const expectedIss = normalizeIssuer(options.expectedIssuer);
+    if (actualIss !== expectedIss) {
+      throw new Error(`OIDC issuer mismatch: expected '${expectedIss}', got '${actualIss}'`);
+    }
+  }
+
+  if (options.expectedAudience !== undefined) {
+    const expectedList = Array.isArray(options.expectedAudience)
+      ? options.expectedAudience
+      : [options.expectedAudience];
+    const actualList = Array.isArray(claims.aud)
+      ? claims.aud
+      : typeof claims.aud === "string"
+        ? [claims.aud]
+        : [];
+    const matched = expectedList.some((expected) => actualList.includes(expected));
+    if (!matched) {
+      throw new Error(
+        `OIDC audience mismatch: expected one of [${expectedList.join(", ")}]`,
+      );
+    }
+  }
+
+  if (options.expectedNonce !== undefined) {
+    if (claims.nonce !== options.expectedNonce) {
+      throw new Error("OIDC nonce mismatch");
+    }
+  }
+
+  if (typeof claims.exp !== "number" || !Number.isInteger(claims.exp)) {
+    throw new Error("OIDC JWT missing integer exp claim");
+  }
+
+  const nowSec = options.nowSec ?? Math.floor(Date.now() / 1000);
+  const clockSkewSec = options.clockSkewSec ?? 60;
+  if (!Number.isFinite(nowSec) || !Number.isFinite(clockSkewSec) || clockSkewSec < 0) {
+    throw new Error("Invalid nowSec or clockSkewSec validation option");
+  }
+
+  if (nowSec > claims.exp + clockSkewSec) {
+    throw new Error(`OIDC JWT expired at ${claims.exp}`);
+  }
+  if (claims.nbf !== undefined) {
+    if (typeof claims.nbf !== "number" || !Number.isInteger(claims.nbf)) {
+      throw new Error("OIDC JWT nbf claim must be an integer");
+    }
+    if (nowSec + clockSkewSec < claims.nbf) {
+      throw new Error(`OIDC JWT not valid before ${claims.nbf}`);
+    }
+  }
+
+  return { header, claims };
+}
+
+/**
+ * Verifies an OIDC / Supabase JWT cryptographic signature using WebCrypto (`RS256` or `ES256`).
+ * Fails closed (`false`) on `alg: "none"`, unsupported algorithms, key-type mismatch, or bad signatures.
+ */
+export async function verifyOidcJwtSignature(
+  idToken: string,
+  jwk: JsonWebKey,
+): Promise<boolean> {
+  if (!jwk || typeof jwk !== "object") {
+    throw new Error("JWK must be a valid public JsonWebKey object");
+  }
+
+  const { header, signingInput, signatureBytes } = parseOidcJwt(idToken);
+  const alg = header.alg;
+
+  if (!alg || alg.toLowerCase() === "none") {
+    return false;
+  }
+  if (jwk.alg && jwk.alg !== alg) {
+    return false;
+  }
+  if (signatureBytes.byteLength === 0) {
+    return false;
+  }
+
+  const signingBytes = textEncoder.encode(signingInput);
+  const data = new Uint8Array(new ArrayBuffer(signingBytes.byteLength));
+  data.set(signingBytes);
+
+  if (alg === "RS256") {
+    if (jwk.kty !== "RSA") {
+      return false;
+    }
+    const cryptoKey = await globalThis.crypto.subtle.importKey(
+      "jwk",
+      jwk,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    return globalThis.crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      cryptoKey,
+      signatureBytes,
+      data,
+    );
+  }
+
+  if (alg === "ES256") {
+    if (jwk.kty !== "EC" || jwk.crv !== "P-256" || signatureBytes.byteLength !== 64) {
+      return false;
+    }
+    const cryptoKey = await globalThis.crypto.subtle.importKey(
+      "jwk",
+      jwk,
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["verify"],
+    );
+    return globalThis.crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      cryptoKey,
+      signatureBytes,
+      data,
+    );
+  }
+
+  return false;
+}
+
+/**
+ * Builds validated `auth-delg::registerPasskey` wire arguments with zero-PII hashed credential & RP IDs.
+ */
+export async function buildPasskeyRegistrationArgs(params: {
+  account: string;
+  credentialId: Uint8Array | string;
+  rpId: string;
+  pubkeySpki: Uint8Array | string;
+  allowedServices: string[];
+  recoveryAccount: string;
+}): Promise<PasskeyRegistrationPayload> {
+  const account = typeof params.account === "string" ? params.account.trim() : "";
+  if (!account || account.includes("@") || /\s/.test(account)) {
+    throw new Error("Passkey account must be a non-empty account name without email PII");
+  }
+  const rpId = typeof params.rpId === "string" ? params.rpId.trim() : "";
+  if (!rpId) {
+    throw new Error("Passkey rpId must be non-empty");
+  }
+  const recoveryAccount =
+    typeof params.recoveryAccount === "string" ? params.recoveryAccount.trim() : "";
+  if (!recoveryAccount || recoveryAccount === account) {
+    throw new Error(
+      "Passkey registration requires a distinct non-empty recoveryAccount to prevent lockout",
+    );
+  }
+
+  if (!Array.isArray(params.allowedServices)) {
+    throw new Error("allowedServices must be an array of canonical service slugs");
+  }
+  const allowedServices: string[] = [];
+  for (const svc of params.allowedServices) {
+    const clean = typeof svc === "string" ? svc.trim() : "";
+    if (!clean) {
+      throw new Error("allowedServices cannot contain empty entries");
+    }
+    if (!allowedServices.includes(clean)) {
+      allowedServices.push(clean);
+    }
+  }
+  if (allowedServices.length === 0) {
+    throw new Error("allowedServices must contain at least one scoped service");
+  }
+
+  const spkiBytes = assertValidP256Spki(params.pubkeySpki);
+  const credentialBytes =
+    typeof params.credentialId === "string"
+      ? textEncoder.encode(params.credentialId)
+      : params.credentialId;
+  if (!(credentialBytes instanceof Uint8Array) || credentialBytes.byteLength === 0) {
+    throw new Error("credentialId must be non-empty");
+  }
+
+  const credentialIdHash = `0x${bytesToHex(await sha256Digest(credentialBytes))}`;
+  const rpIdHash = `0x${bytesToHex(await sha256Digest(textEncoder.encode(rpId)))}`;
+
+  return {
+    account,
+    credential_id_hash: assertValidSha256Commitment(credentialIdHash, "credential_id_hash"),
+    rp_id_hash: assertValidSha256Commitment(rpIdHash, "rp_id_hash"),
+    pubkey_spki: bytesToHex(spkiBytes),
+    allowed_services: allowedServices,
+    recovery_account: recoveryAccount,
+  };
+}
+
+/**
+ * Validates an OIDC / Supabase Auth JWT, derives zero-PII commitments, prepares scoped passkey +
+ * `domain_badge` payloads, and optionally seals private profile fields into an off-chain AES-256-GCM envelope.
+ */
+export async function buildOAuthToPasskeyMigrationPlan(
+  input: OAuthMigrationPlanInput,
+): Promise<OAuthMigrationPlan> {
+  const { claims } = validateOidcJwtClaims(input.idToken, input.validation);
+
+  if (input.jwk !== undefined) {
+    const sigOk = await verifyOidcJwtSignature(input.idToken, input.jwk);
+    if (!sigOk) {
+      throw new Error("OIDC JWT signature verification failed");
+    }
+  }
+
+  const issuer = normalizeIssuer(claims.iss!);
+  const subject = claims.sub!;
+  const oauthSubjectCommitment = await deriveOAuthSubjectCommitment({
+    issuer,
+    subject,
+    appSalt: input.appSalt,
+  });
+  const legacyUserIdHash = await deriveLegacyUserIdHash(subject, input.appSalt);
+
+  const passkeyRegistration = await buildPasskeyRegistrationArgs({
+    account: input.account,
+    credentialId: input.credentialId,
+    rpId: input.rpId,
+    pubkeySpki: input.pubkeySpki,
+    allowedServices: input.allowedServices,
+    recoveryAccount: input.recoveryAccount,
+  });
+
+  const badgeDomain = (input.badgeDomain ?? "oauth-verified").trim();
+  if (!badgeDomain) {
+    throw new Error("badgeDomain must be non-empty");
+  }
+
+  const domainBadgeArgs = {
+    account: passkeyRegistration.account,
+    domain: badgeDomain,
+    certHash: oauthSubjectCommitment,
+  };
+
+  let profileEnvelope: SelectiveDisclosureEnvelope | undefined;
+  if (input.privateProfile !== undefined) {
+    if (!input.profileViewers || input.profileViewers.length === 0) {
+      throw new Error(
+        "profileViewers must contain at least one viewer when sealing privateProfile off-chain",
+      );
+    }
+    profileEnvelope = await sealSelectiveDisclosureEnvelope(
+      JSON.stringify({
+        provider: input.provider,
+        issuer,
+        oauthSubjectCommitment,
+        legacyUserIdHash,
+        ...input.privateProfile,
+      }),
+      input.profileViewers,
+    );
+  }
+
+  return {
+    provider: input.provider,
+    issuer,
+    oauthSubjectCommitment,
+    legacyUserIdHash,
+    badgeDomain,
+    passkeyRegistration,
+    domainBadgeArgs,
+    claims,
+    ...(profileEnvelope ? { profileEnvelope } : {}),
+  };
+}
+```
+
+---
+
 ### FILE: `sdk/headless-sdk/src/client.ts`
 
 ```typescript
@@ -6119,7 +6946,11 @@ export class MuabaseClient implements MuabaseRpcTransport {
   /**
    * Action submission via configured gateway proxy or native psinode subdomain routing
    */
-  public async transact(service: string, method: string, args: Record<string, any>): Promise<any> {
+  public async transact<T = any>(
+    service: string,
+    method: string,
+    args: Record<string, any>,
+  ): Promise<T> {
     const url = this.resolveActionUrl(service, method);
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
@@ -6149,7 +6980,7 @@ export class MuabaseClient implements MuabaseRpcTransport {
       );
     }
 
-    return await res.json();
+    return (await res.json()) as T;
   }
 }
 
@@ -6172,6 +7003,7 @@ export * from "./client.js";
 export * from "./stream.js";
 export * from "./privacy.js";
 export * from "./merkle.js";
+export * from "./auth.js";
 ```
 
 ---
@@ -7779,7 +8611,7 @@ export interface MuabaseRpcTransport {
   resolveGraphqlUrl(service: string): string;
   resolveActionUrl(service: string, method: string): string;
   query<T = any>(service: string, queryStr: string, variables?: Record<string, any>): Promise<T>;
-  transact(service: string, method: string, args: Record<string, any>): Promise<any>;
+  transact<T = any>(service: string, method: string, args: Record<string, any>): Promise<T>;
   fetchStateProof(request: StateProofRequest): Promise<AnchoredMerkleProof>;
 }
 
@@ -15078,6 +15910,7 @@ pub fn validate_shura_custody_policy(policy: &ShuraCustodyPolicy) -> Result<(), 
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn build_recovery_request(
     request_id: u64,
     policy: &ShuraCustodyPolicy,

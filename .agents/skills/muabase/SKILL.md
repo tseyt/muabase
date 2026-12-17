@@ -83,4 +83,25 @@ export const client = createMuabaseClient({
 });
 ```
 
+### Zero-PII OAuth / Supabase Auth Migration (`@muabase/headless-sdk/auth`)
+Verify Google, Apple, or Supabase OIDC JWTs via WebCrypto, register scoped P-256 passkeys in `"auth-delg"`, issue a recallable `"creds"` `domain_badge`, and seal PII off-chain in AES-256-GCM:
+```ts
+import { buildOAuthToPasskeyMigrationPlan } from "@muabase/headless-sdk/auth";
+
+const plan = await buildOAuthToPasskeyMigrationPlan({
+  provider: "supabase",
+  idToken: sessionJwt,
+  jwk: providerPublicJwk,
+  appSalt: process.env.MUABASE_OAUTH_SALT!,
+  account: "alice",
+  credentialId,
+  rpId: "app.example.com",
+  pubkeySpki,
+  allowedServices: ["evals", "staged-tx", "groups", "lease"],
+  recoveryAccount: "alice-guardian",
+});
+await client.authDelg.registerPasskey(plan.passkeyRegistration);
+await client.creds.issueDomainBadge(plan.domainBadgeArgs);
+```
+
 For full reference, read `llms.txt` in the repository root.

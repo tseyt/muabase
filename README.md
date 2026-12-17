@@ -56,7 +56,7 @@ Credible neutrality means naming exactly where existing stacks win—and showing
 
 | Stack | Where It Wins (Keep Using It) | Why Switch to Muabase |
 | :--- | :--- | :--- |
-| **Supabase / Firebase** | Managed 1-click cloud hosting, turnkey auth/storage, and ad-hoc queries for standard CRUD apps and internal dashboards. | The moment your app handles multi-party money, marketplaces, escrow, cooperatives, custody, or auditable state, BaaS stacks force you into brittle edge functions, webhook spaghetti, and operator-controlled rules users must blindly trust. Muabase eliminates that plumbing with 15 built-in Wasm primitives, microsecond offline Merkle proofs, zero-PII state, and non-extractive guarantees users can independently verify. |
+| **Supabase / Firebase** | Managed 1-click cloud hosting and turnkey CRUD dashboards when an app has zero multi-party verification, custody, or fairness needs. | Compete head-to-head on real consumer & financial apps without middleware: **Auth** migrates existing Google/Apple/Supabase JWT users via `@muabase/headless-sdk/auth` into zero-PII synced WebAuthn P-256 passkeys (`auth-delg`) + gasless sponsorship (`creds`); **Media** keeps fast CDN blobs in Zone 3 anchored by SHA-256 Zone 1 digests; **Permissions** replace brittle SQL RLS with concentric `groups` Circles (`bindAuthPolicy`) and private-by-default `#[view]` gates; and **Trust** ships 15 Wasm primitives (`93/4/3` splits, Condorcet `evals`, full-reserve `custody`, `21 µs` Merkle proofs) with zero operator lock-in. |
 | **SpacetimeDB** | Maximum raw single-node mutable throughput (e.g., MMO state or physics) where Merkle proofs and BFT consensus aren't needed. | Keep **in-memory / memory-mapped speed and zero-middleware DX**, while gaining offline SHA-256 Merkle proofs (`21 µs` p50), consensus-hosted signing consoles (`sites`), and progressive `standalone` → `anchor` → `bft` trust—so you never hit a wall when users, partners, or auditors demand cryptographic proof. |
 | **Ethereum / EVM L2s · Solana** | Permissionless global DeFi, AMM liquidity, and token-incentivized public networks. | Get **consensus truth and deterministic state without the crypto tax**—no volatile gas tokens, no multi-second finality, no external indexers/subgraphs, no centralized CDN front-end hole, and no forced multi-node ops on day one. When you *do* need EVM, Solana, or Bitcoin rails, `payrails` settles directly to Safe, Squads, Taproot, or Stripe Connect. |
 | **PostgreSQL / DuckDB** | Ad-hoc SQL analytics, complex relational OLAP joins, and multi-TB BI reporting. | Keep Postgres/DuckDB for offline BI, and put Muabase at the **transactional system of record** where deterministic state transitions, real-time GraphQL/SSE subscriptions, and offline-verifiable audit receipts matter more than ad-hoc SQL joins. |
@@ -111,6 +111,33 @@ export const client = createMuabaseClient({
   locale: "institutional", // or "muamalat" (see compliance.md)
 });
 ```
+
+### Migrating from Supabase / OAuth Apps
+
+Existing Google, Apple, or Supabase Auth apps can onboard users onto Muabase without password resets or putting emails/raw OAuth `sub` IDs on-chain. `@muabase/headless-sdk/auth` verifies OIDC JWTs via WebCrypto (`RS256` / `ES256`), derives salted commitments, binds a scoped WebAuthn P-256 passkey in `auth-delg`, and seals private profile fields into an off-chain AES-256-GCM envelope:
+
+```typescript
+import { buildOAuthToPasskeyMigrationPlan } from "@muabase/headless-sdk/auth";
+
+const plan = await buildOAuthToPasskeyMigrationPlan({
+  provider: "supabase", // or "google" | "apple" | "oidc"
+  idToken: supabaseSessionJwt,
+  jwk: providerPublicJwk,
+  validation: { expectedIssuer: "https://your-app.supabase.co/auth/v1", expectedAudience: "authenticated" },
+  appSalt: process.env.MUABASE_OAUTH_SALT!,
+  account: "alice",
+  credentialId,
+  rpId: "app.example.com",
+  pubkeySpki,
+  allowedServices: ["evals", "staged-tx", "groups", "lease"],
+  recoveryAccount: "alice-guardian",
+});
+
+await client.authDelg.registerPasskey(plan.passkeyRegistration);
+await client.creds.issueDomainBadge(plan.domainBadgeArgs);
+```
+
+See [blueprints/beli-competitor.md](blueprints/beli-competitor.md) for a full end-to-end walkthrough covering OAuth-to-passkey migration, 3-Zone photo commitments, `groups` permissions, and `evals` Condorcet rankings.
 
 For custom Rust Wasm services, generate a `tsc --strict` client with branded integer units (`Cents`, `Bps`, `TokenUnits4`, `Hex32`):
 
