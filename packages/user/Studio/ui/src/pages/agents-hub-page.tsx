@@ -318,6 +318,7 @@ export const AgentsHubPage: React.FC = () => {
                             railType: "evm_safe",
                             corridorJurisdiction: "TR",
                             recipientBridgeVault: "",
+                            infraOpsVault: args.infraOpsVault,
                             zakatPrincipalAmount: Math.trunc(
                                 Number(args.amountMinorUnits || 100000),
                             ),
@@ -328,6 +329,10 @@ export const AgentsHubPage: React.FC = () => {
                                 args.protocolFeeDeduction ?? 0,
                             ),
                             recipientCommitmentHash: "",
+                            settlementTrack:
+                                args.settlementTrack ?? "CUSTODIAL_ATOMIC",
+                            intentHash:
+                                args.intentHash ?? `0x${"11".repeat(32)}`,
                         });
                         setToolOutput(
                             JSON.stringify(

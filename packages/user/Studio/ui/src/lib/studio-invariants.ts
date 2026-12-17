@@ -99,6 +99,7 @@ export function validateStudioActionInvariants(
                 railType: payload.railType ?? "evm_safe",
                 corridorJurisdiction: payload.corridorJurisdiction ?? "TR",
                 recipientBridgeVault: payload.recipientBridgeVault ?? "",
+                infraOpsVault: payload.infraOpsVault ?? payload.infra_ops_vault,
                 zakatPrincipalAmount: Math.max(
                     1,
                     Math.trunc(Number(payload.zakatPrincipalAmount ?? 100000)),
@@ -109,22 +110,9 @@ export function validateStudioActionInvariants(
                 ),
                 protocolFeeDeduction: Number(payload.protocolFeeDeduction ?? 0),
                 recipientCommitmentHash: payload.recipientCommitmentHash ?? "",
+                settlementTrack: payload.settlementTrack ?? payload.settlement_track,
+                intentHash: String(payload.intentHash ?? payload.intent_hash ?? ""),
             });
-            const tip = Math.trunc(Number(payload.sadaqahTipAmount ?? 0));
-            if (tip > 0) {
-                const infraVault = String(payload.infraOpsVault ?? "").trim();
-                if (!infraVault || infraVault.toLowerCase() === "charity") {
-                    throw new Error(
-                        "Explicit infraOpsVault distinct from 'charity' is required when sadaqahTipAmount > 0",
-                    );
-                }
-            }
-            const ih = String(payload.intentHash ?? "");
-            if (!isNonZeroHex64(ih)) {
-                throw new Error(
-                    "payrails.createZakatRemittanceSplit requires a non-zero 32-byte intentHash",
-                );
-            }
         }
 
         const legacyKeys = [

@@ -13,7 +13,7 @@ export interface MuabaseRpcTransport {
   resolveGraphqlUrl(service: string): string;
   resolveActionUrl(service: string, method: string): string;
   query<T = any>(service: string, queryStr: string, variables?: Record<string, any>): Promise<T>;
-  transact(service: string, method: string, args: Record<string, any>): Promise<any>;
+  transact<T = any>(service: string, method: string, args: Record<string, any>): Promise<T>;
   fetchStateProof(request: StateProofRequest): Promise<AnchoredMerkleProof>;
 }
 

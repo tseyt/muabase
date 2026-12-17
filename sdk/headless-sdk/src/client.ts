@@ -189,7 +189,11 @@ export class MuabaseClient implements MuabaseRpcTransport {
   /**
    * Action submission via configured gateway proxy or native psinode subdomain routing
    */
-  public async transact(service: string, method: string, args: Record<string, any>): Promise<any> {
+  public async transact<T = any>(
+    service: string,
+    method: string,
+    args: Record<string, any>,
+  ): Promise<T> {
     const url = this.resolveActionUrl(service, method);
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
@@ -219,7 +223,7 @@ export class MuabaseClient implements MuabaseRpcTransport {
       );
     }
 
-    return await res.json();
+    return (await res.json()) as T;
   }
 }
 

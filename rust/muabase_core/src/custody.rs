@@ -301,6 +301,7 @@ pub fn validate_shura_custody_policy(policy: &ShuraCustodyPolicy) -> Result<(), 
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn build_recovery_request(
     request_id: u64,
     policy: &ShuraCustodyPolicy,
