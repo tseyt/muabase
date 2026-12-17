@@ -63,6 +63,10 @@
       "types": "./dist/merkle.d.ts",
       "import": "./dist/merkle.js"
     },
+    "./auth": {
+      "types": "./dist/auth.d.ts",
+      "import": "./dist/auth.js"
+    },
     "./stream": {
       "types": "./dist/stream.d.ts",
       "import": "./dist/stream.js"

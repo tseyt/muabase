@@ -7,3 +7,4 @@ export * from "./client.js";
 export * from "./stream.js";
 export * from "./privacy.js";
 export * from "./merkle.js";
+export * from "./auth.js";
