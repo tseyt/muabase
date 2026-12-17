@@ -47,10 +47,6 @@
       "types": "./dist/services/*.d.ts",
       "import": "./dist/services/*.js"
     },
-    "./recipes": {
-      "types": "./dist/recipes/index.d.ts",
-      "import": "./dist/recipes/index.js"
-    },
     "./guards": {
       "types": "./dist/guards.d.ts",
       "import": "./dist/guards.js"

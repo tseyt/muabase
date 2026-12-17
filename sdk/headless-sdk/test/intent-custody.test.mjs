@@ -23,19 +23,13 @@ const {
   MAX_GOVERNED_SAAS_FEE_BPS,
   MUABASE_SERVICES,
   assertNoSilentDefaults,
+  centsToQuantity,
   computeGovernedCommercialSplitCents,
+  computeYieldSmoothingBand,
   computeZakatTamlikSplit,
   createMuabaseClient,
   evaluateSolvencyStatus,
 } = await import("../dist/core.js");
-
-const {
-  createCoopRecipe,
-  createDiningRecipe,
-  createForecastingRecipe,
-  createHumanitarianRecipe,
-  createRentalRecipe,
-} = await import("../dist/recipes/index.js");
 
 const GOLDEN_VECTORS = JSON.parse(
   readFileSync(new URL("../../../spec/golden-vectors.json", import.meta.url), "utf8"),
@@ -331,7 +325,7 @@ test("Custody namespace covers all 4 pre-flight previews, 14 actions, and 8 came
   }
 });
 
-test("All canonical service ABIs, previews, and 5 recipes validate parameters strictly and emit exact wire payloads", async () => {
+test("All canonical service ABIs, previews, and direct workflow compositions validate parameters strictly and emit exact wire payloads", async () => {
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -622,53 +616,96 @@ test("All canonical service ABIs, previews, and 5 recipes validate parameters st
     });
     assert.equal(calls.at(-1).body.triage_case_id, 9);
 
-    // All 5 recipes execute cleanly with zero silent defaults
-    const coop = createCoopRecipe(client, { custodianAccount: "custody-coop", charitySinkAccount: "charity" });
-    await coop.createPool({
+    // Core workflow compositions execute cleanly across all service namespaces with zero silent defaults
+    await client.tokens.configureAssetPool({
       tokenId: 8,
       legalWrapperHash: HASH_11,
+      maxHolders: 100,
+      requiredDomainBadge: "accredited-member",
       appraiserAccount: "appraiser-1",
       appraiserAttestationHash: HASH_22,
       tangibleRatioBps: 8000,
+      priorityWindowSec: 86_400,
+      custodianAccount: "custody-coop",
+      custodianFeeBps: 50,
+      charitySinkAccount: "charity",
     });
-    await coop.executeStabilizedDistribution({
-      poolId: 8,
-      streamNftId: 9,
+    const yieldBand = computeYieldSmoothingBand({
       grossRevenueCents: 100_000,
       operatingExpensesCents: 10_000,
       portfolioValuationCents: 1_000_000,
+      reserveBalanceCents: 0,
+      targetYieldMinBps: 800,
+      targetYieldMaxBps: 1200,
+    });
+    await client.yields.deposit({
+      nftId: 9,
+      amount: centsToQuantity(yieldBand.distributableCents),
     });
 
-    const rental = createRentalRecipe(client, {
-      namespace: "rentals",
+    const leasePreview = client.lease.previewCreateLease({
       lessor: "owner-1",
-      paymentTokenId: 1,
-      custodianAccount: "custody-rent",
-      charitySinkAccount: "charity",
-    });
-    await rental.checkoutLease({
       tokenId: 1,
-      durationDays: 2,
-      dailyRateCents: 2500,
+      durationSec: 2 * 86_400,
+      grossPayment: centsToQuantity(5000),
+      paymentTokenId: 1,
       preConditionEvidenceHash: HASH_11,
       protocolSaasFeeBps: 300,
       riskPoolFeeBps: 400,
-      settleImmediately: true,
-      rail: "stripe_connect",
-    });
-
-    const dining = createDiningRecipe(client, {
-      namespace: "dining",
-      hostAccount: "chef-1",
-      custodianAccount: "custody-dining",
-      paymentTokenId: 1,
+      custodianAccount: "custody-rent",
+      custodianFeeBps: 0,
       charitySinkAccount: "charity",
+      settleImmediately: true,
     });
-    await dining.submitProofOfVisit({ receiptDigestHash: HASH_11 });
+    const rentalRes = await client.lease.createLease({
+      lessor: "owner-1",
+      tokenId: 1,
+      durationSec: 2 * 86_400,
+      grossPayment: centsToQuantity(5000),
+      paymentTokenId: 1,
+      preConditionEvidenceHash: HASH_11,
+      protocolSaasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      custodianAccount: "custody-rent",
+      custodianFeeBps: 0,
+      charitySinkAccount: "charity",
+      settleImmediately: true,
+      intentHash: leasePreview.intentHash,
+    });
+    const splitPreview = client.payrails.previewSplitIntent({
+      leaseId: rentalRes.leaseId ?? 1,
+      railType: "stripe_connect",
+      grossAmountCents: 5000,
+      lenderAccount: "owner-1",
+      saasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      settlementTrack: "EXTERNAL_ATTESTED",
+    });
+    await client.payrails.generateSplitIntent({
+      leaseId: rentalRes.leaseId ?? 1,
+      railType: "stripe_connect",
+      grossAmountCents: 5000,
+      lenderAccount: "owner-1",
+      saasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      settlementTrack: "EXTERNAL_ATTESTED",
+      intentHash: splitPreview.intentHash,
+    });
 
-    const forecasting = createForecastingRecipe(client, { namespace: "markets" });
-    await forecasting.openMarket({ outcomeDigests: [HASH_11, HASH_22], oracleAccount: "oracle-1" });
-    await forecasting.anchorMarketReceipt({
+    await client.stagedTx.proposeEvidenceAttestation({
+      namespace: "dining",
+      subjectDigest: HASH_11,
+      requiredDomain: "verified-diner",
+      witnessQuorum: 2,
+    });
+
+    await client.evals.createRankingRound({
+      namespace: "markets",
+      candidateDigests: [HASH_11, HASH_22],
+      requiredDomain: "oracle-reviewer",
+    });
+    await client.evals.anchorOffchainRankingReceipt({
+      namespace: "markets",
       roundId: 1,
       receiptHash: HASH_11,
       candidateCount: 2,
@@ -676,25 +713,28 @@ test("All canonical service ABIs, previews, and 5 recipes validate parameters st
       verifierQuorumHash: HASH_22,
     });
 
-    const humanitarian = createHumanitarianRecipe(client, {
-      corridorJurisdiction: "TR",
-      infraOpsVault: "ops-tr",
-    });
-    const humPreview = humanitarian.previewZakatTamlik({
+    const humPreview = client.payrails.previewZakatRemittanceSplit({
       attestationId: 1,
+      mode: "ZAKAT_TAMLIK_100",
       railType: "evm_safe",
+      corridorJurisdiction: "TR",
       recipientBridgeVault: "custody-tr",
+      infraOpsVault: "ops-tr",
       zakatPrincipalAmount: 100_000,
       sadaqahTipAmount: 500,
       recipientCommitmentHash: HASH_11,
       settlementTrack: "EXTERNAL_ATTESTED",
     });
-    await humanitarian.dispatchZakatTamlik({
+    await client.payrails.createZakatRemittanceSplit({
       attestationId: 1,
+      mode: "ZAKAT_TAMLIK_100",
       railType: "evm_safe",
+      corridorJurisdiction: "TR",
       recipientBridgeVault: "custody-tr",
+      infraOpsVault: "ops-tr",
       zakatPrincipalAmount: 100_000,
       sadaqahTipAmount: 500,
+      protocolFeeDeduction: 0,
       recipientCommitmentHash: HASH_11,
       settlementTrack: "EXTERNAL_ATTESTED",
       intentHash: humPreview.intentHash,

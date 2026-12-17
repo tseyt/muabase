@@ -1,6 +1,7 @@
 import "./_loader.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const {
   assertDistinctCandidateDigests,
@@ -8,8 +9,12 @@ const {
   assertNonEmptyEvidenceDigests,
   assertTangibleRatioBps,
   assertWitnessQuorum,
+  centsToQuantity,
+  computeGovernedCommercialSplitCents,
   computeSha256Hex,
+  computeYieldSmoothingBand,
   createMuabaseClient,
+  fingerprintArtifact,
 } = await import("../dist/core.js");
 
 test("GIVEN subdomain transport with a raw IP endpoint WHEN resolving GraphQL or action URL THEN an actionable error is thrown instead of an unresolvable host", () => {
@@ -65,10 +70,10 @@ test("GIVEN guards and computeSha256Hex WHEN invoked THEN enforce tangible floor
   assert.equal(await computeSha256Hex("muabase-receipt-1", false), digest.slice(2));
 });
 
-test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THEN canonical Wasm slugs, normalized snake_case wire params, integer amounts, and cent-conserving splits are emitted", async () => {
-  const { createRentalRecipe, createDiningRecipe, createForecastingRecipe } = await import(
-    "../dist/recipes/index.js"
-  );
+test("GIVEN 1:1 canonical service namespaces and horizontal helpers WHEN invoked THEN canonical Wasm slugs, normalized snake_case wire params, integer amounts, and cent-conserving splits are emitted", async () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal("./recipes" in (pkg.exports ?? {}), false);
+
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -115,18 +120,12 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     assert.equal(client.translateTerm("amanah_custody", "muamalat"), "Wadi‘ah Yad Amanah & Bayt al-Mal");
     assert.equal(client.translateTerm("amanah_custody", "institutional"), "Full-Reserve Segregated Custody");
 
-    const rental = createRentalRecipe(client, {
+    await client.claims.submitTriageCase({
       namespace: "fashion-guild",
-      lessor: "asset-owner",
-      paymentTokenId: 1,
-      custodianAccount: "custody-nyc",
-      charitySinkAccount: "charity",
-    });
-
-    await rental.submitDamageTriage({
-      respondent: "renter-1",
-      claimedAmountCents: 114,
       evidenceDigests: [digestA, digestB, digestC],
+      conflictSet: ["asset-owner", "renter-1"],
+      capAmount: centsToQuantity(114),
+      requiredApprovals: 2,
     });
     assert.equal(calls[0].url, "https://node.muabase.org/api/claims/action/submitTriageCase");
     assert.equal(calls[0].body.namespace, "fashion-guild");
@@ -203,29 +202,60 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     assert.equal(calls[9].body.debtor, "solar-vendor");
     assert.equal(calls[9].body.due_date, new Date(1_800_000_000 * 1000).toISOString());
 
-    // Lease and Payrails normalize to consistent snake_case wire params across all recipes
-    const dining = createDiningRecipe(client, {
-      namespace: "dining-guild",
-      hostAccount: "chef-omar",
-      custodianAccount: "custody-dining",
+    // Lease and Payrails normalize to consistent snake_case wire params when composed directly
+    const splits = computeGovernedCommercialSplitCents(101, 300, 400);
+    const leasePreview = client.lease.previewCreateLease({
+      lessor: "chef-omar",
+      tokenId: 5,
+      durationSec: 14_400,
+      grossPayment: centsToQuantity(101),
       paymentTokenId: 1,
-      charitySinkAccount: "charity",
-    });
-    const booking = await dining.bookSupperClub({
-      clubId: 5,
-      seats: 1,
-      pricePerSeatCents: 101,
       preConditionEvidenceHash: digestA,
       protocolSaasFeeBps: 300,
       riskPoolFeeBps: 400,
+      custodianAccount: "custody-dining",
+      custodianFeeBps: 0,
+      charitySinkAccount: "charity",
       settleImmediately: true,
-      rail: "stripe_connect",
+    });
+    const leaseRes = await client.lease.createLease({
+      lessor: "chef-omar",
+      tokenId: 5,
+      durationSec: 14_400,
+      grossPayment: centsToQuantity(101),
+      paymentTokenId: 1,
+      preConditionEvidenceHash: digestA,
+      protocolSaasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      custodianAccount: "custody-dining",
+      custodianFeeBps: 0,
+      charitySinkAccount: "charity",
+      settleImmediately: true,
+      intentHash: leasePreview.intentHash,
+    });
+    const splitPreview = client.payrails.previewSplitIntent({
+      leaseId: leaseRes.leaseId ?? 77,
+      railType: "stripe_connect",
+      grossAmountCents: 101,
+      lenderAccount: "chef-omar",
+      saasFeeBps: 300,
+      riskPoolFeeBps: 400,
       settlementTrack: "EXTERNAL_ATTESTED",
     });
+    await client.payrails.generateSplitIntent({
+      leaseId: leaseRes.leaseId ?? 77,
+      railType: "stripe_connect",
+      grossAmountCents: 101,
+      lenderAccount: "chef-omar",
+      saasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      settlementTrack: "EXTERNAL_ATTESTED",
+      intentHash: splitPreview.intentHash,
+    });
     assert.equal(
-      booking.splits.hostTakeHomeCents +
-        booking.splits.riskPoolReserveCents +
-        booking.splits.platformFeeCents,
+      splits.ownerAmountCents +
+        splits.riskPoolReserveCents +
+        splits.platformFeeCents,
       101,
     );
     assert.equal(calls.at(-2).url, "https://node.muabase.org/api/lease/action/createLease");
@@ -354,9 +384,9 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/riskpool/action/distributeSurplus");
     assert.deepEqual(calls.at(-1).body, { pool_id: 1, epoch_id: 3 });
 
-    await dining.createTastemakerGroup({
-      name: "Tokyo Omakase Club",
-      curatorDomainBadge: "sommelier_l3",
+    await client.groups.createGroup({
+      label: "Tokyo Omakase Club",
+      requiredDomain: "sommelier_l3",
       charterHash: digestA,
     });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/groups/action/createGroup");
@@ -392,23 +422,31 @@ test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THE
       /Circle bounds Violation/,
     );
 
-    // Recipes compose strictly over canonical service namespaces so client-side guards run in one place
+    // Service namespaces enforce domain invariants centrally on core inputs
     await assert.rejects(
       () =>
-        rental.registerAsset({
+        client.tokens.configureAssetPool({
           tokenId: 1042,
           legalWrapperHash: digestA,
+          maxHolders: 100,
+          requiredDomainBadge: "accredited-member",
           appraiserAccount: "appraiser-1",
           appraiserAttestationHash: digestB,
           tangibleRatioBps: 5000,
+          priorityWindowSec: 86_400,
+          custodianAccount: "custody-nyc",
+          custodianFeeBps: 50,
+          charitySinkAccount: "charity",
         }),
       /Bay' al-Dayn/,
     );
-    const forecasting = createForecastingRecipe(client, { namespace: "irfan-markets" });
     await assert.rejects(
       () =>
-        forecasting.proposeResolution({
-          evidenceHash: "plaintext-not-sha256",
+        client.stagedTx.proposeEvidenceAttestation({
+          namespace: "irfan-markets",
+          subjectDigest: "plaintext-not-sha256",
+          requiredDomain: "oracle-reviewer",
+          witnessQuorum: 2,
         }),
       /64-hex-char|SHA-256|hex/i,
     );
@@ -473,7 +511,7 @@ test("GIVEN buildSingleEntryReceiptProof WHEN verified by SDK and tools/verify-m
   assert.equal(verifyAnchoredProof(wrongHash).valid, false);
 });
 
-test("GIVEN creds.enableGaslessActions and high-level createDiningRecipe methods WHEN invoked THEN internal quotas, 4-decimal scaling, and Circle bindings are encapsulated", async () => {
+test("GIVEN creds.enableGaslessActions and horizontal dining/circle/lease composition WHEN invoked THEN internal quotas, 4-decimal scaling, and Circle bindings work cleanly", async () => {
   const calls = [];
   const originalFetch = globalThis.fetch;
   let nextId = 10;
@@ -484,7 +522,6 @@ test("GIVEN creds.enableGaslessActions and high-level createDiningRecipe methods
   };
 
   try {
-    const { createDiningRecipe } = await import("../dist/recipes/index.js");
     const client = createMuabaseClient({ endpoint: "https://node.muabase.org", account: "alice" });
 
     await client.creds.enableGaslessActions({
@@ -501,21 +538,17 @@ test("GIVEN creds.enableGaslessActions and high-level createDiningRecipe methods
     assert.equal(calls[0].body.epoch_budget_cpu_ns, 2_000_000_000);
     assert.equal(calls[0].body.total_budget_cpu_ns, 30_000_000_000);
 
-    const dining = createDiningRecipe(client, {
+    const venueA = await fingerprintArtifact({
+      kind: "venue",
       namespace: "dining-guild",
-      hostAccount: "chef-omar",
-      custodianAccount: "dining-custody",
-      paymentTokenId: 1,
-      charitySinkAccount: "charity",
-    });
-
-    const venueA = await dining.fingerprintVenue({
       slug: "nyc-l-artusi",
       name: "L'Artusi",
       city: "New York",
       photoSha256: "0x" + "1".repeat(64),
     });
-    const venueB = await dining.fingerprintVenue({
+    const venueB = await fingerprintArtifact({
+      kind: "venue",
+      namespace: "dining-guild",
       slug: "nyc-via-carota",
       name: "Via Carota",
       city: "New York",
@@ -523,63 +556,87 @@ test("GIVEN creds.enableGaslessActions and high-level createDiningRecipe methods
     assert.match(venueA, /^0x[0-9a-f]{64}$/);
     assert.notEqual(venueA, venueB);
 
-    await dining.openRankingRound({ venueIds: [venueA, venueB] });
+    await client.evals.createRankingRound({
+      namespace: "dining-guild",
+      candidateDigests: [venueA, venueB],
+      requiredDomain: "verified-diner",
+    });
     assert.equal(calls[1].url, "https://node.muabase.org/api/evals/action/createRankingRound");
     assert.deepEqual(calls[1].body.candidate_digests, [venueA, venueB]);
     assert.equal(calls[1].body.required_domain, "verified-diner");
 
-    await dining.recordHeadToHeadVote({
+    await client.evals.recordPairwiseVote({
       roundId: 7,
-      preferredVenueId: venueA,
-      comparedVenueId: venueB,
-      receiptHash: "0x" + "2".repeat(64),
+      winnerDigest: venueA,
+      loserDigest: venueB,
+      evidenceDigest: "0x" + "2".repeat(64),
     });
     assert.equal(calls[2].url, "https://node.muabase.org/api/evals/action/recordPairwiseVote");
     assert.equal(calls[2].body.winner_digest, venueA);
     assert.equal(calls[2].body.loser_digest, venueB);
 
-    await dining.finalizeRankingRound(7);
+    await client.evals.finalizeRankingRound(7);
     assert.equal(calls[3].url, "https://node.muabase.org/api/evals/action/finalizeRankingRound");
 
-    await dining.submitProofOfVisit({
-      receiptBytes: new TextEncoder().encode("POS-RECEIPT-42"),
-      venueAccount: "venue-42",
+    const visitDigest = await fingerprintArtifact(new TextEncoder().encode("POS-RECEIPT-42"));
+    await client.stagedTx.proposeEvidenceAttestation({
+      namespace: "dining-guild",
+      subjectDigest: visitDigest,
+      requiredDomain: "verified-diner",
+      witnessQuorum: 2,
+      conflictSet: ["venue-42"],
     });
     assert.equal(calls[4].url, "https://node.muabase.org/api/staged-tx/action/proposeEvidenceAttestation");
     assert.deepEqual(calls[4].body.conflict_set, ["venue-42"]);
     assert.match(calls[4].body.subject_digest, /^0x[0-9a-f]{64}$/);
 
-    const guide = await dining.createCollaborativeGuide({
-      guideAccount: "nyc-best-guide",
-      name: "NYC Hidden Gems",
+    const guide = await client.groups.createBoundCircle({
+      account: "nyc-best-guide",
+      namespace: "dining-guild",
+      label: "NYC Hidden Gems",
       charterText: "Independent tastemaker dining list",
-      editors: ["alice", "bob", "carol"],
+      members: ["alice", "bob", "carol"],
     });
     assert.equal(calls[5].url, "https://node.muabase.org/api/groups/action/createGroup");
     assert.equal(calls[6].url, "https://node.muabase.org/api/groups/action/createCircle");
     assert.equal(calls[7].url, "https://node.muabase.org/api/groups/action/bindAuthPolicy");
-    assert.equal(calls[7].body.intent_hash, guide.permissionPreview.intentHash);
+    assert.equal(calls[7].body.intent_hash, guide.policyPreview.intentHash);
 
-    const bookingPreview = dining.previewSupperClubBooking({
-      clubId: 5,
-      seats: 2,
-      pricePerSeatCents: 6000,
+    const totalBookingCents = 2 * 6000;
+    const bookingSplit = computeGovernedCommercialSplitCents(totalBookingCents, 300, 400);
+    const leasePreview = client.lease.previewCreateLease({
+      lessor: "chef-omar",
+      tokenId: 5,
+      durationSec: 14_400,
+      grossPayment: centsToQuantity(totalBookingCents),
+      paymentTokenId: 1,
       preConditionEvidenceHash: venueA,
       protocolSaasFeeBps: 300,
       riskPoolFeeBps: 400,
+      custodianAccount: "dining-custody",
+      custodianFeeBps: 0,
+      charitySinkAccount: "charity",
       settleImmediately: false,
-      rail: "stripe_connect",
     });
-    assert.equal(bookingPreview.totalAmountCents, 12000);
-    assert.equal(bookingPreview.splits.hostTakeHomeCents, 11160);
-    assert.ok(bookingPreview.splitPreview?.intentHash);
+    const splitPreview = client.payrails.previewSplitIntent({
+      leaseId: 1,
+      railType: "stripe_connect",
+      grossAmountCents: totalBookingCents,
+      lenderAccount: "chef-omar",
+      saasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      settlementTrack: "EXTERNAL_ATTESTED",
+    });
+    assert.equal(bookingSplit.ownerAmountCents, 11160);
+    assert.ok(leasePreview.intentHash);
+    assert.ok(splitPreview.intentHash);
 
-    await dining.cancelSupperClubBooking({
-      bookingId: 88,
-      kitchenPrepCostCents: 3500,
-      noShowPenaltyCents: 1500,
+    await client.lease.processLateReturn({
+      leaseId: 88,
+      actualCost: centsToQuantity(3500),
+      lateDeterrentPenalty: centsToQuantity(1500),
       postConditionEvidenceHash: venueB,
-      dinerAgreed: true,
+      lesseeCoSigned: true,
     });
     assert.equal(calls[8].url, "https://node.muabase.org/api/lease/action/processLateReturn");
     assert.deepEqual(calls[8].body.actual_cost, { value: 350_000 });
@@ -590,7 +647,7 @@ test("GIVEN creds.enableGaslessActions and high-level createDiningRecipe methods
   }
 });
 
-test("GIVEN aligned Rental, Coop, and Forecasting recipes WHEN executed THEN live Wasm ABIs, IntentPreviews, and exact integer scales are used", async () => {
+test("GIVEN direct rental, treasury band, and prediction compositions WHEN executed THEN live Wasm ABIs, IntentPreviews, and exact integer scales are used", async () => {
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -600,9 +657,6 @@ test("GIVEN aligned Rental, Coop, and Forecasting recipes WHEN executed THEN liv
   };
 
   try {
-    const { createRentalRecipe, createCoopRecipe, createForecastingRecipe } = await import(
-      "../dist/recipes/index.js"
-    );
     const client = createMuabaseClient({ endpoint: "https://node.muabase.org", account: "alice" });
     const digestA = "0x" + "a".repeat(64);
     const digestB = "0x" + "b".repeat(64);
@@ -620,99 +674,118 @@ test("GIVEN aligned Rental, Coop, and Forecasting recipes WHEN executed THEN liv
       memo: "share",
     });
 
-    // Rental recipe previewCheckout, confirmCleanReturn, processLateOrDamagedReturn
-    const rental = createRentalRecipe(client, {
-      namespace: "fashion-guild",
+    // Direct rental checkout preview, clean return with artifact digest, and late/damaged return
+    const grossRentalCents = 3 * 6000;
+    const rentalSplits = computeGovernedCommercialSplitCents(grossRentalCents, 300, 400);
+    const leasePreview = client.lease.previewCreateLease({
       lessor: "asset-owner",
-      paymentTokenId: 1,
-      custodianAccount: "rental-custody",
-      charitySinkAccount: "charity",
-    });
-    const rentalPreview = rental.previewCheckout({
       tokenId: 1042,
-      durationDays: 3,
-      dailyRateCents: 6000,
+      durationSec: 3 * 86_400,
+      grossPayment: centsToQuantity(grossRentalCents),
+      paymentTokenId: 1,
       preConditionEvidenceHash: digestA,
       protocolSaasFeeBps: 300,
       riskPoolFeeBps: 400,
+      custodianAccount: "rental-custody",
+      custodianFeeBps: 0,
+      charitySinkAccount: "charity",
       settleImmediately: false,
-      rail: "stripe_connect",
     });
-    assert.equal(rentalPreview.grossAmountCents, 18_000);
-    assert.equal(rentalPreview.splits.ownerTakeHomeCents, 16_740);
-    assert.ok(rentalPreview.leasePreview.intentHash);
-    assert.ok(rentalPreview.splitPreview?.intentHash);
+    const splitPreview = client.payrails.previewSplitIntent({
+      leaseId: 1,
+      railType: "stripe_connect",
+      grossAmountCents: grossRentalCents,
+      lenderAccount: "asset-owner",
+      saasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      settlementTrack: "EXTERNAL_ATTESTED",
+    });
+    assert.equal(rentalSplits.ownerAmountCents, 16_740);
+    assert.ok(leasePreview.intentHash);
+    assert.ok(splitPreview.intentHash);
 
-    await rental.confirmCleanReturn({ leaseId: 55, postConditionBytes: "clean-return-photo" });
+    const postDigest = await fingerprintArtifact("clean-return-photo");
+    await client.lease.confirmCleanReturn({
+      leaseId: 55,
+      postConditionEvidenceHash: postDigest,
+    });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/lease/action/confirmCleanReturn");
     assert.equal(calls.at(-1).body.lease_id, 55);
     assert.match(calls.at(-1).body.post_condition_evidence_hash, /^0x[0-9a-f]{64}$/);
 
-    await rental.processLateOrDamagedReturn({
+    await client.lease.processLateReturn({
       leaseId: 55,
-      repairCostCents: 2500,
-      latePenaltyCents: 1000,
+      actualCost: centsToQuantity(2500),
+      lateDeterrentPenalty: centsToQuantity(1000),
       postConditionEvidenceHash: digestB,
-      borrowerAgreed: true,
+      lesseeCoSigned: true,
     });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/lease/action/processLateReturn");
     assert.deepEqual(calls.at(-1).body.actual_cost, { value: 250_000 });
     assert.deepEqual(calls.at(-1).body.late_deterrent_penalty, { value: 100_000 });
 
-    // Coop recipe deposits stabilized yield into live yields stream and settles invoices via netting
-    const coop = createCoopRecipe(client, {
-      custodianAccount: "mizan-custodian",
-      charitySinkAccount: "charity",
-      targetYieldMinBps: 800,
-      targetYieldMaxBps: 1200,
-    });
-    const distHigh = await coop.executeStabilizedDistribution({
-      poolId: 1,
-      streamNftId: 9,
+    // Cooperative yield smoothing band deposits into live yields stream
+    const distHigh = computeYieldSmoothingBand({
       grossRevenueCents: 2_000_000,
       operatingExpensesCents: 400_000,
       portfolioValuationCents: 10_000_000,
       reserveBalanceCents: 100_000,
+      targetYieldMinBps: 800,
+      targetYieldMaxBps: 1200,
     });
     assert.equal(distHigh.netYieldBps, 1600);
     assert.equal(distHigh.effectivePayoutBps, 1200);
     assert.equal(distHigh.reserveSurplusAddedCents, 400_000);
     assert.equal(distHigh.distributableCents, 1_200_000);
+    await client.yields.deposit({ nftId: 9, amount: centsToQuantity(distHigh.distributableCents) });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/yields/action/deposit");
     assert.deepEqual(calls.at(-1).body, { nft_id: 9, amount: { value: 120_000_000 } });
 
-    const distEmptyReserve = await coop.executeStabilizedDistribution({
-      poolId: 1,
-      streamNftId: 9,
+    const distEmptyReserve = computeYieldSmoothingBand({
       grossRevenueCents: 600_000,
       operatingExpensesCents: 100_000,
       portfolioValuationCents: 10_000_000,
       reserveBalanceCents: 0,
+      targetYieldMinBps: 800,
+      targetYieldMaxBps: 1200,
     });
     assert.equal(distEmptyReserve.netYieldBps, 500);
     assert.equal(distEmptyReserve.reserveDrawCents, 0);
     assert.equal(distEmptyReserve.effectivePayoutBps, 500);
 
-    // Forecasting recipe principal custody + Condorcet voting + payrails bounty
-    const forecasting = createForecastingRecipe(client, { namespace: "irfan-markets" });
-    const outA = await forecasting.fingerprintOutcome({
+    // Prediction/research outcome fingerprinting + custody + yields + bounty payout preview & dispatch
+    const outA = await fingerprintArtifact({
+      kind: "outcome",
+      namespace: "irfan-markets",
       marketSlug: "sol-q4",
       label: "Yes",
       resolutionCriteria: "Verified meter > 10 GWh",
     });
-    const outB = await forecasting.fingerprintOutcome({
+    const outB = await fingerprintArtifact({
+      kind: "outcome",
+      namespace: "irfan-markets",
       marketSlug: "sol-q4",
       label: "No",
       resolutionCriteria: "Verified meter <= 10 GWh",
     });
     assert.notEqual(outA, outB);
 
-    await forecasting.lockPrincipalPosition({
+    const depositPreview = client.custody.previewDeposit({
       custodian: "forecast-custody",
+      compartment: "WADIAH_DEPOSIT",
       assetId: 1,
-      principalCents: 50_000,
-      yieldStreamNftId: 9,
-      yieldContributionCents: 1_500,
+      amount: 50_000,
+    });
+    await client.custody.deposit({
+      custodian: "forecast-custody",
+      compartment: "WADIAH_DEPOSIT",
+      assetId: 1,
+      amount: 50_000,
+      intentHash: depositPreview.intentHash,
+    });
+    await client.yields.deposit({
+      nftId: 9,
+      amount: centsToQuantity(1_500),
     });
     assert.equal(calls.at(-2).url, "https://node.muabase.org/api/custody/action/deposit");
     assert.equal(calls.at(-2).body.compartment, "WADIAH_DEPOSIT");
@@ -720,12 +793,26 @@ test("GIVEN aligned Rental, Coop, and Forecasting recipes WHEN executed THEN liv
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/yields/action/deposit");
     assert.deepEqual(calls.at(-1).body, { nft_id: 9, amount: { value: 150_000 } });
 
-    await forecasting.disburseResearchBounty({
+    const bountyPreview = client.payrails.previewBountyPayoutSplit({
       attestationId: 1,
+      namespace: "irfan-markets",
       bountyId: 2,
+      railType: "evm_safe",
       recipientVault: "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
       payoutAmountCents: 25_000,
       deliverableDigest: digestA,
+      settlementTrack: "EXTERNAL_ATTESTED",
+    });
+    await client.payrails.createBountyPayoutSplit({
+      attestationId: 1,
+      namespace: "irfan-markets",
+      bountyId: 2,
+      railType: "evm_safe",
+      recipientVault: "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      payoutAmountCents: 25_000,
+      deliverableDigest: digestA,
+      settlementTrack: "EXTERNAL_ATTESTED",
+      intentHash: bountyPreview.intentHash,
     });
     assert.equal(calls.at(-1).url, "https://node.muabase.org/api/payrails/action/createBountyPayoutSplit");
     assert.equal(calls.at(-1).body.payout_amount_cents, 25_000);

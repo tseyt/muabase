@@ -373,9 +373,6 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
   };
 
   try {
-    const { createDiningRecipe, createForecastingRecipe } = await import(
-      "../dist/recipes/index.js"
-    );
     const client = sdk.createMuabaseClient({
       endpoint: "https://node.muabase.org",
       account: "member-1",
@@ -391,30 +388,46 @@ test("GIVEN dist/core.js React-free ESM entrypoint WHEN routing convenience name
       nftId: 7,
       amount: { value: 100_000 },
     });
-    const forecasting = createForecastingRecipe(client, { namespace: "irfan-markets" });
-    await forecasting.proposeResolution({
-      evidenceHash: COMMITMENT_HASH,
+    await client.stagedTx.proposeEvidenceAttestation({
+      namespace: "irfan-markets",
+      subjectDigest: COMMITMENT_HASH,
+      requiredDomain: "oracle-reviewer",
+      witnessQuorum: 2,
     });
-    const dining = createDiningRecipe(client, {
-      namespace: "dining-guild",
-      hostAccount: "host-chef",
-      custodianAccount: "custody-dining",
+    const splits = sdk.computeGovernedCommercialSplitCents(101, 300, 400);
+    const leasePreview = client.lease.previewCreateLease({
+      lessor: "host-chef",
+      tokenId: 5,
+      durationSec: 14_400,
+      grossPayment: sdk.centsToQuantity(101),
       paymentTokenId: 1,
-      charitySinkAccount: "charity",
-    });
-    const booking = await dining.bookSupperClub({
-      clubId: 5,
-      seats: 1,
-      pricePerSeatCents: 101,
       preConditionEvidenceHash: COMMITMENT_HASH,
       protocolSaasFeeBps: 300,
       riskPoolFeeBps: 400,
+      custodianAccount: "custody-dining",
+      custodianFeeBps: 0,
+      charitySinkAccount: "charity",
       settleImmediately: true,
     });
+    await client.lease.createLease({
+      lessor: "host-chef",
+      tokenId: 5,
+      durationSec: 14_400,
+      grossPayment: sdk.centsToQuantity(101),
+      paymentTokenId: 1,
+      preConditionEvidenceHash: COMMITMENT_HASH,
+      protocolSaasFeeBps: 300,
+      riskPoolFeeBps: 400,
+      custodianAccount: "custody-dining",
+      custodianFeeBps: 0,
+      charitySinkAccount: "charity",
+      settleImmediately: true,
+      intentHash: leasePreview.intentHash,
+    });
     assert.equal(
-      booking.splits.hostTakeHomeCents +
-        booking.splits.riskPoolReserveCents +
-        booking.splits.platformFeeCents,
+      splits.ownerAmountCents +
+        splits.riskPoolReserveCents +
+        splits.platformFeeCents,
       101,
     );
 

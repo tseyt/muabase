@@ -101,8 +101,7 @@ function listSdkFiles(repoRoot) {
 
   const services = listFilesSorted(join(sdkSrc, "services"), ".ts", repoRoot);
   const react = listFilesSorted(join(sdkSrc, "react"), ".ts", repoRoot);
-  const recipes = listFilesSorted(join(sdkSrc, "recipes"), ".ts", repoRoot);
-  return [...topLevel, ...services, ...react, ...recipes];
+  return [...topLevel, ...services, ...react];
 }
 
 function safeFence(content) {
@@ -256,7 +255,7 @@ function buildRepositoryMap(repoRoot) {
     "| Storage & Merkle Engine (C++20) | `libraries/veritrie/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `veritrie.state_proof.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |",
     "| Core Rust Invariants | `rust/muabase_core/` | Shared validation, attestation, triage, Schulze Condorcet, privacy commitments, `#[view]` gates, WebAuthn P-256 |",
     "| In-Process Test Harness | `rust/muabase_test/` | Atomic rollback `TestContext`, private table enforcement, deterministic clock/RNG |",
-    "| Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, React `useMuabaseTable`, offline Merkle verification, recipes |",
+    "| Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, React `useMuabaseTable`, offline Merkle verification |",
     "| Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli`, `@muabase/mcp` (14 tools / 11 resources / 2 prompts), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |",
     "| Studio UI | `packages/user/Studio/ui/` | Browser-based table inspector, Wasm action playground, invariant simulator, Agents & MCP Hub |",
     "| Specs & Blueprints | `spec/`, `blueprints/`, `doc/` | Single-source `protocol-manifest.json`, `blueprints/manifest.json`, 8 reference app blueprints, mdBook docs |",

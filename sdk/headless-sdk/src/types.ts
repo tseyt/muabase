@@ -297,19 +297,6 @@ export interface YieldSmoothingBandResult {
   reserveTotalBalanceCents: number;
 }
 
-export interface DistributionResult {
-  distributionId: string;
-  poolId: number;
-  grossYieldBps: number;
-  netYieldBps: number;
-  effectivePayoutBps: number; // Clamped between targetYieldMinBps and targetYieldMaxBps
-  reserveSurplusAddedCents: number;
-  reserveDrawCents: number;
-  reserveTotalBalanceCents: number;
-  distributableCents?: number;
-  streamNftId?: number;
-}
-
 export interface YieldStreamRecord {
   nftId: number;
   tokenId: number;
@@ -332,20 +319,6 @@ export interface B2BInvoiceRecord {
   dueDate: number | string;
   invoiceHash: string;
   settled: boolean;
-}
-
-export interface SupperClubBookingResult {
-  bookingId: string;
-  clubId: number;
-  diner: string;
-  seats: number;
-  totalAmountCents: number;
-  status: "Confirmed" | "Cancelled";
-  splits: {
-    hostTakeHomeCents: number;        // 93% to chef/host
-    riskPoolReserveCents: number;     // 4% to mutual risk pool
-    platformFeeCents: number;         // 3% SaaS operator fee
-  };
 }
 
 /**
