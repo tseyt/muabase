@@ -489,7 +489,7 @@ export function validateActionPayload(service, action, payload = {}) {
   for (const key of LEGACY_SCORE_KEYS) {
     if (data[key] !== undefined || cfgObj[key] !== undefined) {
       errors.push(
-        `Wave 2 removed numeric trust/precision score parameter '${key}'; use accredited domain badges (requiredDomain / requiredDomainBadge) instead.`,
+        `Numeric trust/precision score parameter '${key}' is prohibited (Muabase ranks 32-byte artifact digests, never people); use accredited domain badges (requiredDomain / requiredDomainBadge) instead.`,
       );
     }
   }
@@ -685,7 +685,7 @@ export function validateActionPayload(service, action, payload = {}) {
 
   if (service === "lease" && action === "settleCancellation") {
     errors.push(
-      "lease.settleCancellation was retired in Wave 2; use lease.processLateReturn with charitySinkAccount='charity'.",
+      "lease.settleCancellation is retired; use lease.processLateReturn with charitySinkAccount='charity'.",
     );
   }
 
@@ -873,7 +873,7 @@ export function validateActionPayload(service, action, payload = {}) {
   }
 
   if (service === "groups" && action === "startCircleCall") {
-    errors.push("groups.startCircleCall was retired in Wave 2.");
+    errors.push("groups.startCircleCall is not a canonical groups action.");
   }
 
   if (service === "groups" && (action === "bindAuthPolicy" || action === "voteDelegate")) {

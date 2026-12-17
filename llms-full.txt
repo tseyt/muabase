@@ -3280,7 +3280,7 @@ Use this skill for high-assurance institutional, cooperative, and charitable wor
 ## 2. Perpetual Endowment (`"waqf"`) & 3-Fund Treasury Segregation
 
 - Core actions: `createEndowment`, `recordYieldInflow`, `proposeDisbursement`, `approveDisbursement`, `proposeKeyRecovery`, `approveKeyRecovery`, `configurePeriodPolicy`, `proposeYieldAttestation`, `approveYieldAttestation`, `attestYieldAsAuditor`, `releasePeriodTranche`.
-- Wave 2 required explicit parameters:
+- Required explicit parameters:
   - `createEndowment` requires `custodian_account` (`Option<AccountNumber>`) and `intent_hash` (`64-hex`).
   - `proposeDisbursement` requires explicit boolean `include_proposer_approval` (no silent implicit consent).
   - `configurePeriodPolicy` and `auth-delg::setEndowmentPolicy` require `intent_hash`; `auth-delg::proposeTargetMigration` / `executeTargetMigration` enforce timelocked scholar-attested target changes without unlocking corpus.
@@ -3294,7 +3294,7 @@ Use this skill for high-assurance institutional, cooperative, and charitable wor
 ## 3. Commercial Muamalat & Native Tahkim (`"escrow"`)
 
 - Core actions: `registerTemplate` (requires active `"shariah-reviewer"` `domain_badge` in `"creds"`), `createContract`, `fundEscrow`, `releaseMilestone`, `raiseDispute`, `castTahkimVote`.
-- Wave 2 `createContract` requires `payment_token_id`, `custody_mode` (`"SELF_CUSTODY"` via `tokens`, or `"SHURA_CO_CUSTODY"` / `"WADIAH_TRUST"` via `custody::lockEscrowBalance` / `releaseEscrowBalance`), `custodian`, and `intent_hash` (`64-hex`).
+- `createContract` requires `payment_token_id`, `custody_mode` (`"SELF_CUSTODY"` via `tokens`, or `"SHURA_CO_CUSTODY"` / `"WADIAH_TRUST"` via `custody::lockEscrowBalance` / `releaseEscrowBalance`), `custodian`, and `intent_hash` (`64-hex`).
 
 ## 4. Full-Reserve *Amānah* Custody & *Shura* / *Mīrāth* Recovery (`"custody"`)
 

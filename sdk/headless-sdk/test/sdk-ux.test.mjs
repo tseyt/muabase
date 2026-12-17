@@ -65,7 +65,7 @@ test("GIVEN guards and computeSha256Hex WHEN invoked THEN enforce tangible floor
   assert.equal(await computeSha256Hex("muabase-receipt-1", false), digest.slice(2));
 });
 
-test("GIVEN 1:1 canonical Wave 2 service namespaces and opt-in recipes WHEN invoked THEN canonical Wasm slugs, normalized snake_case wire params, integer amounts, and cent-conserving splits are emitted", async () => {
+test("GIVEN 1:1 canonical service namespaces and opt-in recipes WHEN invoked THEN canonical Wasm slugs, normalized snake_case wire params, integer amounts, and cent-conserving splits are emitted", async () => {
   const { createRentalRecipe, createDiningRecipe, createForecastingRecipe } = await import(
     "../dist/recipes/index.js"
   );
@@ -85,7 +85,7 @@ test("GIVEN 1:1 canonical Wave 2 service namespaces and opt-in recipes WHEN invo
     const digestB = "0x" + "2".repeat(64);
     const digestC = "0x" + "3".repeat(64);
 
-    // Core client exposes strictly the 15 canonical Wave 2 services (custody replaces branding)
+    // Core client exposes strictly the 15 canonical protocol services (no upstream branding host utility)
     assert.equal("guild" in client, false);
     assert.equal("coop" in client, false);
     assert.equal("forecasting" in client, false);

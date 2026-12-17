@@ -146,7 +146,7 @@ test("Client-side 30-key i18n dictionary omits retired numeric scores and includ
   assert.equal(translateTerm("unknown-custom-term", "muamalat"), "unknown-custom-term");
 });
 
-test("Wave 2 guards validate governed commercial fee cap, Zakat split, solvency evaluation, and silent-default prohibition", () => {
+test("Custody & split guards validate governed commercial fee cap, Zakat split, solvency vectors, and silent-default prohibition", () => {
   assert.equal(MAX_GOVERNED_SAAS_FEE_BPS, 500);
   for (const c of GOLDEN_VECTORS.governedSplits.valid) {
     if (c.custodianFeeBps !== 0) continue;
@@ -331,7 +331,7 @@ test("Custody namespace covers all 4 pre-flight previews, 14 actions, and 8 came
   }
 });
 
-test("All updated Wave 2 service ABIs, previews, and 5 recipes validate parameters strictly and emit exact wire payloads", async () => {
+test("All canonical service ABIs, previews, and 5 recipes validate parameters strictly and emit exact wire payloads", async () => {
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -389,7 +389,7 @@ test("All updated Wave 2 service ABIs, previews, and 5 recipes validate paramete
     assert.equal((await client.authDelg.getEndowmentMigration("waqf-1"))?.executed, false);
     assert.equal((await client.authDelg.listPasskeys("alice")).length, 1);
 
-    // escrow Wave 2
+    // escrow milestone & Tahkim contract
     const escrowPrev = client.escrow.previewCreateContract({
       templateId: 1,
       expectedTemplateHash: HASH_11,

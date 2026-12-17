@@ -81,7 +81,7 @@ test("GIVEN spec/golden-vectors.json governedSplits WHEN saasFeeBps <= 500 THEN 
   }
 });
 
-test("GIVEN Wave 2 action guards WHEN payrails tip lacks infraOpsVault, intentHash is zero, or arbitrators panel is even THEN rejects", () => {
+test("GIVEN consequential action guards WHEN payrails tip lacks infraOpsVault, intentHash is zero, or arbitrators panel is even THEN rejects", () => {
   const missingInfraVault = validateActionPayload("payrails", "createZakatRemittanceSplit", {
     attestationId: 1,
     mode: "ZAKAT_TAMLIK_100",

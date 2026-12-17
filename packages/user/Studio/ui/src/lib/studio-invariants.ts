@@ -130,14 +130,14 @@ export function validateStudioActionInvariants(
         for (const k of legacyKeys) {
             if (payload[k] !== undefined || cfgObj[k] !== undefined) {
                 throw new Error(
-                    `Wave 2 retired numeric score field '${k}'; use accredited domain badges (requiredDomain / requiredDomainBadge)`,
+                    `Numeric score field '${k}' is prohibited; use accredited domain badges (requiredDomain / requiredDomainBadge)`,
                 );
             }
         }
 
         if (service === MUABASE_SERVICES.LEASE && action === "settleCancellation") {
             throw new Error(
-                "lease.settleCancellation was retired in Wave 2; use lease.processLateReturn",
+                "lease.settleCancellation is retired; use lease.processLateReturn",
             );
         }
 
