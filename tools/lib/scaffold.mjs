@@ -7,24 +7,9 @@ export const BLUEPRINTS_MANIFEST = JSON.parse(
   readFileSync(resolve(REPO_ROOT, "blueprints/manifest.json"), "utf8"),
 );
 
-const AMANAH_FALLBACK_TEMPLATE = {
-  id: "amanah",
-  slug: "amanah-cooperative",
-  title: "Amanah Fiduciary Cooperative & Continuous Solvency Ledger",
-  category: "custody",
-  description:
-    "Full-reserve Wadiah Yad Amanah custody with segregated compartments, continuous Proof of Solvency auto-freeze, Tathir float purification, and 2-of-3 Shura/Mirath recovery.",
-  services: ["custody", "tokens", "payrails", "groups", "creds", "staged-tx"],
-  features: ["amanah-custody", "solvency-proof", "intent-preview"],
-  quickstartPath: "blueprints/amanah-cooperative.md",
-};
-
 const _baseTemplates = Object.fromEntries(
   BLUEPRINTS_MANIFEST.blueprints.map((bp) => [bp.id, bp]),
 );
-if (!_baseTemplates.amanah) {
-  _baseTemplates.amanah = AMANAH_FALLBACK_TEMPLATE;
-}
 if (!_baseTemplates["amanah-cooperative"]) {
   _baseTemplates["amanah-cooperative"] = _baseTemplates.amanah;
 }

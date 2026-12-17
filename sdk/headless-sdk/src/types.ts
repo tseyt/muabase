@@ -170,8 +170,6 @@ export interface AssetPoolConfig {
   charitySinkAccount: string;
 }
 
-export type RwaSeriesConfig = AssetPoolConfig;
-
 export interface UsufructLease {
   leaseId: string;
   lessor: string;
