@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
 
 const VALID_MERMAID_HEADERS = [
@@ -28,7 +28,7 @@ function walkMarkdownFiles(dir) {
       entry.name === 'external' ||
       entry.name === 'node_modules' ||
       entry.name === 'target' ||
-      entry.name === 'build'
+      entry.name.startsWith('build')
     ) {
       continue;
     }
@@ -190,7 +190,28 @@ test('GIVEN mdBook configuration and CSP WHEN audited THEN mermaid-load.js is re
   assert.match(cspEntry.data.csp, /script-src[^;]*cdn\.jsdelivr\.net/);
 });
 
-test('GIVEN Markdown documentation with Mermaid blocks WHEN audited THEN all fences are closed, non-empty, and start with a valid Mermaid diagram type', () => {
+function stripFencedCodeBlocks(markdown) {
+  const lines = markdown.split('\n');
+  const kept = [];
+  let inFence = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('```')) {
+      inFence = !inFence;
+      continue;
+    }
+    if (!inFence) {
+      kept.push(line);
+    }
+  }
+  return kept.join('\n');
+}
+
+function stripInlineCodeSpans(markdown) {
+  return markdown.replace(/`[^`\n]+`/g, '');
+}
+
+test('GIVEN Markdown documentation with Mermaid blocks WHEN audited THEN all fences are closed, non-empty, start with a valid Mermaid diagram type, and reuse no node label across distinct IDs', () => {
   const files = walkMarkdownFiles('.');
   let totalBlocks = 0;
 
@@ -216,6 +237,26 @@ test('GIVEN Markdown documentation with Mermaid blocks WHEN audited THEN all fen
           isValidHeader,
           `${file}:${startLine}: unrecognized Mermaid diagram header "${firstLine}"`,
         );
+
+        if (/^(flowchart|graph)\s+/.test(firstLine)) {
+          const labelToId = new Map();
+          const nodeDefRe = /\b([A-Za-z0-9_]+)\s*(?:\["([^"]+)"\]|\[([^\[\]]+)\])/g;
+          for (const blockLine of body) {
+            if (/^\s*(subgraph|end|%%|style|classDef|class|click|linkStyle)\b/.test(blockLine)) {
+              continue;
+            }
+            for (const match of blockLine.matchAll(nodeDefRe)) {
+              const id = match[1];
+              const label = (match[2] ?? match[3]).trim();
+              if (labelToId.has(label) && labelToId.get(label) !== id) {
+                assert.fail(
+                  `${file}:${startLine}: duplicate Mermaid node label "${label}" assigned to both "${labelToId.get(label)}" and "${id}"`,
+                );
+              }
+              labelToId.set(label, id);
+            }
+          }
+        }
       } else if (inMermaid) {
         body.push(lines[i]);
       }
@@ -225,4 +266,48 @@ test('GIVEN Markdown documentation with Mermaid blocks WHEN audited THEN all fen
   }
 
   assert.ok(totalBlocks > 0, 'Expected at least one mermaid block in repository documentation');
+});
+
+test('GIVEN mdBook doc/src chapters with {{#include ...}} directives WHEN audited THEN every include target and relative Markdown link resolves from the chapter directory', () => {
+  const chapterFiles = walkMarkdownFiles('doc/src');
+  let includeCount = 0;
+
+  for (const chapterFile of chapterFiles) {
+    const chapterDir = dirname(chapterFile);
+    const cleanedChapter = stripFencedCodeBlocks(readFileSync(chapterFile, 'utf8'));
+    for (const includeMatch of cleanedChapter.matchAll(/\{\{#include\s+([^}\s]+)\s*\}\}/g)) {
+      includeCount += 1;
+      const includeRel = includeMatch[1].split(':')[0];
+      const includedPath = resolve(chapterDir, includeRel);
+      assert.ok(
+        existsSync(includedPath),
+        `${chapterFile}: {{#include ${includeMatch[1]}}} points to missing file "${includedPath}"`,
+      );
+
+      if (!includedPath.endsWith('.md')) {
+        continue;
+      }
+
+      const includedClean = stripInlineCodeSpans(
+        stripFencedCodeBlocks(readFileSync(includedPath, 'utf8')),
+      );
+      for (const linkMatch of includedClean.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+        const rawTarget = linkMatch[1].trim().split(/\s+/)[0].replace(/^<|>$/g, '');
+        if (!rawTarget || rawTarget.startsWith('#') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawTarget)) {
+          continue;
+        }
+        const relFileTarget = rawTarget.split('#')[0];
+        if (!relFileTarget) {
+          continue;
+        }
+        const resolvedLink = resolve(chapterDir, relFileTarget);
+        assert.ok(
+          existsSync(resolvedLink),
+          `${chapterFile} includes ${includedPath} with broken mdBook-relative link "${rawTarget}" (resolved "${resolvedLink}")`,
+        );
+      }
+    }
+  }
+
+  assert.ok(includeCount > 0, 'Expected at least one {{#include ...}} directive under doc/src');
 });

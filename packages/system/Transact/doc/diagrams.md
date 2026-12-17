@@ -10,6 +10,8 @@ graph TD
         A[pushTransaction]
         F[onTrx]
         H[onBlock]
+        N[next]
+        J[getJWTKey]
     end
 
     subgraph "Tables"
@@ -19,14 +21,15 @@ graph TD
         G[TxSuccessTable]
         G2[TxFailedTable]
         I[ReversibleBlocksTable]
-        K[PendingTransactionTable]
-        L[TransactionDataTable]
-        M[TraceClientTable]
+        S[AvailableSequenceTable]
+        U[UnappliedTransactionTable]
+        JWT[JWTKeyTable]
     end
 
     A -->|add| B
     A -->|add| C
     A -->|add| E
+    A -->|update| S
 
     F -->|add| G
     F -->|add| G2
@@ -36,9 +39,13 @@ graph TD
     H -->|add| I
     H -->|delete: waitfor=final| G
     H -->|delete: waitfor=final| G2
-    H -->|delete| K
-    H -->|delete| L
-    H -->|delete| M
+    H -->|delete| B
+    H -->|delete| C
+    H -->|delete| E
+    H -->|delete| I
+
+    N -->|update| U
+    J -->|add| JWT
 ```
 
 ## RTransact Tables
@@ -53,13 +60,8 @@ Example:
 | def456... | 2023-12-02T00:00:00Z | 2023-11-02T00:00:00Z | 2        |
 | ghi789... | 2023-12-03T00:00:00Z | 2023-11-03T00:00:00Z | 3        |
 
-```mermaid
-graph TD
-    subgraph "PendingTransactionTable"
-        A[pushTransaction] -->|Add| B[Add new pending transaction]
-        H[onBlock] -->|Remove| C[Remove expired transactions]
-    end
-```
+- **Added by:** `pushTransaction` (new pending transaction)
+- **Removed by:** `onBlock` (expired transactions)
 
 ### TransactionDataTable
 
@@ -71,13 +73,8 @@ Example:
 | def456... | SignedTransaction2 |
 | ghi789... | SignedTransaction3 |
 
-```mermaid
-graph TD
-    subgraph "Operations"
-        A[pushTransaction] -->|Add| B[Add transaction data]
-        H[onBlock] -->|Remove| C[Remove expired transaction data]
-    end
-```
+- **Added by:** `pushTransaction` (signed transaction payload)
+- **Removed by:** `onBlock` (expired transaction data)
 
 ### TxSuccessTable
 
@@ -93,14 +90,8 @@ Note: Deletion can occur in two places:
 - In `onTrx` when `waitfor=applied` (immediate deletion after sending trace)
 - In `onBlock` when `waitfor=final` (deletion after transaction becomes irreversible)
 
-```mermaid
-graph TD
-    subgraph "TxSuccessTable"
-        F[onTrx] -->|Add| B[Add successful transaction trace]
-        F -->|delete: waitfor=applied| C[Remove after sending trace]
-        H[onBlock] -->|delete: waitfor=final| D[Remove irreversible traces]
-    end
-```
+- **Added by:** `onTrx` (successful transaction trace)
+- **Removed by:** `onTrx` (`waitfor=applied`) or `onBlock` (`waitfor=final`)
 
 ### TxFailedTable
 
@@ -116,14 +107,8 @@ Note: Deletion can occur in two places:
 - In `onTrx` when `waitfor=applied` (immediate deletion after sending trace)
 - In `onBlock` when `waitfor=final` (deletion after transaction is expired)
 
-```mermaid
-graph TD
-    subgraph "TxFailedTable"
-        F[onTrx] -->|Add| B[Add failed transaction trace]
-        F -->|delete: waitfor=applied| C[Remove after sending trace]
-        H[onBlock] -->|delete: waitfor=final| D[Remove expired traces]
-    end
-```
+- **Added by:** `onTrx` (failed transaction trace)
+- **Removed by:** `onTrx` (`waitfor=applied`) or `onBlock` (`waitfor=final`)
 
 ### ReversibleBlocksTable
 
@@ -135,13 +120,7 @@ Example:
 | 2        | 2023-11-02T00:00:00Z |
 | 3        | 2023-11-03T00:00:00Z |
 
-```mermaid
-graph TD
-    subgraph "ReversibleBlocksTable"
-        H[onBlock] -->|Add| B[Add new block]
-        H[onBlock] -->|Remove| C[Remove irreversible blocks]
-    end
-```
+- **Added / removed by:** `onBlock` (tracks new blocks and prunes once irreversible)
 
 ### TraceClientTable
 
@@ -151,13 +130,8 @@ graph TD
 | def456... | [{"socket": 2, "json": false}] |
 | ghi789... | [{"socket": 3, "json": true}]  |
 
-```mermaid
-graph TD
-    subgraph "TraceClientTable"
-        A[pushTransaction] -->|Add| B[Add client waiting for trace]
-        H[onBlock] -->|Remove| C[Remove clients after sending trace]
-    end
-```
+- **Added by:** `pushTransaction` (registers client waiting for trace)
+- **Removed by:** `onBlock` (clears clients after trace delivery)
 
 ### AvailableSequenceTable
 
@@ -169,12 +143,7 @@ Example:
 | 1002         |
 | 1003         |
 
-```mermaid
-graph TD
-    subgraph "AvailableSequenceTable"
-        A[pushTransaction] -->|Update| B[Increment next sequence]
-    end
-```
+- **Updated by:** `pushTransaction` (increments next sequence)
 
 ### UnappliedTransactionTable
 
@@ -186,18 +155,8 @@ Example:
 | 1001         |
 | 1002         |
 
-```mermaid
-graph TD
-    subgraph "UnappliedTransactionTable"
-        N[next] -->|Update| B[Update next sequence]
-    end
-```
+- **Updated by:** `next` (advances next unapplied sequence)
 
 ### JWTKeyTable
 
-```mermaid
-graph TD
-    subgraph "JWTKeyTable"
-        A[getJWTKey] -->|Add| B[Add new key if none exists]
-    end
-```
+- **Added by:** `getJWTKey` (generates initial key if none exists)

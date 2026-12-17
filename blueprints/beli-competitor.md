@@ -422,4 +422,4 @@ export function LocaleToggle() {
 ## Next Steps
 
 - Explore the [P2P Rental Blueprint](fashion-guild.md), [Cooperative Blueprint](mizanvest.md), or [Amanah Full-Reserve Cooperative Blueprint](amanah-cooperative.md).
-- Read the complete protocol specification in [MUABASE_SPEC.md](../doc/MUABASE_SPEC.md) and architectural trade-offs in [OPINIONS.md](../OPINIONS.md).
+- Read the complete protocol specification in `doc/MUABASE_SPEC.md` and architectural trade-offs in `OPINIONS.md`.

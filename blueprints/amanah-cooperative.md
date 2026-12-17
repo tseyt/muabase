@@ -2,7 +2,7 @@
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `custody`, `creds`, `groups`, `staged-tx`, `payrails`, `waqf`, `producers`  
-**Regulatory & Fiqh Alignment:** [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech + Continuous Prudential Proof vs. NYDFS `23 NYCRR § 200`), `compliance.md` Sections 4.10–4.11 (`amanah_custody`, `shura_cocustody`, `solvency_proof`, `tathir_purification`, `mirath_recovery`, `intent_preview`).
+**Regulatory & Fiqh Alignment:** `doc/REGULATORY_THESIS.md` (Software-as-Free-Speech + Continuous Prudential Proof vs. NYDFS `23 NYCRR § 200`), `compliance.md` Sections 4.10–4.11 (`amanah_custody`, `shura_cocustody`, `solvency_proof`, `tathir_purification`, `mirath_recovery`, `intent_preview`).
 
 > **Prefer a 30-Second TypeScript Starter?** Generate a full-reserve custody cooperative starter with `IntentPreview`, *Shura* recovery, and solvency checks pre-wired:
 > ```bash

@@ -2,7 +2,7 @@
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `creds`, `staged-tx`, `netting`, `payrails`, `producers`  
-**Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*, Verified *Qabd*), [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech + Continuous Prudential Proof across `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST`), and OFAC GL 6 Personal Remittance.
+**Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*, Verified *Qabd*), `doc/REGULATORY_THESIS.md` (Software-as-Free-Speech + Continuous Prudential Proof across `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST`), and OFAC GL 6 Personal Remittance.
 
 > **Prefer a 30-Second TypeScript Starter?** Generate a ready-to-run corridor project (with `@muabase/headless-sdk`, `IntentPreview`, and invariant tests pre-wired):
 > ```bash

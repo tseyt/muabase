@@ -167,7 +167,7 @@ Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, c
 | :--- | :--- | :--- |
 | **OAuth / Social Sign-In (Google, Apple, Supabase Auth)** | `@muabase/headless-sdk/auth` (`migrateOAuthAccount` / `buildOAuthToPasskeyMigrationPlan`) + `"auth-delg"` (`registerPasskey`) + `"creds"` (`enableGaslessActions`) | Verifies OIDC JWTs via WebCrypto (`RS256`/`ES256`), hashes `sub` off-PII, and registers synced P-256 passkeys with gasless sponsorship. |
 | **Permissions & Row-Level Access (RLS)** | `"groups"` (`createGroup`, 3–7 peer `createCircle`, `bindAuthPolicy`) + `"creds"` `domain_badge` + private-by-default `#[table]` / `#[view]` | Replaces SQL RLS policies for shared guides, clubs, and multi-party approvals; zero numeric person-scoring. |
-| **Realtime Subscriptions** | Native `psinode` GraphQL + SSE/WebSocket (`useMuabaseTable`) | Direct reactive updates from memory-mapped `Triedent` storage without a separate realtime server. |
+| **Realtime Subscriptions** | Native `psinode` GraphQL + SSE/WebSocket (`useMuabaseTable`) | Direct reactive updates from memory-mapped `VeriTrie` storage without a separate realtime server. |
 | **Photos, Blobs & Private Metadata** | Zone 3 CDN/object storage + `computeSha256Hex` Zone 1 commitments + `privacy.ts` AES-256-GCM envelopes | Keep heavy image/video bytes in CDN/R2/S3 (Zone 3); store only 32-byte commitments on-chain. |
 | **Payments, Splits & Verifiable Rankings** | `"lease"`, `"payrails"` (`COMMERCIAL_93_4_3` `<= 500 bps`), `"evals"` (Condorcet over 32-byte digests), `"escrow"`, `"custody"` | Adopt incrementally (verifiable sidecar alongside Postgres) or greenfield (`psinode --mode anchor` / `bft`). |
 | **Non-Goals (Keep Existing Stack)** | Keep AWS IoT / hardware device telemetry, heavy SQL OLAP analytics (`Postgres`/`DuckDB`), or raw image transcoding off-chain | Muabase handles deterministic multi-party state, custody, and verifiable proofs—not IoT fleets or multi-TB BI warehouses. |
@@ -4110,7 +4110,7 @@ export function LocaleToggle() {
 ## Next Steps
 
 - Explore the [P2P Rental Blueprint](fashion-guild.md), [Cooperative Blueprint](mizanvest.md), or [Amanah Full-Reserve Cooperative Blueprint](amanah-cooperative.md).
-- Read the complete protocol specification in [MUABASE_SPEC.md](../doc/MUABASE_SPEC.md) and architectural trade-offs in [OPINIONS.md](../OPINIONS.md).
+- Read the complete protocol specification in `doc/MUABASE_SPEC.md` and architectural trade-offs in `OPINIONS.md`.
 
 ---
 
@@ -4620,7 +4620,7 @@ Toggle smoothly between **Institutional Calibration** and **Fiqh al-Mu‘amalat*
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `creds`, `staged-tx`, `netting`, `payrails`, `producers`  
-**Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*, Verified *Qabd*), [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech + Continuous Prudential Proof across `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST`), and OFAC GL 6 Personal Remittance.
+**Regulatory & Fiqh Alignment:** `compliance.md` Invariant 9 (*Tamlik* 100%, Zero-PII *Satr*, Dual-Witness *Bayyinah*, Verified *Qabd*), `doc/REGULATORY_THESIS.md` (Software-as-Free-Speech + Continuous Prudential Proof across `SELF_CUSTODY`, `SHURA_CO_CUSTODY`, and `WADIAH_TRUST`), and OFAC GL 6 Personal Remittance.
 
 > **Prefer a 30-Second TypeScript Starter?** Generate a ready-to-run corridor project (with `@muabase/headless-sdk`, `IntentPreview`, and invariant tests pre-wired):
 > ```bash
@@ -5009,7 +5009,7 @@ cp corridor-proof.json corridor-anchor.json evidence-pack/
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `waqf` (`packages/user/Waqf`), `groups` (`packages/user/Groups`), `auth-delg`, `auth-dyn`, `auth-rcovr`, `staged-tx`, `creds`, `payrails`, `custody`, `invite`  
-**Regulatory & Fiqh Alignment:** `compliance.md` Invariant 6 (*Hifz Asl al-Waqf* — Immutable Corpus Lock, AAOIFI Standard No. 33), [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (`WAQF_CORPUS` full-reserve segregation & explicit `intent_hash`), and Board-Quorum Stewardship.
+**Regulatory & Fiqh Alignment:** `compliance.md` Invariant 6 (*Hifz Asl al-Waqf* — Immutable Corpus Lock, AAOIFI Standard No. 33), `doc/REGULATORY_THESIS.md` (`WAQF_CORPUS` full-reserve segregation & explicit `intent_hash`), and Board-Quorum Stewardship.
 
 > **Prefer a 30-Second TypeScript Starter?** Generate a runnable Masjid Treasury project shipping the strict-CSP Public Square UI, React 19 source, and offline Merkle verifier:
 > ```bash
@@ -5628,7 +5628,7 @@ cargo check --manifest-path packages/user/Cargo.toml -p escrow --target wasm32-w
 
 **Operator & Developer Runbook — 15-Minute Local Setup**  
 **Canonical Wasm Services:** `custody`, `creds`, `groups`, `staged-tx`, `payrails`, `waqf`, `producers`  
-**Regulatory & Fiqh Alignment:** [doc/REGULATORY_THESIS.md](../doc/REGULATORY_THESIS.md) (Software-as-Free-Speech + Continuous Prudential Proof vs. NYDFS `23 NYCRR § 200`), `compliance.md` Sections 4.10–4.11 (`amanah_custody`, `shura_cocustody`, `solvency_proof`, `tathir_purification`, `mirath_recovery`, `intent_preview`).
+**Regulatory & Fiqh Alignment:** `doc/REGULATORY_THESIS.md` (Software-as-Free-Speech + Continuous Prudential Proof vs. NYDFS `23 NYCRR § 200`), `compliance.md` Sections 4.10–4.11 (`amanah_custody`, `shura_cocustody`, `solvency_proof`, `tathir_purification`, `mirath_recovery`, `intent_preview`).
 
 > **Prefer a 30-Second TypeScript Starter?** Generate a full-reserve custody cooperative starter with `IntentPreview`, *Shura* recovery, and solvency checks pre-wired:
 > ```bash

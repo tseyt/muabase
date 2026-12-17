@@ -2,7 +2,7 @@
 
 ## 1. Architectural Purpose
 
-`packages/user/Groups` (`"groups"`) is Muabase's canonical, composable governance primitive replacing legacy `Guilds`, `Subgroups`, and `Fractals`.
+`packages/user/Groups` (`"groups"`) is Muabase's canonical, composable community and Circle governance primitive.
 
 It cleanly separates **who belongs** from **who deliberates and signs**:
 - **`Group` (`group`):** Recursive, scale-free community, trade guild, chapter, or time-bounded cohort (`parent_group_id`, optional `ends_at`, `charter_hash`, `creds` badge gate via `required_domain`, concentric depth bounded by `MAX_CONCENTRIC_DEPTH = 8`).

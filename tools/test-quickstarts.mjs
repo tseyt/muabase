@@ -64,7 +64,7 @@ test('GIVEN blueprints/manifest.json WHEN auditing all reference blueprints THEN
   }
 });
 
-test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted service slugs THEN only canonical Wasm service slugs appear', () => {
+test('GIVEN docs, blueprints, Studio UI, and tools WHEN scanned for drifted service slugs or retired actions THEN only canonical Wasm slugs appear', () => {
   const STALE_SLUGS = [
     'claimcouncil',
     'creditclear',
@@ -86,6 +86,12 @@ test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted 
   ];
   const FILES = [
     'llms.txt',
+    'compliance.md',
+    'doc/MUABASE_SPEC.md',
+    'doc/REGULATORY_THESIS.md',
+    'doc/src/default-apps/README.md',
+    'doc/src/blueprints/README.md',
+    'packages/user/Groups/README.md',
     '.agents/skills/muabase/SKILL.md',
     '.agents/skills/muabase-humanitarian-waqf/SKILL.md',
     '.agents/skills/muabase-studio/SKILL.md',
@@ -127,17 +133,22 @@ test('GIVEN llms.txt, blueprints, Studio UI, and tools WHEN scanned for drifted 
       );
     }
   }
-});
 
-test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN all documented slugs and all 30 terminology keys stay in sync', () => {
-  const forbidden = ['"claimcouncil"', '"creditclear"', '"mutualshield"', '"tokenstream"', '"auth-delegate"', '"credentials"', '"lease-eng"', '"claim-coun"', '"mut-shield"', '"cred-clear"', '"tok-stream"', '"waqf-treas"', '"ext-vault"', '"settle"', '"takaful"', '"evaluation"', '"credential"', '"guilds"', '"subgroups"', '"fractals"', '"branding"'];
   for (const path of ['llms.txt', 'compliance.md', '.agents/skills/muabase/SKILL.md']) {
     const md = readFileSync(path, 'utf8');
-    for (const bad of forbidden) {
+    for (const bad of ['"credentials"', '"settle"', '"evaluation"', '"credential"', '"branding"']) {
       assert.ok(!md.includes(bad), `${path} must not contain non-canonical service slug ${bad}`);
     }
   }
 
+  const defaultAppsReadme = readFileSync('doc/src/default-apps/README.md', 'utf8');
+  assert.ok(
+    !defaultAppsReadme.includes('services (`branding`'),
+    'doc/src/default-apps/README.md must not list branding as a canonical protocol service',
+  );
+});
+
+test('GIVEN llms.txt, compliance.md, README.md, MUABASE_SPEC.md, AGENTS.md, and SDK i18n WHEN audited THEN canonical slugs, 30 terminology entries, wire schemas, and blueprint tables stay in sync', () => {
   // Guard against known AGENTS.md / SKILL.md contradictions & stale slugs
   const agentsMd = readFileSync('AGENTS.md', 'utf8');
   assert.ok(agentsMd.includes('`riskpool`'), 'AGENTS.md must list canonical slug riskpool');
@@ -195,6 +206,21 @@ test('GIVEN llms.txt, compliance.md, AGENTS.md, and SKILL.md WHEN audited THEN a
         docContents[docPath].includes(`\`${entry.key}\``),
         `${docPath} missing canonical terminology key \`${entry.key}\``,
       );
+    }
+  }
+
+  // Verify README.md and doc/src/blueprints/README.md blueprint tables stay aligned with blueprints/manifest.json
+  const readmeLines = docContents['README.md'].split('\n');
+  const bookBpLines = readFileSync('doc/src/blueprints/README.md', 'utf8').split('\n');
+  for (const bp of BLUEPRINTS_WITH_GUIDES) {
+    const fileBase = `${bp.slug}.md`;
+    const readmeRow = readmeLines.find((l) => l.startsWith('|') && l.includes(`(${bp.quickstartPath})`));
+    const bookRow = bookBpLines.find((l) => l.startsWith('|') && l.includes(`(${fileBase})`));
+    assert.ok(readmeRow, `README.md missing blueprint table row for ${bp.quickstartPath}`);
+    assert.ok(bookRow, `doc/src/blueprints/README.md missing blueprint table row for ${fileBase}`);
+    for (const svc of bp.services) {
+      assert.ok(readmeRow.includes(`\`${svc}\``), `README.md row for ${bp.slug} missing service \`${svc}\``);
+      assert.ok(bookRow.includes(`\`${svc}\``), `doc/src/blueprints/README.md row for ${bp.slug} missing service \`${svc}\``);
     }
   }
 });
