@@ -185,16 +185,12 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Registered RWA asset series with >= 5100 bps tangible floor, co-owner ROFR windows, accredited appraiser badges, and charity sink routing.",
         graphqlQuery: `{
-  assetPoolTable {
-    tokenId
-    title
-    tangibleRatioBps
-    requiredDomainBadge
-    appraiserAccount
-    priorityWindowSec
-    maxHolders
-    charitySinkAccount
-    legalWrapperHash
+  token(tokenId: "1042") {
+    id
+    nftId
+    precision
+    issuedSupply
+    maxIssuedSupply
   }
 }`,
         columns: [
@@ -218,13 +214,15 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Active and completed P2P rentals, supper club bookings, and progressive equity leases (93% Owner / 4% Mutual Risk Pool / 3% SaaS).",
         graphqlQuery: `{
-  leaseTable {
+  leasesByLessor(lessor: "asset-owner") {
     leaseId
     lessor
     lessee
     tokenId
     durationSec
-    grossPayment
+    grossPayment {
+      value
+    }
     status
     isProgressiveBuyout
     charitySinkAccount
@@ -252,14 +250,18 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Tenant-isolated 2-witness Bayyinah evidence attestations emitting immutable pull-based AttestationReceipts.",
         graphqlQuery: `{
-  evidenceAttestationTable {
-    attestationId
-    namespace
-    proposer
-    requiredDomain
-    witnessQuorum
-    subjectDigest
-    quorumSatisfied
+  evidenceAttestations(first: 20) {
+    edges {
+      node {
+        attestationId
+        namespace
+        proposer
+        requiredDomain
+        witnessQuorum
+        subjectDigest
+        quorumSatisfied
+      }
+    }
   }
 }`,
         columns: [
@@ -283,14 +285,17 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Tenant-isolated Schulze Condorcet pairwise ranking rounds over artifact digests emitting immutable RankingReceipts.",
         graphqlQuery: `{
-  rankingRoundTable {
-    roundId
-    namespace
-    candidateDigest
-    label
-    schulzeRank
-    pairwiseWins
-    pairwiseLosses
+  rankingRounds(first: 20) {
+    edges {
+      node {
+        roundId
+        namespace
+        owner
+        candidateDigests
+        requiredDomain
+        finalized
+      }
+    }
   }
 }`,
         columns: [
@@ -314,15 +319,19 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Tenant-isolated peer triage cases emitting immutable pull-based TriageReceipts consumed by downstream app services.",
         graphqlQuery: `{
-  triageCaseTable {
+  getTriageCase(caseId: 701) {
     caseId
     namespace
     proposer
-    capAmount
-    approvedAmount
+    capAmount {
+      value
+    }
+    approvedAmount {
+      value
+    }
     requiredApprovals
     status
-    primaryEvidenceDigest
+    evidenceDigests
   }
 }`,
         columns: [
@@ -346,16 +355,17 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "0-Key Non-Custodial multi-party payment splits across Stripe Connect, Bitcoin Taproot Miniscript, and EVM Safe.",
         graphqlQuery: `{
-  splitIntentTable {
+  getSplitIntent(intentId: 901) {
     intentId
     leaseId
-    mode
+    payer
     railType
+    settlementTrack
     grossAmountCents
-    owner93Cents
-    riskPool4Cents
-    saasOperator3Cents
-    lenderAccount
+    lenderAmountCents
+    riskPoolAmountCents
+    saasAmountCents
+    settled
   }
 }`,
         columns: [
@@ -379,14 +389,20 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Zero-fee bilateral and cyclic B2B trade credit clearing and Wajahah liquidity routing.",
         graphqlQuery: `{
-  invoiceNettingTable {
-    nettingId
-    invoice1Id
-    invoice2Id
-    partyA
-    partyB
-    clearedAmountUsd4
-    status
+  getInvoice(invoiceId: 801) {
+    invoiceId
+    creditor
+    debtor
+    tokenId
+    grossAmount {
+      value
+    }
+    remainingBalance {
+      value
+    }
+    dueDate
+    invoiceHash
+    settled
   }
 }`,
         columns: [
@@ -412,7 +428,7 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         graphqlQuery: `{
   listBridgeCorridors(activeOnly: true) {
     deskId
-    operatorAccount
+    operator
     corridorJurisdiction
     fxSpreadBps
     evmSafeAddress
@@ -435,18 +451,24 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         canonicalKey: "principal_lock",
         primaryKey: "poolId",
         indexes: ["poolId (PK)", "principalGuardLocked"],
-        invariantNote: "Hifz Asl al-Waqf principal lock prevents outward consumption of corpus principal.",
+        invariantNote: "Continuous u128 fixed-point half-life vesting streams; Hifz Asl al-Waqf principal lock lives in auth-delg / custody.",
         description:
-            "Cooperative real estate & solar pools with mathematical principal preservation locks and 8–12% smoothed yield bands.",
+            "Continuous u128 fixed-point vesting yield streams powering cooperative and research distributions.",
         graphqlQuery: `{
-  streamTable {
-    poolId
-    poolName
-    principalLockedUsd4
-    grossYieldBps
-    effectivePayoutBps
-    reserveBalanceUsd4
-    principalGuardLocked
+  streams(first: 20) {
+    edges {
+      node {
+        nftId
+        tokenId
+        halfLifeSeconds
+        deposited
+        claimed
+        vested
+        claimable
+        unclaimed
+        lastDepositTimestamp
+      }
+    }
   }
 }`,
         columns: [
@@ -470,14 +492,15 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Perpetual corpus-locked endowments with yield attestations, shurut period caps, and multi-steward board approvals.",
         graphqlQuery: `{
-  endowmentTable {
+  endowments {
     endowmentId
-    name
-    stewardAccount
-    principalCents
-    availableYieldCents
-    boardQuorum
-    shurutCapBps
+    label
+    founder
+    corpusPrincipal
+    yieldBalance
+    totalDisbursed
+    quorumThreshold
+    principalLocked
   }
 }`,
         columns: [
@@ -500,12 +523,13 @@ export const STUDIO_TABLES: StudioTableDefinition[] = [
         description:
             "Commercial Istisna' & Mudarabah milestone escrow contracts with native 2-of-3 Tahkim arbitration.",
         graphqlQuery: `{
-  contractTable {
+  contracts {
     contractId
-    contractType
-    counterpartyA
-    counterpartyB
-    escrowCents
+    contractKind
+    funder
+    contractor
+    totalEscrow
+    releasedAmount
     status
     templateHash
   }

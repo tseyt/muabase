@@ -118,52 +118,79 @@ test("GIVEN muabase init WHEN scaffolding humanitarian and amanah apps THEN gene
   }
 });
 
-test("GIVEN Muabase MCP server WHEN calling muabase_scaffold_app THEN returns complete project files", async () => {
+test("GIVEN Muabase CLI and MCP scaffolders WHEN generating all 9 templates THEN files validate, invariant tests pass, and zero stale actions or queries remain", async () => {
   const server = createMuabaseMcpServer({ endpoint: "http://localhost:8080" });
-  const res = await server.callTool("muabase_scaffold_app", {
-    appName: "demo-waqf",
-    template: "waqf",
-    locale: "institutional",
-  });
-  assert.equal(res.isError, undefined);
-  const parsed = JSON.parse(res.content[0].text);
-  assert.equal(parsed.appName, "demo-waqf");
-  assert.equal(parsed.template.id, "waqf");
-  assert.ok(parsed.files[".mcp.json"]);
-  assert.ok(parsed.files["AGENTS.md"]);
-  assert.ok(parsed.files["src/workflow.ts"].includes("client.waqf.createEndowment"));
-  assert.ok(parsed.files["src/workflow.ts"].includes("previewIntent("));
-  const pkg = JSON.parse(parsed.files["package.json"]);
-  assert.match(pkg.scripts.start, /src\/workflow\.ts/);
+  const retiredTokens = [
+    "recordGrossRevenue",
+    "distributeCoopYield",
+    "allocateYieldStake",
+    "claimYieldReward",
+    "purchaseDigitalShares",
+    "assetPoolTable",
+    "leaseTable",
+    "rankingRoundTable",
+    "revenueRecordTable",
+  ];
+
+  for (const tpl of [
+    "rental",
+    "dining",
+    "coop",
+    "forecasting",
+    "humanitarian",
+    "waqf",
+    "escrow",
+    "amanah",
+    "blank",
+  ]) {
+    const mcpRes = await server.callTool("muabase_scaffold_app", {
+      appName: `demo-${tpl}`,
+      template: tpl,
+      locale: "institutional",
+    });
+    assert.equal(mcpRes.isError, undefined, `MCP scaffold failed for ${tpl}`);
+    const parsed = JSON.parse(mcpRes.content[0].text);
+    assert.ok(parsed.files[".mcp.json"]);
+    assert.ok(parsed.files["AGENTS.md"]);
+    const wf = parsed.files["src/workflow.ts"];
+    for (const stale of retiredTokens) {
+      assert.ok(!wf.includes(stale), `${tpl} workflow.ts must not reference stale '${stale}'`);
+    }
+
+    const dir = mkdtempSync(join(tmpdir(), `muabase-all-${tpl}-`));
+    try {
+      const cliOut = JSON.parse(runCli(["init", dir, "--template", tpl, "--json"]));
+      assert.equal(cliOut.ok, true);
+      execFileSync(process.execPath, ["--test", join(dir, "test", "invariants.test.mjs")], {
+        encoding: "utf8",
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
 
   const coopRes = await server.callTool("muabase_scaffold_app", {
     appName: "demo-coop",
     template: "coop",
   });
   const coopParsed = JSON.parse(coopRes.content[0].text);
-  assert.ok(coopParsed.files["src/workflow.ts"].includes("client.yields.recordGrossRevenue"));
+  assert.ok(coopParsed.files["src/workflow.ts"].includes("client.yields.deposit"));
+  assert.ok(coopParsed.files["src/workflow.ts"].includes("client.netting.executeBilateralNetting"));
 
-  const escrowRes = await server.callTool("muabase_scaffold_app", {
-    appName: "demo-escrow",
-    template: "escrow",
+  const diningRes = await server.callTool("muabase_scaffold_app", {
+    appName: "demo-dining",
+    template: "dining",
   });
-  const escrowParsed = JSON.parse(escrowRes.content[0].text);
-  assert.ok(escrowParsed.files["src/workflow.ts"].includes("client.escrow.createContract"));
+  const diningParsed = JSON.parse(diningRes.content[0].text);
+  assert.ok(diningParsed.files["src/workflow.ts"].includes("createDiningRecipe"));
 
-  const forecastRes = await server.callTool("muabase_scaffold_app", {
-    appName: "demo-forecast",
-    template: "forecasting",
+  const rentalRes = await server.callTool("muabase_scaffold_app", {
+    appName: "demo-rental",
+    template: "rental",
   });
-  const forecastParsed = JSON.parse(forecastRes.content[0].text);
-  assert.ok(forecastParsed.files["src/workflow.ts"].includes("client.evals.createRankingRound"));
-
-  const amanahRes = await server.callTool("muabase_scaffold_app", {
-    appName: "demo-amanah",
-    template: "amanah",
-  });
-  const amanahParsed = JSON.parse(amanahRes.content[0].text);
-  assert.ok(amanahParsed.files["src/workflow.ts"].includes("client.custody.deposit"));
-  assert.ok(amanahParsed.files["src/workflow.ts"].includes("previewIntent("));
+  const rentalParsed = JSON.parse(rentalRes.content[0].text);
+  assert.ok(!rentalParsed.files["src/workflow.ts"].includes("config: {"));
+  assert.ok(rentalParsed.files["src/workflow.ts"].includes("protocolSaasFeeBps: 300"));
 });
 
 test("GIVEN muabase dev --dry-run --json WHEN invoked on a scaffolded app THEN validates mode, ports, watch targets, and rejects invalid modes", () => {

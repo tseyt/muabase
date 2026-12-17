@@ -38,29 +38,33 @@ export const client = createMuabaseClient({
 
 // 1. Register ${term("asset_pool")} with >= 5100 bps ${term("tangible_floor")} (badge-gated)
 await client.tokens.configureAssetPool({
-  config: {
-    tokenId: 1042,
-    legalWrapperHash: "0x" + "a".repeat(64),
-    maxHolders: 99,
-    requiredDomainBadge: "rwa-appraiser",
-    appraiserAccount: "alice",
-    appraiserAttestationHash: "0x" + "b".repeat(64),
-    tangibleRatioBps: 10000,  // 100% tangible asset backing (>= 5100 invariant)
-    priorityWindowSec: 86400, // 24h ${term("priority_window")}
-    custodianAccount: "custody",
-    custodianFeeBps: 0,
-    charitySinkAccount: "charity",
-  },
+  tokenId: 1042,
+  legalWrapperHash: "0x" + "a".repeat(64),
+  maxHolders: 99,
+  requiredDomainBadge: "rwa-appraiser",
+  appraiserAccount: "alice",
+  appraiserAttestationHash: "0x" + "b".repeat(64),
+  tangibleRatioBps: 10000,  // 100% tangible asset backing (>= 5100 invariant)
+  priorityWindowSec: 86400, // 24h ${term("priority_window")}
+  custodianAccount: "custody",
+  custodianFeeBps: 0,
+  charitySinkAccount: "charity",
 });
 
 // 2. Build deterministic IntentPreview prior to signing
-const leasePreview = await previewIntent({
-  service: "lease",
-  action: "createLease",
-  custodyMode: "WADIAH_TRUST",
-  reversibility: "REVERSIBLE",
-  params: { duration_sec: "345600", gross_payment: "1800000", token_id: "1042" },
-  flows: [{ from: "${activeAccount.account}", to: "asset-owner", amount: 1800000, compartment: "WADIAH_DEPOSIT" }],
+const leasePreview = client.lease.previewCreateLease({
+  lessor: "asset-owner",
+  tokenId: 1042,
+  durationSec: 4 * 86400,
+  grossPayment: { value: 1800000 },
+  paymentTokenId: 1,
+  preConditionEvidenceHash: "0x" + "c".repeat(64),
+  protocolSaasFeeBps: 300,
+  riskPoolFeeBps: 400,
+  custodianAccount: "custody",
+  custodianFeeBps: 0,
+  charitySinkAccount: "charity",
+  settleImmediately: false,
 });
 
 // 3. Execute ${term("lease")} checkout ($180.00 = 1800000 units)
@@ -71,11 +75,25 @@ const lease = await client.lease.createLease({
   grossPayment: { value: 1800000 },
   paymentTokenId: 1,
   preConditionEvidenceHash: "0x" + "c".repeat(64),
+  protocolSaasFeeBps: 300,
+  riskPoolFeeBps: 400,
+  custodianAccount: "custody",
+  custodianFeeBps: 0,
   charitySinkAccount: "charity",
+  settleImmediately: false,
   intentHash: leasePreview.intentHash,
 });
 
-// 4. Trigger 0-key ${term("payrails")} (93% Owner / 4% Reserve / 3% SaaS <= 500 bps cap)
+// 4. Preview & trigger 0-key ${term("payrails")} (93% Owner / 4% Reserve / 3% SaaS <= 500 bps cap)
+const splitPreview = client.payrails.previewSplitIntent({
+  leaseId: lease.leaseId,
+  railType: "stripe_connect",
+  grossAmountCents: 18000,
+  lenderAccount: "asset-owner",
+  saasFeeBps: 300,
+  riskPoolFeeBps: 400,
+  settlementTrack: "EXTERNAL_ATTESTED",
+});
 await client.payrails.generateSplitIntent({
   leaseId: lease.leaseId,
   railType: "stripe_connect",
@@ -84,7 +102,7 @@ await client.payrails.generateSplitIntent({
   saasFeeBps: 300,
   riskPoolFeeBps: 400,
   settlementTrack: "EXTERNAL_ATTESTED",
-  intentHash: leasePreview.intentHash,
+  intentHash: splitPreview.intentHash,
 });`,
         },
         dining: {
@@ -115,7 +133,7 @@ await client.evals.recordPairwiseVote({
 });`,
         },
         coop: {
-            title: `Real Estate & Solar Co-Op Yield Smoothing (${term("principal_lock")})`,
+            title: `Real Estate & Solar Co-Op Yield Stream & Netting (${term("principal_lock")})`,
             code: `import { createMuabaseClient } from "@muabase/headless-sdk";
 
 export const client = createMuabaseClient({
@@ -124,13 +142,14 @@ export const client = createMuabaseClient({
   account: "${activeAccount.account}",
 });
 
-// 1. Report verified solar PPA or workforce housing revenue
-await client.yields.recordGrossRevenue({
-  poolId: 1,
-  source: "commercial_solar_ppa",
-  grossAmountCents: 4250000,
-  operatingExpensesCents: 650000,
-  evidenceHash: "0x" + "e".repeat(64),
+// 1. Open a continuous u128 fixed-point yield stream and fund cooperative payouts
+const streamNftId = await client.yields.create({
+  halfLifeSeconds: 7_776_000, // 90-day half-life
+  tokenId: 1,
+});
+await client.yields.deposit({
+  nftId: streamNftId ?? 1,
+  amount: { value: 360_000_000 }, // $36,000.00 in 4-decimal units
 });
 
 // 2. Execute zero-fee B2B invoice netting (${term("netting")})
@@ -164,8 +183,8 @@ const { attestationId } = await client.stagedTx.proposeRemittanceAttestation({
   witnessQuorum: 2,
 });
 
-// 3. Create 100% principal delivery split (protocolFeeDeduction MUST be 0)
-await client.payrails.createZakatRemittanceSplit({
+// 3. Preview deterministic IntentPreview and dispatch 100% principal split (protocolFeeDeduction === 0)
+const zakatPreview = client.payrails.previewZakatRemittanceSplit({
   attestationId,
   mode: "ZAKAT_TAMLIK_100",
   railType: "evm_safe",
@@ -174,7 +193,23 @@ await client.payrails.createZakatRemittanceSplit({
   infraOpsVault: "0x0000000000000000000000000000000000005ada",
   zakatPrincipalAmount: 100_000, // 100% delivered intact
   sadaqahTipAmount: 1_500,       // Optional separate Sadaqah ops tip
+  protocolFeeDeduction: 0,
   recipientCommitmentHash: "0x" + "d".repeat(64),
+  settlementTrack: "EXTERNAL_ATTESTED",
+});
+await client.payrails.createZakatRemittanceSplit({
+  attestationId,
+  mode: "ZAKAT_TAMLIK_100",
+  railType: "evm_safe",
+  corridorJurisdiction: "TR",
+  recipientBridgeVault: desk.evmSafeAddress,
+  infraOpsVault: "0x0000000000000000000000000000000000005ada",
+  zakatPrincipalAmount: 100_000,
+  sadaqahTipAmount: 1_500,
+  protocolFeeDeduction: 0,
+  recipientCommitmentHash: "0x" + "d".repeat(64),
+  settlementTrack: "EXTERNAL_ATTESTED",
+  intentHash: zakatPreview.intentHash,
 });`,
         },
         reactive: {
@@ -192,9 +227,9 @@ export function LiveLeasesFeed() {
   const { data: leases, loading } = useMuabaseTable({
     client,
     service: "lease",
-    table: "LeaseTable",
+    table: "leasesByLessor",
     transport: "sse",
-    query: "{ leaseTable { leaseId lessor lessee grossPayment status } }",
+    query: '{ leasesByLessor(lessor: "asset-owner") { leaseId lessor lessee tokenId grossPayment { value } status } }',
     pollIntervalMs: 2000,
   });
 
@@ -204,7 +239,7 @@ export function LiveLeasesFeed() {
     <ul>
       {leases.map((lease) => (
         <li key={lease.leaseId}>
-          Lease #{lease.leaseId}: {lease.lessor} -> {lease.lessee} ({lease.status})
+          Lease #{lease.leaseId}: {lease.lessor} -> {lease.lessee} (status {lease.status})
         </li>
       ))}
     </ul>

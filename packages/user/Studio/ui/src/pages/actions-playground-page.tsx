@@ -166,7 +166,7 @@ const ACTION_TEMPLATES: ActionTemplate[] = [
             },
         },
         sdkSnippet: (p) =>
-            `await client.tokens.configureAssetPool(${JSON.stringify(p, null, 2)});`,
+            `await client.tokens.configureAssetPool(${JSON.stringify(p.config ?? p, null, 2)});`,
     },
     {
         id: "lease.createLease",

@@ -34,19 +34,17 @@ export const SCAFFOLD_TEMPLATES = _baseTemplates;
 const WORKFLOW_SNIPPETS = {
   rental: `  // 1. Register tangible RWA asset pool (>= 5100 bps floor, badge-gated)
   await client.tokens.configureAssetPool({
-    config: {
-      tokenId: 1042,
-      legalWrapperHash: "0x" + "a".repeat(64),
-      maxHolders: 99,
-      requiredDomainBadge: "asset-appraiser",
-      appraiserAccount: "appraiser",
-      appraiserAttestationHash: "0x" + "b".repeat(64),
-      tangibleRatioBps: 10000,
-      priorityWindowSec: 86400,
-      custodianAccount: "custody",
-      custodianFeeBps: 0,
-      charitySinkAccount: "charity",
-    },
+    tokenId: 1042,
+    legalWrapperHash: "0x" + "a".repeat(64),
+    maxHolders: 99,
+    requiredDomainBadge: "rwa-appraiser",
+    appraiserAccount: "appraiser",
+    appraiserAttestationHash: "0x" + "b".repeat(64),
+    tangibleRatioBps: 10000,
+    priorityWindowSec: 86400,
+    custodianAccount: "custody",
+    custodianFeeBps: 0,
+    charitySinkAccount: "charity",
   });
 
   // 2. Preview deterministic muabase.intent.v1 digest before signing usufruct lease
@@ -54,7 +52,7 @@ const WORKFLOW_SNIPPETS = {
     service: "lease",
     action: "createLease",
     custodyMode: "WADIAH_TRUST",
-    reversibility: "REVERSIBLE",
+    reversibility: "DISPUTE_FREEZABLE",
     params: {
       duration_sec: String(4 * 86400),
       gross_payment: "1800000",
@@ -72,7 +70,12 @@ const WORKFLOW_SNIPPETS = {
     grossPayment: { value: 1800000 },
     paymentTokenId: 1,
     preConditionEvidenceHash: "0x" + "c".repeat(64),
+    protocolSaasFeeBps: 300,
+    riskPoolFeeBps: 400,
+    custodianAccount: "custody",
+    custodianFeeBps: 0,
     charitySinkAccount: "charity",
+    settleImmediately: false,
     intentHash: leasePreview.intentHash,
   });
 
@@ -80,7 +83,7 @@ const WORKFLOW_SNIPPETS = {
   const splitPreview = await previewIntent({
     service: "payrails",
     action: "generateSplitIntent",
-    custodyMode: "WADIAH_TRUST",
+    custodyMode: "SELF_CUSTODY",
     reversibility: "REVERSIBLE",
     params: {
       gross_amount_cents: "18000",
@@ -93,7 +96,7 @@ const WORKFLOW_SNIPPETS = {
     flows: [
       { from: "alice", to: "asset-owner", amount: 16740, compartment: "WADIAH_DEPOSIT" },
       { from: "alice", to: "riskpool", amount: 720, compartment: "TAKAFUL_POOL" },
-      { from: "alice", to: "platform", amount: 540, compartment: "OPERATOR_OPS" },
+      { from: "alice", to: "payrails", amount: 540, compartment: "OPERATOR_OPS" },
     ],
   });
 
@@ -107,42 +110,57 @@ const WORKFLOW_SNIPPETS = {
     settlementTrack: "EXTERNAL_ATTESTED",
     intentHash: splitPreview.intentHash,
   });`,
-  dining: `  const venueA = "0x" + "a".repeat(64);
-  const venueB = "0x" + "b".repeat(64);
-  const receiptDigest = "0x" + "c".repeat(64);
-
-  // 1. Propose tenant-isolated 2-witness SHA-256 POS receipt attestation
-  await client.stagedTx.proposeEvidenceAttestation({
+  dining: `  const dining = createDiningRecipe(client, {
     namespace: "dining-guild",
-    subjectDigest: receiptDigest,
-    requiredDomain: "verified-diner",
-    witnessQuorum: 2,
+    hostAccount: "chef-omar",
+    custodianAccount: "dining-custody",
+    paymentTokenId: 1,
+    charitySinkAccount: "charity",
   });
 
-  // 2. Open Condorcet ranking round over artifact digests (people are never ranked)
-  const { roundId } = await client.evals.createRankingRound({
-    namespace: "dining-guild",
-    candidateDigests: [venueA, venueB],
-    requiredDomain: "verified-diner",
+  const venueA = await dining.fingerprintVenue({
+    slug: "nyc-tatiana",
+    name: "Tatiana by Kwame",
+    city: "New York",
+    photoSha256: "0x" + "a".repeat(64),
+  });
+  const venueB = await dining.fingerprintVenue({
+    slug: "nyc-via-carota",
+    name: "Via Carota",
+    city: "New York",
+    photoSha256: "0x" + "b".repeat(64),
+  });
+  const receiptDigest = "0x" + "c".repeat(64);
+
+  // 1. Optional 2-witness SHA-256 receipt attestation for high-trust critic reviews
+  await dining.submitProofOfVisit({
+    receiptDigestHash: receiptDigest,
+    venueAccount: "venue-a",
+  });
+
+  // 2. Open Condorcet ranking round over venue fingerprints (people are never ranked)
+  const { roundId } = await dining.openRankingRound({
+    venueIds: [venueA, venueB],
   });
 
   // 3. Submit pairwise Condorcet ballot
-  return client.evals.recordPairwiseVote({
+  return dining.recordHeadToHeadVote({
     roundId,
-    winnerDigest: venueA,
-    loserDigest: venueB,
-    evidenceDigest: receiptDigest,
+    preferredVenueId: venueA,
+    comparedVenueId: venueB,
+    receiptHash: receiptDigest,
   });`,
-  coop: `  // 1. Report verified solar PPA / cooperative revenue
-  await client.yields.recordGrossRevenue({
-    poolId: 1,
-    source: "commercial_solar_ppa",
-    grossAmountCents: 4250000,
-    operatingExpensesCents: 650000,
-    evidenceHash: "0x" + "e".repeat(64),
+  coop: `  // 1. Open a continuous u128 fixed-point yield stream and deposit stabilized returns
+  const streamNftId = await client.yields.create({
+    halfLifeSeconds: 7_776_000,
+    tokenId: 1,
+  });
+  await client.yields.deposit({
+    nftId: streamNftId ?? 1,
+    amount: { value: 360_000_000 },
   });
 
-  // 2. Execute zero-fee bilateral invoice netting (Muqassah)
+  // 2. Execute zero-fee bilateral B2B invoice netting (Muqassah)
   return client.netting.executeBilateralNetting({
     invoice1Id: 501,
     invoice2Id: 502,
@@ -157,12 +175,28 @@ const WORKFLOW_SNIPPETS = {
     requiredDomain: "forecast-verifier",
   });
 
-  // 2. Allocate principal-protected yield stake (100% principal preserved)
-  return client.yields.allocateYieldStake({
-    marketId: roundId,
-    outcomeIndex: 0,
-    principalAmountUsd: 500,
-    rail: "native_usdc",
+  // 2. Preview deterministic IntentPreview and lock 100% principal in segregated custody
+  const depositPreview = await previewIntent({
+    service: "custody",
+    action: "deposit",
+    custodyMode: "WADIAH_TRUST",
+    reversibility: "REVERSIBLE",
+    params: {
+      amount: "50000",
+      asset_id: "1",
+      compartment: "WADIAH_DEPOSIT",
+      custodian: "custody",
+      round_id: String(roundId ?? 1),
+    },
+    flows: [{ from: "alice", to: "custody", amount: 50_000, compartment: "WADIAH_DEPOSIT" }],
+  });
+
+  return client.custody.deposit({
+    custodian: "custody",
+    compartment: "WADIAH_DEPOSIT",
+    assetId: 1,
+    amount: 50_000,
+    intentHash: depositPreview.intentHash,
   });`,
   humanitarian: `  // 1. Discover active non-custodial bridge corridor
   const [desk] = await client.netting.listBridgeCorridors({
@@ -272,7 +306,7 @@ const WORKFLOW_SNIPPETS = {
 
   // 1. Register scholar-attested Istisna' milestone template
   const tpl = await client.escrow.registerTemplate({
-    contractKind: "Istisna",
+    contractKind: "ISTISNA",
     templateHash,
     certificateHash,
     standardRef: "AAOIFI-11",
@@ -354,7 +388,7 @@ const WORKFLOW_SNIPPETS = {
     intentHash: depositPreview.intentHash,
   });`,
   blank: `  // Query live VeriTrie state directly with zero backend middleware
-  return client.query("tokens", "{ assetPoolTable { tokenId title tangibleRatioBps } }");`,
+  return client.query("tokens", '{ token(tokenId: "1") { id nftId precision issuedSupply maxIssuedSupply } }');`,
 };
 
 export function generateScaffoldFiles({
@@ -375,6 +409,7 @@ export function generateScaffoldFiles({
 
   const workflowSnippet = WORKFLOW_SNIPPETS[template] || WORKFLOW_SNIPPETS[tpl.id];
   const usesPreviewIntent = workflowSnippet.includes("previewIntent(");
+  const usesDiningRecipe = workflowSnippet.includes("createDiningRecipe(");
   const mcpEntry = buildMcpEntry({ endpoint, transport, account, locale, mcpBinPath });
   const hasPublicSquareUi = Array.isArray(tpl.features) && tpl.features.includes("sites-public-square-ui");
 
@@ -432,6 +467,7 @@ test("src/workflow.ts surfaces previewIntent before consequential actions with z
       "createEndowment(",
       "createContract(",
       "setCustodyPolicy(",
+      "deposit(",
     ]
       .map((m) => wf.indexOf(m))
       .filter((idx) => idx >= 0);
@@ -531,7 +567,7 @@ export const muabase = createMuabaseClient({
 `,
 
     "src/workflow.ts": `import { muabase as client } from "./client.ts";
-${usesPreviewIntent ? 'import { previewIntent } from "@muabase/headless-sdk";\n' : ""}
+${usesPreviewIntent ? 'import { previewIntent } from "@muabase/headless-sdk";\n' : ""}${usesDiningRecipe ? 'import { createDiningRecipe } from "@muabase/headless-sdk/recipes";\n' : ""}
 /**
  * ${tpl.title}
  * ${tpl.description}
