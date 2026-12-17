@@ -733,3 +733,115 @@ test("GIVEN aligned Rental, Coop, and Forecasting recipes WHEN executed THEN liv
     globalThis.fetch = originalFetch;
   }
 });
+
+test("GIVEN horizontal SDK helpers WHEN invoked THEN canonical artifact fingerprinting, quantity scaling, yield bands, bounty preview, camelCase auth-delg, and createBoundCircle work cleanly", async () => {
+  const {
+    centsToQuantity,
+    computeYieldSmoothingBand,
+    fingerprintArtifact,
+  } = await import("../dist/core.js");
+
+  // 1. Deterministic object fingerprinting regardless of key order + rejects empty
+  const h1 = await fingerprintArtifact({ b: 2, nested: { z: true, a: [1, 2] }, a: "x" });
+  const h2 = await fingerprintArtifact({ a: "x", nested: { a: [1, 2], z: true }, b: 2 });
+  assert.equal(h1, h2);
+  assert.match(h1, /^0x[0-9a-f]{64}$/);
+  assert.equal(
+    await fingerprintArtifact(new TextEncoder().encode("raw-bytes")),
+    await fingerprintArtifact("raw-bytes"),
+  );
+  await assert.rejects(() => fingerprintArtifact(""), /non-empty/i);
+  await assert.rejects(() => fingerprintArtifact({}), /defined property/i);
+
+  // 2. Integer quantity scaling
+  assert.deepEqual(centsToQuantity(12_000), { value: 1_200_000 });
+  assert.deepEqual(centsToQuantity(250, 2), { value: 250 });
+  assert.throws(() => centsToQuantity(-1), /non-negative integer/i);
+  assert.throws(() => centsToQuantity(12.5), /non-negative integer/i);
+
+  // 3. Yield smoothing band calculator
+  const surplus = computeYieldSmoothingBand({
+    grossRevenueCents: 2_000_000,
+    operatingExpensesCents: 400_000,
+    portfolioValuationCents: 10_000_000,
+    targetYieldMinBps: 800,
+    targetYieldMaxBps: 1200,
+    reserveBalanceCents: 100_000,
+  });
+  assert.equal(surplus.netYieldBps, 1600);
+  assert.equal(surplus.effectivePayoutBps, 1200);
+  assert.equal(surplus.distributableCents, 1_200_000);
+  assert.equal(surplus.reserveTotalBalanceCents, 500_000);
+
+  const draw = computeYieldSmoothingBand({
+    grossRevenueCents: 600_000,
+    operatingExpensesCents: 100_000,
+    portfolioValuationCents: 10_000_000,
+    targetYieldMinBps: 800,
+    targetYieldMaxBps: 1200,
+    reserveBalanceCents: 500_000,
+  });
+  assert.equal(draw.netYieldBps, 500);
+  assert.equal(draw.reserveDrawCents, 300_000);
+  assert.equal(draw.effectivePayoutBps, 800);
+  assert.equal(draw.reserveTotalBalanceCents, 200_000);
+
+  // 4. previewBountyPayoutSplit + camelCase authDelg + groups.createBoundCircle
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  let seq = 20;
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    calls.push({ url: String(url), body });
+    return new Response(JSON.stringify(++seq), { status: 200 });
+  };
+  try {
+    const client = createMuabaseClient({ endpoint: "https://node.muabase.org", account: "alice" });
+    const digestA = "0x" + "a".repeat(64);
+    const bountyPreview = client.payrails.previewBountyPayoutSplit({
+      attestationId: 1,
+      namespace: "research",
+      bountyId: 9,
+      railType: "evm_safe",
+      recipientVault: "bob",
+      payoutAmountCents: 15_000,
+      deliverableDigest: digestA,
+      settlementTrack: "EXTERNAL_ATTESTED",
+    });
+    assert.match(bountyPreview.intentHash, /^0x[0-9a-f]{64}$/);
+    assert.equal(bountyPreview.flows[0].to, "bob");
+
+    const policyPreview = client.authDelg.previewSetEndowmentPolicy({
+      account: "pool-1",
+      yieldAccount: "pool-yield",
+      approvedInvestments: ["spv-1"],
+    });
+    await client.authDelg.setEndowmentPolicy({
+      account: "pool-1",
+      yieldAccount: "pool-yield",
+      approvedInvestments: ["spv-1"],
+      intentHash: policyPreview.intentHash,
+    });
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/auth-delg/action/setEndowmentPolicy");
+    assert.equal(calls.at(-1).body.yield_account, "pool-yield");
+    assert.equal(calls.at(-1).body.intent_hash, policyPreview.intentHash);
+
+    const bound = await client.groups.createBoundCircle({
+      account: "club-1",
+      namespace: "clubs",
+      label: "Book Club",
+      charterText: "Shared curation rules",
+      members: ["alice", "bob", "carol"],
+      serviceName: "evals",
+      methodName: "finalizeRankingRound",
+    });
+    assert.equal(bound.groupId, 22);
+    assert.equal(bound.circleId, 23);
+    assert.equal(calls.at(-3).url, "https://node.muabase.org/api/groups/action/createGroup");
+    assert.equal(calls.at(-2).url, "https://node.muabase.org/api/groups/action/createCircle");
+    assert.equal(calls.at(-1).url, "https://node.muabase.org/api/groups/action/bindAuthPolicy");
+    assert.equal(calls.at(-1).body.intent_hash, bound.policyPreview.intentHash);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

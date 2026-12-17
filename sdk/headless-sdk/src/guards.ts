@@ -5,6 +5,8 @@ import type {
   RecoveryKind,
   SettlementTrack,
   SolvencyStatus,
+  YieldSmoothingBandInput,
+  YieldSmoothingBandResult,
 } from "./types.js";
 
 const SHA256_HEX_RE = /^(?:0x)?([0-9a-fA-F]{64})$/;
@@ -365,4 +367,96 @@ export function evaluateSolvencyStatus(params: {
     return "FROZEN_STALE";
   }
   return "SOLVENT";
+}
+
+/**
+ * Scales integer minor-unit cents into exact `{ value }` token units at the target precision
+ * (defaults to Muabase's 4-decimal settlement precision: `$1.00` = `100` cents -> `{ value: 10000 }`).
+ */
+export function centsToQuantity(cents: number, precision = 4): { value: number } {
+  assertNonNegativeInteger(cents, "cents");
+  if (!Number.isInteger(precision) || precision < 2 || precision > 8) {
+    throw new Error(`precision must be an integer between 2 and 8, got ${precision}`);
+  }
+  const value = cents * 10 ** (precision - 2);
+  if (!Number.isSafeInteger(value)) {
+    throw new Error("Scaled token quantity exceeds Number.MAX_SAFE_INTEGER");
+  }
+  return { value };
+}
+
+function floorDivBigInt(numerator: bigint, denominator: bigint): number {
+  const q = numerator / denominator;
+  const rem = numerator % denominator;
+  return Number(rem < 0n ? q - 1n : q);
+}
+
+/**
+ * Computes integer-exact yield smoothing across a `[targetYieldMinBps, targetYieldMaxBps]` band
+ * without floating-point (`f64`) drift.
+ */
+export function computeYieldSmoothingBand(params: YieldSmoothingBandInput): YieldSmoothingBandResult {
+  const grossRevenueCents = assertNonNegativeInteger(
+    params.grossRevenueCents,
+    "grossRevenueCents",
+  );
+  const operatingExpensesCents = assertNonNegativeInteger(
+    params.operatingExpensesCents,
+    "operatingExpensesCents",
+  );
+  const portfolioValuationCents = assertPositiveInteger(
+    params.portfolioValuationCents,
+    "portfolioValuationCents",
+  );
+  const minBps = assertNonNegativeInteger(params.targetYieldMinBps, "targetYieldMinBps");
+  const maxBps = assertNonNegativeInteger(params.targetYieldMaxBps, "targetYieldMaxBps");
+  if (minBps > maxBps || maxBps > BPS_DENOMINATOR) {
+    throw new Error(
+      `Invalid target yield band [${minBps}, ${maxBps}]: require 0 <= targetYieldMinBps <= targetYieldMaxBps <= ${BPS_DENOMINATOR}`,
+    );
+  }
+  if (params.reserveBalanceCents !== undefined) {
+    assertNonNegativeInteger(params.reserveBalanceCents, "reserveBalanceCents");
+  }
+
+  const valuation = BigInt(portfolioValuationCents);
+  const denom = BigInt(BPS_DENOMINATOR);
+  const netIncomeCents = grossRevenueCents - operatingExpensesCents;
+  const grossYieldBps = Number((BigInt(grossRevenueCents) * denom) / valuation);
+  const netYieldBps = floorDivBigInt(BigInt(netIncomeCents) * denom, valuation);
+
+  let effectivePayoutBps = netYieldBps;
+  let reserveSurplusAddedCents = 0;
+  let reserveDrawCents = 0;
+
+  if (netYieldBps > maxBps) {
+    effectivePayoutBps = maxBps;
+    reserveSurplusAddedCents = Number((BigInt(netYieldBps - maxBps) * valuation) / denom);
+  } else if (netYieldBps < minBps) {
+    const rawDrawCents = Number((BigInt(minBps - netYieldBps) * valuation) / denom);
+    if (params.reserveBalanceCents !== undefined) {
+      reserveDrawCents = Math.min(rawDrawCents, params.reserveBalanceCents);
+      const actualPlusDraw = Math.max(0, netIncomeCents + reserveDrawCents);
+      effectivePayoutBps = Number((BigInt(actualPlusDraw) * denom) / valuation);
+    } else {
+      reserveDrawCents = rawDrawCents;
+      effectivePayoutBps = minBps;
+    }
+  }
+
+  const distributableCents = Math.max(0, Number((BigInt(effectivePayoutBps) * valuation) / denom));
+  const reserveTotalBalanceCents =
+    params.reserveBalanceCents !== undefined
+      ? params.reserveBalanceCents + reserveSurplusAddedCents - reserveDrawCents
+      : reserveSurplusAddedCents;
+
+  return {
+    grossYieldBps,
+    netYieldBps,
+    effectivePayoutBps,
+    distributableCents,
+    reserveSurplusAddedCents,
+    reserveDrawCents,
+    reserveTotalBalanceCents,
+  };
 }

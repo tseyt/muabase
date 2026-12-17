@@ -278,6 +278,25 @@ export interface RankingReceipt {
   receiptHash: string;
 }
 
+export interface YieldSmoothingBandInput {
+  grossRevenueCents: number;
+  operatingExpensesCents: number;
+  portfolioValuationCents: number;
+  targetYieldMinBps: number;
+  targetYieldMaxBps: number;
+  reserveBalanceCents?: number;
+}
+
+export interface YieldSmoothingBandResult {
+  grossYieldBps: number;
+  netYieldBps: number;
+  effectivePayoutBps: number;
+  distributableCents: number;
+  reserveSurplusAddedCents: number;
+  reserveDrawCents: number;
+  reserveTotalBalanceCents: number;
+}
+
 export interface DistributionResult {
   distributionId: string;
   poolId: number;

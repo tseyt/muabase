@@ -24,8 +24,10 @@ import {
   assertValidSha256Commitment,
   assertWitnessQuorum,
   assertZakatTamlikSplitInvariant,
+  centsToQuantity,
   computeCommercialSplitCents,
   computeGovernedCommercialSplitCents,
+  computeYieldSmoothingBand,
   computeZakatTamlikSplit,
   evaluateSolvencyStatus,
 } from "./guards.js";
@@ -75,8 +77,10 @@ export {
   assertValidSha256Commitment,
   assertWitnessQuorum,
   assertZakatTamlikSplitInvariant,
+  centsToQuantity,
   computeCommercialSplitCents,
   computeGovernedCommercialSplitCents,
+  computeYieldSmoothingBand,
   computeZakatTamlikSplit,
   evaluateSolvencyStatus,
 };

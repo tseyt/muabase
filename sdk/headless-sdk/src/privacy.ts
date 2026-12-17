@@ -178,3 +178,56 @@ export async function openSelectiveDisclosureEnvelope(
   }
   return new TextDecoder().decode(body);
 }
+
+function canonicalizeJson(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => (item === undefined || typeof item === "function" || typeof item === "symbol" ? "null" : canonicalizeJson(item))).join(",")}]`;
+  }
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record).sort();
+  const pairs: string[] = [];
+  for (const key of keys) {
+    const val = record[key];
+    if (val === undefined || typeof val === "function" || typeof val === "symbol") {
+      continue;
+    }
+    pairs.push(`${JSON.stringify(key)}:${canonicalizeJson(val)}`);
+  }
+  return `{${pairs.join(",")}}`;
+}
+
+/**
+ * Computes a deterministic 32-byte SHA-256 commitment for any off-chain artifact
+ * (`string`, raw bytes, or JSON metadata object with canonical sorted keys).
+ */
+export async function fingerprintArtifact(
+  input: string | Uint8Array | Record<string, unknown>,
+  prefix0x = true,
+): Promise<string> {
+  if (input === null || input === undefined) {
+    throw new Error("fingerprintArtifact requires a non-empty string, Uint8Array, or object");
+  }
+  if (typeof input === "string") {
+    if (input.trim().length === 0) {
+      throw new Error("fingerprintArtifact string input must be non-empty");
+    }
+    return computeSha256Hex(input, prefix0x);
+  }
+  if (input instanceof Uint8Array) {
+    if (input.byteLength === 0) {
+      throw new Error("fingerprintArtifact byte input must be non-empty");
+    }
+    return computeSha256Hex(input, prefix0x);
+  }
+  if (typeof input === "object" && !Array.isArray(input)) {
+    const canonical = canonicalizeJson(input);
+    if (canonical === "{}") {
+      throw new Error("fingerprintArtifact object input must contain at least one defined property");
+    }
+    return computeSha256Hex(canonical, prefix0x);
+  }
+  throw new Error("fingerprintArtifact expects a string, Uint8Array, or plain object");
+}

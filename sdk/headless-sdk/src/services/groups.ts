@@ -24,6 +24,7 @@ import {
   assertWitnessQuorum,
 } from "../guards.js";
 import { previewIntent } from "../intent.js";
+import { computeSha256Hex } from "../privacy.js";
 import { MUABASE_SERVICES } from "./slugs.js";
 
 const DEFAULT_MIN_CIRCLE_SIZE = 3;
@@ -78,6 +79,66 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
     });
   };
 
+  const createGroup = async (input: CreateGroupInput): Promise<number> => {
+    const label = input.label?.trim();
+    if (!label) {
+      throw new Error("label must be a non-empty Group label");
+    }
+    const charterHash = assertValidSha256Commitment(input.charterHash, "charterHash");
+    return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "createGroup", {
+      account: input.account ?? null,
+      parent_group_id: input.parentGroupId ?? null,
+      label,
+      charter_hash: charterHash,
+      required_domain: input.requiredDomain ?? null,
+      ends_at: input.endsAt ?? null,
+    });
+  };
+
+  const createCircle = async (input: CreateCircleInput): Promise<number> => {
+    const namespace = assertNamespace(input.namespace);
+    const label = input.label?.trim();
+    if (!label) {
+      throw new Error("label must be a non-empty Circle label");
+    }
+    const mandateHash = assertValidSha256Commitment(input.mandateHash, "mandateHash");
+    const lifecycle = resolveCircleLifecycleCode(input.lifecycle);
+    const { minSize, maxSize } = validateCircleBounds(input.minSize, input.maxSize);
+    const quorumThreshold = assertPositiveInteger(input.quorumThreshold ?? 2, "quorumThreshold");
+    const initialMembers = (input.initialMembers ?? []).map((m) => assertNamespace(m));
+    if (initialMembers.length > maxSize) {
+      throw new Error(`initialMembers (${initialMembers.length}) cannot exceed maxSize (${maxSize})`);
+    }
+    return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "createCircle", {
+      parent_group_id: input.parentGroupId ?? null,
+      parent_circle_id: input.parentCircleId ?? null,
+      namespace,
+      label,
+      mandate_hash: mandateHash,
+      lifecycle,
+      min_size: minSize,
+      max_size: maxSize,
+      quorum_threshold: quorumThreshold,
+      required_domain: input.requiredDomain ?? null,
+      initial_members: initialMembers,
+    });
+  };
+
+  const bindAuthPolicy = async (input: BindAuthPolicyInput): Promise<void> => {
+    const account = assertNamespace(input.account);
+    const serviceName = input.serviceName?.trim() || "*";
+    const methodName = input.methodName?.trim() || "*";
+    const circleId = assertPositiveInteger(input.circleId, "circleId");
+    const intentHash = assertValidSha256Commitment(input.intentHash, "intentHash");
+    await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "bindAuthPolicy", {
+      account,
+      service_name: serviceName,
+      method_name: methodName,
+      circle_id: circleId,
+      intent_hash: intentHash,
+    });
+  };
+
   return {
     previewBindAuthPolicy,
 
@@ -85,21 +146,7 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
      * Create a standing or concentric recursive `Group` (community, trade guild, chapter, or cohort).
      * Wasm Service: "groups", Action: "createGroup"
      */
-    createGroup: async (input: CreateGroupInput): Promise<number> => {
-      const label = input.label?.trim();
-      if (!label) {
-        throw new Error("label must be a non-empty Group label");
-      }
-      const charterHash = assertValidSha256Commitment(input.charterHash, "charterHash");
-      return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "createGroup", {
-        account: input.account ?? null,
-        parent_group_id: input.parentGroupId ?? null,
-        label,
-        charter_hash: charterHash,
-        required_domain: input.requiredDomain ?? null,
-        ends_at: input.endsAt ?? null,
-      });
-    },
+    createGroup,
 
     /**
      * Add a qualified member to a `Group`.
@@ -133,34 +180,7 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
      * Create a bounded deliberation `Circle` (defaults to 3–7 peers; flexible 1–64 concentric rings).
      * Wasm Service: "groups", Action: "createCircle"
      */
-    createCircle: async (input: CreateCircleInput): Promise<number> => {
-      const namespace = assertNamespace(input.namespace);
-      const label = input.label?.trim();
-      if (!label) {
-        throw new Error("label must be a non-empty Circle label");
-      }
-      const mandateHash = assertValidSha256Commitment(input.mandateHash, "mandateHash");
-      const lifecycle = resolveCircleLifecycleCode(input.lifecycle);
-      const { minSize, maxSize } = validateCircleBounds(input.minSize, input.maxSize);
-      const quorumThreshold = assertPositiveInteger(input.quorumThreshold ?? 2, "quorumThreshold");
-      const initialMembers = (input.initialMembers ?? []).map((m) => assertNamespace(m));
-      if (initialMembers.length > maxSize) {
-        throw new Error(`initialMembers (${initialMembers.length}) cannot exceed maxSize (${maxSize})`);
-      }
-      return rpc.transact<number>(MUABASE_SERVICES.GROUPS, "createCircle", {
-        parent_group_id: input.parentGroupId ?? null,
-        parent_circle_id: input.parentCircleId ?? null,
-        namespace,
-        label,
-        mandate_hash: mandateHash,
-        lifecycle,
-        min_size: minSize,
-        max_size: maxSize,
-        quorum_threshold: quorumThreshold,
-        required_domain: input.requiredDomain ?? null,
-        initial_members: initialMembers,
-      });
-    },
+    createCircle,
 
     /**
      * Add a qualified peer to an active `Circle` within `max_size`.
@@ -225,19 +245,83 @@ export function createGroupsNamespace(rpc: MuabaseRpcTransport) {
      * Bind a `Circle` as the `auth-dyn` quorum policy provider for `(account, service_name, method_name)`.
      * Wasm Service: "groups", Action: "bindAuthPolicy"
      */
-    bindAuthPolicy: async (input: BindAuthPolicyInput): Promise<void> => {
+    bindAuthPolicy,
+
+    /**
+     * Create a `Group`, create a quorum-bounded `Circle`, and bind it to `(account, serviceName, methodName)`
+     * with a deterministic pre-flight `IntentPreview` in one horizontal call.
+     */
+    createBoundCircle: async (input: {
+      account: string;
+      namespace: string;
+      label: string;
+      circleLabel?: string;
+      charterHash?: string;
+      charterText?: string;
+      members: string[];
+      quorumThreshold?: number;
+      minSize?: number;
+      maxSize?: number;
+      requiredDomain?: string | null;
+      lifecycle?: CircleLifecycle;
+      serviceName?: string;
+      methodName?: string;
+      custodyMode?: CustodyMode;
+      intentHash?: string;
+    }): Promise<{ groupId: number; circleId: number; policyPreview: IntentPreview }> => {
       const account = assertNamespace(input.account);
+      const namespace = assertNamespace(input.namespace);
+      const label = input.label?.trim();
+      if (!label) {
+        throw new Error("createBoundCircle requires a non-empty label");
+      }
+      const charterHash = input.charterHash
+        ? assertValidSha256Commitment(input.charterHash, "charterHash")
+        : input.charterText?.trim()
+          ? await computeSha256Hex(input.charterText)
+          : (() => {
+              throw new Error("createBoundCircle requires either charterHash or non-empty charterText");
+            })();
+
+      const groupId = await createGroup({
+        account,
+        parentGroupId: null,
+        label,
+        charterHash,
+        requiredDomain: input.requiredDomain ?? null,
+        endsAt: null,
+      });
+      const circleId = await createCircle({
+        parentGroupId: groupId,
+        namespace,
+        label: input.circleLabel?.trim() || `${label} Circle`,
+        mandateHash: charterHash,
+        lifecycle: input.lifecycle ?? "standing",
+        minSize: input.minSize ?? DEFAULT_MIN_CIRCLE_SIZE,
+        maxSize: input.maxSize ?? DEFAULT_MAX_CIRCLE_SIZE,
+        quorumThreshold: input.quorumThreshold ?? 2,
+        requiredDomain: input.requiredDomain ?? null,
+        initialMembers: input.members,
+      });
       const serviceName = input.serviceName?.trim() || "*";
       const methodName = input.methodName?.trim() || "*";
-      const circleId = assertPositiveInteger(input.circleId, "circleId");
-      const intentHash = assertValidSha256Commitment(input.intentHash, "intentHash");
-      await rpc.transact<void>(MUABASE_SERVICES.GROUPS, "bindAuthPolicy", {
+      const policyPreview = previewBindAuthPolicy({
         account,
-        service_name: serviceName,
-        method_name: methodName,
-        circle_id: circleId,
-        intent_hash: intentHash,
+        serviceName,
+        methodName,
+        circleId,
+        custodyMode: input.custodyMode,
       });
+      await bindAuthPolicy({
+        account,
+        serviceName,
+        methodName,
+        circleId,
+        intentHash: input.intentHash
+          ? assertValidSha256Commitment(input.intentHash, "intentHash")
+          : policyPreview.intentHash,
+      });
+      return { groupId, circleId, policyPreview };
     },
 
     /**

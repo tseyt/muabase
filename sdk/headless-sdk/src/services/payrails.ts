@@ -186,9 +186,59 @@ export function createPayrailsNamespace(rpc: MuabaseRpcTransport) {
     });
   };
 
+  const previewBountyPayoutSplit = (
+    input: Omit<CreateBountyPayoutSplitInput, "intentHash"> & { custodyMode?: CustodyMode },
+  ): IntentPreview => {
+    const namespace = assertNamespace(input.namespace);
+    assertPositiveInteger(input.attestationId, "attestationId");
+    assertPositiveInteger(input.bountyId, "bountyId");
+    assertPositiveInteger(input.payoutAmountCents, "payoutAmountCents");
+    if (!input.recipientVault || input.recipientVault.trim().length === 0) {
+      throw new Error("recipientVault must be a non-empty destination");
+    }
+    const deliverableDigest = assertValidSha256Commitment(
+      input.deliverableDigest,
+      "deliverableDigest",
+    );
+    const settlementTrack = assertSettlementTrack(input.settlementTrack);
+    return previewIntent({
+      service: MUABASE_SERVICES.PAYRAILS,
+      action: "createBountyPayoutSplit",
+      custodyMode:
+        input.custodyMode ??
+        (settlementTrack === "CUSTODIAL_ATOMIC" ? "WADIAH_TRUST" : "SELF_CUSTODY"),
+      reversibility: "REVERSIBLE",
+      params: {
+        attestation_id: String(input.attestationId),
+        bounty_id: String(input.bountyId),
+        deliverable_digest: deliverableDigest,
+        namespace,
+        payout_amount_cents: String(input.payoutAmountCents),
+        rail_type: input.railType,
+        recipient_vault: input.recipientVault.trim(),
+        settlement_track: settlementTrack,
+      },
+      flows: [
+        {
+          from: namespace,
+          to: input.recipientVault.trim(),
+          amount: input.payoutAmountCents,
+          compartment: "WADIAH_DEPOSIT",
+        },
+      ],
+      systemGuarantees: [
+        "Bounty payout is gated by an attested evidence quorum and deducts zero protocol fee.",
+      ],
+      userChoices: [
+        "Caller specifies recipientVault, payoutAmountCents, railType, and settlementTrack.",
+      ],
+    });
+  };
+
   return {
     previewSplitIntent,
     previewZakatRemittanceSplit,
+    previewBountyPayoutSplit,
 
     /**
      * Generate governed multi-party split intent (SaaS fee <= 500 bps / Risk Pool / Owner remainder).

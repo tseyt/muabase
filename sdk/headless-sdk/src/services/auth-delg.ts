@@ -11,31 +11,68 @@ import { MUABASE_SERVICES } from "./slugs.js";
  * Immutable Hifz Asl al-Waqf principal preservation lock, timelocked target migrations,
  * and scoped WebAuthn passkeys ("auth-delg").
  */
+export interface EndowmentPolicyArgs {
+  account: string;
+  yieldAccount?: string;
+  yield_account?: string;
+  approvedInvestments?: string[];
+  approved_investments?: string[];
+  custodyMode?: CustodyMode;
+}
+
+export interface ProposeTargetMigrationArgs {
+  account: string;
+  newApprovedInvestments?: string[];
+  new_approved_investments?: string[];
+  scholarAttestationHash?: string;
+  scholar_attestation_hash?: string;
+  timelockSec?: number;
+  timelock_sec?: number;
+  custodyMode?: CustodyMode;
+}
+
+export interface RegisterPasskeyArgs {
+  account: string;
+  credentialIdHash?: string;
+  credential_id_hash?: string;
+  rpIdHash?: string;
+  rp_id_hash?: string;
+  pubkeySpki?: string;
+  pubkey_spki?: string;
+  allowedServices?: string[];
+  allowed_services?: string[];
+  recoveryAccount?: string;
+  recovery_account?: string;
+}
+
+function normalizeEndowmentPolicyArgs(args: EndowmentPolicyArgs) {
+  const account = args.account?.trim();
+  const yieldAccount = (args.yieldAccount ?? args.yield_account)?.trim();
+  const approvedInvestments = args.approvedInvestments ?? args.approved_investments;
+  if (!account) {
+    throw new Error("account must be non-empty");
+  }
+  if (!yieldAccount) {
+    throw new Error("yieldAccount must be non-empty");
+  }
+  if (!Array.isArray(approvedInvestments) || approvedInvestments.length === 0) {
+    throw new Error("approvedInvestments must contain at least one approved target");
+  }
+  return { account, yieldAccount, approvedInvestments };
+}
+
 export function createAuthDelgNamespace(rpc: MuabaseRpcTransport) {
-  const previewSetEndowmentPolicy = (args: {
-    account: string;
-    yield_account: string;
-    approved_investments: string[];
-    custodyMode?: CustodyMode;
-  }): IntentPreview => {
-    if (!args.account || args.account.trim().length === 0) {
-      throw new Error("account must be non-empty");
-    }
-    if (!args.yield_account || args.yield_account.trim().length === 0) {
-      throw new Error("yield_account must be non-empty");
-    }
-    if (!Array.isArray(args.approved_investments) || args.approved_investments.length === 0) {
-      throw new Error("approved_investments must contain at least one approved target");
-    }
+  const previewSetEndowmentPolicy = (args: EndowmentPolicyArgs): IntentPreview => {
+    const { account, yieldAccount, approvedInvestments } = normalizeEndowmentPolicyArgs(args);
     return previewIntent({
       service: MUABASE_SERVICES.AUTH_DELG,
       action: "setEndowmentPolicy",
       custodyMode: args.custodyMode ?? "WADIAH_TRUST",
       reversibility: "IRREVERSIBLE_CORPUS_LOCK",
       params: {
-        account: args.account,
-        approved_investments: args.approved_investments.join(","),
-        yield_account: args.yield_account,
+        account,
+        approved_investments: approvedInvestments.join(","),
+        yield_account: yieldAccount,
       },
       flows: [],
       systemGuarantees: [
@@ -48,34 +85,29 @@ export function createAuthDelgNamespace(rpc: MuabaseRpcTransport) {
     });
   };
 
-  const previewProposeTargetMigration = (args: {
-    account: string;
-    new_approved_investments: string[];
-    scholar_attestation_hash: string;
-    timelock_sec: number;
-    custodyMode?: CustodyMode;
-  }): IntentPreview => {
-    if (!args.account || args.account.trim().length === 0) {
+  const previewProposeTargetMigration = (args: ProposeTargetMigrationArgs): IntentPreview => {
+    const account = args.account?.trim();
+    const newInvestments = args.newApprovedInvestments ?? args.new_approved_investments;
+    const rawScholarHash = args.scholarAttestationHash ?? args.scholar_attestation_hash ?? "";
+    const timelockSec = args.timelockSec ?? args.timelock_sec ?? 0;
+    if (!account) {
       throw new Error("account must be non-empty");
     }
-    if (!Array.isArray(args.new_approved_investments) || args.new_approved_investments.length === 0) {
-      throw new Error("new_approved_investments must contain at least one approved target");
+    if (!Array.isArray(newInvestments) || newInvestments.length === 0) {
+      throw new Error("newApprovedInvestments must contain at least one approved target");
     }
-    const scholarHash = assertValidSha256Commitment(
-      args.scholar_attestation_hash,
-      "scholar_attestation_hash",
-    );
-    assertPositiveInteger(args.timelock_sec, "timelock_sec");
+    const scholarHash = assertValidSha256Commitment(rawScholarHash, "scholarAttestationHash");
+    assertPositiveInteger(timelockSec, "timelockSec");
     return previewIntent({
       service: MUABASE_SERVICES.AUTH_DELG,
       action: "proposeTargetMigration",
       custodyMode: args.custodyMode ?? "SHURA_CO_CUSTODY",
       reversibility: "TIMELOCKED_MIGRATION",
       params: {
-        account: args.account,
-        new_approved_investments: args.new_approved_investments.join(","),
+        account,
+        new_approved_investments: newInvestments.join(","),
         scholar_attestation_hash: scholarHash,
-        timelock_sec: String(args.timelock_sec),
+        timelock_sec: String(timelockSec),
       },
       flows: [],
       systemGuarantees: [
@@ -92,52 +124,48 @@ export function createAuthDelgNamespace(rpc: MuabaseRpcTransport) {
     previewSetEndowmentPolicy,
     previewProposeTargetMigration,
 
-    setEndowmentPolicy: async (args: {
-      account: string;
-      yield_account: string;
-      approved_investments: string[];
-      intent_hash: string;
-    }) => {
-      if (!args.account || args.account.trim().length === 0) {
-        throw new Error("account must be non-empty");
-      }
-      if (!args.yield_account || args.yield_account.trim().length === 0) {
-        throw new Error("yield_account must be non-empty");
-      }
-      if (!Array.isArray(args.approved_investments) || args.approved_investments.length === 0) {
-        throw new Error("approved_investments must contain at least one approved target");
-      }
+    setEndowmentPolicy: async (
+      args: EndowmentPolicyArgs & { intentHash?: string; intent_hash?: string },
+    ) => {
+      const { account, yieldAccount, approvedInvestments } = normalizeEndowmentPolicyArgs(args);
+      const intentHash = assertValidSha256Commitment(
+        args.intentHash ?? args.intent_hash ?? "",
+        "intentHash",
+      );
       return rpc.transact(MUABASE_SERVICES.AUTH_DELG, "setEndowmentPolicy", {
-        account: args.account,
-        yield_account: args.yield_account,
-        approved_investments: args.approved_investments,
-        intent_hash: assertValidSha256Commitment(args.intent_hash, "intent_hash"),
+        account,
+        yield_account: yieldAccount,
+        approved_investments: approvedInvestments,
+        intent_hash: intentHash,
       });
     },
 
-    proposeTargetMigration: async (args: {
-      account: string;
-      new_approved_investments: string[];
-      scholar_attestation_hash: string;
-      timelock_sec: number;
-      intent_hash: string;
-    }) => {
-      if (!args.account || args.account.trim().length === 0) {
+    proposeTargetMigration: async (
+      args: ProposeTargetMigrationArgs & { intentHash?: string; intent_hash?: string },
+    ) => {
+      const account = args.account?.trim();
+      const newInvestments = args.newApprovedInvestments ?? args.new_approved_investments;
+      const rawScholarHash = args.scholarAttestationHash ?? args.scholar_attestation_hash ?? "";
+      const timelockSec = args.timelockSec ?? args.timelock_sec ?? 0;
+      if (!account) {
         throw new Error("account must be non-empty");
       }
-      if (!Array.isArray(args.new_approved_investments) || args.new_approved_investments.length === 0) {
-        throw new Error("new_approved_investments must contain at least one approved target");
+      if (!Array.isArray(newInvestments) || newInvestments.length === 0) {
+        throw new Error("newApprovedInvestments must contain at least one approved target");
       }
-      assertPositiveInteger(args.timelock_sec, "timelock_sec");
+      assertPositiveInteger(timelockSec, "timelockSec");
       return rpc.transact(MUABASE_SERVICES.AUTH_DELG, "proposeTargetMigration", {
-        account: args.account,
-        new_approved_investments: args.new_approved_investments,
+        account,
+        new_approved_investments: newInvestments,
         scholar_attestation_hash: assertValidSha256Commitment(
-          args.scholar_attestation_hash,
-          "scholar_attestation_hash",
+          rawScholarHash,
+          "scholarAttestationHash",
         ),
-        timelock_sec: args.timelock_sec,
-        intent_hash: assertValidSha256Commitment(args.intent_hash, "intent_hash"),
+        timelock_sec: timelockSec,
+        intent_hash: assertValidSha256Commitment(
+          args.intentHash ?? args.intent_hash ?? "",
+          "intentHash",
+        ),
       });
     },
 
@@ -150,48 +178,48 @@ export function createAuthDelgNamespace(rpc: MuabaseRpcTransport) {
       });
     },
 
-    registerPasskey: async (args: {
-      account: string;
-      credential_id_hash: string;
-      rp_id_hash: string;
-      pubkey_spki: string;
-      allowed_services: string[];
-      recovery_account: string;
-    }) => {
-      if (!args.account || args.account.trim().length === 0) {
+    registerPasskey: async (args: RegisterPasskeyArgs) => {
+      const account = args.account?.trim();
+      const credentialIdHash = args.credentialIdHash ?? args.credential_id_hash ?? "";
+      const rpIdHash = args.rpIdHash ?? args.rp_id_hash ?? "";
+      const pubkeySpki = (args.pubkeySpki ?? args.pubkey_spki)?.trim();
+      const allowedServices = args.allowedServices ?? args.allowed_services ?? [];
+      const recoveryAccount = (args.recoveryAccount ?? args.recovery_account)?.trim();
+      if (!account) {
         throw new Error("account must be non-empty");
       }
-      if (!args.pubkey_spki || args.pubkey_spki.trim().length === 0) {
-        throw new Error("pubkey_spki must be non-empty");
+      if (!pubkeySpki) {
+        throw new Error("pubkeySpki must be non-empty");
       }
-      if (!args.recovery_account || args.recovery_account.trim().length === 0) {
-        throw new Error("recovery_account must be non-empty");
+      if (!recoveryAccount) {
+        throw new Error("recoveryAccount must be non-empty");
       }
-      if (args.recovery_account === args.account) {
-        throw new Error("recovery_account must differ from account");
+      if (recoveryAccount === account) {
+        throw new Error("recoveryAccount must differ from account");
       }
       return rpc.transact(MUABASE_SERVICES.AUTH_DELG, "registerPasskey", {
-        account: args.account,
-        credential_id_hash: assertValidSha256Commitment(
-          args.credential_id_hash,
-          "credential_id_hash",
-        ),
-        rp_id_hash: assertValidSha256Commitment(args.rp_id_hash, "rp_id_hash"),
-        pubkey_spki: args.pubkey_spki,
-        allowed_services: args.allowed_services,
-        recovery_account: args.recovery_account,
+        account,
+        credential_id_hash: assertValidSha256Commitment(credentialIdHash, "credentialIdHash"),
+        rp_id_hash: assertValidSha256Commitment(rpIdHash, "rpIdHash"),
+        pubkey_spki: pubkeySpki,
+        allowed_services: allowedServices,
+        recovery_account: recoveryAccount,
       });
     },
 
-    revokePasskey: async (args: { account: string; credential_id_hash: string }) => {
+    revokePasskey: async (args: {
+      account: string;
+      credentialIdHash?: string;
+      credential_id_hash?: string;
+    }) => {
       if (!args.account || args.account.trim().length === 0) {
         throw new Error("account must be non-empty");
       }
       return rpc.transact(MUABASE_SERVICES.AUTH_DELG, "revokePasskey", {
         account: args.account,
         credential_id_hash: assertValidSha256Commitment(
-          args.credential_id_hash,
-          "credential_id_hash",
+          args.credentialIdHash ?? args.credential_id_hash ?? "",
+          "credentialIdHash",
         ),
       });
     },
