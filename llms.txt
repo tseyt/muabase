@@ -97,7 +97,7 @@ When generating code, always adhere to these exact data scale and validation rul
 
 ## 3. Dual-Locale Terminology Disambiguation (30 Canonical Keys)
 
-**Crucial for AI Agents:** Institutional terms and Muamalat terms are **off-chain presentation labels** resolved in `@muabase/headless-sdk` and `spec/protocol-manifest.json` (`packages/user/Branding` is solely an upstream host-name utility for `Homepage`/`Supervisor`/`Sites`). They are **NOT** the names of Wasm services or API endpoints!
+**Crucial for AI Agents:** Institutional terms and Muamalat terms are **off-chain presentation labels** resolved in `@muabase/headless-sdk` and `spec/protocol-manifest.json`. They are **NOT** the names of Wasm services or API endpoints!
 
 - ❌ **Incorrect:** `client.transact("ijarah", "rentItem", ...)` or `client.transact("zakat_vault", "sendZakat", ...)`
 - ✅ **Correct:** `client.lease.createLease(...)` or `client.payrails.createZakatRemittanceSplit(...)`

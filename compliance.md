@@ -88,7 +88,7 @@ Deterministic Wasm automates mechanical conservation, *shurut* caps, and Merkle 
 
 ## 3. Comprehensive Dual-Locale Terminology Dictionary (30 Canonical Keys)
 
-Muabase isolates presentation terminology in off-chain dictionaries (`@muabase/headless-sdk` and [`spec/protocol-manifest.json`](./spec/protocol-manifest.json)) while keeping all 15 Wasm service slugs neutral and permanent (`packages/user/Branding` serves solely as an internal host-name utility for `Homepage`/`Supervisor`/`Sites`). The table below establishes all **30** canonical keys:
+Muabase isolates presentation terminology in off-chain dictionaries (`@muabase/headless-sdk` and [`spec/protocol-manifest.json`](./spec/protocol-manifest.json)) while keeping all 15 Wasm service slugs neutral and permanent. The table below establishes all **30** canonical keys:
 
 | Canonical Key (`key`) | Institutional Primitive (`"institutional"`) | Jurisprudential Locale (`"muamalat"`) | Transliteration & Linguistic Root | Classical Legal Basis & AAOIFI Standard Citation | Underlying Wasm Service |
 | :--- | :--- | :--- | :--- | :--- | :--- |
