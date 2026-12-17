@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a reproducible bug in Muabase services, muabase_db, SDK, or tooling
+description: Report a reproducible bug in Muabase services, VeriTrie, SDK, or tooling
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -8,7 +8,7 @@ body:
     attributes:
       label: Component
       options:
-        - muabase_db (C++ storage / Merkle)
+        - VeriTrie (libraries/veritrie C++ storage / Merkle)
         - rust/muabase_core
         - System / User Wasm Services
         - "@muabase/headless-sdk"

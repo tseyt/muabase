@@ -18,7 +18,7 @@
 
 ## Overview
 
-**Muabase** fuses a deterministic WebAssembly runtime (`psibase`), memory-mapped persistent trie storage (`Triedent` + `libraries/muabase_db`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and tiered consensus into a single node binary. Frontends connect directly to `psinode` via GraphQL, Server-Sent Events (`useMuabaseTable`), and signed actions—**zero plumbing**, with no intermediate app server, ORM, cache, or chain indexer.
+**Muabase** fuses a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and tiered consensus into a single node binary. Frontends connect directly to `psinode` via GraphQL, Server-Sent Events (`useMuabaseTable`), and signed actions—**zero plumbing**, with no intermediate app server, ORM, cache, or chain indexer.
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
 
     subgraph Node ["Single psinode Binary (Zero Plumbing)"]
         Wasm["15 Deterministic Wasm Services\n(Private-by-Default #[view] Gates + custody)"]
-        Storage["Triedent / muabase_db\n(Memory-Mapped Trie + Offline Merkle Proofs)"]
+        Storage["VeriTrie / libraries/veritrie\n(COW-ART Trie + DWAL + Offline Merkle Proofs)"]
         Sites["Consensus-Hosted Signing Consoles\n(sites · Strict CSP · Content-Hashed ETags)"]
         Trust["Progressive Trust\nstandalone &rarr; anchor (prod default) &rarr; 3f+1 bft"]
         Wasm <--> Storage
@@ -41,7 +41,7 @@ Deterministic, verifiable software is notoriously hard to build and expensive to
 
 Muabase delivers **zero-plumbing, in-memory speed with consensus truth** so real-world apps get verifiable guarantees without the usual operational tax:
 
-- **Zero plumbing &amp; fast determinism:** One node binary replaces your app server, ORM, cache, webhook glue, and chain indexer (`21.00 µs` p50 proof generation, `56.56 µs` p50 offline verification in `muabase_db` benchmarks; see [bench/README.md](bench/README.md)), using bounded resource quotas instead of a volatile gas token, `u128` fixed-point math, and 15 reusable Wasm primitives exposed directly to TypeScript.
+- **Zero plumbing &amp; fast determinism:** One node binary replaces your app server, ORM, cache, webhook glue, and chain indexer (`21.00 µs` p50 proof generation, `56.56 µs` p50 offline verification in `VeriTrie` benchmarks; see [bench/README.md](bench/README.md)), using bounded resource quotas instead of a volatile gas token, `u128` fixed-point math, and 15 reusable Wasm primitives exposed directly to TypeScript.
 - **Automate compliance &amp; accounting toil in code—not corporate promises:** Deterministic Wasm enforces capped commercial fee ceilings (`<= 500 bps` SaaS / `93/4/3` default), zero-fee `100%` pass-through disbursements, full-reserve segregated custody with live Merkle Proof of Solvency (`custody`), explicit pre-flight `IntentPreview` consequence receipts (`muabase.intent.v1` + `intent_hash`), dual-witness SHA-256 attestations, zero-PII commitments, zero people-ranking, and charity-sink penalty routing—eliminating fragile reconciliation plumbing so users never rely on operator goodwill.
 - **Verifiable signing consoles &amp; transparent treasuries (`sites`):** Critical signing consoles and public-square treasury dashboards can be served directly from consensus state on per-account subdomains with content-hashed `ETag`s, strict default CSP (`script-src 'self'`), and `supervisor.{{root}}` signing isolation ([docs](doc/src/default-apps/sites.md)). *(Trust boundary: browsers connecting through a remote public gateway still rely on that gateway's TLS/DNS unless running a local `psinode` or verifying asset hashes against an anchored state root.)*
 - **Progressive trust without rewrites:** Prototype locally on one node (`--mode standalone`), deploy auditable production ledgers with periodic Merkle checkpoints (`--mode anchor`, production default), or opt into `3f + 1` Byzantine consensus (`--mode bft`) by flag without changing application code.
@@ -75,7 +75,7 @@ Credible neutrality means naming where conventional stacks fit better—and show
 | **Standalone** *(local dev)* | `--mode standalone` | Single-node DWAL (`127.0.0.1:8080`, producer `"local"`), crash recovery on restart | On-demand `/native/proof/state` | Local dev, single-operator prototypes |
 | **BFT** *(adversarial opt-in)* | `--mode bft` | `3f + 1` Byzantine validator quorum (`validator_count >= 4`) + Joint Consensus | Per-block sealed Merkle root + external L1/L2 anchors | Multi-party adversarial markets, escrow, endowments, corridors |
 
-See [bench/README.md](bench/README.md) for reproducible in-process `muabase_db` throughput, SSE fanout, and Merkle latency benchmarks across these sealing profiles.
+See [bench/README.md](bench/README.md) for reproducible in-process `VeriTrie` throughput, SSE fanout, and Merkle latency benchmarks across these sealing profiles.
 
 ---
 
@@ -99,7 +99,7 @@ node tools/muabase-cli/bin/muabase.mjs doctor --json
 node tools/muabase-cli/bin/muabase.mjs dev ./my-app --mode standalone --port 8080 --dry-run
 ```
 
-> **Native runtime note:** Offline CLI, MCP, codegen, and proof-verification workflows require only Node.js 20+. Booting a live `psinode` locally uses a compiled `psinode` binary (via `--binary` or `PATH`; see [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md)). Tagged releases in [`.github/workflows/release-psinode.yml`](.github/workflows/release-psinode.yml) and [`Dockerfile.psinode`](Dockerfile.psinode) currently package the standalone `muabase_db` proof and benchmark tools.
+> **Native runtime note:** Offline CLI, MCP, codegen, and proof-verification workflows require only Node.js 20+. Booting a live `psinode` locally uses a compiled `psinode` binary (via `--binary` or `PATH`; see [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md)). Tagged releases in [`.github/workflows/release-psinode.yml`](.github/workflows/release-psinode.yml) and [`Dockerfile.psinode`](Dockerfile.psinode) currently package the standalone `VeriTrie` proof and benchmark tools.
 
 Connect a TypeScript/React frontend using `@muabase/headless-sdk` (workspace: `sdk/headless-sdk`):
 
@@ -226,7 +226,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 ```
 
 - **MCP & Skills:** [`tools/muabase-mcp/bin/muabase-mcp.mjs`](tools/muabase-mcp/bin/muabase-mcp.mjs), [`.mcp.json`](.mcp.json), [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json), [`.agents/skills/`](.agents/skills/muabase/SKILL.md), and [`doc/AGENT_SETUP.md`](doc/AGENT_SETUP.md).
-- **Muabase Studio (`packages/user/Studio/ui`):** Browser console featuring a `Cmd+K` palette, Triedent table explorer (`/tables`) with Merkle proof inspection, Actions & GraphQL playground (`/actions`), invariant simulators (`/invariants`), Headless SDK generator (`/sdk`), and Agents & MCP Hub (`/agents`).
+- **Muabase Studio (`packages/user/Studio/ui`):** Browser console featuring a `Cmd+K` palette, VeriTrie table explorer (`/tables`) with Merkle proof inspection, Actions & GraphQL playground (`/actions`), invariant simulators (`/invariants`), Headless SDK generator (`/sdk`), and Agents & MCP Hub (`/agents`).
 
 ---
 
@@ -236,8 +236,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 ├── spec/protocol-manifest.json   # Single source of truth for 15 services, 30 locale keys & invariants
 ├── blueprints/                   # Capability-tagged manifest.json + 8 reference app guides
 ├── libraries/
-│   ├── triedent/                 # Memory-mapped persistent trie (psibase core storage)
-│   └── muabase_db/               # C++20 COW-ART, DWAL, Merkleizer & realtime fanout bus
+│   └── veritrie/                 # Hermetic C++20 COW-ART, DWAL, Merkleizer & realtime fanout bus
 ├── packages/
 │   ├── system/                   # Core services (StagedTx, AuthDelegate, Credentials, Producers, Sites...)
 │   └── user/                     # Protocol services (Tokens, Lease, RiskPool, Claims, Evaluations, Netting,
@@ -260,8 +259,9 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 | [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md) | Software-as-Free-Speech, toil automation & Continuous Prudential Proof vs. paper licensing |
 | [doc/MUABASE_SPEC.md](doc/MUABASE_SPEC.md) | Normative protocol architecture, execution modes, formulas & custody/intent specs |
 | [compliance.md](compliance.md) | *Fiqh al-Mu‘amalat* jurisprudence, AAOIFI citations & ethical verification checklist |
-| [bench/README.md](bench/README.md) | Reproducible `muabase_db` vs. SQLite WAL benchmarks, SSE fanout & scope boundaries |
-| [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md) | Native `muabase_db` build and full `psinode` + Wasm compilation (Linux, Nix, macOS) |
+| [libraries/veritrie/README.md](libraries/veritrie/README.md) | Hermetic `VeriTrie` storage engine architecture, neutral trade-offs & upstream incubation guidance |
+| [bench/README.md](bench/README.md) | Reproducible `VeriTrie` vs. SQLite WAL benchmarks, SSE fanout & scope boundaries |
+| [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md) | Native `VeriTrie` (`libraries/veritrie`) build and full `psinode` + Wasm compilation (Linux, Nix, macOS) |
 | [doc/AGENT_SETUP.md](doc/AGENT_SETUP.md) | Multi-agent MCP + Skills installer and tool reference |
 | [AGENTS.md](AGENTS.md) · [llms.txt](llms.txt) | Contributor/agent hard rules & machine context |
 | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) | Local verification checks (`node --test tools/test-*.mjs`), coding conventions & vulnerability reporting |

@@ -19,10 +19,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /src
 COPY . .
 
-# Build standalone muabase_db native libraries, proof tool, and benchmarks
-RUN cmake -G Ninja -S libraries/muabase_db -B /build-db \
+# Build standalone VeriTrie native libraries, proof tool, and benchmarks
+RUN cmake -G Ninja -S libraries/veritrie -B /build-db \
     -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \
-    -DMUABASE_DB_BUILD_BENCH=ON \
+    -DVERITRIE_BUILD_BENCH=ON \
     && cmake --build /build-db -j \
     && ctest --test-dir /build-db --output-on-failure
 
@@ -36,8 +36,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /data
 
-COPY --from=builder /build-db/muabase-proof-tool /usr/local/bin/muabase-proof-tool
-COPY --from=builder /build-db/muabase_db_bench /usr/local/bin/muabase_db_bench
+COPY --from=builder /build-db/veritrie-proof-tool /usr/local/bin/veritrie-proof-tool
+COPY --from=builder /build-db/veritrie_bench /usr/local/bin/veritrie_bench
 COPY --from=builder /build-db/realtime_fanout_bench /usr/local/bin/realtime_fanout_bench
 
 # When prebuilt psidk/bin/psinode is supplied during release packaging, copy it into PATH
@@ -49,4 +49,4 @@ LABEL org.opencontainers.image.source="https://github.com/tseyt/muabase" \
       org.opencontainers.image.description="Muabase verifiable runtime & DWAL Merkle tools" \
       org.opencontainers.image.licenses="MIT"
 
-CMD ["muabase-proof-tool", "--help"]
+CMD ["veritrie-proof-tool", "--help"]

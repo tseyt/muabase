@@ -3,7 +3,7 @@
 This directory contains reproducible, open-source benchmarks for Muabase components. Every published number discloses hardware, compiler flags, durability settings, latency percentiles (`p50` / `p99`), and explicit scope boundaries.
 
 > **Scope Notice (Apples-to-Apples Discipline):**
-> `muabase_db_bench.cpp` benchmarks the **in-process C++20 storage & Merkle engine** (`libraries/muabase_db`) against **in-process SQLite 3.45 WAL** on the same machine. It does **not** measure end-to-end network, HTTP/SSE serialization, Wasm VM dispatch, or `3f + 1` BFT consensus. End-to-end `psinode` benchmarks will be published separately once the full multi-node harness is wired.
+> `veritrie_bench.cpp` benchmarks the **in-process C++20 storage & Merkle engine** (`libraries/veritrie`) against **in-process SQLite 3.45 WAL** on the same machine. It does **not** measure end-to-end network, HTTP/SSE serialization, Wasm VM dispatch, or `3f + 1` BFT consensus. End-to-end `psinode` benchmarks will be published separately once the full multi-node harness is wired.
 
 ---
 
@@ -25,20 +25,19 @@ To stay directly comparable with modern embedded-logic backend benchmarks (such 
 Prerequisites: `g++` (C++20), OpenSSL (`libssl-dev`), and optionally SQLite (`libsqlite3-dev`).
 
 ```bash
-# Build with SQLite baseline comparison
-g++ -O3 -std=c++20 -DNDEBUG -DWITH_SQLITE -Ilibraries/muabase_db/include \
-  libraries/muabase_db/src/*.cpp bench/muabase_db_bench.cpp \
-  -lsqlite3 -lcrypto -lpthread -o /tmp/muabase_db_bench
+# Build via CMake with VeriTrie tests, proof tool, and SQLite comparison
+cmake -G Ninja -S libraries/veritrie -B build-native -DCMAKE_BUILD_TYPE=Release -DVERITRIE_BUILD_BENCH=ON
+cmake --build build-native -j
 
 # Run full benchmark (human-readable or machine-readable JSON)
-/tmp/muabase_db_bench
-/tmp/muabase_db_bench --json
+./build-native/veritrie_bench
+./build-native/veritrie_bench --json
 
 # Fast CI smoke mode
-/tmp/muabase_db_bench --fast --json
+./build-native/veritrie_bench --fast --json
 ```
 
-Without `libsqlite3-dev`, omit `-DWITH_SQLITE -lsqlite3` to benchmark `muabase_db` standalone.
+Without `libsqlite3-dev`, `VERITRIE_BUILD_BENCH=ON` automatically builds `veritrie_bench` standalone without SQLite.
 
 ---
 
@@ -50,12 +49,12 @@ Measured on: **2-vCPU Intel Xeon @ 2.30 GHz (KVM VM), 7.8 GiB RAM, Ubuntu 24.04,
 
 | Engine & Durability Mode | `α = 0.0` TPS | `α = 0.0` p50 / p99 | `α = 1.5` TPS | `α = 1.5` p50 / p99 | Durability Guarantee |
 | :--- | ---: | ---: | ---: | ---: | :--- |
-| `muabase_db` DWAL (buffered WAL) | 186,926 | 3.82 µs / 12.65 µs | 331,872 | 2.52 µs / 8.10 µs | CRC32 WAL write to OS page cache (no `fdatasync`) |
-| `muabase_db` DWAL + `CowArt` + Merkle / 1k | 37,837 | 5.79 µs / 34.53 µs | 154,996 | 2.54 µs / 11.13 µs | Buffered WAL + persistent COW-ART + SHA-256 root / 1k ops |
-| `muabase_db` DWAL (group-commit / 64 `fdatasync`) | 11,004 | 6.45 µs / 5.17 ms | 10,054 | 2.78 µs / 5.37 ms | `fdatasync` every 64 transfers (amortized durable WAL) |
-| `muabase_db` `TxSession` (COW snapshot / tx) | 31,631 | 13.79 µs / 68.72 µs | 29,728 | 15.31 µs / 80.83 µs | Per-tx immutable snapshot + `ChangeSet` interval tracking |
+| `veritrie` DWAL (buffered WAL) | 186,926 | 3.82 µs / 12.65 µs | 331,872 | 2.52 µs / 8.10 µs | CRC32 WAL write to OS page cache (no `fdatasync`) |
+| `veritrie` DWAL + `CowArt` + Merkle / 1k | 37,837 | 5.79 µs / 34.53 µs | 154,996 | 2.54 µs / 11.13 µs | Buffered WAL + persistent COW-ART + SHA-256 root / 1k ops |
+| `veritrie` DWAL (group-commit / 64 `fdatasync`) | 11,004 | 6.45 µs / 5.17 ms | 10,054 | 2.78 µs / 5.37 ms | `fdatasync` every 64 transfers (amortized durable WAL) |
+| `veritrie` `TxSession` (COW snapshot / tx) | 31,631 | 13.79 µs / 68.72 µs | 29,728 | 15.31 µs / 80.83 µs | Per-tx immutable snapshot + `ChangeSet` interval tracking |
 | SQLite 3.45 WAL (`synchronous=NORMAL`) | 34,928 | 21.80 µs / 112.78 µs | 46,154 | 17.25 µs / 87.75 µs | WAL write without per-commit `fsync` |
-| `muabase_db` DWAL (per-tx `fdatasync`) | 195 | 5.11 ms / 6.60 ms | 190 | 5.10 ms / 7.21 ms | 1× `fdatasync` per transfer via `apply_batch(..., sync=true)` |
+| `veritrie` DWAL (per-tx `fdatasync`) | 195 | 5.11 ms / 6.60 ms | 190 | 5.10 ms / 7.21 ms | 1× `fdatasync` per transfer via `apply_batch(..., sync=true)` |
 | SQLite 3.45 WAL (`synchronous=FULL`) | 174 | 5.63 ms / 8.56 ms | 190 | 5.21 ms / 6.73 ms | 1× `fsync` per transfer |
 
 ### Execution Mode Comparison (`--mode standalone | anchor | bft`, `--fast` `N = 2,000` accounts)
@@ -95,9 +94,9 @@ Measured on the same 2-vCPU VM (`--fast`, in-process storage & Merkle sealing wi
 
 SpacetimeDB’s May 2026 benchmark reports **279k–304k TPS end-to-end** (p50 ~7.4–8.1 ms) on a 24-vCPU Intel 14900K using 64 clients with 40-deep pipelining (2,560 inflight) and a pipelined durable WAL. Do **not** compare the in-process storage numbers above directly against SpacetimeDB’s end-to-end numbers:
 
-| Dimension | SpacetimeDB 2.0 | Muabase (`psinode` + `muabase_db`) |
+| Dimension | SpacetimeDB 2.0 | Muabase (`psinode` + `VeriTrie`) |
 | :--- | :--- | :--- |
-| **Execution model** | In-process V8/Wasm reducers over in-memory tables | Deterministic Wasm services over memory-mapped Trie (`Triedent` / `muabase_db`) |
+| **Execution model** | In-process V8/Wasm reducers over in-memory tables | Deterministic Wasm services over ordered VeriTrie COW-ART storage (`libraries/veritrie`) |
 | **Consensus / Replication** | Single-node (Standalone) or CFT replication (Cloud) | `3f + 1` Byzantine Fault Tolerant (BFT) consensus |
 | **Cryptographic state proofs** | Not provided | Per-block canonical SHA-256 Merkle roots + offline inclusion/non-inclusion proofs (`muabase.dwal_merkle.v1`) |
 | **Primary optimization target** | Maximum mutable real-time throughput (games, chat, live state) | Verifiable, non-custodial multi-party state transitions with consensus-enforced invariants |

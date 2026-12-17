@@ -7,7 +7,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-# Run all fast local checks (tools, drift guards, Rust core, SDK, and C++ muabase_db)
+# Run all fast local checks (tools, drift guards, Rust core, SDK, and C++ VeriTrie)
 check: test-db test-tools-live test-rust test-sdk
 
 # Run Node CLI, MCP, codegen, LaTeX, quickstart drift guards, and npm pack tests
@@ -29,21 +29,21 @@ test-sdk:
     npm --prefix sdk/headless-sdk run typecheck
     npm --prefix sdk/headless-sdk test
 
-# Build standalone C++20 muabase_db library, BDD suites, proof tool, and benchmarks
+# Build standalone C++20 VeriTrie library, BDD suites, proof tool, and benchmarks
 build-db:
     @gen=""; command -v ninja >/dev/null 2>&1 && gen="-G Ninja"; \
-    cmake ${gen} -S libraries/muabase_db -B build-native \
+    cmake ${gen} -S libraries/veritrie -B build-native \
       -DCMAKE_BUILD_TYPE=Release \
-      -DMUABASE_DB_BUILD_BENCH=ON
+      -DVERITRIE_BUILD_BENCH=ON
     cmake --build build-native -j
 
-# Build and run all C++20 muabase_db BDD suites
+# Build and run all C++20 VeriTrie BDD suites
 test-db: build-db
     ctest --test-dir build-native --output-on-failure
 
 # Run fast JSON smoke benchmarks for storage and realtime fanout
 bench-db: build-db
-    ./build-native/muabase_db_bench --fast --json
+    ./build-native/veritrie_bench --fast --json
     ./build-native/realtime_fanout_bench --fast --json
 
 # Stage and verify isolated npm tarballs for @muabase/headless-sdk, @muabase/mcp, and @muabase/cli

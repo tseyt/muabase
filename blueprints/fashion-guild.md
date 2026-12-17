@@ -73,7 +73,7 @@ export async function listDesignerGarment(params: {
 
 ## 4. Real-Time Guild Catalog Hook
 
-Use `useMuabaseTable` to subscribe to active rental inventory (`lease`). Data updates reactively via Server-Sent Events (SSE) directly from memory-mapped Trie storage (`Triedent`):
+Use `useMuabaseTable` to subscribe to active rental inventory (`lease`). Data updates reactively via Server-Sent Events (SSE) directly from verifiable Trie storage (`VeriTrie`):
 
 ```tsx
 // components/ItemCatalog.tsx

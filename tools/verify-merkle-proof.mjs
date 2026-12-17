@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Zero-dependency offline verifier for Muabase `muabase.dwal_merkle.v1` JSON proofs.
-// Cryptographically mirrors libraries/muabase_db/src/merkle_verify.cpp and detail/merkle_hash.hpp (domain tags 0x01/0x02/0x03).
+// Cryptographically mirrors libraries/veritrie/src/merkle_verify.cpp and detail/merkle_hash.hpp (domain tags 0x01/0x02/0x03).
 
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -138,7 +138,7 @@ function decodeStep(step) {
 
 /**
  * Shared bottom-up fold over split nodes from leaf/terminal split back to the root envelope.
- * Mirrors `fold_proof_to_root` in `libraries/muabase_db/src/merkle_verify.cpp`.
+ * Mirrors `fold_proof_to_root` in `libraries/veritrie/src/merkle_verify.cpp`.
  */
 function foldSplitPath(steps, splitPositions, targetKey, bottomCore) {
   let curCore = bottomCore;

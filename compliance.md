@@ -7,7 +7,7 @@
 
 ## 1. Executive Summary & Juridical Philosophy
 
-Muabase is a verifiable, real-time backend—fusing a deterministic Wasm runtime (`psibase`), memory-mapped persistent trie storage (`Triedent` + `libraries/muabase_db`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in)—engineered to enforce commercial, custodial, and evidentiary invariants aligned with classical Hanafi-Maturidi epistemology and Islamic commercial jurisprudence (**Fiqh al-Mu‘amalat**).
+Muabase is a verifiable, real-time backend—fusing a deterministic Wasm runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in)—engineered to enforce commercial, custodial, and evidentiary invariants aligned with classical Hanafi-Maturidi epistemology and Islamic commercial jurisprudence (**Fiqh al-Mu‘amalat**).
 
 Many conventional payment platforms, custodial exchanges, and smart contract networks expose participants to structural failures:
 1. **High Intermediary Take-Rates & Late-Fee Extraction (*Riba*):** Centralized marketplaces often charge 20%–35% platform take-rates or retain borrower late fees and cancellation penalties as revenue.

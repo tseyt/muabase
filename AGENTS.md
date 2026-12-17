@@ -1,6 +1,6 @@
 # AGENTS.md — Muabase AI Agent Instructions
 
-Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-time backend built on `psibase` and memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`), grounded in the Four-Pillar Architectural Thesis: **Constrain the Machine, Free the Human** (*Ḥawāss*/*Khabar*/*ʿAql* epistemic hygiene across a strict 3-Zone boundary; Software-as-Free-Speech + Continuous Prudential Proof; Preserved Moral Agency via `IntentPreview`; and Automating Toil to protect human *waqt* and *ʿaql*).
+Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-time backend built on `psibase` and verifiable ordered copy-on-write trie storage (`VeriTrie` + `libraries/veritrie`), grounded in the Four-Pillar Architectural Thesis: **Constrain the Machine, Free the Human** (*Ḥawāss*/*Khabar*/*ʿAql* epistemic hygiene across a strict 3-Zone boundary; Software-as-Free-Speech + Continuous Prudential Proof; Preserved Moral Agency via `IntentPreview`; and Automating Toil to protect human *waqt* and *ʿaql*).
 
 ## Quick Orientation
 

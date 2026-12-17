@@ -13,10 +13,16 @@ import {
 
 const toolsDir = dirname(fileURLToPath(import.meta.url));
 const proofToolPath =
-  process.env.MUABASE_PROOF_TOOL || resolve(toolsDir, '../build-native/muabase-proof-tool');
+  process.env.VERITRIE_PROOF_TOOL ||
+  process.env.MUABASE_PROOF_TOOL ||
+  resolve(toolsDir, '../build-native/veritrie-proof-tool');
 
 test('GIVEN live C++ dwal_merkle proofs WHEN verified offline in JS THEN leaf, terminal, subtree, single-entry, and non-inclusion proofs pass and tampering fails', (t) => {
-  const requireBinary = Boolean(process.env.REQUIRE_PROOF_TOOL || process.env.MUABASE_PROOF_TOOL);
+  const requireBinary = Boolean(
+    process.env.REQUIRE_PROOF_TOOL ||
+      process.env.VERITRIE_PROOF_TOOL ||
+      process.env.MUABASE_PROOF_TOOL,
+  );
   if (!existsSync(proofToolPath)) {
     if (requireBinary) {
       assert.fail(`Expected built C++ binary at ${proofToolPath}`);

@@ -92,7 +92,7 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_preview_intent` | Build deterministic pre-flight `muabase.intent.v1` `IntentPreview` and `intentHash` |
 | Tool | `muabase_check_solvency` | Evaluate compartmental custody solvency (`SOLVENT` / `FROZEN_*`) and *Taṭhīr* sweep |
 | Tool | `muabase_validate_action` | Offline pre-flight invariant guard check before sending writes |
-| Tool | `muabase_query_graphql` | Live GraphQL query against `psinode` Triedent tables |
+| Tool | `muabase_query_graphql` | Live GraphQL query against `psinode` VeriTrie tables |
 | Tool | `muabase_call_action` | Guarded Wasm action dispatch (supports `dryRun: true`) |
 | Tool | `muabase_fetch_state_proof` | Fetch `muabase.dwal_merkle.v1` proof from `POST /native/proof/state` |
 | Tool | `muabase_verify_merkle_proof` | Offline cryptographic Merkle proof verification |

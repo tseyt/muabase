@@ -74,7 +74,7 @@ export async function createInfrastructurePool(params: {
 
 ## 4. Real-Time Glass Vault Treasury Hook
 
-Use `useMuabaseTable` to subscribe directly to real-time treasury inflows, asset valuations, and stabilization reserve balances. Data updates reactively via Server-Sent Events (SSE) from memory-mapped Trie storage (`Triedent`):
+Use `useMuabaseTable` to subscribe directly to real-time treasury inflows, asset valuations, and stabilization reserve balances. Data updates reactively via Server-Sent Events (SSE) from verifiable Trie storage (`VeriTrie`):
 
 ```tsx
 // components/TreasuryDashboard.tsx

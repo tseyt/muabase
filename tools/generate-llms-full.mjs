@@ -5,7 +5,7 @@
  *
  * Compiles the authoritative Muabase documentation, canonical manifests,
  * specifications, benchmarks, agent skills, reference blueprints, TypeScript
- * Headless SDK, C++20 `muabase_db` headers, and Rust `muabase_core` modules
+ * Headless SDK, C++20 `veritrie` headers, and Rust `muabase_core` modules
  * into LLM-ready Markdown files following the llmstxt.org convention.
  *
  * Usage:
@@ -124,12 +124,12 @@ export function collectSections(repoRoot = REPO_ROOT) {
     }));
 
   const sdkFiles = listSdkFiles(repoRoot).map((path) => ({ path, label: path }));
-  const cppIncludeDir = join(repoRoot, "libraries", "muabase_db", "include", "muabase_db");
+  const cppIncludeDir = join(repoRoot, "libraries", "veritrie", "include", "veritrie");
   const cppHeaders = existsSync(cppIncludeDir)
     ? readdirSync(cppIncludeDir)
         .filter((f) => f.endsWith(".hpp") && statSync(join(cppIncludeDir, f)).isFile())
         .sort((a, b) => a.localeCompare(b))
-        .map((f) => `libraries/muabase_db/include/muabase_db/${f}`)
+        .map((f) => `libraries/veritrie/include/veritrie/${f}`)
         .map((path) => ({ path, label: path }))
     : [];
   const rustCoreFiles = listFilesSorted(
@@ -169,6 +169,7 @@ export function collectSections(repoRoot = REPO_ROOT) {
         { path: "doc/REGULATORY_THESIS.md", label: "Software-as-Free-Speech, Continuous Solvency & Toil Automation Thesis" },
         { path: "doc/src/default-apps/sites.md", label: "Verifiable On-Chain Frontends (`sites`) & CSP Isolation" },
         { path: "bench/README.md", label: "Reproducible Storage, Fanout & Merkle Benchmarks" },
+        { path: "libraries/veritrie/README.md", label: "VeriTrie Hermetic Storage Engine Architecture & Trade-offs" },
         { path: "doc/AGENT_SETUP.md", label: "One-Command Multi-Agent & MCP Setup Guide" },
         { path: "doc/BUILD_FROM_SOURCE.md", label: "Building Muabase from Source" },
         { path: "CONTRIBUTING.md", label: "Contributing Guide & Fast Local Checks" },
@@ -202,7 +203,7 @@ export function collectSections(repoRoot = REPO_ROOT) {
     {
       id: "part-7",
       slug: "core",
-      title: "Part 7: Core Engine Interfaces (`muabase_db` C++20 Headers & `muabase_core` Rust)",
+      title: "Part 7: Core Engine Interfaces (`veritrie` C++20 Headers & `muabase_core` Rust)",
       files: [...cppHeaders, ...rustCoreFiles],
     },
   ];
@@ -252,14 +253,14 @@ function buildRepositoryMap(repoRoot) {
     "",
     "| Layer | Path | Purpose |",
     "| :--- | :--- | :--- |",
-    "| Storage & Merkle Engine (C++20) | `libraries/muabase_db/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `muabase.dwal_merkle.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |",
+    "| Storage & Merkle Engine (C++20) | `libraries/veritrie/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `muabase.dwal_merkle.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |",
     "| Core Rust Invariants | `rust/muabase_core/` | Shared validation, attestation, triage, Schulze Condorcet, privacy commitments, `#[view]` gates, WebAuthn P-256 |",
     "| In-Process Test Harness | `rust/muabase_test/` | Atomic rollback `TestContext`, private table enforcement, deterministic clock/RNG |",
     "| Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, React `useMuabaseTable`, offline Merkle verification, recipes |",
     "| Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli`, `@muabase/mcp` (14 tools / 11 resources / 2 prompts), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |",
     "| Studio UI | `packages/user/Studio/ui/` | Browser-based table inspector, Wasm action playground, invariant simulator, Agents & MCP Hub |",
     "| Specs & Blueprints | `spec/`, `blueprints/`, `doc/` | Single-source `protocol-manifest.json`, `blueprints/manifest.json`, 8 reference app blueprints, mdBook docs |",
-    "| Reproducible Benchmarks | `bench/` | C++20 `muabase_db_bench` (vs SQLite WAL) and `realtime_fanout_bench` |",
+    "| Reproducible Benchmarks | `bench/` | C++20 `veritrie_bench` (vs SQLite WAL) and `realtime_fanout_bench` |",
     "",
     "### Canonical 15 Wasm Services -> Package Paths",
     "",
@@ -341,7 +342,7 @@ export function generateLlmsFull(repoRoot = REPO_ROOT, options = {}) {
     title,
     "",
     "> **Single-file full-context reference for large-context LLMs (Gemini, Claude, ChatGPT, etc.).**",
-    "> Muabase is a verifiable, real-time backend—fusing a deterministic WebAssembly application runtime, memory-mapped database (`Triedent` / `muabase_db`), GraphQL/SSE subscriptions, verifiable on-chain frontends (`sites`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and `3f + 1` BFT consensus into one runtime with zero backend middleware.",
+    "> Muabase is a verifiable, real-time backend—fusing a deterministic WebAssembly application runtime, verifiable storage engine (`VeriTrie` / `libraries/veritrie`), GraphQL/SSE subscriptions, verifiable on-chain frontends (`sites`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and `3f + 1` BFT consensus into one runtime with zero backend middleware.",
     ">",
     "> - Compact machine index: `llms.txt`",
     sectionSummary,

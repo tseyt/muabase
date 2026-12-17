@@ -27,11 +27,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake ninja-build g++ libssl-dev libsqlite3-dev
 
-      - name: Build muabase_db native tools & run BDD suites
+      - name: Build VeriTrie native tools & run BDD suites
         run: |
-          cmake -G Ninja -S libraries/muabase_db -B build-native \
+          cmake -G Ninja -S libraries/veritrie -B build-native \
             -DCMAKE_BUILD_TYPE=Release \
-            -DMUABASE_DB_BUILD_BENCH=ON
+            -DVERITRIE_BUILD_BENCH=ON
           cmake --build build-native -j
           ctest --test-dir build-native --output-on-failure
 
@@ -40,8 +40,8 @@ jobs:
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           mkdir -p dist/muabase-${RELEASE_TAG}-linux-x86_64/bin
-          cp build-native/muabase-proof-tool \
-             build-native/muabase_db_bench \
+          cp build-native/veritrie-proof-tool \
+             build-native/veritrie_bench \
              build-native/realtime_fanout_bench \
              dist/muabase-${RELEASE_TAG}-linux-x86_64/bin/
           tar -C dist -czf dist/muabase-${RELEASE_TAG}-linux-x86_64.tar.gz muabase-${RELEASE_TAG}-linux-x86_64

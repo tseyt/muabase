@@ -55,7 +55,7 @@ assert!(res.is_err());
 assert!(ctx.db.get("items", "1").is_none());
 ```
 
-If you built the native C++ proof tool (`build-native/muabase-proof-tool`), enforce live C++ Merkle vector verification as well:
+If you built the native C++ proof tool (`build-native/veritrie-proof-tool`), enforce live C++ Merkle vector verification as well:
 
 ```bash
 REQUIRE_PROOF_TOOL=1 node --test tools/test-verify-merkle-proof.mjs

@@ -5,7 +5,7 @@
 > **Related Documents:** [`OPINIONS.md`](../OPINIONS.md) · [`doc/MUABASE_SPEC.md`](./MUABASE_SPEC.md) · [`compliance.md`](../compliance.md) · [`blueprints/amanah-cooperative.md`](../blueprints/amanah-cooperative.md)
 
 > [!NOTE]
-> **Not Legal Advice:** This document states software engineering convictions, threat models, and architectural guarantees implemented in Muabase's WebAssembly runtime (`psibase` + `Triedent`). Regulatory classification in any specific jurisdiction depends on operator conduct, corporate licensing, and local counsel.
+> **Not Legal Advice:** This document states software engineering convictions, threat models, and architectural guarantees implemented in Muabase's WebAssembly runtime (`psibase` + `VeriTrie`). Regulatory classification in any specific jurisdiction depends on operator conduct, corporate licensing, and local counsel.
 
 ---
 
@@ -33,7 +33,7 @@ Muabase draws a strict **3-Zone Boundary** so consensus storage is never pollute
 
 | Zone | Trust & Execution Domain | What Lives Here | Examples in Muabase |
 |---|---|---|---|
-| **Zone 1: Deterministic State Invariants** | On-chain Wasm + `Triedent` (`muabase_core`) | Mathematical custody & solvency rules, exact integer splits (`u128`/`u64`), 32-byte `intent_hash` & commitment receipts, badge/quorum checks | `custody`, `payrails`, `lease`, `tokens`, `waqf`, `escrow`, `staged-tx` |
+| **Zone 1: Deterministic State Invariants** | On-chain Wasm + `VeriTrie` (`muabase_core`) | Mathematical custody & solvency rules, exact integer splits (`u128`/`u64`), 32-byte `intent_hash` & commitment receipts, badge/quorum checks | `custody`, `payrails`, `lease`, `tokens`, `waqf`, `escrow`, `staged-tx` |
 | **Zone 2: Accredited Human Testimony & *Shura*** | Circle-governed consensus receipts | Domain competence badges (`humanitarian-verifier`, `cpa-auditor`, `shariah-reviewer`, `rwa-appraiser`, `amanah-custodian`), 2-of-3 *Tahkim* rulings, binary recall | `creds`, `groups`, `claims`, `evals` (artifact digests only) |
 | **Zone 3: Private & Off-Chain Compute** | Client devices, selective-disclosure envelopes, off-chain workers | Plaintext KYC/PII, physical appraisals, brokerage PDFs, WebRTC media calls, high-throughput scoring/BI | `sdk/headless-sdk/src/privacy.ts` (`AES-256-GCM`), off-chain Postgres/DuckDB BI |
 

@@ -41,7 +41,7 @@ flowchart TD
 
 ## Native Realtime Push (`/events/sse` & `/events`)
 
-`psinode` exposes native table-change subscriptions powered by `muabase_db::RealtimeEventBus`, which filters committed `ChangeSet` write intervals (`AccessRange::is_write`) against subscribed `(service, table, prefix)` filters:
+`psinode` exposes native table-change subscriptions powered by `veritrie::RealtimeEventBus`, which filters committed `ChangeSet` write intervals (`AccessRange::is_write`) against subscribed `(service, table, prefix)` filters:
 
 - **SSE endpoint:** `GET /events/sse?service=<slug>&table=<table>[&prefix=<utf8>][&includeProof=true][&lastEventId=<seq>]`
 - **Event frame:** `id: <seqId>\nevent: tableUpdate\ndata: {"event":"tableUpdate","seqId":...,"blockNum":...,"service":...,"table":...,"writtenRanges":...}`

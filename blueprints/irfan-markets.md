@@ -65,7 +65,7 @@ export async function createEthicalPredictionMarket(params: {
 
 ## 4. Real-Time Market Board Hook
 
-Use `useMuabaseTable` to subscribe to active namespace-scoped ranking rounds directly from memory-mapped Trie storage (`Triedent`):
+Use `useMuabaseTable` to subscribe to active namespace-scoped ranking rounds directly from verifiable Trie storage (`VeriTrie`):
 
 ```tsx
 // components/MarketBoard.tsx

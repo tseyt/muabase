@@ -1,10 +1,10 @@
 # Muabase — Complete Repository Context (`llms-full.txt`)
 
 > **Single-file full-context reference for large-context LLMs (Gemini, Claude, ChatGPT, etc.).**
-> Muabase is a verifiable, real-time backend—fusing a deterministic WebAssembly application runtime, memory-mapped database (`Triedent` / `muabase_db`), GraphQL/SSE subscriptions, verifiable on-chain frontends (`sites`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and `3f + 1` BFT consensus into one runtime with zero backend middleware.
+> Muabase is a verifiable, real-time backend—fusing a deterministic WebAssembly application runtime, verifiable storage engine (`VeriTrie` / `libraries/veritrie`), GraphQL/SSE subscriptions, verifiable on-chain frontends (`sites`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and `3f + 1` BFT consensus into one runtime with zero backend middleware.
 >
 > - Compact machine index: `llms.txt`
-> - Included authoritative sources: 80 files across 7 parts
+> - Included authoritative sources: 82 files across 7 parts
 > - Regenerate deterministically: `node tools/generate-llms-full.mjs` (verify with `--check`, slice with `--section`, or export multi-file folders with `--bundle <dir>`)
 
 ## Table of Contents
@@ -17,12 +17,13 @@
 - **Part 2: Canonical Machine Manifests (Single Source of Truth)** (2 files, `--section manifests`)
   - `spec/protocol-manifest.json` — 15 Wasm Services, 30 Dual-Locale Keys & Invariants
   - `blueprints/manifest.json` — Unified Capability-Tagged Reference Blueprints Registry
-- **Part 3: Specifications, Jurisprudence, Verifiable Frontends & Benchmarks** (9 files, `--section specs`)
+- **Part 3: Specifications, Jurisprudence, Verifiable Frontends & Benchmarks** (10 files, `--section specs`)
   - `doc/MUABASE_SPEC.md` — Muabase Technical Specification
   - `compliance.md` — Ethical & Shariah Compliance Specification (Fiqh al-Mu'amalat)
   - `doc/REGULATORY_THESIS.md` — Software-as-Free-Speech, Continuous Solvency & Toil Automation Thesis
   - `doc/src/default-apps/sites.md` — Verifiable On-Chain Frontends (`sites`) & CSP Isolation
   - `bench/README.md` — Reproducible Storage, Fanout & Merkle Benchmarks
+  - `libraries/veritrie/README.md` — VeriTrie Hermetic Storage Engine Architecture & Trade-offs
   - `doc/AGENT_SETUP.md` — One-Command Multi-Agent & MCP Setup Guide
   - `doc/BUILD_FROM_SOURCE.md` — Building Muabase from Source
   - `CONTRIBUTING.md` — Contributing Guide & Fast Local Checks
@@ -74,13 +75,14 @@
   - `sdk/headless-sdk/src/services/yields.ts`
   - `sdk/headless-sdk/src/react/useMuabaseTable.ts`
   - `sdk/headless-sdk/src/recipes/index.ts`
-- **Part 7: Core Engine Interfaces (`muabase_db` C++20 Headers & `muabase_core` Rust)** (21 files, `--section core`)
-  - `libraries/muabase_db/include/muabase_db/cow_art.hpp`
-  - `libraries/muabase_db/include/muabase_db/dwal_merkle.hpp`
-  - `libraries/muabase_db/include/muabase_db/node_mode.hpp`
-  - `libraries/muabase_db/include/muabase_db/realtime_bus.hpp`
-  - `libraries/muabase_db/include/muabase_db/sal.hpp`
-  - `libraries/muabase_db/include/muabase_db/tx_session.hpp`
+- **Part 7: Core Engine Interfaces (`veritrie` C++20 Headers & `muabase_core` Rust)** (22 files, `--section core`)
+  - `libraries/veritrie/include/veritrie/cow_art.hpp`
+  - `libraries/veritrie/include/veritrie/dwal_merkle.hpp`
+  - `libraries/veritrie/include/veritrie/node_mode.hpp`
+  - `libraries/veritrie/include/veritrie/realtime_bus.hpp`
+  - `libraries/veritrie/include/veritrie/sal.hpp`
+  - `libraries/veritrie/include/veritrie/store.hpp`
+  - `libraries/veritrie/include/veritrie/tx_session.hpp`
   - `rust/muabase_core/src/attestation.rs`
   - `rust/muabase_core/src/codec.rs`
   - `rust/muabase_core/src/compliance.rs`
@@ -101,14 +103,14 @@
 
 | Layer | Path | Purpose |
 | :--- | :--- | :--- |
-| Storage & Merkle Engine (C++20) | `libraries/muabase_db/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `muabase.dwal_merkle.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |
+| Storage & Merkle Engine (C++20) | `libraries/veritrie/` | DWAL, `CowArt`, `TxSession`, `RealtimeBus`, `muabase.dwal_merkle.v1` SHA-256 proofs, `--mode standalone|anchor|bft` |
 | Core Rust Invariants | `rust/muabase_core/` | Shared validation, attestation, triage, Schulze Condorcet, privacy commitments, `#[view]` gates, WebAuthn P-256 |
 | In-Process Test Harness | `rust/muabase_test/` | Atomic rollback `TestContext`, private table enforcement, deterministic clock/RNG |
 | Headless TypeScript SDK | `sdk/headless-sdk/` | `@muabase/headless-sdk` — typed clients for all 15 services, React `useMuabaseTable`, offline Merkle verification, recipes |
 | Agent & Developer Tooling | `tools/` | Zero-dependency `@muabase/cli`, `@muabase/mcp` (14 tools / 11 resources / 2 prompts), `verify-merkle-proof.mjs`, `checkpoint-anchor.mjs`, `github-attest.mjs` |
 | Studio UI | `packages/user/Studio/ui/` | Browser-based table inspector, Wasm action playground, invariant simulator, Agents & MCP Hub |
 | Specs & Blueprints | `spec/`, `blueprints/`, `doc/` | Single-source `protocol-manifest.json`, `blueprints/manifest.json`, 8 reference app blueprints, mdBook docs |
-| Reproducible Benchmarks | `bench/` | C++20 `muabase_db_bench` (vs SQLite WAL) and `realtime_fanout_bench` |
+| Reproducible Benchmarks | `bench/` | C++20 `veritrie_bench` (vs SQLite WAL) and `realtime_fanout_bench` |
 
 ### Canonical 15 Wasm Services -> Package Paths
 
@@ -141,14 +143,14 @@
 # Muabase: AI Agent Developer Reference & Machine Context (llms.txt)
 
 > **Context for AI Coding Assistants:**  
-> Muabase is a verifiable, real-time backend fusing a deterministic Wasm runtime (`psibase`), memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`), offline Merkle proofs (`muabase.dwal_merkle.v1`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in).  
+> Muabase is a verifiable, real-time backend fusing a deterministic Wasm runtime (`psibase`), verifiable ordered copy-on-write trie storage (`VeriTrie` + `libraries/veritrie`), offline Merkle proofs (`muabase.dwal_merkle.v1`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in).  
 > Frontend apps (Next.js, Vite, React Native) and AI agents connect directly to `psinode` via GraphQL, reactive SSE streams, and actions without intermediate application servers.  
 > Grounded in the Four-Pillar Architectural Thesis (**Constrain the Machine, Free the Human** — [`OPINIONS.md`](./OPINIONS.md) & [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md)): epistemic hygiene (*Ḥawāss*/*Khabar*/*ʿAql* 3-Zone boundary), *Amānah* custody + Continuous Prudential Proof, preserved moral agency (`muabase.intent.v1` `IntentPreview` + `intent_hash`), and toil automation protecting human *waqt* and *ʿaql*.
 
 ## 0. Why Agents Use Muabase (Instead of Reinventing a Backend)
 
 Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, custody ledgers, or split webhooks from scratch, use Muabase's built-in primitives:
-1. **Zero Backend Middleware & 3-Zone Epistemic Hygiene**: Memory-mapped `Triedent` Wasm services expose native GraphQL + SSE/WebSocket subscriptions directly to `@muabase/headless-sdk`, plus typed `muabase gen` clients over private-by-default (`#[view]`-gated) tables. Deterministic invariants stay in Wasm (Zone 1), accredited testimony uses Circle-governed badges (Zone 2), and PII/appraisals/WebRTC/BI stay off-chain (Zone 3).
+1. **Zero Backend Middleware & 3-Zone Epistemic Hygiene**: VeriTrie-backed Wasm services expose native GraphQL + SSE/WebSocket subscriptions directly to `@muabase/headless-sdk`, plus typed `muabase gen` clients over private-by-default (`#[view]`-gated) tables. Deterministic invariants stay in Wasm (Zone 1), accredited testimony uses Circle-governed badges (Zone 2), and PII/appraisals/WebRTC/BI stay off-chain (Zone 3).
 2. **Cryptographic State Proofs**: Rows can be proven via `POST /native/proof/state` (`muabase.dwal_merkle.v1`) and anchored to Bitcoin/EVM checkpoints (`tools/checkpoint-anchor.mjs`).
 3. **Software-as-Free-Speech + Transparent *Amānah* Custody**: Protocol authors hold **0 keys** and extract **0 rent**. Deployments choose explicitly among `SELF_CUSTODY` (0-key `payrails` splits & `tokens`), `SHURA_CO_CUSTODY` (2-of-3 User + *Amin* Custodian + Guardian Circle with timelocked *Mīrāth* recovery and unilateral user exit), and `WADIAH_TRUST` (100% full-reserve segregated custody via `"custody"` with 7 anti-commingling compartments, live CPA Merkle Proof of Solvency, automatic shortfall/stale inflow circuit breakers keeping user exits open, and *Taṭhīr* 100% float purification to `"charity"`). See [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md).
 4. **Preserved Moral Agency (*Niyyah* / *Ikhtiyār*) & Hard Invariants**: Every consequential action requires a deterministic `muabase.intent.v1` `IntentPreview` and explicit caller-supplied `intent_hash` (zero pre-checked opt-ins or silent defaults), `tangibleRatioBps >= 5100` (`rwa-appraiser` attested), `witnessQuorum >= 2` (badge-only Circle-governed accreditation; zero global numeric person-scoring), `protocolSaasFeeBps <= 500`, `ZAKAT_TAMLIK_100` (`protocolFeeDeduction === 0` + verified *Qabd*), zero-PII SHA-256 commitments, Schulze Condorcet artifact-only ranking, and charity sink deterrence (`"charity"`).
@@ -491,9 +493,10 @@ await migrateOAuthAccount(client, {
 - [Technical Specification (`doc/MUABASE_SPEC.md`)](./doc/MUABASE_SPEC.md): Storage, consensus, Wasm runtime, custody, and service architecture.
 - [Ethical & Shariah Compliance (`compliance.md`)](./compliance.md): Classical *Fiqh al-Mu‘amalat* jurisprudence mapping and formal invariants.
 - [Verifiable On-Chain Frontends (`doc/src/default-apps/sites.md`)](./doc/src/default-apps/sites.md): Consensus-hosted signing consoles & public-square treasury UIs, strict CSP, and `supervisor` isolation.
-- [Reproducible Benchmarks (`bench/README.md`)](./bench/README.md): `muabase_db` DWAL, Merkle proof, and SSE fanout benchmarks with scope boundaries.
+- [Reproducible Benchmarks (`bench/README.md`)](./bench/README.md): `VeriTrie` DWAL, Merkle proof, and SSE fanout benchmarks with scope boundaries.
+- [VeriTrie Storage Engine (`libraries/veritrie/README.md`)](./libraries/veritrie/README.md): Hermetic COW-ART, SAL, DWAL, Merkle proofs, neutral trade-offs, and upstream incubation notes.
 - [Multi-Agent & MCP Setup (`doc/AGENT_SETUP.md`)](./doc/AGENT_SETUP.md): One-command setup for Claude Code, Cursor, Codex, Antigravity, VS Code, and Windsurf.
-- [Build from Source (`doc/BUILD_FROM_SOURCE.md`)](./doc/BUILD_FROM_SOURCE.md): Native `muabase_db` and full `psinode` + Wasm build instructions.
+- [Build from Source (`doc/BUILD_FROM_SOURCE.md`)](./doc/BUILD_FROM_SOURCE.md): Native `VeriTrie` (`libraries/veritrie`) and full `psinode` + Wasm build instructions.
 
 ### Reference Blueprints (8 Guides)
 - [P2P Rental Marketplace (`blueprints/fashion-guild.md`)](./blueprints/fashion-guild.md)
@@ -531,7 +534,7 @@ node tools/generate-llms-full.mjs --bundle /tmp/muabase-llm-bundle
 ## Architecture, Epistemic Hygiene & Runtime
 
 - **Eliminate backend middleware instead of automating it.** Fusing Wasm execution, memory-mapped Trie storage, GraphQL/SSE subscriptions, and BFT consensus into one runtime beats stitching together separate app servers, ORMs, caches, REST gateways, and chain indexers. Reach for native `psinode` primitives before introducing another service hop.
-- **Maintain epistemic hygiene (*Ḥawāss*, *Khabar*, *ʿAql*) across a strict 3-Zone boundary.** Ground software in unmanipulated perception (*ḥawāss* — legible UX and signing consoles), accredited recallable testimony (*khabar* — Circle-governed domain badges and dual witnesses), and deterministic mathematical verification (*ʿaql* — Triedent Wasm invariants). Keep mathematical state invariants (custody segregation, solvency, integer splits, commitments, badge/quorum receipts) inside Wasm; keep KYC/PII, physical appraisals, WebRTC calls, and high-throughput analytics off-chain.
+- **Maintain epistemic hygiene (*Ḥawāss*, *Khabar*, *ʿAql*) across a strict 3-Zone boundary.** Ground software in unmanipulated perception (*ḥawāss* — legible UX and signing consoles), accredited recallable testimony (*khabar* — Circle-governed domain badges and dual witnesses), and deterministic mathematical verification (*ʿaql* — VeriTrie Wasm invariants). Keep mathematical state invariants (custody segregation, solvency, integer splits, commitments, badge/quorum receipts) inside Wasm; keep KYC/PII, physical appraisals, WebRTC calls, and high-throughput analytics off-chain.
 - **Composable pull-based primitives over vertical tables in core services.** Core Wasm services should own small, tenant-isolated primitives that emit immutable receipts (`AttestationReceipt`, `TriageReceipt`, `RankingReceipt`) for apps to pull and compose. Reject adding domain-specific or single-vertical tables into core services.
 - **Private-by-default state with explicit `#[view]` gates.** Storage tables are internal implementation details, not an accidental public API. Data becomes readable only through explicit typed view gates and generated strict clients.
 - **Verifiable frontends belong alongside verifiable state.** A consensus-verified backend fronted by a mutable centralized CDN leaves an obvious supply-chain hole. Scope consensus-hosted static UIs (`sites`) to signing consoles and transparent public-square treasury UIs with strict CSP and `supervisor` signing isolation, while stating gateway TLS/DNS trust boundaries honestly rather than hand-waving them away.
@@ -566,7 +569,7 @@ node tools/generate-llms-full.mjs --bundle /tmp/muabase-llm-bundle
 
 # AGENTS.md — Muabase AI Agent Instructions
 
-Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-time backend built on `psibase` and memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`), grounded in the Four-Pillar Architectural Thesis: **Constrain the Machine, Free the Human** (*Ḥawāss*/*Khabar*/*ʿAql* epistemic hygiene across a strict 3-Zone boundary; Software-as-Free-Speech + Continuous Prudential Proof; Preserved Moral Agency via `IntentPreview`; and Automating Toil to protect human *waqt* and *ʿaql*).
+Welcome, AI coding agent! This repository is **Muabase**, a verifiable, real-time backend built on `psibase` and verifiable ordered copy-on-write trie storage (`VeriTrie` + `libraries/veritrie`), grounded in the Four-Pillar Architectural Thesis: **Constrain the Machine, Free the Human** (*Ḥawāss*/*Khabar*/*ʿAql* epistemic hygiene across a strict 3-Zone boundary; Software-as-Free-Speech + Continuous Prudential Proof; Preserved Moral Agency via `IntentPreview`; and Automating Toil to protect human *waqt* and *ʿaql*).
 
 ## Quick Orientation
 
@@ -653,7 +656,7 @@ Extend an existing test, doc, or diagram when one covers the area; add a new one
 
 ## Overview
 
-**Muabase** fuses a deterministic WebAssembly runtime (`psibase`), memory-mapped persistent trie storage (`Triedent` + `libraries/muabase_db`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and tiered consensus into a single node binary. Frontends connect directly to `psinode` via GraphQL, Server-Sent Events (`useMuabaseTable`), and signed actions—**zero plumbing**, with no intermediate app server, ORM, cache, or chain indexer.
+**Muabase** fuses a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and tiered consensus into a single node binary. Frontends connect directly to `psinode` via GraphQL, Server-Sent Events (`useMuabaseTable`), and signed actions—**zero plumbing**, with no intermediate app server, ORM, cache, or chain indexer.
 
 ```mermaid
 flowchart LR
@@ -661,7 +664,7 @@ flowchart LR
 
     subgraph Node ["Single psinode Binary (Zero Plumbing)"]
         Wasm["15 Deterministic Wasm Services\n(Private-by-Default #[view] Gates + custody)"]
-        Storage["Triedent / muabase_db\n(Memory-Mapped Trie + Offline Merkle Proofs)"]
+        Storage["VeriTrie / libraries/veritrie\n(COW-ART Trie + DWAL + Offline Merkle Proofs)"]
         Sites["Consensus-Hosted Signing Consoles\n(sites · Strict CSP · Content-Hashed ETags)"]
         Trust["Progressive Trust\nstandalone &rarr; anchor (prod default) &rarr; 3f+1 bft"]
         Wasm <--> Storage
@@ -676,7 +679,7 @@ Deterministic, verifiable software is notoriously hard to build and expensive to
 
 Muabase delivers **zero-plumbing, in-memory speed with consensus truth** so real-world apps get verifiable guarantees without the usual operational tax:
 
-- **Zero plumbing &amp; fast determinism:** One node binary replaces your app server, ORM, cache, webhook glue, and chain indexer (`21.00 µs` p50 proof generation, `56.56 µs` p50 offline verification in `muabase_db` benchmarks; see [bench/README.md](bench/README.md)), using bounded resource quotas instead of a volatile gas token, `u128` fixed-point math, and 15 reusable Wasm primitives exposed directly to TypeScript.
+- **Zero plumbing &amp; fast determinism:** One node binary replaces your app server, ORM, cache, webhook glue, and chain indexer (`21.00 µs` p50 proof generation, `56.56 µs` p50 offline verification in `VeriTrie` benchmarks; see [bench/README.md](bench/README.md)), using bounded resource quotas instead of a volatile gas token, `u128` fixed-point math, and 15 reusable Wasm primitives exposed directly to TypeScript.
 - **Automate compliance &amp; accounting toil in code—not corporate promises:** Deterministic Wasm enforces capped commercial fee ceilings (`<= 500 bps` SaaS / `93/4/3` default), zero-fee `100%` pass-through disbursements, full-reserve segregated custody with live Merkle Proof of Solvency (`custody`), explicit pre-flight `IntentPreview` consequence receipts (`muabase.intent.v1` + `intent_hash`), dual-witness SHA-256 attestations, zero-PII commitments, zero people-ranking, and charity-sink penalty routing—eliminating fragile reconciliation plumbing so users never rely on operator goodwill.
 - **Verifiable signing consoles &amp; transparent treasuries (`sites`):** Critical signing consoles and public-square treasury dashboards can be served directly from consensus state on per-account subdomains with content-hashed `ETag`s, strict default CSP (`script-src 'self'`), and `supervisor.{{root}}` signing isolation ([docs](doc/src/default-apps/sites.md)). *(Trust boundary: browsers connecting through a remote public gateway still rely on that gateway's TLS/DNS unless running a local `psinode` or verifying asset hashes against an anchored state root.)*
 - **Progressive trust without rewrites:** Prototype locally on one node (`--mode standalone`), deploy auditable production ledgers with periodic Merkle checkpoints (`--mode anchor`, production default), or opt into `3f + 1` Byzantine consensus (`--mode bft`) by flag without changing application code.
@@ -710,7 +713,7 @@ Credible neutrality means naming where conventional stacks fit better—and show
 | **Standalone** *(local dev)* | `--mode standalone` | Single-node DWAL (`127.0.0.1:8080`, producer `"local"`), crash recovery on restart | On-demand `/native/proof/state` | Local dev, single-operator prototypes |
 | **BFT** *(adversarial opt-in)* | `--mode bft` | `3f + 1` Byzantine validator quorum (`validator_count >= 4`) + Joint Consensus | Per-block sealed Merkle root + external L1/L2 anchors | Multi-party adversarial markets, escrow, endowments, corridors |
 
-See [bench/README.md](bench/README.md) for reproducible in-process `muabase_db` throughput, SSE fanout, and Merkle latency benchmarks across these sealing profiles.
+See [bench/README.md](bench/README.md) for reproducible in-process `VeriTrie` throughput, SSE fanout, and Merkle latency benchmarks across these sealing profiles.
 
 ---
 
@@ -734,7 +737,7 @@ node tools/muabase-cli/bin/muabase.mjs doctor --json
 node tools/muabase-cli/bin/muabase.mjs dev ./my-app --mode standalone --port 8080 --dry-run
 ```
 
-> **Native runtime note:** Offline CLI, MCP, codegen, and proof-verification workflows require only Node.js 20+. Booting a live `psinode` locally uses a compiled `psinode` binary (via `--binary` or `PATH`; see [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md)). Tagged releases in [`.github/workflows/release-psinode.yml`](.github/workflows/release-psinode.yml) and [`Dockerfile.psinode`](Dockerfile.psinode) currently package the standalone `muabase_db` proof and benchmark tools.
+> **Native runtime note:** Offline CLI, MCP, codegen, and proof-verification workflows require only Node.js 20+. Booting a live `psinode` locally uses a compiled `psinode` binary (via `--binary` or `PATH`; see [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md)). Tagged releases in [`.github/workflows/release-psinode.yml`](.github/workflows/release-psinode.yml) and [`Dockerfile.psinode`](Dockerfile.psinode) currently package the standalone `VeriTrie` proof and benchmark tools.
 
 Connect a TypeScript/React frontend using `@muabase/headless-sdk` (workspace: `sdk/headless-sdk`):
 
@@ -861,7 +864,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 ```
 
 - **MCP & Skills:** [`tools/muabase-mcp/bin/muabase-mcp.mjs`](tools/muabase-mcp/bin/muabase-mcp.mjs), [`.mcp.json`](.mcp.json), [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json), [`.agents/skills/`](.agents/skills/muabase/SKILL.md), and [`doc/AGENT_SETUP.md`](doc/AGENT_SETUP.md).
-- **Muabase Studio (`packages/user/Studio/ui`):** Browser console featuring a `Cmd+K` palette, Triedent table explorer (`/tables`) with Merkle proof inspection, Actions & GraphQL playground (`/actions`), invariant simulators (`/invariants`), Headless SDK generator (`/sdk`), and Agents & MCP Hub (`/agents`).
+- **Muabase Studio (`packages/user/Studio/ui`):** Browser console featuring a `Cmd+K` palette, VeriTrie table explorer (`/tables`) with Merkle proof inspection, Actions & GraphQL playground (`/actions`), invariant simulators (`/invariants`), Headless SDK generator (`/sdk`), and Agents & MCP Hub (`/agents`).
 
 ---
 
@@ -871,8 +874,7 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 ├── spec/protocol-manifest.json   # Single source of truth for 15 services, 30 locale keys & invariants
 ├── blueprints/                   # Capability-tagged manifest.json + 8 reference app guides
 ├── libraries/
-│   ├── triedent/                 # Memory-mapped persistent trie (psibase core storage)
-│   └── muabase_db/               # C++20 COW-ART, DWAL, Merkleizer & realtime fanout bus
+│   └── veritrie/                 # Hermetic C++20 COW-ART, DWAL, Merkleizer & realtime fanout bus
 ├── packages/
 │   ├── system/                   # Core services (StagedTx, AuthDelegate, Credentials, Producers, Sites...)
 │   └── user/                     # Protocol services (Tokens, Lease, RiskPool, Claims, Evaluations, Netting,
@@ -895,8 +897,9 @@ node tools/muabase-cli/bin/muabase.mjs mcp
 | [doc/REGULATORY_THESIS.md](doc/REGULATORY_THESIS.md) | Software-as-Free-Speech, toil automation & Continuous Prudential Proof vs. paper licensing |
 | [doc/MUABASE_SPEC.md](doc/MUABASE_SPEC.md) | Normative protocol architecture, execution modes, formulas & custody/intent specs |
 | [compliance.md](compliance.md) | *Fiqh al-Mu‘amalat* jurisprudence, AAOIFI citations & ethical verification checklist |
-| [bench/README.md](bench/README.md) | Reproducible `muabase_db` vs. SQLite WAL benchmarks, SSE fanout & scope boundaries |
-| [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md) | Native `muabase_db` build and full `psinode` + Wasm compilation (Linux, Nix, macOS) |
+| [libraries/veritrie/README.md](libraries/veritrie/README.md) | Hermetic `VeriTrie` storage engine architecture, neutral trade-offs & upstream incubation guidance |
+| [bench/README.md](bench/README.md) | Reproducible `VeriTrie` vs. SQLite WAL benchmarks, SSE fanout & scope boundaries |
+| [doc/BUILD_FROM_SOURCE.md](doc/BUILD_FROM_SOURCE.md) | Native `VeriTrie` (`libraries/veritrie`) build and full `psinode` + Wasm compilation (Linux, Nix, macOS) |
 | [doc/AGENT_SETUP.md](doc/AGENT_SETUP.md) | Multi-agent MCP + Skills installer and tool reference |
 | [AGENTS.md](AGENTS.md) · [llms.txt](llms.txt) | Contributor/agent hard rules & machine context |
 | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) | Local verification checks (`node --test tools/test-*.mjs`), coding conventions & vulnerability reporting |
@@ -1679,14 +1682,14 @@ Muabase is released under the [MIT License](LICENSE).
 
 **Status:** Normative Specification & Technical Blueprint  
 **Version:** 2.0.0  
-**Target Runtime:** `psibase` (`Triedent`) Memory-Mapped Wasm State Machine + `libraries/muabase_db`  
+**Target Runtime:** `psibase` (`VeriTrie`) Verifiable Wasm State Machine (`libraries/veritrie`)  
 **Architectural & Regulatory Thesis:** [`doc/REGULATORY_THESIS.md`](./REGULATORY_THESIS.md) — Software-as-Free-Speech + Continuous Prudential Proof *(architectural design specification; not legal advice)*
 
 ---
 
 ## 1. Executive Summary & Foundational Tenets
 
-Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), memory-mapped persistent trie storage (`Triedent` + `libraries/muabase_db`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
+Muabase is a verifiable, real-time backend that combines a deterministic WebAssembly runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`), and progressive consensus (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in) in one node runtime. It supports multi-party applications—including Real-World Asset (RWA) co-ownership, peer-to-peer rentals, cooperatives, verifiable *Amānah* custody, programmable endowments, and B2B trade clearing—without an intermediate application server.
 
 Services execute business logic, table indexing, and caller-scoped `#[view]` access controls directly inside WebAssembly over memory-mapped storage, exposing GraphQL queries, reactive event streams, and `POST /native/proof/state` inclusion proofs (see [`bench/README.md`](../bench/README.md) for measured in-process storage and Merkle proof latency and explicit scope boundaries).
 
@@ -1749,7 +1752,7 @@ graph TD
         Standalone["Standalone Mode (Local Dev DWAL)"]
         Anchor["Anchor Mode (Default Prod Merkle Checkpoints)"]
         Producers["BFT Mode (3f + 1 Validators Opt-In)"]
-        StateExec["Triedent / muabase_db Memory-Mapped Wasm DB"]
+        StateExec["VeriTrie / libraries/veritrie Verifiable Wasm DB"]
         Standalone -->|"+ --mode anchor"| Anchor
         Anchor -->|"+ --mode bft (N >= 4)"| Producers
         Standalone --> StateExec
@@ -1780,7 +1783,7 @@ graph TD
 - **`anchor` (default production):** Single-node DWAL with periodic `Merkleizer` checkpoint sealing every `--anchor-interval` commits, emitting offline-verifiable `muabase.dwal_merkle.v1` proofs suitable for external checkpoint anchoring without 4-node cluster ceremony.
 - **`standalone` (local dev):** Single-node DWAL execution with zero peer configuration (`127.0.0.1:8080`, producer `"local"`) and automatic crash recovery on restart.
 - **`bft` (adversarial opt-in):** Full $3f + 1$ Byzantine Fault Tolerant consensus (`validator_count >= 4`) with **Joint Consensus** validator reconfiguration and per-block durable Merkle root sealing.
-- Across all three modes, state transactions execute directly in Wasm against memory-mapped Trie storage (`Triedent` / `muabase_db`) with deterministic `cpu-limit` resource accounting (see [`bench/README.md`](../bench/README.md)).
+- Across all three modes, state transactions execute directly in Wasm against verifiable trie storage (`VeriTrie` / `libraries/veritrie`) with deterministic `cpu-limit` resource accounting (see [`bench/README.md`](../bench/README.md)).
 
 ### 3.2 Layer 2: Prudential Custody, *Wajahah* Limits & External State Anchors
 - **Sybil Resistance without Volatile Tokens:** Resource capacity comes from `cpu-limit` quotas and anti-Sybil sponsor policies (`creds::configureSponsorPolicy`), never volatile gas coins.
@@ -2060,7 +2063,7 @@ The **15 canonical Wasm protocol services** (with `packages/user/Branding` servi
 
 ## 1. Executive Summary & Juridical Philosophy
 
-Muabase is a verifiable, real-time backend—fusing a deterministic Wasm runtime (`psibase`), memory-mapped persistent trie storage (`Triedent` + `libraries/muabase_db`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in)—engineered to enforce commercial, custodial, and evidentiary invariants aligned with classical Hanafi-Maturidi epistemology and Islamic commercial jurisprudence (**Fiqh al-Mu‘amalat**).
+Muabase is a verifiable, real-time backend—fusing a deterministic Wasm runtime (`psibase`), verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in)—engineered to enforce commercial, custodial, and evidentiary invariants aligned with classical Hanafi-Maturidi epistemology and Islamic commercial jurisprudence (**Fiqh al-Mu‘amalat**).
 
 Many conventional payment platforms, custodial exchanges, and smart contract networks expose participants to structural failures:
 1. **High Intermediary Take-Rates & Late-Fee Extraction (*Riba*):** Centralized marketplaces often charge 20%–35% platform take-rates or retain borrower late fees and cancellation penalties as revenue.
@@ -2489,7 +2492,7 @@ For institutional audit review, inspect the service source, deterministic `muaba
 > **Related Documents:** [`OPINIONS.md`](../OPINIONS.md) · [`doc/MUABASE_SPEC.md`](./MUABASE_SPEC.md) · [`compliance.md`](../compliance.md) · [`blueprints/amanah-cooperative.md`](../blueprints/amanah-cooperative.md)
 
 > [!NOTE]
-> **Not Legal Advice:** This document states software engineering convictions, threat models, and architectural guarantees implemented in Muabase's WebAssembly runtime (`psibase` + `Triedent`). Regulatory classification in any specific jurisdiction depends on operator conduct, corporate licensing, and local counsel.
+> **Not Legal Advice:** This document states software engineering convictions, threat models, and architectural guarantees implemented in Muabase's WebAssembly runtime (`psibase` + `VeriTrie`). Regulatory classification in any specific jurisdiction depends on operator conduct, corporate licensing, and local counsel.
 
 ---
 
@@ -2517,7 +2520,7 @@ Muabase draws a strict **3-Zone Boundary** so consensus storage is never pollute
 
 | Zone | Trust & Execution Domain | What Lives Here | Examples in Muabase |
 |---|---|---|---|
-| **Zone 1: Deterministic State Invariants** | On-chain Wasm + `Triedent` (`muabase_core`) | Mathematical custody & solvency rules, exact integer splits (`u128`/`u64`), 32-byte `intent_hash` & commitment receipts, badge/quorum checks | `custody`, `payrails`, `lease`, `tokens`, `waqf`, `escrow`, `staged-tx` |
+| **Zone 1: Deterministic State Invariants** | On-chain Wasm + `VeriTrie` (`muabase_core`) | Mathematical custody & solvency rules, exact integer splits (`u128`/`u64`), 32-byte `intent_hash` & commitment receipts, badge/quorum checks | `custody`, `payrails`, `lease`, `tokens`, `waqf`, `escrow`, `staged-tx` |
 | **Zone 2: Accredited Human Testimony & *Shura*** | Circle-governed consensus receipts | Domain competence badges (`humanitarian-verifier`, `cpa-auditor`, `shariah-reviewer`, `rwa-appraiser`, `amanah-custodian`), 2-of-3 *Tahkim* rulings, binary recall | `creds`, `groups`, `claims`, `evals` (artifact digests only) |
 | **Zone 3: Private & Off-Chain Compute** | Client devices, selective-disclosure envelopes, off-chain workers | Plaintext KYC/PII, physical appraisals, brokerage PDFs, WebRTC media calls, high-throughput scoring/BI | `sdk/headless-sdk/src/privacy.ts` (`AES-256-GCM`), off-chain Postgres/DuckDB BI |
 
@@ -2757,7 +2760,7 @@ The only encoding type that currently supports fallback decompression is Brotli.
 This directory contains reproducible, open-source benchmarks for Muabase components. Every published number discloses hardware, compiler flags, durability settings, latency percentiles (`p50` / `p99`), and explicit scope boundaries.
 
 > **Scope Notice (Apples-to-Apples Discipline):**
-> `muabase_db_bench.cpp` benchmarks the **in-process C++20 storage & Merkle engine** (`libraries/muabase_db`) against **in-process SQLite 3.45 WAL** on the same machine. It does **not** measure end-to-end network, HTTP/SSE serialization, Wasm VM dispatch, or `3f + 1` BFT consensus. End-to-end `psinode` benchmarks will be published separately once the full multi-node harness is wired.
+> `veritrie_bench.cpp` benchmarks the **in-process C++20 storage & Merkle engine** (`libraries/veritrie`) against **in-process SQLite 3.45 WAL** on the same machine. It does **not** measure end-to-end network, HTTP/SSE serialization, Wasm VM dispatch, or `3f + 1` BFT consensus. End-to-end `psinode` benchmarks will be published separately once the full multi-node harness is wired.
 
 ---
 
@@ -2779,20 +2782,19 @@ To stay directly comparable with modern embedded-logic backend benchmarks (such 
 Prerequisites: `g++` (C++20), OpenSSL (`libssl-dev`), and optionally SQLite (`libsqlite3-dev`).
 
 ```bash
-# Build with SQLite baseline comparison
-g++ -O3 -std=c++20 -DNDEBUG -DWITH_SQLITE -Ilibraries/muabase_db/include \
-  libraries/muabase_db/src/*.cpp bench/muabase_db_bench.cpp \
-  -lsqlite3 -lcrypto -lpthread -o /tmp/muabase_db_bench
+# Build via CMake with VeriTrie tests, proof tool, and SQLite comparison
+cmake -G Ninja -S libraries/veritrie -B build-native -DCMAKE_BUILD_TYPE=Release -DVERITRIE_BUILD_BENCH=ON
+cmake --build build-native -j
 
 # Run full benchmark (human-readable or machine-readable JSON)
-/tmp/muabase_db_bench
-/tmp/muabase_db_bench --json
+./build-native/veritrie_bench
+./build-native/veritrie_bench --json
 
 # Fast CI smoke mode
-/tmp/muabase_db_bench --fast --json
+./build-native/veritrie_bench --fast --json
 ```
 
-Without `libsqlite3-dev`, omit `-DWITH_SQLITE -lsqlite3` to benchmark `muabase_db` standalone.
+Without `libsqlite3-dev`, `VERITRIE_BUILD_BENCH=ON` automatically builds `veritrie_bench` standalone without SQLite.
 
 ---
 
@@ -2804,12 +2806,12 @@ Measured on: **2-vCPU Intel Xeon @ 2.30 GHz (KVM VM), 7.8 GiB RAM, Ubuntu 24.04,
 
 | Engine & Durability Mode | `α = 0.0` TPS | `α = 0.0` p50 / p99 | `α = 1.5` TPS | `α = 1.5` p50 / p99 | Durability Guarantee |
 | :--- | ---: | ---: | ---: | ---: | :--- |
-| `muabase_db` DWAL (buffered WAL) | 186,926 | 3.82 µs / 12.65 µs | 331,872 | 2.52 µs / 8.10 µs | CRC32 WAL write to OS page cache (no `fdatasync`) |
-| `muabase_db` DWAL + `CowArt` + Merkle / 1k | 37,837 | 5.79 µs / 34.53 µs | 154,996 | 2.54 µs / 11.13 µs | Buffered WAL + persistent COW-ART + SHA-256 root / 1k ops |
-| `muabase_db` DWAL (group-commit / 64 `fdatasync`) | 11,004 | 6.45 µs / 5.17 ms | 10,054 | 2.78 µs / 5.37 ms | `fdatasync` every 64 transfers (amortized durable WAL) |
-| `muabase_db` `TxSession` (COW snapshot / tx) | 31,631 | 13.79 µs / 68.72 µs | 29,728 | 15.31 µs / 80.83 µs | Per-tx immutable snapshot + `ChangeSet` interval tracking |
+| `veritrie` DWAL (buffered WAL) | 186,926 | 3.82 µs / 12.65 µs | 331,872 | 2.52 µs / 8.10 µs | CRC32 WAL write to OS page cache (no `fdatasync`) |
+| `veritrie` DWAL + `CowArt` + Merkle / 1k | 37,837 | 5.79 µs / 34.53 µs | 154,996 | 2.54 µs / 11.13 µs | Buffered WAL + persistent COW-ART + SHA-256 root / 1k ops |
+| `veritrie` DWAL (group-commit / 64 `fdatasync`) | 11,004 | 6.45 µs / 5.17 ms | 10,054 | 2.78 µs / 5.37 ms | `fdatasync` every 64 transfers (amortized durable WAL) |
+| `veritrie` `TxSession` (COW snapshot / tx) | 31,631 | 13.79 µs / 68.72 µs | 29,728 | 15.31 µs / 80.83 µs | Per-tx immutable snapshot + `ChangeSet` interval tracking |
 | SQLite 3.45 WAL (`synchronous=NORMAL`) | 34,928 | 21.80 µs / 112.78 µs | 46,154 | 17.25 µs / 87.75 µs | WAL write without per-commit `fsync` |
-| `muabase_db` DWAL (per-tx `fdatasync`) | 195 | 5.11 ms / 6.60 ms | 190 | 5.10 ms / 7.21 ms | 1× `fdatasync` per transfer via `apply_batch(..., sync=true)` |
+| `veritrie` DWAL (per-tx `fdatasync`) | 195 | 5.11 ms / 6.60 ms | 190 | 5.10 ms / 7.21 ms | 1× `fdatasync` per transfer via `apply_batch(..., sync=true)` |
 | SQLite 3.45 WAL (`synchronous=FULL`) | 174 | 5.63 ms / 8.56 ms | 190 | 5.21 ms / 6.73 ms | 1× `fsync` per transfer |
 
 ### Execution Mode Comparison (`--mode standalone | anchor | bft`, `--fast` `N = 2,000` accounts)
@@ -2849,12 +2851,77 @@ Measured on the same 2-vCPU VM (`--fast`, in-process storage & Merkle sealing wi
 
 SpacetimeDB’s May 2026 benchmark reports **279k–304k TPS end-to-end** (p50 ~7.4–8.1 ms) on a 24-vCPU Intel 14900K using 64 clients with 40-deep pipelining (2,560 inflight) and a pipelined durable WAL. Do **not** compare the in-process storage numbers above directly against SpacetimeDB’s end-to-end numbers:
 
-| Dimension | SpacetimeDB 2.0 | Muabase (`psinode` + `muabase_db`) |
+| Dimension | SpacetimeDB 2.0 | Muabase (`psinode` + `VeriTrie`) |
 | :--- | :--- | :--- |
-| **Execution model** | In-process V8/Wasm reducers over in-memory tables | Deterministic Wasm services over memory-mapped Trie (`Triedent` / `muabase_db`) |
+| **Execution model** | In-process V8/Wasm reducers over in-memory tables | Deterministic Wasm services over ordered VeriTrie COW-ART storage (`libraries/veritrie`) |
 | **Consensus / Replication** | Single-node (Standalone) or CFT replication (Cloud) | `3f + 1` Byzantine Fault Tolerant (BFT) consensus |
 | **Cryptographic state proofs** | Not provided | Per-block canonical SHA-256 Merkle roots + offline inclusion/non-inclusion proofs (`muabase.dwal_merkle.v1`) |
 | **Primary optimization target** | Maximum mutable real-time throughput (games, chat, live state) | Verifiable, non-custodial multi-party state transitions with consensus-enforced invariants |
+
+---
+
+### FILE: `libraries/veritrie/README.md`
+> VeriTrie Hermetic Storage Engine Architecture & Trade-offs
+
+# VeriTrie (`libraries/veritrie`)
+
+**VeriTrie** is Muabase's hermetic, ordered, copy-on-write verifiable storage engine built from four composable layers:
+
+1. **SAL (`sal.hpp`)** — Segment allocator over demand-paged `mmap` hot segments with 4M-slot recycled object IDs, explicit slot generation counters, and bounded-memory 2-generation × 16-stripe epoch reclamation (`HotReadGuard`).
+2. **COW-ART (`cow_art.hpp`)** — Adaptive Radix Tree with path-compressed inner nodes, packed `BTreeLeaf` buckets, multi-slot `ValueTag::Subtree` references, `O(log N)` structural `splice_range` / `remove_range` / `is_equal_range`, and ordered cursor ops (`lower_bound`, `less_than`, `max_with_prefix`).
+3. **DWAL + Merkleizer (`dwal_merkle.hpp`, `merkle_verify.cpp`, `proof_json.cpp`)** — Buffered RW/RO overlay with IEEE-CRC32 WAL group commit, online/offline SHA-256 Merkle proofs (`muabase.dwal_merkle.v1`, domain tags `0x01`/`0x02`/`0x03`), and thread-local OpenSSL `EVP_MD_CTX` hashing.
+4. **Store + Modes + Realtime (`store.hpp`, `node_mode.hpp`, `realtime_bus.hpp`)** — Persistent `veritrie.log` DAG checkpointing, torn-tail recovery, `compact()`, isolated `Delta` transaction overlays with byte quotas and `Mark` save/restore, `Standalone`/`Anchor`/`Bft` node runtimes, and atomic reactive subscription fan-out.
+
+VeriTrie is deliberately **hermetic**: zero `#include <psibase/...>`, zero `#include <psio/...>`, and zero chain-domain logic reside in `libraries/veritrie`.
+
+---
+
+## Improvements Over Legacy Triedent
+
+- **Path-compressed ART vs. fixed 64-way `mmap` trie tiers:** Triedent stored nodes in a fixed 4-tier ring (`hot`/`warm`/`cool`/`cold`) with 64-way branching that amplified storage on long structured keys (accounts, indices, prefixes). VeriTrie compresses shared prefixes in `ArtInner` and packs small subtrees into `BTreeLeaf`.
+- **Bounded memory reclamation without stop-the-world stalls:** Replaced ad-hoc unpinned buffers with 2-generation × 16-stripe `HotReadGuard` epochs, reclaiming sealed segments immediately after draining one read generation.
+- **Native byte-metered `Delta` overlays:** Pushes write buffering, quota enforcement (`DeltaQuotaExceeded`), and nested savepoint rollbacks cleanly below `psibase::Database`, avoiding copy-on-write tree allocation per intermediate KV mutation inside Wasm execution.
+- **Built-in verifiable proof pipeline (`muabase.dwal_merkle.v1`):** Produces standalone offline-verifiable inclusion and non-inclusion proofs anchored to checkpoint commitments without requiring external indexers.
+- **Self-healing snapshot log + compaction:** `veritrie.log` deduplicates unchanged shared DAG nodes across commits via monotonic persistent IDs, automatically truncates torn crash tails on `ReadWrite` open (while `ReadOnly` rejects corrupt tails), and compacts unreachable history via `Store::compact()`.
+
+---
+
+## Credibly Neutral Engineering Trade-Offs
+
+| Dimension | VeriTrie (in-tree) | PsiTri (upstream psibase direction) | LMDB / MDBX | SQLite |
+| :--- | :--- | :--- | :--- | :--- |
+| **Data Model & Cursors** | Ordered byte-key ART + multi-root `Subtree` pointers | Ordered copy-on-write B+-tree + multi-root trie | Ordered B+-tree named sub-DBs | Relational tables / B-tree |
+| **Verifiable State Proofs** | Native (`muabase.dwal_merkle.v1`, anchored inclusion + non-inclusion) | Designed around native trie hashing | None built-in | None built-in |
+| **RAM vs. >100 GB Cold State** | **Trade-off:** Working set resides in demand-paged anonymous segments recovered from `veritrie.log` on open; fast for multi-GB state, higher startup cost & RSS once active DB exceeds physical RAM until file-backed cold paging is added to SAL | Disk-paged block allocator supports multi-hundred-GB databases cleanly beyond RAM | Zero-copy OS file mmap scales cleanly past RAM when IO-bound, fragile under cross-process write locking | Mature file-backed page cache |
+| **Write Concurrency & Footprints** | Thread-safe readers (`ArtRoot` snapshots + `HotReadGuard`) + `Delta` buffering + DWAL | Optimized single-writer / multi-reader MVCC | Single writer / lock-free readers | File/WAL lock; SQL overhead |
+| **Operational Modes** | Single binary supports `Standalone`, `Anchor`, and `Bft` (`3f+1`) modes | Consensus-coupled chain store | Embedded library only | Embedded library only |
+
+**Bottom line:** Choose **VeriTrie** when ordered snapshot isolation, bounded delta metering, multi-root composition, and cryptographic Merkle proofs are primary requirements. Revisit SAL disk-backed cold segments if Muabase node state grows substantially past host physical memory.
+
+---
+
+## Hermetic Incubation Guidance for Upstream `psibase` Refactorings
+
+If evaluating large upstream `psibase` shifts, apply the same **hermetic in-tree incubation** discipline used for `VeriTrie`:
+
+1. **`PSSZ` replacing Fracpack across ~569 files (`psibase` #2251): Defer.**
+   Fracpack is woven into Muabase's compiled Wasm services, client `psio` types, `rust/muabase_core`, `sdk/headless-sdk`, and schema validators (`node --test tools/test-*.mjs`). Adopting `#2251` wholesale adds massive churn with little safety or throughput benefit over optimizing storage and execution behind stable boundaries. If serialization work is ever pursued, incubate `libraries/pssz` standalone without altering protocol ABIs first.
+2. **`psizam` + forked Wasmtime replacing `eos-vm` (`psibase` #2249): Prefer stock `libwasmtime` behind `psibase::ExecutionContext`.**
+   Keep `eos-vm` today for deterministic execution parity across `psitest` and production nodes. If native JIT execution performance is needed later, incubate a hermetic backend against upstream `libwasmtime` (avoiding a long-lived compiler fork unless deterministic instruction-counting gaps cannot be closed cleanly) behind `ExecutionContext`, gating rollout on bit-for-bit differential parity against all `eos-vm` service suites.
+
+---
+
+## Build, Test & Benchmark
+
+```bash
+cmake -G Ninja -S libraries/veritrie -B build-native -DCMAKE_BUILD_TYPE=Release -DVERITRIE_BUILD_BENCH=ON
+cmake --build build-native -j
+ctest --test-dir build-native --output-on-failure
+
+./build-native/veritrie_bench --fast --json
+./build-native/realtime_fanout_bench --fast --json
+./build-native/veritrie-proof-tool --emit-vectors
+```
 
 ---
 
@@ -2955,7 +3022,7 @@ MUABASE_LOCALE = "institutional"
 | Tool | `muabase_preview_intent` | Build deterministic pre-flight `muabase.intent.v1` `IntentPreview` and `intentHash` |
 | Tool | `muabase_check_solvency` | Evaluate compartmental custody solvency (`SOLVENT` / `FROZEN_*`) and *Taṭhīr* sweep |
 | Tool | `muabase_validate_action` | Offline pre-flight invariant guard check before sending writes |
-| Tool | `muabase_query_graphql` | Live GraphQL query against `psinode` Triedent tables |
+| Tool | `muabase_query_graphql` | Live GraphQL query against `psinode` VeriTrie tables |
 | Tool | `muabase_call_action` | Guarded Wasm action dispatch (supports `dryRun: true`) |
 | Tool | `muabase_fetch_state_proof` | Fetch `muabase.dwal_merkle.v1` proof from `POST /native/proof/state` |
 | Tool | `muabase_verify_merkle_proof` | Offline cryptographic Merkle proof verification |
@@ -2981,16 +3048,16 @@ MUABASE_LOCALE = "institutional"
 
 # Building Muabase from Source
 
-Offline app scaffolding, invariant checks, typed codegen, MCP tools, and Merkle proof verification require only **Node.js 20+**. `Dockerfile.psinode` and tagged [`.github/workflows/release-psinode.yml`](../.github/workflows/release-psinode.yml) releases package the standalone `muabase_db` native tools (`muabase-proof-tool`, `muabase_db_bench`, `realtime_fanout_bench`). Follow this guide to build `libraries/muabase_db` natively or compile a full `psinode` runtime and Wasm service bundle from source.
+Offline app scaffolding, invariant checks, typed codegen, MCP tools, and Merkle proof verification require only **Node.js 20+**. `Dockerfile.psinode` and tagged [`.github/workflows/release-psinode.yml`](../.github/workflows/release-psinode.yml) releases package the standalone VeriTrie native tools (`veritrie-proof-tool`, `veritrie_bench`, `realtime_fanout_bench`). Follow this guide to build `libraries/veritrie` natively or compile a full `psinode` runtime and Wasm service bundle from source.
 
-## Fast Native Build (`libraries/muabase_db`, Proof Tool & Benchmarks)
+## Fast Native Build (`libraries/veritrie`, Proof Tool & Benchmarks)
 
 Requires only CMake 3.16+, a C++20 compiler (`g++` / `clang++`), OpenSSL (`libssl-dev`), and optionally Ninja (`ninja-build`) and SQLite (`libsqlite3-dev`):
 
 ```sh
-cmake -G Ninja -S libraries/muabase_db -B build-native \
+cmake -G Ninja -S libraries/veritrie -B build-native \
   -DCMAKE_BUILD_TYPE=Release \
-  -DMUABASE_DB_BUILD_BENCH=ON
+  -DVERITRIE_BUILD_BENCH=ON
 cmake --build build-native -j
 ctest --test-dir build-native --output-on-failure
 ```
@@ -3111,7 +3178,7 @@ assert!(res.is_err());
 assert!(ctx.db.get("items", "1").is_none());
 ```
 
-If you built the native C++ proof tool (`build-native/muabase-proof-tool`), enforce live C++ Merkle vector verification as well:
+If you built the native C++ proof tool (`build-native/veritrie-proof-tool`), enforce live C++ Merkle vector verification as well:
 
 ```bash
 REQUIRE_PROOF_TOOL=1 node --test tools/test-verify-merkle-proof.mjs
@@ -3148,7 +3215,7 @@ ctest --test-dir build -j "$(nproc)" --output-on-failure
 
 ## Reporting a Vulnerability
 
-Muabase implements deterministic financial, escrow, arbitration, and storage primitives (`muabase_db`, `muabase_core`, Wasm system/user services, and `@muabase/headless-sdk`). Please **do not** report security vulnerabilities through public GitHub issues or pull requests.
+Muabase implements deterministic financial, escrow, arbitration, and storage primitives (`veritrie`, `muabase_core`, Wasm system/user services, and `@muabase/headless-sdk`). Please **do not** report security vulnerabilities through public GitHub issues or pull requests.
 
 Instead, report vulnerabilities privately via **GitHub Security Advisories** ("Report a vulnerability" under the repository's **Security** tab).
 
@@ -3176,12 +3243,12 @@ Instead, report vulnerabilities privately via **GitHub Security Advisories** ("R
 
 ---
 name: muabase
-description: Build, query, and audit zero-middleware applications on Muabase (Triedent Wasm-in-Database OS on psibase). Use whenever writing @muabase/headless-sdk code, querying Triedent tables via GraphQL, dispatching Wasm service actions, validating commercial/custody/intent invariants (93/4/3 governed splits, >= 5100 bps tangible floor, dual-witness SHA-256 gates, full-reserve custody solvency, muabase.intent.v1 previews), or translating between institutional and Fiqh al-Mu'amalat locales.
+description: Build, query, and audit zero-middleware applications on Muabase (VeriTrie Wasm-in-Database OS on psibase). Use whenever writing @muabase/headless-sdk code, querying VeriTrie tables via GraphQL, dispatching Wasm service actions, validating commercial/custody/intent invariants (93/4/3 governed splits, >= 5100 bps tangible floor, dual-witness SHA-256 gates, full-reserve custody solvency, muabase.intent.v1 previews), or translating between institutional and Fiqh al-Mu'amalat locales.
 ---
 
 # Muabase Core Agent Skill
 
-Muabase is a verifiable, real-time backend built on `psibase` and memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`). Frontends connect directly to `psinode` via GraphQL, reactive SSE, and Wasm actions without intermediate application servers, guided by the Four-Pillar Thesis (**Constrain the Machine, Free the Human** — see `OPINIONS.md` and `doc/REGULATORY_THESIS.md`).
+Muabase is a verifiable, real-time backend built on `psibase` and verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`). Frontends connect directly to `psinode` via GraphQL, reactive SSE, and Wasm actions without intermediate application servers, guided by the Four-Pillar Thesis (**Constrain the Machine, Free the Human** — see `OPINIONS.md` and `doc/REGULATORY_THESIS.md`).
 
 ## 1. Use the Muabase MCP Server or Unified CLI First
 
@@ -3193,7 +3260,7 @@ Never reinvent escrow ledgers, custody segregation, split math, Merkle proofs, o
 - `muabase_compute_split` — Exact integer math for governed commercial splits (`93/4/3` default, `<= 500 bps` SaaS ceiling) and `ZAKAT_TAMLIK_100`.
 - `muabase_hash_evidence` — Generate 32-byte `0x`-prefixed SHA-256 Ricardian / zero-PII / `intent_hash` digests.
 - `muabase_validate_action` / `muabase_call_action` — Pre-flight validate invariants and dispatch to `psinode`.
-- `muabase_query_graphql` — Query live Triedent tables directly.
+- `muabase_query_graphql` — Query live VeriTrie tables directly.
 - `muabase_verify_merkle_proof` — Offline cryptographic verification of `muabase.dwal_merkle.v1` proofs.
 
 Or use the zero-dependency JSON-first CLI directly:
@@ -3285,17 +3352,17 @@ For full reference, read `llms.txt` in the repository root.
 
 ---
 name: muabase-studio
-description: Inspect Triedent tables, test Wasm reducers, simulate commercial/custody/intent invariants, and connect AI agents through Muabase Studio (packages/user/Studio/ui). Use when developing, previewing, or debugging with Muabase Studio.
+description: Inspect VeriTrie tables, test Wasm reducers, simulate commercial/custody/intent invariants, and connect AI agents through Muabase Studio (packages/user/Studio/ui). Use when developing, previewing, or debugging with Muabase Studio.
 ---
 
 # Muabase Studio Skill
 
-Muabase Studio (`packages/user/Studio/ui`) is the browser-based developer console for Muabase — providing real-time Triedent table inspection, schema & Merkle state proof verification, Wasm action & GraphQL playground, commercial & *Amānah* custody invariant simulators, `IntentPreview` verification, Headless SDK generation, and an Agents & MCP Hub.
+Muabase Studio (`packages/user/Studio/ui`) is the browser-based developer console for Muabase — providing real-time VeriTrie table inspection, schema & Merkle state proof verification, Wasm action & GraphQL playground, commercial & *Amānah* custody invariant simulators, `IntentPreview` verification, Headless SDK generation, and an Agents & MCP Hub.
 
 ## Key Capabilities in Studio
 
-- **Command Palette (`Cmd+K` / `Ctrl+K`)**: Jump directly to any Triedent table, Wasm service action, GraphQL query, invariant simulator, or agent setup tab.
-- **Table Explorer (`/tables`)**: Browse core Triedent tables (including `custody` compartments, `ReserveAttestationTable`, `PurificationLedgerTable`, `EvidenceAttestationTable`, `TriageCaseTable`, `RankingRoundTable`) with sorting, filtering, JSON/CSV export, Schema view, Live Subscription snippet copy, and Slide-over Row Inspector with `muabase.dwal_merkle.v1` state proof checks.
+- **Command Palette (`Cmd+K` / `Ctrl+K`)**: Jump directly to any VeriTrie table, Wasm service action, GraphQL query, invariant simulator, or agent setup tab.
+- **Table Explorer (`/tables`)**: Browse core VeriTrie tables (including `custody` compartments, `ReserveAttestationTable`, `PurificationLedgerTable`, `EvidenceAttestationTable`, `TriageCaseTable`, `RankingRoundTable`) with sorting, filtering, JSON/CSV export, Schema view, Live Subscription snippet copy, and Slide-over Row Inspector with `muabase.dwal_merkle.v1` state proof checks.
 - **Actions & GraphQL Playground (`/actions`)**: Switch between schema-driven Form Mode and JSON Mode for every canonical action across all 15 services (`tokens` through `groups` and `custody`), test live GraphQL queries against `psinode` (including `prudential_snapshot`), and export Headless SDK TypeScript, `curl`, or MCP JSON calls.
 - **Invariants Studio (`/invariants`)**: Interactive simulators for `COMMERCIAL_93_4_3` (with `<= 500 bps` SaaS ceiling), `ZAKAT_TAMLIK_100` zero-fee humanitarian splits, `>= 5100 bps` tangible asset floors, Dual-Witness SHA-256 gates, Schulze Condorcet artifact-only tournaments, `custody` continuous solvency & *Taṭhīr*, and `muabase.intent.v1` `IntentPreview` hashes.
 - **Agents & MCP Hub (`/agents`)**: 1-click setup snippets for Claude Code, Cursor, Codex, Antigravity, Windsurf, and VS Code, plus an interactive MCP Tool Tester.
@@ -3535,7 +3602,7 @@ export async function listDesignerGarment(params: {
 
 ## 4. Real-Time Guild Catalog Hook
 
-Use `useMuabaseTable` to subscribe to active rental inventory (`lease`). Data updates reactively via Server-Sent Events (SSE) directly from memory-mapped Trie storage (`Triedent`):
+Use `useMuabaseTable` to subscribe to active rental inventory (`lease`). Data updates reactively via Server-Sent Events (SSE) directly from verifiable Trie storage (`VeriTrie`):
 
 ```tsx
 // components/ItemCatalog.tsx
@@ -4260,7 +4327,7 @@ export async function createInfrastructurePool(params: {
 
 ## 4. Real-Time Glass Vault Treasury Hook
 
-Use `useMuabaseTable` to subscribe directly to real-time treasury inflows, asset valuations, and stabilization reserve balances. Data updates reactively via Server-Sent Events (SSE) from memory-mapped Trie storage (`Triedent`):
+Use `useMuabaseTable` to subscribe directly to real-time treasury inflows, asset valuations, and stabilization reserve balances. Data updates reactively via Server-Sent Events (SSE) from verifiable Trie storage (`VeriTrie`):
 
 ```tsx
 // components/TreasuryDashboard.tsx
@@ -4560,7 +4627,7 @@ export async function createEthicalPredictionMarket(params: {
 
 ## 4. Real-Time Market Board Hook
 
-Use `useMuabaseTable` to subscribe to active namespace-scoped ranking rounds directly from memory-mapped Trie storage (`Triedent`):
+Use `useMuabaseTable` to subscribe to active namespace-scoped ranking rounds directly from verifiable Trie storage (`VeriTrie`):
 
 ```tsx
 // components/MarketBoard.tsx
@@ -5055,10 +5122,10 @@ node tools/checkpoint-anchor.mjs --verify corridor-anchor.json
 To run the local cross-language C++ -> JS proof parity test suite without a running node:
 
 ```bash
-cmake -B build-native -DCMAKE_BUILD_TYPE=Release
-cmake --build build-native --target muabase-db-dwal-tests muabase-proof-tool -j$(nproc)
-ctest --test-dir build-native -R '^n-muabase-db-' --output-on-failure
-node --test tools/test-verify-merkle-proof.mjs
+cmake -S libraries/veritrie -B build-native -DCMAKE_BUILD_TYPE=Release
+cmake --build build-native --target veritrie-dwal-tests veritrie-proof-tool -j$(nproc)
+ctest --test-dir build-native -R 'veritrie-' --output-on-failure
+REQUIRE_PROOF_TOOL=1 node --test tools/test-verify-merkle-proof.mjs
 ```
 
 ---
@@ -14177,16 +14244,16 @@ export function createHumanitarianRecipe(client: MuabaseClient, config: Humanita
 ```
 
 ================================================================================
-## Part 7: Core Engine Interfaces (`muabase_db` C++20 Headers & `muabase_core` Rust)
+## Part 7: Core Engine Interfaces (`veritrie` C++20 Headers & `muabase_core` Rust)
 ================================================================================
 ---
 
-### FILE: `libraries/muabase_db/include/muabase_db/cow_art.hpp`
+### FILE: `libraries/veritrie/include/veritrie/cow_art.hpp`
 
 ```cpp
 #pragma once
 
-#include <muabase_db/sal.hpp>
+#include <veritrie/sal.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -14196,7 +14263,7 @@ export function createHumanitarianRecipe(client: MuabaseClient, config: Humanita
 #include <utility>
 #include <vector>
 
-namespace muabase_db
+namespace veritrie
 {
    enum class ValueTag : std::uint8_t
    {
@@ -14218,6 +14285,12 @@ namespace muabase_db
    {
      public:
       ArtRoot() noexcept = default;
+      ArtRoot(std::nullptr_t) noexcept {}
+      ArtRoot& operator=(std::nullptr_t) noexcept
+      {
+         reset();
+         return *this;
+      }
       ArtRoot(SegmentAllocator* sal, PtrAddress addr, bool adopt_existing_ref = true) noexcept;
       ArtRoot(const ArtRoot& other);
       ArtRoot(ArtRoot&& other) noexcept;
@@ -14282,8 +14355,15 @@ namespace muabase_db
                              std::span<const std::byte> key,
                              const ArtRoot&             child_root);
 
+      ArtRoot upsert_subtrees(const ArtRoot&             root,
+                              std::span<const std::byte> key,
+                              std::span<const ArtRoot>   child_roots);
+
       std::optional<ArtRoot> get_subtree(const ArtRoot&             root,
                                          std::span<const std::byte> key) const;
+
+      std::optional<std::vector<ArtRoot>> get_subtrees(const ArtRoot&             root,
+                                                       std::span<const std::byte> key) const;
 
       std::pair<ArtRoot, bool> remove(const ArtRoot& root, std::span<const std::byte> key);
 
@@ -14302,7 +14382,7 @@ namespace muabase_db
       std::optional<KvEntry> max_with_prefix(const ArtRoot&             root,
                                              std::span<const std::byte> prefix) const;
 
-      // O(1) total count and O(log N) range count / range removal over [lower, upper)
+      // O(1) total count and O(log N) range queries / mutations over [lower, upper)
       // (empty upper denotes +infinity).
       std::uint64_t count(const ArtRoot& root) const;
 
@@ -14310,7 +14390,21 @@ namespace muabase_db
                                 std::span<const std::byte> lower,
                                 std::span<const std::byte> upper) const;
 
+      bool is_empty_range(const ArtRoot&             root,
+                          std::span<const std::byte> lower,
+                          std::span<const std::byte> upper) const;
+
+      bool is_equal_range(const ArtRoot&             a,
+                          const ArtRoot&             b,
+                          std::span<const std::byte> lower,
+                          std::span<const std::byte> upper) const;
+
       ArtRoot remove_range(const ArtRoot&             root,
+                           std::span<const std::byte> lower,
+                           std::span<const std::byte> upper);
+
+      ArtRoot splice_range(const ArtRoot&             dst,
+                           const ArtRoot&             src,
                            std::span<const std::byte> lower,
                            std::span<const std::byte> upper);
 
@@ -14322,17 +14416,17 @@ namespace muabase_db
 
       SegmentAllocator& _sal;
    };
-}  // namespace muabase_db
+}  // namespace veritrie
 ```
 
 ---
 
-### FILE: `libraries/muabase_db/include/muabase_db/dwal_merkle.hpp`
+### FILE: `libraries/veritrie/include/veritrie/dwal_merkle.hpp`
 
 ```cpp
 #pragma once
 
-#include <muabase_db/cow_art.hpp>
+#include <veritrie/cow_art.hpp>
 
 #include <array>
 #include <cstddef>
@@ -14346,7 +14440,7 @@ namespace muabase_db
 #include <unordered_map>
 #include <vector>
 
-namespace muabase_db
+namespace veritrie
 {
    using Checksum256 = std::array<std::uint8_t, 32>;
 
@@ -14400,7 +14494,8 @@ namespace muabase_db
       // Append a multi-key batch in one WAL write + optional single fdatasync (group commit)
       void apply_batch(std::uint16_t                 root_id,
                        std::span<const DwalMutation> mutations,
-                       bool                          sync = false);
+                       bool                          sync   = false,
+                       bool                          urgent = false);
 
       // Explicitly fdatasync the WAL file descriptor (group-commit barrier)
       void sync_wal();
@@ -14572,17 +14667,17 @@ namespace muabase_db
       std::unordered_map<std::uint64_t, CachedSummary> _memo;
       MerkleStats                                      _stats{};
    };
-}  // namespace muabase_db
+}  // namespace veritrie
 ```
 
 ---
 
-### FILE: `libraries/muabase_db/include/muabase_db/node_mode.hpp`
+### FILE: `libraries/veritrie/include/veritrie/node_mode.hpp`
 
 ```cpp
 #pragma once
 
-#include <muabase_db/dwal_merkle.hpp>
+#include <veritrie/dwal_merkle.hpp>
 
 #include <cstdint>
 #include <filesystem>
@@ -14593,7 +14688,7 @@ namespace muabase_db
 #include <string_view>
 #include <vector>
 
-namespace muabase_db
+namespace veritrie
 {
    enum class NodeExecutionMode : std::uint8_t
    {
@@ -14661,17 +14756,17 @@ namespace muabase_db
       std::unique_ptr<Impl> _impl;
    };
 
-}  // namespace muabase_db
+}  // namespace veritrie
 ```
 
 ---
 
-### FILE: `libraries/muabase_db/include/muabase_db/realtime_bus.hpp`
+### FILE: `libraries/veritrie/include/veritrie/realtime_bus.hpp`
 
 ```cpp
 #pragma once
 
-#include <muabase_db/tx_session.hpp>
+#include <veritrie/tx_session.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -14683,7 +14778,7 @@ namespace muabase_db
 #include <string_view>
 #include <vector>
 
-namespace muabase_db
+namespace veritrie
 {
    struct SubscriptionFilter
    {
@@ -14796,12 +14891,12 @@ namespace muabase_db
       std::unique_ptr<Impl> _impl;
    };
 
-}  // namespace muabase_db
+}  // namespace veritrie
 ```
 
 ---
 
-### FILE: `libraries/muabase_db/include/muabase_db/sal.hpp`
+### FILE: `libraries/veritrie/include/veritrie/sal.hpp`
 
 ```cpp
 #pragma once
@@ -14816,7 +14911,7 @@ namespace muabase_db
 #include <span>
 #include <vector>
 
-namespace muabase_db
+namespace veritrie
 {
    inline constexpr std::size_t   kCachelineBytes    = 64;
    inline constexpr std::size_t   kSiblingGroupSlots = 16;
@@ -14947,7 +15042,7 @@ namespace muabase_db
       ControlWord   inspect_control(PtrAddress addr) const noexcept;
 
       // O(1) non-recursive release: when ref_count reaches 0, enqueues addr onto the flat
-      // deferred-release queue rather than recursing on the call stack (fixing Triedent#519).
+      // deferred-release queue rather than recursing on the call stack.
       bool release(PtrAddress addr);
 
       // Iteratively drains up to max_steps zero-ref objects from the deferred queue in O(1) stack.
@@ -14959,14 +15054,25 @@ namespace muabase_db
       template <typename Fn>
       decltype(auto) read(PtrAddress addr, Fn&& visitor)
       {
+         struct HotGuard
+         {
+            const SegmentAllocator* self;
+            std::uint64_t           token;
+            ~HotGuard()
+            {
+               if (token)
+                  self->leave_hot_read(token);
+            }
+         } guard{this, enter_hot_read()};
+
          std::optional<std::vector<std::byte>> cold_buf;
          ObjectKind                            kind = ObjectKind::RawBytes;
-         std::span<const std::byte>            view = acquire_view(addr, kind, cold_buf);
+         std::span<const std::byte>            view = acquire_view(addr, kind, cold_buf, guard.token);
          return std::forward<Fn>(visitor)(kind, view);
       }
 
       // Demote a sealed hot segment (or all non-active hot segments) to the cold segment file,
-      // clearing the pinned bit atomically on live ControlBlocks and freeing hot RAM.
+      // clearing the pinned bit atomically on live ControlBlocks and unmapping hot RAM.
       std::size_t demote_sealed_hot_segments();
 
       // Truncate trailing empty segments from the tail of the cold segment log.
@@ -14974,6 +15080,12 @@ namespace muabase_db
 
       void set_fiber_yield_hook(FiberYieldHook hook);
       void set_mfu_difficulty(std::uint32_t difficulty) noexcept;
+
+      // Monotonic slot generation incremented whenever a slot is claimed.
+      std::uint64_t slot_generation(PtrAddress addr) const noexcept;
+
+      // Live memory-mapped regions (control/generation tables + active hot segments).
+      std::vector<std::span<const char>> memory_spans() const;
 
       SalStats stats() const;
 
@@ -14983,24 +15095,292 @@ namespace muabase_db
       }
 
      private:
+      std::uint64_t              enter_hot_read() const noexcept;
+      void                       leave_hot_read(std::uint64_t token) const noexcept;
       std::span<const std::byte> acquire_view(PtrAddress                             addr,
                                               ObjectKind&                            out_kind,
-                                              std::optional<std::vector<std::byte>>& cold_buf);
+                                              std::optional<std::vector<std::byte>>& cold_buf,
+                                              std::uint64_t&                         hot_token);
 
       struct Impl;
       std::unique_ptr<Impl> _impl;
    };
-}  // namespace muabase_db
+}  // namespace veritrie
 ```
 
 ---
 
-### FILE: `libraries/muabase_db/include/muabase_db/tx_session.hpp`
+### FILE: `libraries/veritrie/include/veritrie/store.hpp`
 
 ```cpp
 #pragma once
 
-#include <muabase_db/dwal_merkle.hpp>
+#include <veritrie/cow_art.hpp>
+#include <veritrie/sal.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace veritrie
+{
+   enum class OpenMode
+   {
+      Create,
+      CreateNew,
+      ReadWrite,
+      ReadOnly,
+      Temporary,
+      Trunc,
+      Resize,
+   };
+
+   enum class SyncPolicy
+   {
+      None,
+      Flush,
+      Full,
+   };
+
+   struct StoreConfig
+   {
+      std::size_t segment_bytes             = 32ull * 1024 * 1024;
+      SyncPolicy  sync                      = SyncPolicy::None;
+      std::size_t default_delta_quota_bytes = 0;  // 0 = unbounded
+   };
+
+   struct DeltaQuotaExceeded : public std::runtime_error
+   {
+      using std::runtime_error::runtime_error;
+   };
+
+   class ReadSession;
+   class WriteSession;
+   class Store;
+
+   class Delta
+   {
+     public:
+      struct Mark
+      {
+         std::size_t log_pos = 0;
+      };
+
+      Delta() = default;
+      explicit Delta(std::size_t quota_bytes) noexcept : _quota_bytes(quota_bytes) {}
+
+      void        set_quota_bytes(std::size_t quota_bytes);
+      std::size_t quota_bytes() const noexcept { return _quota_bytes; }
+
+      void put(std::span<const char> key, std::span<const char> val);
+      void erase(std::span<const char> key);
+
+      bool          empty() const noexcept { return _entries.empty(); }
+      std::uint64_t bytes() const noexcept { return _bytes; }
+
+      Mark save();
+      void restore(const Mark& mark);
+      void commit_all_marks() noexcept;
+      void clear() noexcept;
+
+     private:
+      struct Entry
+      {
+         bool              tombstone = false;
+         std::vector<char> value     = {};
+      };
+
+      struct UndoRecord
+      {
+         std::string       key;
+         bool              had_previous   = false;
+         bool              prev_tombstone = false;
+         std::vector<char> prev_value     = {};
+         std::uint64_t     prev_bytes     = 0;
+      };
+
+      struct StringLess
+      {
+         using is_transparent = void;
+         bool operator()(std::string_view a, std::string_view b) const noexcept { return a < b; }
+      };
+
+      std::map<std::string, Entry, StringLess> _entries;
+      std::vector<UndoRecord>                  _undo;
+      bool                                     _marking     = false;
+      std::size_t                              _quota_bytes = 0;
+      std::uint64_t                            _bytes       = 0;
+
+      friend class ReadSession;
+      friend class WriteSession;
+   };
+
+   class ReadSession
+   {
+     public:
+      virtual ~ReadSession() = default;
+
+      bool get(const ArtRoot&        root,
+               std::span<const char> key,
+               std::vector<char>*    val,
+               std::vector<ArtRoot>* roots = nullptr) const;
+
+      std::optional<std::vector<char>> get(const ArtRoot& root, std::span<const char> key) const;
+
+      bool get(const ArtRoot&        root,
+               const Delta&          delta,
+               std::span<const char> key,
+               std::vector<char>*    val,
+               std::vector<ArtRoot>* roots = nullptr) const;
+
+      std::optional<std::vector<char>> get(const ArtRoot&        root,
+                                           const Delta&          delta,
+                                           std::span<const char> key) const;
+
+      bool get_greater_equal(const ArtRoot&        root,
+                             std::span<const char> key,
+                             std::size_t           prefix_len,
+                             std::vector<char>*    key_out,
+                             std::vector<char>*    val_out,
+                             std::vector<ArtRoot>* roots_out = nullptr) const;
+
+      bool get_greater_equal(const ArtRoot&        root,
+                             const Delta&          delta,
+                             std::span<const char> key,
+                             std::size_t           prefix_len,
+                             std::vector<char>*    key_out,
+                             std::vector<char>*    val_out,
+                             std::vector<ArtRoot>* roots_out = nullptr) const;
+
+      bool get_less_than(const ArtRoot&        root,
+                         std::span<const char> key,
+                         std::size_t           prefix_len,
+                         std::vector<char>*    key_out,
+                         std::vector<char>*    val_out,
+                         std::vector<ArtRoot>* roots_out = nullptr) const;
+
+      bool get_less_than(const ArtRoot&        root,
+                         const Delta&          delta,
+                         std::span<const char> key,
+                         std::size_t           prefix_len,
+                         std::vector<char>*    key_out,
+                         std::vector<char>*    val_out,
+                         std::vector<ArtRoot>* roots_out = nullptr) const;
+
+      bool get_max(const ArtRoot&        root,
+                   std::span<const char> prefix,
+                   std::vector<char>*    key_out,
+                   std::vector<char>*    val_out,
+                   std::vector<ArtRoot>* roots_out = nullptr) const;
+
+      bool get_max(const ArtRoot&        root,
+                   const Delta&          delta,
+                   std::span<const char> prefix,
+                   std::vector<char>*    key_out,
+                   std::vector<char>*    val_out,
+                   std::vector<ArtRoot>* roots_out = nullptr) const;
+
+      bool is_empty(const ArtRoot&        root,
+                    std::span<const char> lower,
+                    std::span<const char> upper) const;
+
+      bool is_equal_weak(const ArtRoot&        a,
+                         const ArtRoot&        b,
+                         std::span<const char> lower,
+                         std::span<const char> upper) const;
+
+      CowArt& art() const noexcept;
+      bool    is_slow() const noexcept;
+      bool    read_only() const noexcept;
+
+     protected:
+      explicit ReadSession(std::shared_ptr<void> impl) noexcept : _impl(std::move(impl)) {}
+
+      std::shared_ptr<void> _impl;
+      friend class Store;
+   };
+
+   class WriteSession final : public ReadSession
+   {
+     public:
+      ArtRoot get_top_root() const;
+      void    set_top_root(ArtRoot root, bool urgent = false);
+
+      ArtRoot get_local_root() const;
+      void    set_local_root(ArtRoot root);
+
+      void upsert(ArtRoot& root, std::span<const char> key, std::span<const char> val);
+      void upsert_roots(ArtRoot& root, std::span<const char> key, std::span<const ArtRoot> roots);
+      void remove(ArtRoot& root, std::span<const char> key);
+      void apply(ArtRoot& root, const Delta& delta);
+
+      void splice(ArtRoot&              dst,
+                  const ArtRoot&        src,
+                  std::span<const char> lower,
+                  std::span<const char> upper);
+
+      void require_writable() const;
+
+     private:
+      explicit WriteSession(std::shared_ptr<void> impl) noexcept : ReadSession(std::move(impl)) {}
+      friend class Store;
+   };
+
+   class Store
+   {
+     public:
+      struct Impl;
+
+      explicit Store(const std::filesystem::path& dir,
+                     StoreConfig                  cfg  = {},
+                     OpenMode                     mode = OpenMode::Create);
+      ~Store();
+
+      Store(const Store&)            = delete;
+      Store& operator=(const Store&) = delete;
+      Store(Store&&) noexcept;
+      Store& operator=(Store&&) noexcept;
+
+      std::shared_ptr<Store>        clone() const;
+      std::shared_ptr<WriteSession> start_write_session();
+      std::shared_ptr<ReadSession>  start_read_session();
+
+      CowArt&                 art() noexcept;
+      const CowArt&           art() const noexcept;
+      SegmentAllocator&       allocator() noexcept;
+      const SegmentAllocator& allocator() const noexcept;
+
+      bool                         is_slow() const noexcept;
+      bool                         read_only() const noexcept;
+      const std::filesystem::path& directory() const noexcept;
+      const StoreConfig&           config() const noexcept;
+
+      std::vector<std::span<const char>> memory_spans() const;
+      void                               compact();
+
+     private:
+      explicit Store(std::shared_ptr<Impl> impl) noexcept : _impl(std::move(impl)) {}
+      std::shared_ptr<Impl> _impl;
+   };
+}  // namespace veritrie
+```
+
+---
+
+### FILE: `libraries/veritrie/include/veritrie/tx_session.hpp`
+
+```cpp
+#pragma once
+
+#include <veritrie/dwal_merkle.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -15010,7 +15390,7 @@ namespace muabase_db
 #include <string_view>
 #include <vector>
 
-namespace muabase_db
+namespace veritrie
 {
    struct AccessRange
    {
@@ -15159,7 +15539,7 @@ namespace muabase_db
                                   const CommittedTx& tx_a,
                                   const CommittedTx& tx_b,
                                   Merkleizer*        merkle = nullptr);
-}  // namespace muabase_db
+}  // namespace veritrie
 ```
 
 ---

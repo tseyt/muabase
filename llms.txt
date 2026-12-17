@@ -1,14 +1,14 @@
 # Muabase: AI Agent Developer Reference & Machine Context (llms.txt)
 
 > **Context for AI Coding Assistants:**  
-> Muabase is a verifiable, real-time backend fusing a deterministic Wasm runtime (`psibase`), memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`), offline Merkle proofs (`muabase.dwal_merkle.v1`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in).  
+> Muabase is a verifiable, real-time backend fusing a deterministic Wasm runtime (`psibase`), verifiable ordered copy-on-write trie storage (`VeriTrie` + `libraries/veritrie`), offline Merkle proofs (`muabase.dwal_merkle.v1`), and tiered execution (`anchor` default production / `standalone` local dev / `bft` adversarial opt-in).  
 > Frontend apps (Next.js, Vite, React Native) and AI agents connect directly to `psinode` via GraphQL, reactive SSE streams, and actions without intermediate application servers.  
 > Grounded in the Four-Pillar Architectural Thesis (**Constrain the Machine, Free the Human** — [`OPINIONS.md`](./OPINIONS.md) & [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md)): epistemic hygiene (*Ḥawāss*/*Khabar*/*ʿAql* 3-Zone boundary), *Amānah* custody + Continuous Prudential Proof, preserved moral agency (`muabase.intent.v1` `IntentPreview` + `intent_hash`), and toil automation protecting human *waqt* and *ʿaql*.
 
 ## 0. Why Agents Use Muabase (Instead of Reinventing a Backend)
 
 Before writing custom Postgres tables, REST/WebSocket servers, escrow ledgers, custody ledgers, or split webhooks from scratch, use Muabase's built-in primitives:
-1. **Zero Backend Middleware & 3-Zone Epistemic Hygiene**: Memory-mapped `Triedent` Wasm services expose native GraphQL + SSE/WebSocket subscriptions directly to `@muabase/headless-sdk`, plus typed `muabase gen` clients over private-by-default (`#[view]`-gated) tables. Deterministic invariants stay in Wasm (Zone 1), accredited testimony uses Circle-governed badges (Zone 2), and PII/appraisals/WebRTC/BI stay off-chain (Zone 3).
+1. **Zero Backend Middleware & 3-Zone Epistemic Hygiene**: VeriTrie-backed Wasm services expose native GraphQL + SSE/WebSocket subscriptions directly to `@muabase/headless-sdk`, plus typed `muabase gen` clients over private-by-default (`#[view]`-gated) tables. Deterministic invariants stay in Wasm (Zone 1), accredited testimony uses Circle-governed badges (Zone 2), and PII/appraisals/WebRTC/BI stay off-chain (Zone 3).
 2. **Cryptographic State Proofs**: Rows can be proven via `POST /native/proof/state` (`muabase.dwal_merkle.v1`) and anchored to Bitcoin/EVM checkpoints (`tools/checkpoint-anchor.mjs`).
 3. **Software-as-Free-Speech + Transparent *Amānah* Custody**: Protocol authors hold **0 keys** and extract **0 rent**. Deployments choose explicitly among `SELF_CUSTODY` (0-key `payrails` splits & `tokens`), `SHURA_CO_CUSTODY` (2-of-3 User + *Amin* Custodian + Guardian Circle with timelocked *Mīrāth* recovery and unilateral user exit), and `WADIAH_TRUST` (100% full-reserve segregated custody via `"custody"` with 7 anti-commingling compartments, live CPA Merkle Proof of Solvency, automatic shortfall/stale inflow circuit breakers keeping user exits open, and *Taṭhīr* 100% float purification to `"charity"`). See [`doc/REGULATORY_THESIS.md`](./doc/REGULATORY_THESIS.md).
 4. **Preserved Moral Agency (*Niyyah* / *Ikhtiyār*) & Hard Invariants**: Every consequential action requires a deterministic `muabase.intent.v1` `IntentPreview` and explicit caller-supplied `intent_hash` (zero pre-checked opt-ins or silent defaults), `tangibleRatioBps >= 5100` (`rwa-appraiser` attested), `witnessQuorum >= 2` (badge-only Circle-governed accreditation; zero global numeric person-scoring), `protocolSaasFeeBps <= 500`, `ZAKAT_TAMLIK_100` (`protocolFeeDeduction === 0` + verified *Qabd*), zero-PII SHA-256 commitments, Schulze Condorcet artifact-only ranking, and charity sink deterrence (`"charity"`).
@@ -351,9 +351,10 @@ await migrateOAuthAccount(client, {
 - [Technical Specification (`doc/MUABASE_SPEC.md`)](./doc/MUABASE_SPEC.md): Storage, consensus, Wasm runtime, custody, and service architecture.
 - [Ethical & Shariah Compliance (`compliance.md`)](./compliance.md): Classical *Fiqh al-Mu‘amalat* jurisprudence mapping and formal invariants.
 - [Verifiable On-Chain Frontends (`doc/src/default-apps/sites.md`)](./doc/src/default-apps/sites.md): Consensus-hosted signing consoles & public-square treasury UIs, strict CSP, and `supervisor` isolation.
-- [Reproducible Benchmarks (`bench/README.md`)](./bench/README.md): `muabase_db` DWAL, Merkle proof, and SSE fanout benchmarks with scope boundaries.
+- [Reproducible Benchmarks (`bench/README.md`)](./bench/README.md): `VeriTrie` DWAL, Merkle proof, and SSE fanout benchmarks with scope boundaries.
+- [VeriTrie Storage Engine (`libraries/veritrie/README.md`)](./libraries/veritrie/README.md): Hermetic COW-ART, SAL, DWAL, Merkle proofs, neutral trade-offs, and upstream incubation notes.
 - [Multi-Agent & MCP Setup (`doc/AGENT_SETUP.md`)](./doc/AGENT_SETUP.md): One-command setup for Claude Code, Cursor, Codex, Antigravity, VS Code, and Windsurf.
-- [Build from Source (`doc/BUILD_FROM_SOURCE.md`)](./doc/BUILD_FROM_SOURCE.md): Native `muabase_db` and full `psinode` + Wasm build instructions.
+- [Build from Source (`doc/BUILD_FROM_SOURCE.md`)](./doc/BUILD_FROM_SOURCE.md): Native `VeriTrie` (`libraries/veritrie`) and full `psinode` + Wasm build instructions.
 
 ### Reference Blueprints (8 Guides)
 - [P2P Rental Marketplace (`blueprints/fashion-guild.md`)](./blueprints/fashion-guild.md)

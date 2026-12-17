@@ -1,16 +1,16 @@
 ---
 name: muabase-studio
-description: Inspect Triedent tables, test Wasm reducers, simulate commercial/custody/intent invariants, and connect AI agents through Muabase Studio (packages/user/Studio/ui). Use when developing, previewing, or debugging with Muabase Studio.
+description: Inspect VeriTrie tables, test Wasm reducers, simulate commercial/custody/intent invariants, and connect AI agents through Muabase Studio (packages/user/Studio/ui). Use when developing, previewing, or debugging with Muabase Studio.
 ---
 
 # Muabase Studio Skill
 
-Muabase Studio (`packages/user/Studio/ui`) is the browser-based developer console for Muabase — providing real-time Triedent table inspection, schema & Merkle state proof verification, Wasm action & GraphQL playground, commercial & *Amānah* custody invariant simulators, `IntentPreview` verification, Headless SDK generation, and an Agents & MCP Hub.
+Muabase Studio (`packages/user/Studio/ui`) is the browser-based developer console for Muabase — providing real-time VeriTrie table inspection, schema & Merkle state proof verification, Wasm action & GraphQL playground, commercial & *Amānah* custody invariant simulators, `IntentPreview` verification, Headless SDK generation, and an Agents & MCP Hub.
 
 ## Key Capabilities in Studio
 
-- **Command Palette (`Cmd+K` / `Ctrl+K`)**: Jump directly to any Triedent table, Wasm service action, GraphQL query, invariant simulator, or agent setup tab.
-- **Table Explorer (`/tables`)**: Browse core Triedent tables (including `custody` compartments, `ReserveAttestationTable`, `PurificationLedgerTable`, `EvidenceAttestationTable`, `TriageCaseTable`, `RankingRoundTable`) with sorting, filtering, JSON/CSV export, Schema view, Live Subscription snippet copy, and Slide-over Row Inspector with `muabase.dwal_merkle.v1` state proof checks.
+- **Command Palette (`Cmd+K` / `Ctrl+K`)**: Jump directly to any VeriTrie table, Wasm service action, GraphQL query, invariant simulator, or agent setup tab.
+- **Table Explorer (`/tables`)**: Browse core VeriTrie tables (including `custody` compartments, `ReserveAttestationTable`, `PurificationLedgerTable`, `EvidenceAttestationTable`, `TriageCaseTable`, `RankingRoundTable`) with sorting, filtering, JSON/CSV export, Schema view, Live Subscription snippet copy, and Slide-over Row Inspector with `muabase.dwal_merkle.v1` state proof checks.
 - **Actions & GraphQL Playground (`/actions`)**: Switch between schema-driven Form Mode and JSON Mode for every canonical action across all 15 services (`tokens` through `groups` and `custody`), test live GraphQL queries against `psinode` (including `prudential_snapshot`), and export Headless SDK TypeScript, `curl`, or MCP JSON calls.
 - **Invariants Studio (`/invariants`)**: Interactive simulators for `COMMERCIAL_93_4_3` (with `<= 500 bps` SaaS ceiling), `ZAKAT_TAMLIK_100` zero-fee humanitarian splits, `>= 5100 bps` tangible asset floors, Dual-Witness SHA-256 gates, Schulze Condorcet artifact-only tournaments, `custody` continuous solvency & *Taṭhīr*, and `muabase.intent.v1` `IntentPreview` hashes.
 - **Agents & MCP Hub (`/agents`)**: 1-click setup snippets for Claude Code, Cursor, Codex, Antigravity, Windsurf, and VS Code, plus an interactive MCP Tool Tester.

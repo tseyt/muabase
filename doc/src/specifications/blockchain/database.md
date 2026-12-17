@@ -8,4 +8,4 @@ Blockchains coordinate shared state between different nodes. But within a single
 
 ## Design
 
-> The database design specification has not yet been documented. Currently, to learn more, see the reference implementation found [here](https://github.com/gofractally/psibase/tree/main/libraries/triedent).
+> The full wire/layout specification is being expanded; see the VeriTrie storage engine architecture and invariants reference at [libraries/veritrie/README.md](../../../../libraries/veritrie/README.md).

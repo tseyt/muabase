@@ -1,15 +1,15 @@
 # Building Muabase from Source
 
-Offline app scaffolding, invariant checks, typed codegen, MCP tools, and Merkle proof verification require only **Node.js 20+**. `Dockerfile.psinode` and tagged [`.github/workflows/release-psinode.yml`](../.github/workflows/release-psinode.yml) releases package the standalone `muabase_db` native tools (`muabase-proof-tool`, `muabase_db_bench`, `realtime_fanout_bench`). Follow this guide to build `libraries/muabase_db` natively or compile a full `psinode` runtime and Wasm service bundle from source.
+Offline app scaffolding, invariant checks, typed codegen, MCP tools, and Merkle proof verification require only **Node.js 20+**. `Dockerfile.psinode` and tagged [`.github/workflows/release-psinode.yml`](../.github/workflows/release-psinode.yml) releases package the standalone VeriTrie native tools (`veritrie-proof-tool`, `veritrie_bench`, `realtime_fanout_bench`). Follow this guide to build `libraries/veritrie` natively or compile a full `psinode` runtime and Wasm service bundle from source.
 
-## Fast Native Build (`libraries/muabase_db`, Proof Tool & Benchmarks)
+## Fast Native Build (`libraries/veritrie`, Proof Tool & Benchmarks)
 
 Requires only CMake 3.16+, a C++20 compiler (`g++` / `clang++`), OpenSSL (`libssl-dev`), and optionally Ninja (`ninja-build`) and SQLite (`libsqlite3-dev`):
 
 ```sh
-cmake -G Ninja -S libraries/muabase_db -B build-native \
+cmake -G Ninja -S libraries/veritrie -B build-native \
   -DCMAKE_BUILD_TYPE=Release \
-  -DMUABASE_DB_BUILD_BENCH=ON
+  -DVERITRIE_BUILD_BENCH=ON
 cmake --build build-native -j
 ctest --test-dir build-native --output-on-failure
 ```

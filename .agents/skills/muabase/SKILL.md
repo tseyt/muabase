@@ -1,11 +1,11 @@
 ---
 name: muabase
-description: Build, query, and audit zero-middleware applications on Muabase (Triedent Wasm-in-Database OS on psibase). Use whenever writing @muabase/headless-sdk code, querying Triedent tables via GraphQL, dispatching Wasm service actions, validating commercial/custody/intent invariants (93/4/3 governed splits, >= 5100 bps tangible floor, dual-witness SHA-256 gates, full-reserve custody solvency, muabase.intent.v1 previews), or translating between institutional and Fiqh al-Mu'amalat locales.
+description: Build, query, and audit zero-middleware applications on Muabase (VeriTrie Wasm-in-Database OS on psibase). Use whenever writing @muabase/headless-sdk code, querying VeriTrie tables via GraphQL, dispatching Wasm service actions, validating commercial/custody/intent invariants (93/4/3 governed splits, >= 5100 bps tangible floor, dual-witness SHA-256 gates, full-reserve custody solvency, muabase.intent.v1 previews), or translating between institutional and Fiqh al-Mu'amalat locales.
 ---
 
 # Muabase Core Agent Skill
 
-Muabase is a verifiable, real-time backend built on `psibase` and memory-mapped Trie storage (`Triedent` + `libraries/muabase_db`). Frontends connect directly to `psinode` via GraphQL, reactive SSE, and Wasm actions without intermediate application servers, guided by the Four-Pillar Thesis (**Constrain the Machine, Free the Human** — see `OPINIONS.md` and `doc/REGULATORY_THESIS.md`).
+Muabase is a verifiable, real-time backend built on `psibase` and verifiable persistent trie storage (`VeriTrie` / `libraries/veritrie`). Frontends connect directly to `psinode` via GraphQL, reactive SSE, and Wasm actions without intermediate application servers, guided by the Four-Pillar Thesis (**Constrain the Machine, Free the Human** — see `OPINIONS.md` and `doc/REGULATORY_THESIS.md`).
 
 ## 1. Use the Muabase MCP Server or Unified CLI First
 
@@ -17,7 +17,7 @@ Never reinvent escrow ledgers, custody segregation, split math, Merkle proofs, o
 - `muabase_compute_split` — Exact integer math for governed commercial splits (`93/4/3` default, `<= 500 bps` SaaS ceiling) and `ZAKAT_TAMLIK_100`.
 - `muabase_hash_evidence` — Generate 32-byte `0x`-prefixed SHA-256 Ricardian / zero-PII / `intent_hash` digests.
 - `muabase_validate_action` / `muabase_call_action` — Pre-flight validate invariants and dispatch to `psinode`.
-- `muabase_query_graphql` — Query live Triedent tables directly.
+- `muabase_query_graphql` — Query live VeriTrie tables directly.
 - `muabase_verify_merkle_proof` — Offline cryptographic verification of `muabase.dwal_merkle.v1` proofs.
 
 Or use the zero-dependency JSON-first CLI directly:

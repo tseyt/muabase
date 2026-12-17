@@ -70,8 +70,8 @@ jobs:
       - name: Verify packed npm tarballs (SDK, CLI, MCP)
         run: node --test tools/test-npm-pack.mjs
 
-  muabase-db-cpp:
-    name: C++ muabase_db (BDD suites, C++->JS proof vectors & bench smoke)
+  veritrie-cpp:
+    name: C++ VeriTrie (BDD suites, C++->JS proof vectors & bench smoke)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -80,16 +80,16 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Build muabase_db, BDD tests, proof tool, and benchmark via CMake
+      - name: Build veritrie, BDD tests, proof tool, and benchmark via CMake
         run: |
           CMAKE_GEN=""
           command -v ninja >/dev/null 2>&1 && CMAKE_GEN="-G Ninja"
-          cmake ${CMAKE_GEN} -S libraries/muabase_db -B build-native \
+          cmake ${CMAKE_GEN} -S libraries/veritrie -B build-native \
             -DCMAKE_BUILD_TYPE=Release \
-            -DMUABASE_DB_BUILD_BENCH=ON
+            -DVERITRIE_BUILD_BENCH=ON
           cmake --build build-native -j
 
-      - name: Run muabase_db C++ BDD suites
+      - name: Run veritrie C++ BDD suites
         run: ctest --test-dir build-native --output-on-failure
 
       - name: Verify live C++ -> JS dwal_merkle proof vectors
@@ -99,6 +99,6 @@ jobs:
 
       - name: Smoke-test storage & realtime fanout benchmarks (--fast --json)
         run: |
-          ./build-native/muabase_db_bench --fast --json | node -e "JSON.parse(require('fs').readFileSync(0,'utf8'))"
+          ./build-native/veritrie_bench --fast --json | node -e "JSON.parse(require('fs').readFileSync(0,'utf8'))"
           ./build-native/realtime_fanout_bench --fast --json | node -e "JSON.parse(require('fs').readFileSync(0,'utf8'))"
 
