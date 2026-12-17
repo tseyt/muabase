@@ -4,10 +4,12 @@
 #include <psibase/db.hpp>
 #include <veritrie/detail/temp_dir.hpp>
 
+#include <atomic>
 #include <cstring>
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 
 using namespace psibase;
 
@@ -367,4 +369,80 @@ TEST_CASE("SharedDatabase coalesces writeRevision and setHead and flushes standa
          CHECK(from_stream(*forkDb.kvGetRaw(DbId::service, to_stream("k"))) == "v2-fork");
       }
    }
+}
+
+TEST_CASE("SharedDatabase serves concurrent multi-thread state and redacted range proofs across stripes")
+{
+   veritrie::detail::ScopedTempDir dir{"psibase_veritrie_striped_proofs"};
+   SharedDatabase shared{dir.path, veritrie::StoreConfig{.segment_bytes = 512 * 1024},
+                         veritrie::OpenMode::Temporary};
+   auto           writer = shared.createWriter();
+   Database       db{shared, shared.getHead()};
+
+   ConstRevisionPtr rev;
+   {
+      auto ws = db.startWrite(writer);
+      for (int i = 0; i < 64; ++i)
+      {
+         char keybuf[32];
+         std::snprintf(keybuf, sizeof(keybuf), "item/%03d", i);
+         db.kvPutRaw(DbId::service, to_stream(keybuf),
+                     to_stream("payload-" + std::to_string(i)));
+      }
+      rev = ws.writeRevision(make_block_id(7));
+      shared.setHead(*writer, rev);
+   }
+
+   const auto expected_root = shared.computeStateRoot(rev, DbId::service);
+
+   std::atomic<std::size_t> failures{0};
+   std::vector<std::thread> threads;
+   threads.reserve(8);
+   for (int t = 0; t < 8; ++t)
+   {
+      threads.emplace_back(
+          [&, t]()
+          {
+             auto bspan = [](std::string_view s)
+             {
+                return std::span<const std::byte>{reinterpret_cast<const std::byte*>(s.data()),
+                                                  s.size()};
+             };
+             veritrie::BlockHeaderAnchor anchor{
+                 .block_num = 7,
+                 .block_id  = std::string(64, '7'),
+                 .producer  = "striped",
+             };
+             for (int iter = 0; iter < 16; ++iter)
+             {
+                const int idx = (t * 8 + iter) % 64;
+                char      kbuf[32];
+                std::snprintf(kbuf, sizeof(kbuf), "item/%03d", idx);
+                const bool redact = ((iter & 1) != 0);
+
+                if (shared.computeStateRoot(rev, DbId::service) != expected_root)
+                   failures.fetch_add(1);
+
+                const auto p =
+                    shared.proveState(rev, DbId::service, bspan(kbuf), anchor, redact);
+                if (p.anchor.state_root != expected_root || !veritrie::verify_anchored_proof(p) ||
+                    p.value_redacted != redact)
+                {
+                   failures.fetch_add(1);
+                }
+
+                const auto rp = shared.proveRange(rev, DbId::service, bspan("item/010"),
+                                                  bspan("item/030"), 8, anchor, redact);
+                if (rp.anchor.state_root != expected_root || rp.proof.entries.size() != 8 ||
+                    !veritrie::verify_anchored_range_proof(rp))
+                {
+                   failures.fetch_add(1);
+                }
+             }
+          });
+   }
+   for (auto& th : threads)
+      th.join();
+
+   CHECK(failures.load() == 0);
 }

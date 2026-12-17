@@ -8,11 +8,13 @@
 #include <array>
 #include <cassert>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <ranges>
 #include <span>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 namespace psibase
@@ -205,14 +207,41 @@ namespace psibase
       std::mutex          subjectiveMutex;
       IndependentRevision subjective;
 
-      struct MerkleContext
+      static constexpr std::size_t kMerkleStripes = 8;
+      struct alignas(64) MerkleStripe
       {
          std::mutex           mutex;
          veritrie::Merkleizer merkle;
 
-         explicit MerkleContext(veritrie::CowArt& art) : merkle(art) {}
+         explicit MerkleStripe(veritrie::CowArt& art) : merkle(art) {}
       };
-      std::shared_ptr<MerkleContext> merkleCtx;
+      struct MerklePool
+      {
+         std::array<std::unique_ptr<MerkleStripe>, kMerkleStripes> stripes;
+         explicit MerklePool(veritrie::CowArt& art)
+         {
+            for (std::size_t i = 0; i < kMerkleStripes; ++i)
+               stripes[i] = std::make_unique<MerkleStripe>(art);
+         }
+      };
+      std::shared_ptr<MerklePool> merklePool;
+
+      template <typename Fn>
+      decltype(auto) withMerkleizer(Fn&& fn)
+      {
+         const std::size_t home =
+             std::hash<std::thread::id>{}(std::this_thread::get_id()) % kMerkleStripes;
+         for (std::size_t probe = 0; probe < kMerkleStripes; ++probe)
+         {
+            auto&            stripe = *merklePool->stripes[(home + probe) % kMerkleStripes];
+            std::unique_lock lk{stripe.mutex, std::try_to_lock};
+            if (lk.owns_lock())
+               return fn(stripe.merkle);
+         }
+         auto&           home_stripe = *merklePool->stripes[home];
+         std::lock_guard lk{home_stripe.mutex};
+         return fn(home_stripe.merkle);
+      }
 
       static constexpr auto numPersistentDatabases =
           static_cast<std::uint32_t>(DbId::endPersistent) -
@@ -222,11 +251,11 @@ namespace psibase
                          const veritrie::StoreConfig& config,
                          veritrie::OpenMode           mode)
       {
-         store     = std::make_shared<veritrie::Store>(dir, config, mode);
-         merkleCtx = std::make_shared<MerkleContext>(store->art());
-         auto s    = store->start_write_session();
-         topRoot   = s->get_top_root();
-         head      = loadRevision(*s, topRoot, revisionHeadKey);
+         store      = std::make_shared<veritrie::Store>(dir, config, mode);
+         merklePool = std::make_shared<MerklePool>(store->art());
+         auto s     = store->start_write_session();
+         topRoot    = s->get_top_root();
+         head       = loadRevision(*s, topRoot, revisionHeadKey);
 
          std::vector<veritrie::ArtRoot> roots;
          if (s->get(topRoot, subjectiveKey, nullptr, &roots))
@@ -242,7 +271,7 @@ namespace psibase
             topRoot(other.topRoot),
             head(other.head),
             subjective(other.subjective),
-            merkleCtx(other.merkleCtx)
+            merklePool(other.merklePool)
       {
       }
 
@@ -530,8 +559,8 @@ namespace psibase
    veritrie::Checksum256 SharedDatabase::computeStateRoot(const ConstRevisionPtr& revision, DbId db)
    {
       const auto root = impl->resolveProofRoot(revision, db);
-      std::lock_guard lock{impl->merkleCtx->mutex};
-      return impl->merkleCtx->merkle.compute_root(root);
+      return impl->withMerkleizer([&](veritrie::Merkleizer& merkle)
+                                  { return merkle.compute_root(root); });
    }
 
    veritrie::AnchoredMerkleProof SharedDatabase::proveState(
@@ -542,46 +571,50 @@ namespace psibase
        bool                        redact_value)
    {
       const auto root = impl->resolveProofRoot(revision, db);
-      std::lock_guard lock{impl->merkleCtx->mutex};
-      anchor.state_root = impl->merkleCtx->merkle.compute_root(root);
+      return impl->withMerkleizer(
+          [&](veritrie::Merkleizer& merkle)
+          {
+             anchor.state_root = merkle.compute_root(root);
 
-      veritrie::ValueTag tag = veritrie::ValueTag::Bytes;
-      auto               val = impl->store->art().get(root, key, &tag);
+             veritrie::ValueTag tag = veritrie::ValueTag::Bytes;
+             auto               val = impl->store->art().get(root, key, &tag);
 
-      veritrie::AnchoredMerkleProof bundle;
-      bundle.anchor = std::move(anchor);
-      if (val.has_value())
-      {
-         std::vector<std::byte> logical_val = std::move(*val);
-         if (tag == veritrie::ValueTag::Subtree && logical_val.size() == sizeof(std::uint32_t))
-         {
-            std::uint32_t sub_raw = 0;
-            std::memcpy(&sub_raw, logical_val.data(), sizeof(sub_raw));
-            veritrie::ArtRoot sub_root{
-                &impl->store->allocator(), veritrie::PtrAddress{sub_raw}, false};
-            const auto sub_digest = impl->merkleCtx->merkle.compute_root(sub_root);
-            logical_val.assign(
-                reinterpret_cast<const std::byte*>(sub_digest.data()),
-                reinterpret_cast<const std::byte*>(sub_digest.data()) + sub_digest.size());
-         }
+             veritrie::AnchoredMerkleProof bundle;
+             bundle.anchor = std::move(anchor);
+             if (val.has_value())
+             {
+                std::vector<std::byte> logical_val = std::move(*val);
+                if (tag == veritrie::ValueTag::Subtree &&
+                    logical_val.size() == sizeof(std::uint32_t))
+                {
+                   std::uint32_t sub_raw = 0;
+                   std::memcpy(&sub_raw, logical_val.data(), sizeof(sub_raw));
+                   veritrie::ArtRoot sub_root{
+                       &impl->store->allocator(), veritrie::PtrAddress{sub_raw}, false};
+                   const auto sub_digest = merkle.compute_root(sub_root);
+                   logical_val.assign(
+                       reinterpret_cast<const std::byte*>(sub_digest.data()),
+                       reinterpret_cast<const std::byte*>(sub_digest.data()) + sub_digest.size());
+                }
 
-         bundle.value_tag = tag;
-         bundle.proof     = impl->merkleCtx->merkle.prove_inclusion(root, key);
-         if (redact_value)
-         {
-            bundle.value_redacted = true;
-            bundle.entry_hash     = veritrie::Merkleizer::hash_entry(key, tag, logical_val);
-         }
-         else
-         {
-            bundle.value = std::move(logical_val);
-         }
-      }
-      else
-      {
-         bundle.proof = impl->merkleCtx->merkle.prove_non_inclusion(root, key);
-      }
-      return bundle;
+                bundle.value_tag = tag;
+                bundle.proof     = merkle.prove_inclusion(root, key);
+                if (redact_value)
+                {
+                   bundle.value_redacted = true;
+                   bundle.entry_hash     = veritrie::Merkleizer::hash_entry(key, tag, logical_val);
+                }
+                else
+                {
+                   bundle.value = std::move(logical_val);
+                }
+             }
+             else
+             {
+                bundle.proof = merkle.prove_non_inclusion(root, key);
+             }
+             return bundle;
+          });
    }
 
    veritrie::AnchoredRangeProof SharedDatabase::proveRange(
@@ -594,14 +627,17 @@ namespace psibase
        bool                        redact_values)
    {
       const auto root = impl->resolveProofRoot(revision, db);
-      std::lock_guard lock{impl->merkleCtx->mutex};
-      anchor.state_root = impl->merkleCtx->merkle.compute_root(root);
+      return impl->withMerkleizer(
+          [&](veritrie::Merkleizer& merkle)
+          {
+             anchor.state_root = merkle.compute_root(root);
 
-      veritrie::AnchoredRangeProof bundle;
-      bundle.anchor = std::move(anchor);
-      bundle.proof  = impl->merkleCtx->merkle.prove_range(
-          root, lower_key, upper_key, limit, redact_values);
-      return bundle;
+             veritrie::AnchoredRangeProof bundle;
+             bundle.anchor = std::move(anchor);
+             bundle.proof =
+                 merkle.prove_range(root, lower_key, upper_key, limit, redact_values);
+             return bundle;
+          });
    }
 
    struct SubjectiveRevision
