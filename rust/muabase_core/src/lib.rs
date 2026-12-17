@@ -661,31 +661,44 @@ mod tests {
     fn given_intent_preview_when_hashed_then_matches_canonical_golden_vector_and_enforces_ack() {
         use std::collections::BTreeMap;
 
-        let mut params = BTreeMap::new();
-        params.insert("zakat_principal_amount".into(), "100000".into());
-        params.insert("attestation_id".into(), "1".into());
-        params.insert("corridor_jurisdiction".into(), "TR".into());
-        params.insert("mode".into(), "ZAKAT_TAMLIK_100".into());
-        params.insert("protocol_fee_deduction".into(), "0".into());
-        params.insert(
-            "recipient_commitment_hash".into(),
-            format!("0x{}", "1".repeat(64)),
-        );
-        params.insert("sadaqah_tip_amount".into(), "0".into());
-        params.insert("settlement_track".into(), "CUSTODIAL_ATOMIC".into());
+        let vectors: serde_json::Value =
+            serde_json::from_str(include_str!("../../../spec/golden-vectors.json")).unwrap();
+        let intent_vec = &vectors["intentV1"];
+        let input = &intent_vec["input"];
 
-        let flows = vec![IntentFlowLine {
-            from: "donor".into(),
-            to: "custody-tr".into(),
-            amount: 100_000,
-            compartment: "ZAKAT_TRUST".into(),
-        }];
+        let mut params = BTreeMap::new();
+        for (k, v) in input["params"].as_object().unwrap() {
+            params.insert(k.clone(), v.as_str().unwrap().to_string());
+        }
+
+        let flows: Vec<IntentFlowLine> = input["flows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| IntentFlowLine {
+                from: f["from"].as_str().unwrap().to_string(),
+                to: f["to"].as_str().unwrap().to_string(),
+                amount: f["amount"].as_u64().unwrap(),
+                compartment: f["compartment"].as_str().unwrap().to_string(),
+            })
+            .collect();
+
+        let service = input["service"].as_str().unwrap();
+        let action = input["action"].as_str().unwrap();
+        let custody_mode = CustodyMode::parse(input["custodyMode"].as_str().unwrap()).unwrap();
+        let reversibility =
+            ReversibilityKind::parse(input["reversibility"].as_str().unwrap()).unwrap();
+
+        let preimage =
+            canonical_intent_payload(service, action, custody_mode, reversibility, &params, &flows)
+                .unwrap();
+        assert_eq!(preimage, intent_vec["expectedPreimage"].as_str().unwrap());
 
         let preview = build_intent_preview(
-            "payrails",
-            "createZakatRemittanceSplit",
-            CustodyMode::WadiahTrust,
-            ReversibilityKind::Reversible,
+            service,
+            action,
+            custody_mode,
+            reversibility,
             params,
             flows,
             vec!["100% Zakat principal intact (0 protocol fee)".into()],
@@ -696,11 +709,64 @@ mod tests {
         assert_eq!(preview.version, INTENT_SPEC_VERSION);
         assert_eq!(
             to_hex(&preview.intent_hash),
-            "b44f08325c5a924b0b62ae90c9a648f90e2f072509f6cd8a0545a28139d5064a"
+            intent_vec["expectedHashHex"].as_str().unwrap()
         );
         assert!(verify_intent_ack(&preview.intent_hash, &preview.intent_hash).is_ok());
         assert!(verify_intent_ack(&preview.intent_hash, &[0u8; 32]).is_err());
         assert!(verify_intent_ack(&preview.intent_hash, &[0x22; 32]).is_err());
+
+        for case in vectors["governedSplits"]["valid"].as_array().unwrap() {
+            let split = compute_governed_commercial_split(
+                case["grossCents"].as_u64().unwrap(),
+                case["saasFeeBps"].as_u64().unwrap() as u16,
+                case["riskPoolFeeBps"].as_u64().unwrap() as u16,
+                case["custodianFeeBps"].as_u64().unwrap() as u16,
+                MAX_GOVERNED_SAAS_FEE_BPS,
+            )
+            .unwrap();
+            let exp = &case["expected"];
+            assert_eq!(split.net_owner_amount, exp["ownerAmountCents"].as_u64().unwrap());
+            assert_eq!(split.risk_pool_amount, exp["riskPoolReserveCents"].as_u64().unwrap());
+            assert_eq!(split.saas_amount, exp["platformFeeCents"].as_u64().unwrap());
+            assert_eq!(split.custodian_amount, exp["custodianFeeCents"].as_u64().unwrap());
+        }
+        for bad in vectors["governedSplits"]["rejected"].as_array().unwrap() {
+            assert!(compute_governed_commercial_split(
+                bad["grossCents"].as_u64().unwrap(),
+                bad["saasFeeBps"].as_u64().unwrap() as u16,
+                bad["riskPoolFeeBps"].as_u64().unwrap() as u16,
+                bad["custodianFeeBps"].as_u64().unwrap() as u16,
+                MAX_GOVERNED_SAAS_FEE_BPS,
+            )
+            .is_err());
+        }
+
+        for sc in vectors["solvencyCases"].as_array().unwrap() {
+            let att = match (sc["verifiedReserve"].as_u64(), sc["attestedAtSec"].as_u64()) {
+                (Some(res), Some(attested_at)) => Some(ReserveAttestation {
+                    custodian: "amin1".into(),
+                    compartment: CompartmentKind::WadiahDeposit,
+                    asset_id: 1,
+                    auditor: "cpa1".into(),
+                    verified_reserve: res,
+                    proof_hash: [0xaa; 32],
+                    attested_at,
+                    max_age_sec: sc["maxAgeSec"].as_u64().unwrap(),
+                }),
+                _ => None,
+            };
+            let status = evaluate_solvency(
+                sc["totalLiabilities"].as_u64().unwrap(),
+                att.as_ref(),
+                sc["nowSec"].as_u64().unwrap(),
+            );
+            assert_eq!(
+                status.as_str(),
+                sc["expectedStatus"].as_str().unwrap(),
+                "solvency case {}",
+                sc["name"]
+            );
+        }
     }
 
     #[test]

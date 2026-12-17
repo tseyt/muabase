@@ -1,6 +1,7 @@
 import "./_loader.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const {
   INTENT_SPEC_VERSION,
@@ -36,59 +37,36 @@ const {
   createRentalRecipe,
 } = await import("../dist/recipes/index.js");
 
+const GOLDEN_VECTORS = JSON.parse(
+  readFileSync(new URL("../../../spec/golden-vectors.json", import.meta.url), "utf8"),
+);
 const HASH_11 = "0x" + "11".repeat(32);
 const HASH_22 = "0x" + "22".repeat(32);
 const HASH_33 = "0x" + "33".repeat(32);
-const GOLDEN_RUST_INTENT_HEX = "b44f08325c5a924b0b62ae90c9a648f90e2f072509f6cd8a0545a28139d5064a";
 
-test("IntentPreview matches rust/muabase_core/src/intent.rs golden parity vector byte-for-byte (sync + async + Payrails preview)", async () => {
+test("IntentPreview matches spec/golden-vectors.json & rust/muabase_core/src/intent.rs byte-for-byte (sync + async + Payrails preview)", async () => {
+  const {
+    input: vectorInput,
+    expectedPreimage,
+    expectedHashHex,
+  } = GOLDEN_VECTORS.intentV1;
   const input = {
-    service: "payrails",
-    action: "createZakatRemittanceSplit",
-    custodyMode: "WADIAH_TRUST",
-    reversibility: "REVERSIBLE",
-    params: {
-      zakat_principal_amount: "100000",
-      attestation_id: "1",
-      settlement_track: "CUSTODIAL_ATOMIC",
-      corridor_jurisdiction: "TR",
-      mode: "ZAKAT_TAMLIK_100",
-      recipient_commitment_hash: HASH_11,
-      protocol_fee_deduction: "0",
-      sadaqah_tip_amount: "0",
-    },
-    flows: [
-      {
-        from: "donor",
-        to: "custody-tr",
-        amount: 100000,
-        compartment: "ZAKAT_TRUST",
-      },
-    ],
+    ...vectorInput,
     systemGuarantees: ["100% Tamlik delivery; 0 protocol fee"],
     userChoices: ["Donor selected CUSTODIAL_ATOMIC in TR corridor"],
   };
 
-  const expectedPreimage =
-    `${INTENT_SPEC_VERSION}\n` +
-    `service=payrails\n` +
-    `action=createZakatRemittanceSplit\n` +
-    `custody_mode=WADIAH_TRUST\n` +
-    `reversibility=REVERSIBLE\n` +
-    `params=attestation_id=1&corridor_jurisdiction=TR&mode=ZAKAT_TAMLIK_100&protocol_fee_deduction=0&recipient_commitment_hash=${HASH_11}&sadaqah_tip_amount=0&settlement_track=CUSTODIAL_ATOMIC&zakat_principal_amount=100000\n` +
-    `flows=donor->custody-tr:100000:ZAKAT_TRUST\n`;
-
   assert.equal(canonicalIntentPayload(input), expectedPreimage);
-  assert.equal(computeIntentHash(input), `0x${GOLDEN_RUST_INTENT_HEX}`);
-  assert.equal(await computeIntentHashAsync(input), `0x${GOLDEN_RUST_INTENT_HEX}`);
+  assert.equal(computeIntentHash(input), `0x${expectedHashHex}`);
+  assert.equal(await computeIntentHashAsync(input), `0x${expectedHashHex}`);
 
   const previewSync = previewIntent(input);
   const previewAsync = await previewIntentAsync(input);
-  assert.equal(previewSync.version, "muabase.intent.v1");
-  assert.equal(previewSync.intentHash, `0x${GOLDEN_RUST_INTENT_HEX}`);
-  assert.equal(previewAsync.intentHash, `0x${GOLDEN_RUST_INTENT_HEX}`);
+  assert.equal(previewSync.version, INTENT_SPEC_VERSION);
+  assert.equal(previewSync.intentHash, `0x${expectedHashHex}`);
+  assert.equal(previewAsync.intentHash, `0x${expectedHashHex}`);
   verifyIntentAck(previewSync.intentHash, previewSync.intentHash);
-  verifyIntentAck(previewSync.intentHash, GOLDEN_RUST_INTENT_HEX);
+  verifyIntentAck(previewSync.intentHash, expectedHashHex);
   assert.throws(() => verifyIntentAck(previewSync.intentHash, HASH_22), /Intent Acknowledgment Mismatch/);
   assert.throws(() => verifyIntentAck(previewSync.intentHash, "0x" + "0".repeat(64)), /PII Guard Violation/);
 
@@ -108,7 +86,7 @@ test("IntentPreview matches rust/muabase_core/src/intent.rs golden parity vector
     recipientCommitmentHash: HASH_11,
     settlementTrack: "CUSTODIAL_ATOMIC",
   });
-  assert.equal(payrailsPreview.intentHash, `0x${GOLDEN_RUST_INTENT_HEX}`);
+  assert.equal(payrailsPreview.intentHash, `0x${expectedHashHex}`);
 
   // Delimiter rejection parity with muabase_core::intent
   assert.throws(
@@ -170,13 +148,21 @@ test("Client-side 30-key i18n dictionary omits retired numeric scores and includ
 
 test("Wave 2 guards validate governed commercial fee cap, Zakat split, solvency evaluation, and silent-default prohibition", () => {
   assert.equal(MAX_GOVERNED_SAAS_FEE_BPS, 500);
-  const split = computeGovernedCommercialSplitCents(10_000, 500, 400);
-  assert.deepEqual(split, {
-    ownerAmountCents: 9100,
-    riskPoolReserveCents: 400,
-    platformFeeCents: 500,
-  });
-  assert.throws(() => computeGovernedCommercialSplitCents(10_000, 501, 400), /500/);
+  for (const c of GOLDEN_VECTORS.governedSplits.valid) {
+    if (c.custodianFeeBps !== 0) continue;
+    const split = computeGovernedCommercialSplitCents(c.grossCents, c.saasFeeBps, c.riskPoolFeeBps);
+    assert.deepEqual(split, {
+      ownerAmountCents: c.expected.ownerAmountCents,
+      riskPoolReserveCents: c.expected.riskPoolReserveCents,
+      platformFeeCents: c.expected.platformFeeCents,
+    });
+  }
+  for (const bad of GOLDEN_VECTORS.governedSplits.rejected) {
+    assert.throws(
+      () => computeGovernedCommercialSplitCents(bad.grossCents, bad.saasFeeBps, bad.riskPoolFeeBps),
+      /500/,
+    );
+  }
 
   const zSplit = computeZakatTamlikSplit({
     attestationId: 1,
@@ -200,46 +186,19 @@ test("Wave 2 guards validate governed commercial fee cap, Zakat split, solvency 
     totalDonorOutflow: 105_000,
   });
 
-  assert.equal(
-    evaluateSolvencyStatus({
-      totalLiabilities: 0,
-      verifiedReserve: null,
-      lastAttestedAtSec: null,
-      nowSec: 1000,
-      maxAttestationAgeSec: 3600,
-    }),
-    "SOLVENT",
-  );
-  assert.equal(
-    evaluateSolvencyStatus({
-      totalLiabilities: 500,
-      verifiedReserve: 500,
-      lastAttestedAtSec: 900,
-      nowSec: 1000,
-      maxAttestationAgeSec: 3600,
-    }),
-    "SOLVENT",
-  );
-  assert.equal(
-    evaluateSolvencyStatus({
-      totalLiabilities: 500,
-      verifiedReserve: 499,
-      lastAttestedAtSec: 900,
-      nowSec: 1000,
-      maxAttestationAgeSec: 3600,
-    }),
-    "FROZEN_SHORTFALL",
-  );
-  assert.equal(
-    evaluateSolvencyStatus({
-      totalLiabilities: 500,
-      verifiedReserve: 500,
-      lastAttestedAtSec: 100,
-      nowSec: 5000,
-      maxAttestationAgeSec: 3600,
-    }),
-    "FROZEN_STALE",
-  );
+  for (const sc of GOLDEN_VECTORS.solvencyCases) {
+    assert.equal(
+      evaluateSolvencyStatus({
+        totalLiabilities: sc.totalLiabilities,
+        verifiedReserve: sc.verifiedReserve,
+        lastAttestedAtSec: sc.attestedAtSec,
+        nowSec: sc.nowSec,
+        maxAttestationAgeSec: sc.maxAgeSec,
+      }),
+      sc.expectedStatus,
+      sc.name,
+    );
+  }
 
   assert.throws(
     () => assertNoSilentDefaults({ a: "ok", b: "" }, ["a", "b"], "TestAction"),

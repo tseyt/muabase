@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   INTENT_SPEC_VERSION,
   MAX_GOVERNED_SAAS_FEE_BPS,
@@ -13,121 +14,71 @@ import {
 import { generateScaffoldFiles } from "./lib/scaffold.mjs";
 import { buildWaqfPublicSquareFiles } from "./lib/waqf-public-square.mjs";
 
-const GOLDEN_HASH = "b44f08325c5a924b0b62ae90c9a648f90e2f072509f6cd8a0545a28139d5064a";
+const GOLDEN_VECTORS = JSON.parse(
+  readFileSync(new URL("../spec/golden-vectors.json", import.meta.url), "utf8"),
+);
 const NON_ZERO_DIGEST = "0x" + "a".repeat(64);
 const ZERO_DIGEST = "0x" + "0".repeat(64);
 
-test("GIVEN muabase.intent.v1 golden parity vector WHEN serialized and hashed THEN matches rust/muabase_core byte-for-byte", () => {
-  const input = {
-    service: "payrails",
-    action: "createZakatRemittanceSplit",
-    custodyMode: "WADIAH_TRUST",
-    reversibility: "REVERSIBLE",
-    // Intentionally supply unsorted keys to verify UTF-8 lexicographical canonical ordering
-    params: {
-      zakat_principal_amount: "100000",
-      attestation_id: "1",
-      corridor_jurisdiction: "TR",
-      mode: "ZAKAT_TAMLIK_100",
-      protocol_fee_deduction: "0",
-      recipient_commitment_hash: "0x" + "11".repeat(32),
-      sadaqah_tip_amount: "0",
-      settlement_track: "CUSTODIAL_ATOMIC",
-    },
-    flows: [
-      { from: "donor", to: "custody-tr", amount: 100_000, compartment: "ZAKAT_TRUST" },
-    ],
-  };
-
-  const expectedPreimage = [
-    "muabase.intent.v1",
-    "service=payrails",
-    "action=createZakatRemittanceSplit",
-    "custody_mode=WADIAH_TRUST",
-    "reversibility=REVERSIBLE",
-    `params=attestation_id=1&corridor_jurisdiction=TR&mode=ZAKAT_TAMLIK_100&protocol_fee_deduction=0&recipient_commitment_hash=0x${"1".repeat(64)}&sadaqah_tip_amount=0&settlement_track=CUSTODIAL_ATOMIC&zakat_principal_amount=100000`,
-    "flows=donor->custody-tr:100000:ZAKAT_TRUST",
-    "",
-  ].join("\n");
+test("GIVEN spec/golden-vectors.json intentV1 WHEN serialized and hashed THEN matches rust/muabase_core byte-for-byte", () => {
+  const { input, expectedPreimage, expectedHashHex } = GOLDEN_VECTORS.intentV1;
 
   assert.equal(canonicalIntentPayload(input), expectedPreimage);
-  assert.equal(computeIntentHash(input), GOLDEN_HASH);
-  assert.equal(computeIntentHash(input, true), `0x${GOLDEN_HASH}`);
+  assert.equal(computeIntentHash(input), expectedHashHex);
+  assert.equal(computeIntentHash(input, true), `0x${expectedHashHex}`);
 
   const preview = previewIntent(input);
   assert.equal(preview.version, INTENT_SPEC_VERSION);
-  assert.equal(preview.intentHash, `0x${GOLDEN_HASH}`);
-  assert.equal(preview.intentHashHex, GOLDEN_HASH);
+  assert.equal(preview.intentHash, `0x${expectedHashHex}`);
+  assert.equal(preview.intentHashHex, expectedHashHex);
   assert.ok(preview.systemGuarantees.length > 0);
   assert.ok(preview.userChoices.length > 0);
 });
 
-test("GIVEN compartmental reserve inputs WHEN evaluating solvency THEN returns SOLVENT, FROZEN_SHORTFALL, or FROZEN_STALE while keeping depositor exits open", () => {
-  const solvent = evaluateSolvency({
-    totalLiabilities: 500_000,
-    verifiedReserve: 500_000,
-    attestedAtSec: 1_000,
-    maxAgeSec: 86_400,
-    nowSec: 2_000,
-  });
-  assert.equal(solvent.status, "SOLVENT");
-  assert.equal(solvent.inflowsAllowed, true);
-  assert.equal(solvent.operatorFeesAllowed, true);
-  assert.equal(solvent.depositorWithdrawalsAllowed, true);
-
-  const shortfall = evaluateSolvency({
-    totalLiabilities: 500_000,
-    verifiedReserve: 450_000,
-    attestedAtSec: 1_000,
-    maxAgeSec: 86_400,
-    nowSec: 2_000,
-  });
-  assert.equal(shortfall.status, "FROZEN_SHORTFALL");
-  assert.equal(shortfall.shortfall, 50_000);
-  assert.equal(shortfall.inflowsAllowed, false);
-  assert.equal(shortfall.operatorFeesAllowed, false);
-  assert.equal(shortfall.depositorWithdrawalsAllowed, true);
-  assert.equal(shortfall.unilateralExitAllowed, true);
-
-  const stale = evaluateSolvency({
-    totalLiabilities: 500_000,
-    verifiedReserve: 500_000,
-    attestedAtSec: 1_000,
-    maxAgeSec: 3_600,
-    nowSec: 5_000,
-  });
-  assert.equal(stale.status, "FROZEN_STALE");
-  assert.equal(stale.stale, true);
-  assert.equal(stale.inflowsAllowed, false);
-  assert.equal(stale.operatorFeesAllowed, false);
-  assert.equal(stale.depositorWithdrawalsAllowed, true);
-  assert.equal(stale.unilateralExitAllowed, true);
-
-  const missingAttestation = evaluateSolvency({
-    totalLiabilities: 100_000,
-    nowSec: 5_000,
-  });
-  assert.equal(missingAttestation.status, "FROZEN_STALE");
-  assert.equal(missingAttestation.inflowsAllowed, false);
-  assert.equal(missingAttestation.depositorWithdrawalsAllowed, true);
-
-  const zeroLiab = evaluateSolvency({ totalLiabilities: 0 });
-  assert.equal(zeroLiab.status, "SOLVENT");
+test("GIVEN spec/golden-vectors.json solvencyCases WHEN evaluating solvency THEN returns SOLVENT, FROZEN_SHORTFALL, or FROZEN_STALE while keeping depositor exits open", () => {
+  for (const sc of GOLDEN_VECTORS.solvencyCases) {
+    const res = evaluateSolvency({
+      totalLiabilities: sc.totalLiabilities,
+      verifiedReserve: sc.verifiedReserve,
+      attestedAtSec: sc.attestedAtSec,
+      maxAgeSec: sc.maxAgeSec,
+      nowSec: sc.nowSec,
+    });
+    assert.equal(res.status, sc.expectedStatus, sc.name);
+    assert.equal(res.inflowsAllowed, sc.inflowsAllowed, sc.name);
+    assert.equal(res.operatorFeesAllowed, sc.operatorFeesAllowed, sc.name);
+    assert.equal(res.depositorWithdrawalsAllowed, sc.depositorWithdrawalsAllowed, sc.name);
+    assert.equal(res.unilateralExitAllowed, true, sc.name);
+  }
 });
 
-test("GIVEN governed commercial split WHEN saasFeeBps <= 500 THEN conserves exact integer sum and rejects 501 bps", () => {
+test("GIVEN spec/golden-vectors.json governedSplits WHEN saasFeeBps <= 500 THEN conserves exact integer sum and rejects > 500 bps", () => {
   assert.equal(MAX_GOVERNED_SAAS_FEE_BPS, 500);
-  const split = computeGovernedCommercialSplit(18_000, 500, 400, 100);
-  assert.equal(split.platformFeeCents, 900);
-  assert.equal(split.riskPoolReserveCents, 720);
-  assert.equal(split.custodianFeeCents, 180);
-  assert.equal(split.ownerAmountCents, 16_200);
-  assert.equal(split.sumCheck, true);
-
-  assert.throws(
-    () => computeGovernedCommercialSplit(18_000, 501, 400, 0),
-    /Commercial Fee Ceiling Violation/,
-  );
+  for (const c of GOLDEN_VECTORS.governedSplits.valid) {
+    const split = computeGovernedCommercialSplit(
+      c.grossCents,
+      c.saasFeeBps,
+      c.riskPoolFeeBps,
+      c.custodianFeeBps,
+    );
+    assert.equal(split.platformFeeCents, c.expected.platformFeeCents);
+    assert.equal(split.riskPoolReserveCents, c.expected.riskPoolReserveCents);
+    assert.equal(split.custodianFeeCents, c.expected.custodianFeeCents);
+    assert.equal(split.ownerAmountCents, c.expected.ownerAmountCents);
+    assert.equal(split.sumCheck, true);
+  }
+  for (const bad of GOLDEN_VECTORS.governedSplits.rejected) {
+    assert.throws(
+      () =>
+        computeGovernedCommercialSplit(
+          bad.grossCents,
+          bad.saasFeeBps,
+          bad.riskPoolFeeBps,
+          bad.custodianFeeBps,
+        ),
+      /Commercial Fee Ceiling Violation/,
+    );
+  }
 });
 
 test("GIVEN Wave 2 action guards WHEN payrails tip lacks infraOpsVault, intentHash is zero, or arbitrators panel is even THEN rejects", () => {
