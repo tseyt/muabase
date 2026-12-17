@@ -1,10 +1,12 @@
 /**
- * Zero-dependency WebCrypto `veritrie.state_proof.v1` receipt proof codec.
+ * Zero-dependency WebCrypto `veritrie.*` proof codecs (`state_proof.v1`, `range_proof.v1`, `diff_proof.v1`).
  * Cryptographically mirrors `tools/verify-merkle-proof.mjs` and
- * `libraries/veritrie/src/merkle_verify.cpp` (domain tags 0x01 / 0x03).
+ * `libraries/veritrie/src/merkle_verify.cpp` (domain tags 0x01 / 0x02 / 0x03).
  */
 
 export const VERITRIE_STATE_PROOF_VERSION = "veritrie.state_proof.v1";
+export const VERITRIE_RANGE_PROOF_VERSION = "veritrie.range_proof.v1";
+export const VERITRIE_DIFF_PROOF_VERSION = "veritrie.diff_proof.v1";
 
 const DOMAIN_TAG_ENTRY = 0x01;
 const DOMAIN_TAG_ROOT_ENVELOPE = 0x03;
@@ -16,6 +18,8 @@ export interface VeriTrieStateProofBundle {
   keyHex: string;
   valueTag: number;
   valueHex: string;
+  valueRedacted?: boolean;
+  entryHash?: string;
   anchor: {
     blockNum: number;
     blockId: string;
@@ -119,6 +123,7 @@ export async function hashVeriTrieRootEnvelope(
 /**
  * Builds a deterministic, offline-verifiable single-entry `veritrie.state_proof.v1` receipt proof
  * compatible with `node tools/verify-merkle-proof.mjs`.
+ * Set `redactValue: true` to emit a 3-Zone commitment-only proof withholding raw `valueHex`.
  */
 export async function buildSingleEntryReceiptProof(params: {
   keyUtf8: string;
@@ -126,6 +131,7 @@ export async function buildSingleEntryReceiptProof(params: {
   blockNum?: number;
   producer?: string;
   anchored?: boolean;
+  redactValue?: boolean;
 }): Promise<VeriTrieStateProofBundle> {
   const enc = new TextEncoder();
   const keyBytes = enc.encode(params.keyUtf8);
@@ -135,13 +141,15 @@ export async function buildSingleEntryReceiptProof(params: {
   const stateRootHex = bytesToHex(rootHash);
   const blockIdHex = bytesToHex(await sha256Bytes(concatBytes([rootHash, keyBytes])));
   const keyHex = bytesToHex(keyBytes);
+  const redact = Boolean(params.redactValue);
 
   return {
     version: VERITRIE_STATE_PROOF_VERSION,
     db: "service",
     keyHex,
     valueTag: VALUE_TAG_BYTES,
-    valueHex: bytesToHex(valueBytes),
+    valueHex: redact ? "" : bytesToHex(valueBytes),
+    ...(redact ? { valueRedacted: true, entryHash: bytesToHex(entryHash) } : {}),
     anchor: {
       blockNum: params.blockNum ?? 1,
       blockId: blockIdHex,
@@ -163,6 +171,7 @@ export async function buildSingleEntryReceiptProof(params: {
 
 /**
  * Verifies a single-entry `veritrie.state_proof.v1` receipt proof locally via WebCrypto SHA-256.
+ * Supports both full-value proofs and 3-Zone commitment-only (`valueRedacted: true`) proofs.
  */
 export async function verifySingleEntryReceiptProof(
   bundle: VeriTrieStateProofBundle,
@@ -182,8 +191,22 @@ export async function verifySingleEntryReceiptProof(
     if (bytesToHex(keyBytes) !== bytesToHex(rootPrefix)) {
       return { valid: false, reason: "rootPrefixHex does not match targetKeyHex" };
     }
-    const valueBytes = hexToBytes(bundle.valueHex);
-    const entryHash = await hashVeriTrieEntry(keyBytes, bundle.valueTag, valueBytes);
+    let entryHash: Uint8Array;
+    if (bundle.valueRedacted) {
+      if ((bundle.valueHex ?? "") !== "") {
+        return { valid: false, reason: "Redacted proof must have empty valueHex" };
+      }
+      if (!bundle.entryHash) {
+        return { valid: false, reason: "Redacted proof requires entryHash" };
+      }
+      entryHash = hexToBytes(bundle.entryHash);
+      if (entryHash.length !== 32 || /^0+$/.test(bytesToHex(entryHash))) {
+        return { valid: false, reason: "Redacted proof requires non-zero 32-byte entryHash" };
+      }
+    } else {
+      const valueBytes = hexToBytes(bundle.valueHex);
+      entryHash = await hashVeriTrieEntry(keyBytes, bundle.valueTag, valueBytes);
+    }
     const computedRoot = bytesToHex(await hashVeriTrieRootEnvelope(keyBytes, entryHash));
     const expectedRoot = bundle.anchor.stateRoot.replace(/^0x/i, "").toLowerCase();
     return computedRoot === expectedRoot

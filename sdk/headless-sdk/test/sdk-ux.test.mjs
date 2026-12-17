@@ -429,6 +429,29 @@ test("GIVEN buildSingleEntryReceiptProof WHEN verified by SDK and tools/verify-m
   tampered.valueHex = tampered.valueHex.replace(/^.{2}/, "ff");
   assert.equal((await verifySingleEntryReceiptProof(tampered)).valid, false);
   assert.equal(verifyAnchoredProof(tampered).valid, false);
+
+  const redacted = await buildSingleEntryReceiptProof({
+    keyUtf8: "waqf/disbursement/redacted/1",
+    receiptPayload: { amount: 250000, corridor: "ZAKAT_TAMLIK_100" },
+    blockNum: 9,
+    producer: "aliph",
+    redactValue: true,
+  });
+  assert.equal(redacted.valueRedacted, true);
+  assert.equal(redacted.valueHex, "");
+  assert.match(redacted.entryHash ?? "", /^[0-9a-f]{64}$/);
+  assert.equal((await verifySingleEntryReceiptProof(redacted)).valid, true);
+  assert.equal(verifyAnchoredProof(redacted).valid, true);
+
+  const leakedVal = structuredClone(redacted);
+  leakedVal.valueHex = "aa";
+  assert.equal((await verifySingleEntryReceiptProof(leakedVal)).valid, false);
+  assert.equal(verifyAnchoredProof(leakedVal).valid, false);
+
+  const wrongHash = structuredClone(redacted);
+  wrongHash.entryHash = wrongHash.entryHash.replace(/^.{2}/, "ff");
+  assert.equal((await verifySingleEntryReceiptProof(wrongHash)).valid, false);
+  assert.equal(verifyAnchoredProof(wrongHash).valid, false);
 });
 
 test("GIVEN creds.enableGaslessActions and high-level createDiningRecipe methods WHEN invoked THEN internal quotas, 4-decimal scaling, and Circle bindings are encapsulated", async () => {

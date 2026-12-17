@@ -6,9 +6,13 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   PROOF_VERSION,
+  RANGE_PROOF_VERSION,
+  DIFF_PROOF_VERSION,
   hashEntry,
   hashRootEnvelope,
   verifyAnchoredProof,
+  verifyRangeProof,
+  verifyDiffProof,
 } from './verify-merkle-proof.mjs';
 import { buildReceiptProof } from './lib/merkle-receipt.mjs';
 
@@ -40,10 +44,56 @@ test('GIVEN live C++ veritrie.state_proof.v1 proofs WHEN verified offline in JS 
     'subtreeInclusion',
     'nonInclusion',
     'singleEntryInclusion',
+    'redactedInclusion',
+    'rangeProof',
+    'paginatedRangeProof',
+    'emptyRangeProof',
+    'diffProof',
   ]) {
     const res = verifyAnchoredProof(vectors[name]);
     assert.equal(res.valid, true, `${name} should verify offline: ${res.reason}`);
   }
+
+  assert.equal(vectors.redactedInclusion.version, PROOF_VERSION);
+  assert.equal(vectors.rangeProof.version, RANGE_PROOF_VERSION);
+  assert.equal(vectors.diffProof.version, DIFF_PROOF_VERSION);
+
+  assert.equal(
+    verifyDiffProof(vectors.diffProof, {
+      expectedPreRoot: vectors.diffProof.proof.preStateRoot,
+    }).valid,
+    true,
+  );
+  assert.equal(
+    verifyDiffProof(vectors.diffProof, {
+      expectedPreRoot: '00'.repeat(32),
+    }).valid,
+    false,
+  );
+
+  // Adversarial JS tampering checks against C++ fixtures
+  const leakedRedacted = structuredClone(vectors.redactedInclusion);
+  leakedRedacted.valueHex = 'deadbeef';
+  assert.equal(verifyAnchoredProof(leakedRedacted).valid, false);
+
+  const omittedRange = structuredClone(vectors.rangeProof);
+  omittedRange.proof.entries.pop();
+  assert.equal(verifyRangeProof(omittedRange).valid, false);
+
+  const forgedPagination = structuredClone(vectors.paginatedRangeProof);
+  assert.equal(forgedPagination.proof.hasMore, true);
+  forgedPagination.proof.hasMore = false;
+  forgedPagination.proof.nextKeyHex = '';
+  assert.equal(verifyAnchoredProof(forgedPagination).valid, false);
+
+  const mutatedDiff = structuredClone(vectors.diffProof);
+  mutatedDiff.proof.mutations.pop();
+  assert.equal(verifyDiffProof(mutatedDiff).valid, false);
+
+  const collapsedDiff = structuredClone(vectors.diffProof);
+  collapsedDiff.proof.preSkeleton.kind = 'opaque';
+  collapsedDiff.proof.preSkeleton.children = [];
+  assert.equal(verifyAnchoredProof(collapsedDiff).valid, false);
 
   // Tampering value must fail
   const tamperedValue = structuredClone(vectors.leafInclusion);
