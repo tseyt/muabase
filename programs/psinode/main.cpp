@@ -430,13 +430,32 @@ PSIO_REFLECT(LockKeyringRequest, device);
 
 struct StateProofRequest
 {
-   std::string                db         = "service";
-   std::optional<std::string> keyHex     = {};
-   std::optional<std::string> keyUtf8    = {};
-   std::optional<std::string> prefixHex  = {};
-   std::optional<std::string> prefixUtf8 = {};
+   std::string                   db           = "service";
+   std::optional<std::string>    keyHex       = {};
+   std::optional<std::string>    keyUtf8      = {};
+   std::optional<std::string>    prefixHex    = {};
+   std::optional<std::string>    prefixUtf8   = {};
+   std::optional<std::string>    lowerKeyHex  = {};
+   std::optional<std::string>    lowerKeyUtf8 = {};
+   std::optional<std::string>    upperKeyHex  = {};
+   std::optional<std::string>    upperKeyUtf8 = {};
+   std::optional<std::uint32_t>  limit        = {};
+   std::optional<bool>           range        = {};
+   std::optional<bool>           redactValue  = {};
 };
-PSIO_REFLECT(StateProofRequest, db, keyHex, keyUtf8, prefixHex, prefixUtf8);
+PSIO_REFLECT(StateProofRequest,
+             db,
+             keyHex,
+             keyUtf8,
+             prefixHex,
+             prefixUtf8,
+             lowerKeyHex,
+             lowerKeyUtf8,
+             upperKeyHex,
+             upperKeyUtf8,
+             limit,
+             range,
+             redactValue);
 
 struct RealtimeSseRequest
 {
@@ -1872,57 +1891,46 @@ void run(const std::string&              db_path,
             else
                throw std::runtime_error("Unsupported db (expected 'service' or 'native')");
 
-            std::vector<std::byte> targetKey;
-            if (req.keyHex && !req.keyHex->empty())
+            auto decode_opt_bytes =
+                [](const std::optional<std::string>& hex,
+                   const std::optional<std::string>& utf8,
+                   const char*                       field_label) -> std::optional<std::vector<std::byte>>
             {
-               auto decoded = veritrie::hex_to_bytes(*req.keyHex);
-               if (!decoded)
-                  throw std::runtime_error("Invalid keyHex");
-               targetKey = std::move(*decoded);
-            }
-            else if (req.keyUtf8)
-            {
-               targetKey.resize(req.keyUtf8->size());
-               if (!targetKey.empty())
-                  std::memcpy(targetKey.data(), req.keyUtf8->data(), targetKey.size());
-            }
-            else
-            {
-               throw std::runtime_error("keyHex or keyUtf8 is required");
-            }
+               if (hex.has_value())
+               {
+                  if (hex->empty())
+                     return std::vector<std::byte>{};
+                  auto decoded = veritrie::hex_to_bytes(*hex);
+                  if (!decoded)
+                     throw std::runtime_error(std::string("Invalid ") + field_label + "Hex");
+                  return decoded;
+               }
+               if (utf8.has_value())
+               {
+                  std::vector<std::byte> out(utf8->size());
+                  if (!out.empty())
+                     std::memcpy(out.data(), utf8->data(), out.size());
+                  return out;
+               }
+               return std::nullopt;
+            };
 
-            std::vector<char> prefix;
-            if (req.prefixHex && !req.prefixHex->empty())
-            {
-               auto decoded = veritrie::hex_to_bytes(*req.prefixHex);
-               if (!decoded)
-                  throw std::runtime_error("Invalid prefixHex");
-               prefix.resize(decoded->size());
-               if (!prefix.empty())
-                  std::memcpy(prefix.data(), decoded->data(), prefix.size());
-            }
-            else if (req.prefixUtf8)
-            {
-               prefix.assign(req.prefixUtf8->begin(), req.prefixUtf8->end());
-            }
+            const bool hasRangeBounds =
+                req.lowerKeyHex.has_value() || req.lowerKeyUtf8.has_value() ||
+                req.upperKeyHex.has_value() || req.upperKeyUtf8.has_value();
+            const bool isRange = req.range.value_or(false) || hasRangeBounds ||
+                                 (!req.keyHex.has_value() && !req.keyUtf8.has_value() &&
+                                  (req.prefixHex.has_value() || req.prefixUtf8.has_value()));
 
             auto          system = sharedState->getSystemContext();
             psio::finally returnSystem{[&]() { sharedState->addSystemContext(std::move(system)); }};
 
-            auto     rev     = system->sharedDatabase.getHead();
-            Database db{system->sharedDatabase, rev};
-            auto     session = db.startRead();
-            auto     status  = db.kvGet<StatusRow>(DbId::native, statusKey());
-
-            veritrie::EphemeralProofBuilder proofBuilder;
-            std::vector<char>               cursor = prefix;
-            while (auto kv = db.kvGreaterEqualRaw(targetDb, cursor, prefix.size()))
+            auto rev = system->sharedDatabase.getHead();
+            std::optional<StatusRow> status;
             {
-               proofBuilder.upsert(
-                   {reinterpret_cast<const std::byte*>(kv->key.pos), kv->key.remaining()},
-                   {reinterpret_cast<const std::byte*>(kv->value.pos), kv->value.remaining()});
-               cursor.assign(kv->key.pos, kv->key.end);
-               cursor.push_back('\0');
+               Database db{system->sharedDatabase, rev};
+               auto     session = db.startRead();
+               status           = db.kvGet<StatusRow>(DbId::native, statusKey());
             }
 
             veritrie::BlockHeaderAnchor anchor{};
@@ -1931,12 +1939,48 @@ void run(const std::string&              db_path,
                anchor.block_num = status->head->header.blockNum;
                anchor.block_id  = veritrie::bytes_to_hex(
                    {reinterpret_cast<const std::byte*>(status->head->blockId.data()),
-                     status->head->blockId.size()});
+                    status->head->blockId.size()});
                anchor.producer = status->head->header.producer.str();
             }
 
-            auto        bundle = proofBuilder.prove(targetKey, std::move(anchor));
-            std::string body   = veritrie::anchored_proof_to_json(bundle);
+            const bool  redact = req.redactValue.value_or(false);
+            std::string body;
+            if (isRange)
+            {
+               auto lowerOpt  = decode_opt_bytes(req.lowerKeyHex, req.lowerKeyUtf8, "lowerKey");
+               auto upperOpt  = decode_opt_bytes(req.upperKeyHex, req.upperKeyUtf8, "upperKey");
+               auto prefixOpt = decode_opt_bytes(req.prefixHex, req.prefixUtf8, "prefix");
+
+               std::vector<std::byte> lowerKey = lowerOpt.value_or(std::vector<std::byte>{});
+               std::vector<std::byte> upperKey = upperOpt.value_or(std::vector<std::byte>{});
+               if (!lowerOpt && !upperOpt && prefixOpt)
+               {
+                  lowerKey = *prefixOpt;
+                  upperKey = *prefixOpt;
+                  while (!upperKey.empty() && upperKey.back() == std::byte{0xff})
+                     upperKey.pop_back();
+                  if (!upperKey.empty())
+                  {
+                     upperKey.back() = static_cast<std::byte>(
+                         std::to_integer<std::uint8_t>(upperKey.back()) + 1);
+                  }
+               }
+
+               auto rangeBundle = system->sharedDatabase.proveRange(
+                   rev, targetDb, lowerKey, upperKey, static_cast<std::size_t>(req.limit.value_or(0)),
+                   std::move(anchor), redact);
+               body = veritrie::anchored_range_proof_to_json(rangeBundle);
+            }
+            else
+            {
+               auto targetKey = decode_opt_bytes(req.keyHex, req.keyUtf8, "key");
+               if (!targetKey)
+                  throw std::runtime_error("keyHex or keyUtf8 is required");
+               auto bundle = system->sharedDatabase.proveState(
+                   rev, targetDb, *targetKey, std::move(anchor), redact);
+               body = veritrie::anchored_proof_to_json(bundle);
+            }
+
             callback(
                 [body = std::move(body)]() mutable
                 { return std::vector<char>(body.begin(), body.end()); });
@@ -2154,7 +2198,8 @@ int main(int argc, char* argv[])
        "otherwise)");
    opt("database-cache-size",
        po::value(&db_cache_size)->default_value({std::size_t(1) << 33}, "8 GiB"),
-       "Deprecated compatibility no-op (VeriTrie uses demand-paged segments).");
+       "Maximum resident hot-tier segment RAM budget in bytes before spilling sealed segments to "
+       "segments.cold (0 = unbounded).");
 #ifdef PSIBASE_ENABLE_SSL
    opt("tls-trustfile", po::value(&root_ca)->default_value({}, "")->value_name("path"),
        "A list of trusted Certification Authorities in PEM format");
@@ -2293,7 +2338,6 @@ int main(int argc, char* argv[])
    }
 
    std::string db_path{*database};
-   (void)db_cache_size;
 
    try
    {
@@ -2303,8 +2347,9 @@ int main(int argc, char* argv[])
           << "Starting psinode in " << veritrie::node_mode_to_string(*parsed_mode)
           << " mode (anchor_interval=" << anchor_interval << ")";
       veritrie::StoreConfig store_cfg{
-          .segment_bytes = 32ull * 1024 * 1024,
-          .sync          = sync_policy,
+          .segment_bytes          = 32ull * 1024 * 1024,
+          .sync                   = sync_policy,
+          .hot_cache_budget_bytes = db_cache_size.value,
       };
       RestartInfo restart;
       while (true)

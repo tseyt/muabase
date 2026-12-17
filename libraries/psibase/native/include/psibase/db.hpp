@@ -5,6 +5,7 @@
 #include <psibase/blob.hpp>
 #include <psio/fracpack.hpp>
 #include <psio/to_key.hpp>
+#include <veritrie/proof.hpp>
 #include <veritrie/store.hpp>
 
 #include <array>
@@ -150,6 +151,23 @@ namespace psibase
 
       void               setCallbacks(DatabaseCallbacks*);
       DatabaseCallbacks* getCallbacks() const;
+
+      veritrie::Checksum256 computeStateRoot(const ConstRevisionPtr& revision,
+                                             DbId                    db = DbId::service);
+
+      veritrie::AnchoredMerkleProof proveState(const ConstRevisionPtr&     revision,
+                                               DbId                        db,
+                                               std::span<const std::byte>  key,
+                                               veritrie::BlockHeaderAnchor anchor       = {},
+                                               bool                        redact_value = false);
+
+      veritrie::AnchoredRangeProof proveRange(const ConstRevisionPtr&     revision,
+                                              DbId                        db,
+                                              std::span<const std::byte>  lower_key,
+                                              std::span<const std::byte>  upper_key     = {},
+                                              std::size_t                 limit         = 0,
+                                              veritrie::BlockHeaderAnchor anchor        = {},
+                                              bool                        redact_values = false);
    };
 
    struct DatabaseImpl;

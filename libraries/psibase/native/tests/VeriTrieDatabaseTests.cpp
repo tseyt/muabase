@@ -230,3 +230,88 @@ TEST_CASE("SharedDatabase::clone preserves independent head and removeRevisions 
    CHECK(shared.getRevision(*writer, make_block_id(1)) == nullptr);
    CHECK(shared.getRevision(*writer, id2) != nullptr);
 }
+
+TEST_CASE("SharedDatabase serves direct O(log N) state, redacted, and range proofs across revisions")
+{
+   veritrie::detail::ScopedTempDir dir{"psibase_veritrie_direct_proofs"};
+   SharedDatabase shared{dir.path, veritrie::StoreConfig{.segment_bytes = 256 * 1024},
+                         veritrie::OpenMode::Temporary};
+   auto           writer = shared.createWriter();
+   Database       db{shared, shared.getHead()};
+
+   auto bspan = [](std::string_view s)
+   {
+      return std::span<const std::byte>{reinterpret_cast<const std::byte*>(s.data()), s.size()};
+   };
+
+   ConstRevisionPtr rev1;
+   {
+      auto w1 = db.startWrite(writer);
+      db.kvPutRaw(DbId::service, to_stream("acct/01"), to_stream("v1-alice"));
+      db.kvPutRaw(DbId::service, to_stream("acct/02"), to_stream("v1-bob"));
+      db.kvPutRaw(DbId::native, to_stream("sys/status"), to_stream("ok"));
+      rev1 = w1.writeRevision(make_block_id(1));
+      shared.setHead(*writer, rev1);
+   }
+
+   ConstRevisionPtr rev2;
+   {
+      auto w2 = db.startWrite(writer);
+      db.kvPutRaw(DbId::service, to_stream("acct/02"), to_stream("v2-bob"));
+      db.kvPutRaw(DbId::service, to_stream("acct/03"), to_stream("v2-carol"));
+      db.kvPutRaw(DbId::service, to_stream("acct/04"), to_stream("v2-dave"));
+      rev2 = w2.writeRevision(make_block_id(2));
+      shared.setHead(*writer, rev2);
+   }
+
+   const auto root1_svc = shared.computeStateRoot(rev1, DbId::service);
+   const auto root2_svc = shared.computeStateRoot(rev2, DbId::service);
+   const auto root2_nat = shared.computeStateRoot(rev2, DbId::native);
+   CHECK(root1_svc != root2_svc);
+   CHECK(root2_svc != root2_nat);
+
+   // Inclusion + redacted 3-Zone proof + non-inclusion on latest head rev2
+   veritrie::BlockHeaderAnchor anchor2{
+       .block_num = 2,
+       .block_id  = std::string(64, '2'),
+       .producer  = "aliph",
+   };
+   const auto inc_clear = shared.proveState(rev2, DbId::service, bspan("acct/02"), anchor2, false);
+   CHECK(inc_clear.anchor.state_root == root2_svc);
+   CHECK(!inc_clear.value_redacted);
+   CHECK(veritrie::verify_anchored_proof(inc_clear));
+
+   const auto inc_redacted = shared.proveState(rev2, DbId::service, bspan("acct/02"), anchor2, true);
+   CHECK(inc_redacted.value_redacted);
+   CHECK(inc_redacted.value.empty());
+   CHECK(veritrie::verify_anchored_proof(inc_redacted));
+
+   const auto absent = shared.proveState(rev2, DbId::service, bspan("acct/99"), anchor2, true);
+   CHECK(!absent.proof.is_inclusion);
+   CHECK(!absent.value_redacted);
+   CHECK(veritrie::verify_anchored_proof(absent));
+
+   // Historical revision rev1 still proves old value directly without disturbing head rev2
+   const auto hist_r1 = shared.proveState(
+       rev1, DbId::service, bspan("acct/02"),
+       veritrie::BlockHeaderAnchor{.block_num = 1, .block_id = std::string(64, '1')}, false);
+   CHECK(hist_r1.anchor.state_root == root1_svc);
+   CHECK(std::string(reinterpret_cast<const char*>(hist_r1.value.data()), hist_r1.value.size()) ==
+         "v1-bob");
+   CHECK(veritrie::verify_anchored_proof(hist_r1));
+
+   // Ordered range proof with pagination & redaction on rev2
+   const auto range_page1 =
+       shared.proveRange(rev2, DbId::service, bspan("acct/"), bspan("acct0"), 2, anchor2, false);
+   CHECK(range_page1.proof.entries.size() == 2);
+   CHECK(range_page1.proof.has_more);
+   CHECK(veritrie::verify_anchored_range_proof(range_page1));
+
+   const auto range_page2 = shared.proveRange(
+       rev2, DbId::service, range_page1.proof.next_key, bspan("acct0"), 0, anchor2, true);
+   CHECK(range_page2.proof.entries.size() == 2);
+   CHECK(!range_page2.proof.has_more);
+   CHECK(range_page2.proof.entries[0].value_redacted);
+   CHECK(range_page2.proof.entries[0].value.empty());
+   CHECK(veritrie::verify_anchored_range_proof(range_page2));
+}

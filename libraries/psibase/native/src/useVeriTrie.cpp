@@ -204,6 +204,15 @@ namespace psibase
       std::mutex          subjectiveMutex;
       IndependentRevision subjective;
 
+      struct MerkleContext
+      {
+         std::mutex           mutex;
+         veritrie::Merkleizer merkle;
+
+         explicit MerkleContext(veritrie::CowArt& art) : merkle(art) {}
+      };
+      std::shared_ptr<MerkleContext> merkleCtx;
+
       static constexpr auto numPersistentDatabases =
           static_cast<std::uint32_t>(DbId::endPersistent) -
           static_cast<std::uint32_t>(DbId::beginIndependent);
@@ -212,10 +221,11 @@ namespace psibase
                          const veritrie::StoreConfig& config,
                          veritrie::OpenMode           mode)
       {
-         store   = std::make_shared<veritrie::Store>(dir, config, mode);
-         auto s  = store->start_write_session();
-         topRoot = s->get_top_root();
-         head    = loadRevision(*s, topRoot, revisionHeadKey);
+         store     = std::make_shared<veritrie::Store>(dir, config, mode);
+         merkleCtx = std::make_shared<MerkleContext>(store->art());
+         auto s    = store->start_write_session();
+         topRoot   = s->get_top_root();
+         head      = loadRevision(*s, topRoot, revisionHeadKey);
 
          std::vector<veritrie::ArtRoot> roots;
          if (s->get(topRoot, subjectiveKey, nullptr, &roots))
@@ -230,7 +240,8 @@ namespace psibase
           : store(other.store),
             topRoot(other.topRoot),
             head(other.head),
-            subjective(other.subjective)
+            subjective(other.subjective),
+            merkleCtx(other.merkleCtx)
       {
       }
 
@@ -244,6 +255,16 @@ namespace psibase
       {
          std::lock_guard l{subjectiveMutex};
          return subjective[independentIndex(db)];
+      }
+
+      veritrie::ArtRoot resolveProofRoot(const ConstRevisionPtr& revision, DbId db)
+      {
+         const auto idx = static_cast<std::uint32_t>(db);
+         if (idx < numChainDatabases)
+            return revision ? revision->roots[idx] : veritrie::ArtRoot{};
+         if (isIndependent(db))
+            return getNativeSubjective(db);
+         throw std::runtime_error("Unsupported DbId for VeriTrie Merkle proof");
       }
 
       auto getHead()
@@ -481,6 +502,83 @@ namespace psibase
    DatabaseCallbacks* SharedDatabase::getCallbacks() const
    {
       return impl->callbacks;
+   }
+
+   veritrie::Checksum256 SharedDatabase::computeStateRoot(const ConstRevisionPtr& revision, DbId db)
+   {
+      const auto root = impl->resolveProofRoot(revision, db);
+      std::lock_guard lock{impl->merkleCtx->mutex};
+      return impl->merkleCtx->merkle.compute_root(root);
+   }
+
+   veritrie::AnchoredMerkleProof SharedDatabase::proveState(
+       const ConstRevisionPtr&     revision,
+       DbId                        db,
+       std::span<const std::byte>  key,
+       veritrie::BlockHeaderAnchor anchor,
+       bool                        redact_value)
+   {
+      const auto root = impl->resolveProofRoot(revision, db);
+      std::lock_guard lock{impl->merkleCtx->mutex};
+      anchor.state_root = impl->merkleCtx->merkle.compute_root(root);
+
+      veritrie::ValueTag tag = veritrie::ValueTag::Bytes;
+      auto               val = impl->store->art().get(root, key, &tag);
+
+      veritrie::AnchoredMerkleProof bundle;
+      bundle.anchor = std::move(anchor);
+      if (val.has_value())
+      {
+         std::vector<std::byte> logical_val = std::move(*val);
+         if (tag == veritrie::ValueTag::Subtree && logical_val.size() == sizeof(std::uint32_t))
+         {
+            std::uint32_t sub_raw = 0;
+            std::memcpy(&sub_raw, logical_val.data(), sizeof(sub_raw));
+            veritrie::ArtRoot sub_root{
+                &impl->store->allocator(), veritrie::PtrAddress{sub_raw}, false};
+            const auto sub_digest = impl->merkleCtx->merkle.compute_root(sub_root);
+            logical_val.assign(
+                reinterpret_cast<const std::byte*>(sub_digest.data()),
+                reinterpret_cast<const std::byte*>(sub_digest.data()) + sub_digest.size());
+         }
+
+         bundle.value_tag = tag;
+         bundle.proof     = impl->merkleCtx->merkle.prove_inclusion(root, key);
+         if (redact_value)
+         {
+            bundle.value_redacted = true;
+            bundle.entry_hash     = veritrie::Merkleizer::hash_entry(key, tag, logical_val);
+         }
+         else
+         {
+            bundle.value = std::move(logical_val);
+         }
+      }
+      else
+      {
+         bundle.proof = impl->merkleCtx->merkle.prove_non_inclusion(root, key);
+      }
+      return bundle;
+   }
+
+   veritrie::AnchoredRangeProof SharedDatabase::proveRange(
+       const ConstRevisionPtr&     revision,
+       DbId                        db,
+       std::span<const std::byte>  lower_key,
+       std::span<const std::byte>  upper_key,
+       std::size_t                 limit,
+       veritrie::BlockHeaderAnchor anchor,
+       bool                        redact_values)
+   {
+      const auto root = impl->resolveProofRoot(revision, db);
+      std::lock_guard lock{impl->merkleCtx->mutex};
+      anchor.state_root = impl->merkleCtx->merkle.compute_root(root);
+
+      veritrie::AnchoredRangeProof bundle;
+      bundle.anchor = std::move(anchor);
+      bundle.proof  = impl->merkleCtx->merkle.prove_range(
+          root, lower_key, upper_key, limit, redact_values);
+      return bundle;
    }
 
    struct SubjectiveRevision
