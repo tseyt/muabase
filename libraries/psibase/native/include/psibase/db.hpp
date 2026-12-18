@@ -168,6 +168,13 @@ namespace psibase
                                               std::size_t                 limit         = 0,
                                               veritrie::BlockHeaderAnchor anchor        = {},
                                               bool                        redact_values = false);
+
+      std::optional<veritrie::AnchoredDiffProof> proveDiff(
+          const ConstRevisionPtr&     prevRevision,
+          const ConstRevisionPtr&     postRevision,
+          DbId                        db            = DbId::service,
+          veritrie::BlockHeaderAnchor anchor        = {},
+          bool                        redact_values = false);
    };
 
    struct DatabaseImpl;

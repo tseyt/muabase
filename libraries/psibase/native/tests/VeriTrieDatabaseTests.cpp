@@ -446,3 +446,43 @@ TEST_CASE("SharedDatabase serves concurrent multi-thread state and redacted rang
 
    CHECK(failures.load() == 0);
 }
+
+TEST_CASE("SharedDatabase::proveDiff builds verifiable incremental proofs and skips unchanged revisions")
+{
+   veritrie::detail::ScopedTempDir dir{"psibase_veritrie_prove_diff"};
+   SharedDatabase shared{dir.path, veritrie::StoreConfig{.segment_bytes = 256 * 1024},
+                         veritrie::OpenMode::Temporary};
+   auto           writer = shared.createWriter();
+   Database       db{shared, shared.getHead()};
+
+   ConstRevisionPtr rev1;
+   {
+      auto ws = db.startWrite(writer);
+      db.kvPutRaw(DbId::service, to_stream("k/1"), to_stream("v1"));
+      rev1 = ws.writeRevision(make_block_id(1));
+      shared.setHead(*writer, rev1);
+   }
+
+   ConstRevisionPtr rev2;
+   {
+      auto ws = db.startWrite(writer);
+      db.kvPutRaw(DbId::service, to_stream("k/1"), to_stream("v1-updated"));
+      db.kvPutRaw(DbId::service, to_stream("k/2"), to_stream("v2"));
+      rev2 = ws.writeRevision(make_block_id(2));
+      shared.setHead(*writer, rev2);
+   }
+
+   veritrie::BlockHeaderAnchor anchor2{
+       .block_num = 2,
+       .block_id  = std::string(64, '2'),
+       .producer  = "alice",
+   };
+   const auto diff = shared.proveDiff(rev1, rev2, DbId::service, anchor2, true);
+   REQUIRE(diff.has_value());
+   CHECK(diff->anchor.state_root == shared.computeStateRoot(rev2, DbId::service));
+   CHECK(veritrie::verify_anchored_diff_proof(*diff));
+   CHECK(diff->proof.mutations.size() == 2);
+   CHECK(diff->proof.mutations[0].value_redacted);
+
+   CHECK(!shared.proveDiff(rev2, rev2, DbId::service, anchor2, true).has_value());
+}

@@ -796,18 +796,26 @@ namespace psibase::http
             }
             if (req.method() != bhttp::verb::get)
             {
-               return send(builder.methodNotAllowed(req.target(), req.method_string(), "GET, OPTIONS",
-                                                    true));
+               return send(builder.methodNotAllowed(req.target(), req.method_string(),
+                                                    "GET, OPTIONS", true));
             }
             std::string last_event_id;
             if (auto iter = req.find("Last-Event-ID"); iter != req.end())
                last_event_id = std::string(iter->value());
-            std::string envelope = "{\"target\":\"";
-            envelope.append(req_target.data(), req_target.size());
-            envelope += "\",\"lastEventId\":\"";
-            envelope += last_event_id;
-            envelope += "\"}";
-            std::vector<char> body(envelope.begin(), envelope.end());
+
+            std::vector<char>   body;
+            psio::vector_stream stream{body};
+            body.push_back('{');
+            psio::to_json(std::string_view{"target"}, stream);
+            body.push_back(':');
+            psio::to_json(std::string_view{req_target.data(), req_target.size()}, stream);
+            body.push_back(',');
+            psio::to_json(std::string_view{"lastEventId"}, stream);
+            body.push_back(':');
+            psio::to_json(std::string_view{last_event_id}, stream);
+            body.push_back('}');
+
+            send.pause_read = true;
             handler(
                 std::move(body),
                 [session = send.shared_from_this(), builder](generic_json_result result)
@@ -815,6 +823,7 @@ namespace psibase::http
                    session->post(
                        [session, builder, result = std::move(result)]()
                        {
+                          session->pause_read = false;
                           std::visit(
                               [&](const auto& val)
                               {
@@ -835,6 +844,82 @@ namespace psibase::http
                                  }
                               },
                               result);
+                          if (session->can_read())
+                             session->do_read();
+                       });
+                });
+            return;
+         }
+         else if (req_target.starts_with("/api/") &&
+                  [&]()
+                  {
+                     const auto q = req_target.find('?');
+                     const auto p =
+                         q == beast::string_view::npos ? req_target : req_target.substr(0, q);
+                     return p.ends_with("/sql");
+                  }() &&
+                  server.http_config->query_live_sql)
+         {
+            auto handler = server.http_config->query_live_sql;
+            l.unlock();
+            if (req.method() == bhttp::verb::options)
+            {
+               return send(builder.ok({}, "text/plain", nullptr, true));
+            }
+            if (req.method() != bhttp::verb::post)
+            {
+               return send(builder.methodNotAllowed(req.target(), req.method_string(),
+                                                    "POST, OPTIONS", true));
+            }
+            std::string account;
+            if (auto iter = req.find("X-Psibase-Account"); iter != req.end())
+               account = std::string(iter->value());
+            std::string payload(req.body().begin(), req.body().end());
+            if (payload.empty())
+               payload = "{}";
+
+            std::vector<char>   body;
+            psio::vector_stream stream{body};
+            body.push_back('{');
+            psio::to_json(std::string_view{"target"}, stream);
+            body.push_back(':');
+            psio::to_json(std::string_view{req_target.data(), req_target.size()}, stream);
+            body.push_back(',');
+            psio::to_json(std::string_view{"account"}, stream);
+            body.push_back(':');
+            psio::to_json(std::string_view{account}, stream);
+            body.push_back(',');
+            psio::to_json(std::string_view{"body"}, stream);
+            body.push_back(':');
+            body.insert(body.end(), payload.begin(), payload.end());
+            body.push_back('}');
+
+            send.pause_read = true;
+            handler(
+                std::move(body),
+                [session = send.shared_from_this(), builder](generic_json_result result)
+                {
+                   session->post(
+                       [session, builder, result = std::move(result)]()
+                       {
+                          session->pause_read = false;
+                          std::visit(
+                              [&](const auto& val)
+                              {
+                                 if constexpr (std::is_same_v<std::decay_t<decltype(val)>,
+                                                              std::string>)
+                                 {
+                                    (*session)(builder.error(bhttp::status::unprocessable_entity,
+                                                             val, true, "application/json"));
+                                 }
+                                 else
+                                 {
+                                    (*session)(builder.ok(val(), "application/json", nullptr, true));
+                                 }
+                              },
+                              result);
+                          if (session->can_read())
+                             session->do_read();
                        });
                 });
             return;
@@ -860,14 +945,24 @@ namespace psibase::http
             std::string payload(req.body().begin(), req.body().end());
             if (payload.empty())
                payload = "{}";
-            std::string envelope = "{\"target\":\"";
-            envelope.append(req_target.data(), req_target.size());
-            envelope += "\",\"account\":\"";
-            envelope += account;
-            envelope += "\",\"body\":";
-            envelope += payload;
-            envelope += "}";
-            std::vector<char> body(envelope.begin(), envelope.end());
+
+            std::vector<char>   body;
+            psio::vector_stream stream{body};
+            body.push_back('{');
+            psio::to_json(std::string_view{"target"}, stream);
+            body.push_back(':');
+            psio::to_json(std::string_view{req_target.data(), req_target.size()}, stream);
+            body.push_back(',');
+            psio::to_json(std::string_view{"account"}, stream);
+            body.push_back(':');
+            psio::to_json(std::string_view{account}, stream);
+            body.push_back(',');
+            psio::to_json(std::string_view{"body"}, stream);
+            body.push_back(':');
+            body.insert(body.end(), payload.begin(), payload.end());
+            body.push_back('}');
+
+            send.pause_read = true;
             handler(
                 std::move(body),
                 [session = send.shared_from_this(), builder](generic_json_result result)
@@ -875,6 +970,7 @@ namespace psibase::http
                    session->post(
                        [session, builder, result = std::move(result)]()
                        {
+                          session->pause_read = false;
                           std::visit(
                               [&](const auto& val)
                               {
@@ -890,6 +986,8 @@ namespace psibase::http
                                  }
                               },
                               result);
+                          if (session->can_read())
+                             session->do_read();
                        });
                 });
             return;

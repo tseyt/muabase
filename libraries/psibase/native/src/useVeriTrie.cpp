@@ -640,6 +640,25 @@ namespace psibase
           });
    }
 
+   std::optional<veritrie::AnchoredDiffProof> SharedDatabase::proveDiff(
+       const ConstRevisionPtr&     prevRevision,
+       const ConstRevisionPtr&     postRevision,
+       DbId                        db,
+       veritrie::BlockHeaderAnchor anchor,
+       bool                        redact_values)
+   {
+      const auto pre_root  = impl->resolveProofRoot(prevRevision, db);
+      const auto post_root = impl->resolveProofRoot(postRevision, db);
+      if (pre_root.address() == post_root.address())
+         return std::nullopt;
+      return impl->withMerkleizer(
+          [&](veritrie::Merkleizer& merkle)
+          {
+             return merkle.prove_diff_roots(
+                 pre_root, post_root, std::move(anchor), redact_values);
+          });
+   }
+
    struct SubjectiveRevision
    {
       std::array<std::size_t, numIndependentDatabases> changeSetPos;

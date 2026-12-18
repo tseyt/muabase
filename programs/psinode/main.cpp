@@ -1,5 +1,6 @@
-#include <veritrie/proof.hpp>
+#include <veritrie/live_sql.hpp>
 #include <veritrie/node_mode.hpp>
+#include <veritrie/proof.hpp>
 #include <veritrie/realtime_bus.hpp>
 #include <psibase/ConfigFile.hpp>
 #include <psibase/LogSocket.hpp>
@@ -14,16 +15,21 @@
 #include <psibase/log.hpp>
 #include <psibase/node.hpp>
 #include <psibase/prefix.hpp>
+#include <psibase/schema.hpp>
 #include <psibase/serviceEntry.hpp>
 #include <psibase/version.hpp>
 #include <psio/finally.hpp>
 #include <psio/from_json/map.hpp>
+#include <psio/json/any.hpp>
+#include <psio/schema.hpp>
 #include <psio/to_json.hpp>
 #include <psio/to_json/map.hpp>
 
 #include "psinode.hpp"
 
 #include <boost/algorithm/string/replace.hpp>
+#include <boost/asio/ssl/host_name_verification.hpp>
+#include <boost/asio/steady_timer.hpp>
 #include <boost/log/core/core.hpp>
 #include <boost/preprocessor/stringize.hpp>
 #include <boost/program_options/cmdline.hpp>
@@ -31,12 +37,11 @@
 #include <boost/program_options/parsers.hpp>
 #include <boost/program_options/variables_map.hpp>
 
-#include <boost/asio/ssl/host_name_verification.hpp>
-
 #include <charconv>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <mutex>
 #include <thread>
 
@@ -466,10 +471,112 @@ PSIO_REFLECT(RealtimeSseRequest, target, lastEventId);
 
 struct ActionGatewayEnvelope
 {
-   std::string target  = {};
-   std::string account = {};
+   std::string     target  = {};
+   std::string     account = {};
+   psio::json::any body    = {};
 };
-PSIO_REFLECT(ActionGatewayEnvelope, target, account);
+PSIO_REFLECT(ActionGatewayEnvelope, target, account, body);
+
+struct LiveSqlEnvelope
+{
+   std::string     target  = {};
+   std::string     account = {};
+   psio::json::any body    = {};
+};
+PSIO_REFLECT(LiveSqlEnvelope, target, account, body);
+
+struct InstalledSchemaRow
+{
+   psibase::AccountNumber account;
+   psibase::ServiceSchema schema;
+};
+PSIO_REFLECT(InstalledSchemaRow, account, schema);
+
+inline std::optional<psibase::ServiceSchema> loadServiceSchema(
+    psibase::Database&     db,
+    psibase::AccountNumber serviceAcc)
+{
+   // Packages::Tables index 3 is InstalledSchemaTable (primary index 0 keyed by AccountNumber)
+   const auto key = psio::composite_key(psibase::AccountNumber{"packages"}, std::uint16_t{3},
+                                        std::uint8_t{0}, serviceAcc);
+   auto       raw = db.kvGetRaw(psibase::DbId::service, psio::input_stream{key.data(), key.size()});
+   if (!raw)
+      return std::nullopt;
+   auto row = psio::from_frac<InstalledSchemaRow>(psio::prevalidated{*raw});
+   return std::move(row.schema);
+}
+
+inline std::string resolveServiceTableName(const psibase::ServiceSchema& schema,
+                                           std::uint16_t                 tableNum)
+{
+   if (schema.database)
+   {
+      if (auto it = schema.database->find("service"); it != schema.database->end())
+      {
+         for (const auto& t : it->second)
+         {
+            if (t.table == tableNum)
+               return t.str();
+         }
+      }
+   }
+   return std::to_string(tableNum);
+}
+
+inline std::optional<std::uint64_t> parseQueryParamU64(std::string_view target,
+                                                       std::string_view name) noexcept
+{
+   const auto q = target.find('?');
+   if (q == std::string_view::npos)
+      return std::nullopt;
+   std::string_view query = target.substr(q + 1);
+   std::size_t      pos   = 0;
+   while (pos < query.size())
+   {
+      const auto amp  = query.find('&', pos);
+      const auto pair = query.substr(
+          pos, amp == std::string_view::npos ? query.size() - pos : amp - pos);
+      pos             = (amp == std::string_view::npos) ? query.size() : amp + 1;
+      const auto eq   = pair.find('=');
+      if (eq == std::string_view::npos)
+         continue;
+      if (pair.substr(0, eq) == name)
+      {
+         std::uint64_t val = 0;
+         const auto    raw = pair.substr(eq + 1);
+         if (raw.empty())
+            return std::nullopt;
+         auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), val);
+         if (ec == std::errc() && ptr == raw.data() + raw.size())
+            return val;
+         return std::nullopt;
+      }
+   }
+   return std::nullopt;
+}
+
+inline std::optional<std::string> parseSqlGatewayService(std::string_view target)
+{
+   if (const auto q = target.find('?'); q != std::string_view::npos)
+      target = target.substr(0, q);
+   if (!target.starts_with("/api/") || !target.ends_with("/sql"))
+      return std::nullopt;
+   const auto slug = target.substr(5, target.size() - 5 - 4);
+   if (slug.empty() || slug.find('/') != std::string_view::npos)
+      return std::nullopt;
+   const psibase::AccountNumber acc{slug};
+   if (acc == psibase::AccountNumber{} || acc.str() != slug)
+      return std::nullopt;
+   return std::string(slug);
+}
+
+inline std::string toJsonString(std::string_view s)
+{
+   std::vector<char>   out;
+   psio::vector_stream stream{out};
+   psio::to_json(s, stream);
+   return std::string(out.begin(), out.end());
+}
 
 std::vector<char> pkcs11TokenKey(const std::string& uri)
 {
@@ -1506,9 +1613,14 @@ void run(const std::string&              db_path,
    // The callback is *not* posted to chainContext. It can run concurrently.
    node.chain().onChangeRunQueue([&] { runQueue.notify(); });
 
-   auto commitSeq = std::make_shared<std::atomic<std::uint64_t>>(0);
+   auto realtimeBus  = std::make_shared<veritrie::RealtimeEventBus>(1024);
+   auto commitSeq    = std::make_shared<std::atomic<std::uint64_t>>(0);
+   auto prevRevMutex = std::make_shared<std::mutex>();
+   auto prevRevPtr   = std::make_shared<ConstRevisionPtr>(system->sharedDatabase.getHead());
+
    node.chain().onCommit(
-       [sharedState, node_mode, anchor_interval, commitSeq](BlockHeaderState* state)
+       [sharedState, node_mode, anchor_interval, realtimeBus, commitSeq, prevRevMutex,
+        prevRevPtr](BlockHeaderState* state)
        {
           if (!state || !state->revision)
              return;
@@ -1517,19 +1629,96 @@ void run(const std::string&              db_path,
               (node_mode == veritrie::NodeExecutionMode::Bft) ||
               (node_mode == veritrie::NodeExecutionMode::Anchor && anchor_interval > 0 &&
                (seq % anchor_interval) == 0);
-          if (!emit_checkpoint)
-             return;
+
+          ConstRevisionPtr prevRev;
+          {
+             std::lock_guard lk{*prevRevMutex};
+             prevRev     = *prevRevPtr;
+             *prevRevPtr = state->revision;
+          }
 
           auto          sys = sharedState->getSystemContext();
           psio::finally returnSys{[&]() { sharedState->addSystemContext(std::move(sys)); }};
-          const auto    root =
-              sys->sharedDatabase.computeStateRoot(state->revision, DbId::service);
-          const auto hex = veritrie::bytes_to_hex(
-              {reinterpret_cast<const std::byte*>(root.data()), root.size()});
-          PSIBASE_LOG(psibase::loggers::generic::get(), info)
-              << "Anchored Merkle checkpoint mode=" << veritrie::node_mode_to_string(node_mode)
-              << " commit=" << seq << " block=" << state->info.header.blockNum
-              << " state_root=" << hex;
+
+          veritrie::BlockHeaderAnchor anchor{
+              .block_num = state->info.header.blockNum,
+              .block_id  = veritrie::bytes_to_hex(
+                  {reinterpret_cast<const std::byte*>(state->info.blockId.data()),
+                   state->info.blockId.size()}),
+              .producer = state->info.header.producer.str(),
+          };
+
+          std::optional<veritrie::AnchoredDiffProof> diffOpt;
+          if (prevRev)
+             diffOpt = sys->sharedDatabase.proveDiff(prevRev, state->revision, DbId::service, anchor,
+                                                     true);
+
+          if (diffOpt && !diffOpt->proof.mutations.empty())
+          {
+             const std::string stateRootHex =
+                 veritrie::checksum_to_hex(diffOpt->anchor.state_root);
+             const std::string diffJson = veritrie::anchored_diff_proof_to_json(*diffOpt);
+
+             struct TableBucket
+             {
+                std::uint64_t       account = 0;
+                std::uint16_t       table   = 0;
+                veritrie::ChangeSet changes;
+             };
+             std::map<std::pair<std::uint64_t, std::uint16_t>, TableBucket> buckets;
+             for (const auto& mut : diffOpt->proof.mutations)
+             {
+                if (mut.key.size() < 11 || mut.key[10] != std::byte{0})
+                   continue;
+                std::uint64_t accRaw = 0;
+                for (std::size_t i = 0; i < 8; ++i)
+                   accRaw = (accRaw << 8) | std::to_integer<std::uint8_t>(mut.key[i]);
+                const std::uint16_t tableNum = static_cast<std::uint16_t>(
+                    (std::to_integer<std::uint16_t>(mut.key[8]) << 8) |
+                    std::to_integer<std::uint16_t>(mut.key[9]));
+                auto [it, _] = buckets.try_emplace(
+                    std::pair{accRaw, tableNum},
+                    TableBucket{.account = accRaw, .table = tableNum, .changes = {}});
+                it->second.changes.on_write(
+                    std::span<const std::byte>(mut.key.data() + 11, mut.key.size() - 11));
+             }
+
+             if (!buckets.empty())
+             {
+                Database db{sys->sharedDatabase, state->revision};
+                auto     rs = db.startRead();
+                std::map<std::uint64_t, std::optional<ServiceSchema>> schemaCache;
+                for (const auto& [keyPair, bucket] : buckets)
+                {
+                   const AccountNumber svcAcc{bucket.account};
+                   auto                sIt = schemaCache.find(bucket.account);
+                   if (sIt == schemaCache.end())
+                   {
+                      sIt = schemaCache
+                                .emplace(bucket.account, loadServiceSchema(db, svcAcc))
+                                .first;
+                   }
+                   std::string tableName = sIt->second
+                                               ? resolveServiceTableName(*sIt->second, bucket.table)
+                                               : std::to_string(bucket.table);
+                   realtimeBus->publish_commit(state->info.header.blockNum, svcAcc.str(),
+                                               std::move(tableName), bucket.changes, stateRootHex,
+                                               diffJson);
+                }
+             }
+          }
+
+          if (emit_checkpoint)
+          {
+             const auto root =
+                 diffOpt ? diffOpt->anchor.state_root
+                         : sys->sharedDatabase.computeStateRoot(state->revision, DbId::service);
+             const auto hex = veritrie::checksum_to_hex(root);
+             PSIBASE_LOG(psibase::loggers::generic::get(), info)
+                 << "Anchored Merkle checkpoint mode=" << veritrie::node_mode_to_string(node_mode)
+                 << " commit=" << seq << " block=" << state->info.header.blockNum
+                 << " state_root=" << hex;
+          }
        });
 
    // This needs to be declared so the host config change handler can reference it,
@@ -2045,9 +2234,7 @@ void run(const std::string&              db_path,
          }
       };
 
-      auto realtimeBus = std::make_shared<veritrie::RealtimeEventBus>(1024);
-
-      http_config->get_realtime_sse = [realtimeBus](std::vector<char> json, auto callback)
+      http_config->get_realtime_sse = [realtimeBus, &chainContext](std::vector<char> json, auto callback)
       {
          try
          {
@@ -2057,21 +2244,111 @@ void run(const std::string&              db_path,
 
             std::optional<std::uint64_t> header_last_id;
             if (!req.lastEventId.empty())
-               header_last_id = std::stoull(req.lastEventId);
+            {
+               std::uint64_t parsedId = 0;
+               auto [ptr, ec]         = std::from_chars(
+                   req.lastEventId.data(), req.lastEventId.data() + req.lastEventId.size(), parsedId);
+               if (ec != std::errc() || ptr != req.lastEventId.data() + req.lastEventId.size())
+                  throw std::runtime_error("{\"ok\":false,\"error\":\"Invalid Last-Event-ID header\"}");
+               header_last_id = parsedId;
+            }
 
             auto filter = veritrie::parse_realtime_query(req.target, header_last_id);
             if (!filter)
                throw std::runtime_error(
                    "{\"ok\":false,\"error\":\"Invalid SSE query (service and table required)\"}");
 
-            auto        events = realtimeBus->poll_since(*filter);
-            std::string body   = ": connected\n\n";
-            for (const auto& ev : events)
-               body += veritrie::format_sse_frame(ev, filter->include_proof);
+            auto                waitMsOpt = parseQueryParamU64(req.target, "waitMs");
+            const std::uint64_t waitMs    = waitMsOpt ? std::min<std::uint64_t>(*waitMsOpt, 30000) : 0;
 
-            callback(
-                [body = std::move(body)]() mutable
-                { return std::vector<char>(body.begin(), body.end()); });
+            auto events = realtimeBus->poll_since(*filter);
+            if (!events.empty() || waitMs == 0)
+            {
+               std::string body = ": connected\n\n";
+               for (const auto& ev : events)
+                  body += veritrie::format_sse_frame(ev, filter->include_proof);
+
+               callback(
+                   [body = std::move(body)]() mutable
+                   { return std::vector<char>(body.begin(), body.end()); });
+               return;
+            }
+
+            boost::asio::post(
+                chainContext,
+                [realtimeBus, &chainContext, filter = std::move(*filter), waitMs,
+                 callback = std::move(callback)]() mutable
+                {
+                   struct SseWaitState : std::enable_shared_from_this<SseWaitState>
+                   {
+                      boost::asio::steady_timer        timer;
+                      veritrie::SubscriptionHandle     sub;
+                      std::atomic<bool>                completed{false};
+                      bool                             includeProof = false;
+                      std::decay_t<decltype(callback)> cb;
+
+                      SseWaitState(boost::asio::io_context&         ctx,
+                                   bool                             incProof,
+                                   std::decay_t<decltype(callback)> callbackFn)
+                          : timer(ctx), includeProof(incProof), cb(std::move(callbackFn))
+                      {
+                      }
+                   };
+
+                   auto state = std::make_shared<SseWaitState>(
+                       chainContext, filter.include_proof, std::move(callback));
+                   std::weak_ptr<SseWaitState> weak = state;
+
+                   state->sub = realtimeBus->subscribe(
+                       filter,
+                       [weak, &chainContext](const veritrie::TableChangeEvent& ev)
+                       {
+                          auto s = weak.lock();
+                          if (!s || s->completed.exchange(true, std::memory_order_acq_rel))
+                             return;
+                          std::string body =
+                              ": connected\n\n" + veritrie::format_sse_frame(ev, s->includeProof);
+                          boost::asio::post(
+                              chainContext,
+                              [s = std::move(s), body = std::move(body)]() mutable
+                              {
+                                 s->timer.cancel();
+                                 s->sub.cancel();
+                                 s->cb(
+                                     [body = std::move(body)]() mutable
+                                     { return std::vector<char>(body.begin(), body.end()); });
+                              });
+                       });
+
+                   if (auto missed = realtimeBus->poll_since(filter); !missed.empty())
+                   {
+                      if (!state->completed.exchange(true, std::memory_order_acq_rel))
+                      {
+                         state->sub.cancel();
+                         std::string body = ": connected\n\n";
+                         for (const auto& ev : missed)
+                            body += veritrie::format_sse_frame(ev, state->includeProof);
+                         state->cb(
+                             [body = std::move(body)]() mutable
+                             { return std::vector<char>(body.begin(), body.end()); });
+                      }
+                      return;
+                   }
+
+                   state->timer.expires_after(std::chrono::milliseconds(waitMs));
+                   state->timer.async_wait(
+                       [state](const boost::system::error_code&)
+                       {
+                          if (!state->completed.exchange(true, std::memory_order_acq_rel))
+                          {
+                             state->sub.cancel();
+                             std::string body = ": connected\n: heartbeat\n\n";
+                             state->cb(
+                                 [body = std::move(body)]() mutable
+                                 { return std::vector<char>(body.begin(), body.end()); });
+                          }
+                       });
+                });
          }
          catch (std::exception& e)
          {
@@ -2080,7 +2357,7 @@ void run(const std::string&              db_path,
       };
 
       http_config->dispatch_action_gateway =
-          [sharedState](std::vector<char> json, auto callback)
+          [sharedState, &chainContext, &node](std::vector<char> json, auto callback)
       {
          try
          {
@@ -2095,31 +2372,329 @@ void run(const std::string&              db_path,
                return;
             }
 
+            const AccountNumber serviceAcc{route->service};
+            if (serviceAcc == AccountNumber{} || serviceAcc.str() != route->service)
+            {
+               callback(veritrie::format_action_revert_json(
+                   route->service, route->method, "Invalid target service account"));
+               return;
+            }
+
+            AccountNumber senderAcc = serviceAcc;
+            if (!env.account.empty())
+            {
+               senderAcc = AccountNumber{env.account};
+               if (senderAcc == AccountNumber{} || senderAcc.str() != env.account)
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method, "Invalid X-Psibase-Account header"));
+                  return;
+               }
+            }
+
+            Action act{
+                .sender  = senderAcc,
+                .service = serviceAcc,
+                .method  = MethodNumber{route->method},
+                .rawData = {},
+            };
+            if (act.method == MethodNumber{} || act.method.str() != route->method)
+            {
+               callback(veritrie::format_action_revert_json(
+                   route->service, route->method, "Invalid action method name"));
+               return;
+            }
+
+            {
+               auto          system = sharedState->getSystemContext();
+               psio::finally returnSystem{[&]() { sharedState->addSystemContext(std::move(system)); }};
+
+               auto     rev = system->sharedDatabase.getHead();
+               Database db{system->sharedDatabase, rev};
+               auto     session = db.startRead();
+               auto     code    = db.kvGet<CodeRow>(CodeRow::db, codeKey(serviceAcc));
+               if (!code)
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method, "Target service account not found"));
+                  return;
+               }
+
+               auto schema = loadServiceSchema(db, serviceAcc);
+               if (!schema)
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method, "Service schema not found in packages registry"));
+                  return;
+               }
+
+               auto actIt = schema->actions.find(route->method);
+               if (actIt == schema->actions.end())
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method, "Action method not found in service schema"));
+                  return;
+               }
+
+               psio::schema_types::CompiledSchema cschema{
+                   schema->types, psibase_types(), {&actIt->second.params}};
+               const auto* resolved = actIt->second.params.resolve(schema->types);
+               const auto* cty      = resolved ? cschema.get(resolved) : nullptr;
+               if (!cty)
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method, "Failed to compile action parameter schema"));
+                  return;
+               }
+
+               psio::json::any bodyVal = env.body.get_if<psio::json::null_t>()
+                                             ? psio::json::any{psio::json::any_object{}}
+                                             : env.body;
+               psio::vector_stream vs{act.rawData};
+               psio::schema_types::to_frac(*cty, bodyVal, vs, cschema.builtin);
+            }
+
+            boost::asio::post(
+                chainContext,
+                [&node, route = *route, senderStr = senderAcc.str(), act = std::move(act),
+                 callback = std::move(callback)]() mutable
+                {
+                   auto* bc = node.chain().getBlockContext();
+                   if (!bc || bc->needGenesisAction)
+                   {
+                      callback(veritrie::format_action_revert_json(
+                          route.service, route.method,
+                          "Node has no active block production context"));
+                      return;
+                   }
+
+                   Transaction trx;
+                   trx.tapos.expiration =
+                       std::chrono::time_point_cast<Seconds>(bc->current.header.time) + Seconds(10);
+                   if (bc->current.header.blockNum > 0)
+                   {
+                      std::memcpy(&trx.tapos.refBlockSuffix,
+                                  bc->current.header.previous.data() +
+                                      bc->current.header.previous.size() -
+                                      sizeof(trx.tapos.refBlockSuffix),
+                                  sizeof(trx.tapos.refBlockSuffix));
+                      trx.tapos.refBlockIndex =
+                          static_cast<std::uint8_t>((bc->current.header.blockNum - 1) & 0x7f);
+                   }
+                   trx.actions.push_back(std::move(act));
+
+                   SignedTransaction strx{.transaction = std::move(trx)};
+                   const auto        txId =
+                       sha256(strx.transaction.data(), strx.transaction.size());
+                   const auto txIdHex = veritrie::bytes_to_hex(
+                       {reinterpret_cast<const std::byte*>(txId.data()), txId.size()});
+                   TransactionTrace trace;
+                   try
+                   {
+                      bc->pushTransaction(std::move(strx), trace, std::nullopt, true, true);
+                   }
+                   catch (const std::exception& e)
+                   {
+                      callback(veritrie::format_action_revert_json(
+                          route.service, route.method, trace.error.value_or(std::string(e.what()))));
+                      return;
+                   }
+                   if (trace.error)
+                   {
+                      callback(veritrie::format_action_revert_json(
+                          route.service, route.method, *trace.error));
+                      return;
+                   }
+
+                   std::string ok_body =
+                       "{\"ok\":true,\"status\":200,\"service\":" + toJsonString(route.service) +
+                       ",\"method\":" + toJsonString(route.method) +
+                       ",\"account\":" + toJsonString(senderStr) +
+                       ",\"blockNum\":" + std::to_string(bc->current.header.blockNum) +
+                       ",\"transactionId\":" + toJsonString(txIdHex) + "}";
+                   callback(
+                       [ok_body = std::move(ok_body)]() mutable
+                       { return std::vector<char>(ok_body.begin(), ok_body.end()); });
+                });
+         }
+         catch (std::exception& e)
+         {
+            callback(veritrie::format_action_revert_json("gateway", "dispatch", e.what()));
+         }
+      };
+
+      http_config->query_live_sql = [sharedState](std::vector<char> json, auto callback)
+      {
+         try
+         {
+            json.push_back('\0');
+            psio::json_token_stream stream(json.data());
+            auto                    env     = psio::from_json<LiveSqlEnvelope>(stream);
+            auto                    svcSlug = parseSqlGatewayService(env.target);
+            if (!svcSlug)
+            {
+               callback("{\"ok\":false,\"status\":422,\"error\":\"Invalid SQL gateway path\"}");
+               return;
+            }
+
+            std::string sqlText;
+            if (const auto* s = env.body.get_if<std::string>())
+            {
+               sqlText = *s;
+            }
+            else if (const auto* obj = env.body.get_if<psio::json::any_object>())
+            {
+               for (const auto& entry : *obj)
+               {
+                  if (entry.key == "version")
+                  {
+                     const auto* v = entry.value.get_if<std::string>();
+                     if (!v || *v != veritrie::kLiveSqlVersion)
+                     {
+                        callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                                 "\"error\":\"Unsupported live_sql protocol version\"}");
+                        return;
+                     }
+                  }
+                  else if (entry.key == "sql")
+                  {
+                     if (const auto* sv = entry.value.get_if<std::string>())
+                        sqlText = *sv;
+                  }
+               }
+            }
+            if (sqlText.empty())
+            {
+               callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                        "\"error\":\"Request body must include non-empty sql string\"}");
+               return;
+            }
+
+            auto parsed = veritrie::parse_live_sql(sqlText);
+            if (!parsed.query)
+            {
+               callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                        "\"error\":" +
+                        toJsonString(parsed.error) + "}");
+               return;
+            }
+            if (parsed.query->source_kind != veritrie::LiveSqlSourceKind::Table ||
+                !parsed.query->joins.empty())
+            {
+               callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                        "\"error\":\"Only single-table read-only SELECT queries are supported\"}");
+               return;
+            }
+
             auto          system = sharedState->getSystemContext();
             psio::finally returnSystem{[&]() { sharedState->addSystemContext(std::move(system)); }};
 
             auto     rev = system->sharedDatabase.getHead();
             Database db{system->sharedDatabase, rev};
             auto     session = db.startRead();
-            auto     code    = db.kvGet<CodeRow>(CodeRow::db, codeKey(AccountNumber{route->service}));
-            if (!code)
+
+            const AccountNumber svcAcc{*svcSlug};
+            auto                schema = loadServiceSchema(db, svcAcc);
+            if (!schema || !schema->database)
             {
-               callback(veritrie::format_action_revert_json(
-                   route->service, route->method, "Target service account not found"));
+               callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                        "\"error\":\"Service database schema not found in packages registry\"}");
                return;
             }
 
-            std::string ok_body = "{\"ok\":true,\"status\":200,\"service\":\"" + route->service +
-                                  "\",\"method\":\"" + route->method + "\",\"account\":\"" +
-                                  (env.account.empty() ? std::string("anonymous") : env.account) +
-                                  "\"}";
+            const TableInfo* tableInfo = nullptr;
+            if (auto dbIt = schema->database->find("service"); dbIt != schema->database->end())
+            {
+               const auto& targetName = parsed.query->source_name;
+               const auto  suffix     = "::" + targetName;
+               for (const auto& t : dbIt->second)
+               {
+                  const auto tName = t.str();
+                  if (tName == targetName || (t.name && t.name->ends_with(suffix)))
+                  {
+                     tableInfo = &t;
+                     break;
+                  }
+               }
+            }
+            if (!tableInfo)
+            {
+               callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                        "\"error\":" +
+                        toJsonString("Table not found in service schema: " +
+                                     parsed.query->source_name) +
+                        "}");
+               return;
+            }
+
+            psio::schema_types::CompiledSchema cschema{
+                schema->types, psibase_types(), {&tableInfo->type}};
+            const auto* resolved = tableInfo->type.resolve(schema->types);
+            const auto* cty      = resolved ? cschema.get(resolved) : nullptr;
+            if (!cty)
+            {
+               callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                        "\"error\":\"Failed to compile table row schema\"}");
+               return;
+            }
+
+            const auto prefix = psio::composite_key(svcAcc, tableInfo->table, std::uint8_t{0});
+            std::vector<char>  cursor  = prefix;
+            const std::uint64_t offset = parsed.query->offset.value_or(0);
+            const std::uint64_t limit =
+                std::min<std::uint64_t>(parsed.query->limit.value_or(100), 1000);
+            std::uint64_t            matched          = 0;
+            std::size_t              scanned          = 0;
+            constexpr std::size_t    kMaxSqlScanRows  = 65536;
+            std::vector<std::string> rows;
+
+            while (scanned < kMaxSqlScanRows && rows.size() < limit)
+            {
+               auto kv = db.kvGreaterEqualRaw(
+                   DbId::service, psio::input_stream{cursor.data(), cursor.size()}, prefix.size());
+               if (!kv)
+                  break;
+               ++scanned;
+               cursor.assign(kv->key.pos, kv->key.end);
+               cursor.push_back('\0');
+
+               std::vector<char>              rowJsonVec;
+               psio::vector_stream            rowStream{rowJsonVec};
+               const std::span<const char>    valSpan{
+                   kv->value.pos, static_cast<std::size_t>(kv->value.end - kv->value.pos)};
+               psio::schema_types::FracParser parser{
+                   psio::FracStream{valSpan}, cty, cschema.builtin};
+               psio::schema_types::to_json(parser, rowStream);
+               std::string rowJson(rowJsonVec.begin(), rowJsonVec.end());
+
+               if (!veritrie::matches_json_row(*parsed.query, rowJson))
+                  continue;
+               if (matched++ < offset)
+                  continue;
+               rows.push_back(std::move(rowJson));
+            }
+
+            std::string body =
+                "{\"ok\":true,\"version\":\"muabase.live_sql.v1\",\"service\":" +
+                toJsonString(*svcSlug) + ",\"table\":" + toJsonString(tableInfo->str()) +
+                ",\"count\":" + std::to_string(rows.size()) + ",\"rows\":[";
+            for (std::size_t i = 0; i < rows.size(); ++i)
+            {
+               if (i > 0)
+                  body.push_back(',');
+               body += rows[i];
+            }
+            body += "]}";
+
             callback(
-                [ok_body = std::move(ok_body)]() mutable
-                { return std::vector<char>(ok_body.begin(), ok_body.end()); });
+                [body = std::move(body)]() mutable
+                { return std::vector<char>(body.begin(), body.end()); });
          }
          catch (std::exception& e)
          {
-            callback(veritrie::format_action_revert_json("gateway", "dispatch", e.what()));
+            callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                     "\"error\":" +
+                     toJsonString(e.what()) + "}");
          }
       };
 
