@@ -104,9 +104,6 @@ function listLibModules() {
 }
 
 const MCP_SRC_FILES = [
-  "catalog.mjs",
-  "cloud.mjs",
-  "invariants.mjs",
   "schemas.mjs",
   "server.mjs",
   "stdio.mjs",
@@ -176,12 +173,6 @@ export function stageCli() {
       [/from "\.\.\/\.\.\/muabase-agent-setup\.mjs"/g, 'from "../lib/muabase-agent-setup.mjs"'],
     ],
     true,
-  );
-
-  copyRewritten(
-    join(TOOLS_DIR, "muabase-cli", "src", "scaffold.mjs"),
-    join(distDir, "src", "scaffold.mjs"),
-    [[/from "\.\.\/\.\.\/lib\//g, 'from "../lib/']],
   );
 
   stageMcpSources(distDir);

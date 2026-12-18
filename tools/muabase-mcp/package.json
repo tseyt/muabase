@@ -8,9 +8,9 @@
   },
   "exports": {
     ".": "./dist/src/server.mjs",
-    "./catalog": "./dist/src/catalog.mjs",
-    "./invariants": "./dist/src/invariants.mjs",
-    "./cloud": "./dist/src/cloud.mjs"
+    "./catalog": "./dist/lib/catalog.mjs",
+    "./invariants": "./dist/lib/invariants.mjs",
+    "./cloud": "./dist/lib/cloud.mjs"
   },
   "files": [
     "dist",

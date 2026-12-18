@@ -7,7 +7,7 @@
     "muabase": "dist/bin/muabase.mjs"
   },
   "exports": {
-    ".": "./dist/src/scaffold.mjs"
+    ".": "./dist/lib/scaffold.mjs"
   },
   "files": [
     "dist",

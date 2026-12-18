@@ -83,13 +83,17 @@ test("GIVEN @muabase/cli packed via npm pack WHEN extracted outside the repo THE
   }
 });
 
-test("GIVEN @muabase/mcp packed via npm pack WHEN extracted outside the repo THEN stdio MCP server answers tools, resources, and Merkle verification standalone", () => {
+test("GIVEN @muabase/mcp packed via npm pack WHEN extracted outside the repo THEN stdio MCP server answers tools, resources, and Merkle verification standalone", async () => {
   const workDir = mkdtempSync(join(tmpdir(), "muabase-pack-mcp-"));
   try {
     const pkgRoot = packAndExtract(resolve("tools/muabase-mcp"), workDir);
     const pkgJson = JSON.parse(readFileSync(join(pkgRoot, "package.json"), "utf8"));
     const mcpBin = join(pkgRoot, pkgJson.bin["muabase-mcp"]);
     assert.ok(existsSync(mcpBin), `missing packed bin ${mcpBin}`);
+    for (const [subpath, target] of Object.entries(pkgJson.exports)) {
+      const mod = await import(pathToFileURL(join(pkgRoot, target)).href);
+      assert.ok(Object.keys(mod).length > 0, `export ${subpath} -> ${target} has no named exports`);
+    }
 
     const emptyRoot = "0".repeat(64);
     const requests = [
