@@ -44,9 +44,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .caches
-          key: $ubuntu-${{ matrix.ubuntu-version }}-caches-${{ steps.ccache_cache_timestamp.outputs.timestamp }}
+          key: ubuntu-${{ matrix.ubuntu-version }}-caches-${{ steps.ccache_cache_timestamp.outputs.timestamp }}
           restore-keys: |
-            $ubuntu-${{ matrix.ubuntu-version }}-caches-
+            ubuntu-${{ matrix.ubuntu-version }}-caches-
       - name: Build
         env:
           BUILDER_IMAGE_TAG: a6d8868fe80fb0935858f542f9f8f86124dae3e1
