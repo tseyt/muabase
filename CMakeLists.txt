@@ -266,9 +266,6 @@ ExternalProject_Add(
 
 include(web-apps.cmake)
 
-# Static (not built) resource dependencies
-file(GLOB plugin-wit LIST_DIRECTORIES false ${CMAKE_CURRENT_SOURCE_DIR}/packages/user/CommonApi/common/packages/wit/*)
-
 # Build each component
 include(libraries/psibase/sdk/rs-components.cmake)
 add_rs_component(packages/user/CommonApi/common/packages/component-parser:ComponentParser component_parser.wasm wasm32-unknown-unknown)

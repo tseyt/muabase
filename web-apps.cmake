@@ -8,9 +8,6 @@ add_test(
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/packages
 )
 
-# Static (not built) resource dependencies
-file(GLOB common-misc-resources LIST_DIRECTORIES false ${CMAKE_CURRENT_SOURCE_DIR}/packages/user/CommonApi/common/resources/*)
-
 add_custom_target(YarnInstall
     COMMAND cd ${CMAKE_CURRENT_SOURCE_DIR}/packages && yarn --version && yarn
     COMMENT "Installing yarn dependencies"
@@ -50,7 +47,6 @@ set(UI_PROJECTS
     local/XProxy/ui:XProxy_js
 )
 
-message(STATUS "common-misc-resources: ${common-misc-resources}")
 # Create ExternalProject for each UI
 foreach(UI ${UI_PROJECTS})
     string(REGEX REPLACE "^([^:]+):([^:]+)$" \\1 PATH ${UI})
