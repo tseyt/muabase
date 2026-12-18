@@ -3,6 +3,8 @@
  * GraphQL fallback compiler, and SSE/WS URL helpers for @muabase/cli and @muabase/mcp.
  */
 
+import { resolveServiceUrl } from "./http.mjs";
+
 export const LIVE_SQL_VERSION = "muabase.live_sql.v1";
 export const MAX_LIVE_SQL_JOINS = 2;
 
@@ -44,8 +46,6 @@ const CLAUSE_BOUNDARIES = new Set([
   "UNION",
   "ON",
 ]);
-
-const IPV4_RE = /^(\d{1,3}\.){3}\d{1,3}$/;
 
 function isIdentStart(ch) {
   return (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || ch === "_";
@@ -1102,34 +1102,12 @@ export function extractGraphqlRows(res, gqlField) {
   return [];
 }
 
-function buildSubdomainUrl(endpoint, service, pathname) {
-  const parsed = new URL(endpoint.replace(/\/$/, ""));
-  if (IPV4_RE.test(parsed.hostname) || parsed.hostname.startsWith("[") || parsed.hostname.includes(":")) {
-    throw new Error(
-      `Subdomain transport cannot prepend '${service}.' to raw IP '${parsed.hostname}'. Use gateway transport or a hostname like http://muabase.localhost:8080.`,
-    );
-  }
-  parsed.hostname = `${service}.${parsed.hostname}`;
-  parsed.pathname = pathname;
-  parsed.search = "";
-  return parsed.toString();
-}
-
 export function resolveSqlUrl(endpoint, service, transport = "gateway") {
-  const base = endpoint.replace(/\/$/, "");
-  if (transport === "subdomain") {
-    return buildSubdomainUrl(base, service, "/sql");
-  }
-  return `${base}/api/${service}/sql`;
+  return resolveServiceUrl(endpoint, service, "/sql", transport);
 }
 
 export function resolveViewUrl(endpoint, service, viewName, transport = "gateway") {
-  const base = endpoint.replace(/\/$/, "");
-  const encoded = encodeURIComponent(viewName);
-  if (transport === "subdomain") {
-    return buildSubdomainUrl(base, service, `/view/${encoded}`);
-  }
-  return `${base}/api/${service}/view/${encoded}`;
+  return resolveServiceUrl(endpoint, service, `/view/${encodeURIComponent(viewName)}`, transport);
 }
 
 export function buildSqlSseUrl(endpoint, service, sqlText, options = {}) {

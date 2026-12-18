@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { CANONICAL_SERVICE_SLUGS, MUABASE_INVARIANTS } from "./catalog.mjs";
+import { resolveServiceUrl } from "./http.mjs";
 
 const HEX_64_RE = /^(?:0x)?[0-9a-fA-F]{64}$/;
 const ZERO_HEX_64 = "0".repeat(64);
 const ISO_ALPHA2_RE = /^[A-Z]{2}$/;
-const IPV4_RE = /^(\d{1,3}\.){3}\d{1,3}$/;
 const ASNAF_SET = new Set(MUABASE_INVARIANTS.hashesAndPrivacy.asnafCategories);
 
 export const INTENT_SPEC_VERSION = "muabase.intent.v1";
@@ -943,31 +943,10 @@ export function validateActionPayload(service, action, payload = {}) {
   return { valid: errors.length === 0, errors, warnings };
 }
 
-function buildSubdomainUrl(endpoint, service, pathname) {
-  const parsed = new URL(endpoint.replace(/\/$/, ""));
-  if (IPV4_RE.test(parsed.hostname) || parsed.hostname.startsWith("[") || parsed.hostname.includes(":")) {
-    throw new Error(
-      `Subdomain transport cannot prepend '${service}.' to raw IP '${parsed.hostname}'. Use gateway transport or a hostname like http://muabase.localhost:8080.`,
-    );
-  }
-  parsed.hostname = `${service}.${parsed.hostname}`;
-  parsed.pathname = pathname;
-  parsed.search = "";
-  return parsed.toString();
-}
-
 export function resolveGraphqlUrl(endpoint, service, transport = "gateway") {
-  const base = endpoint.replace(/\/$/, "");
-  if (transport === "subdomain") {
-    return buildSubdomainUrl(base, service, "/graphql");
-  }
-  return `${base}/api/${service}/graphql`;
+  return resolveServiceUrl(endpoint, service, "/graphql", transport);
 }
 
 export function resolveActionUrl(endpoint, service, action, transport = "gateway") {
-  const base = endpoint.replace(/\/$/, "");
-  if (transport === "subdomain") {
-    return buildSubdomainUrl(base, service, `/action/${action}`);
-  }
-  return `${base}/api/${service}/action/${action}`;
+  return resolveServiceUrl(endpoint, service, `/action/${action}`, transport);
 }
