@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { TOOLS } from "./muabase-mcp/src/schemas.mjs";
 import { createMuabaseMcpServer } from "./muabase-mcp/src/server.mjs";
 import { MUABASE_SERVICES, CANONICAL_TERMINOLOGY } from "./lib/catalog.mjs";
 import { resolveActionUrl, resolveGraphqlUrl } from "./lib/invariants.mjs";
@@ -449,4 +451,13 @@ test("GIVEN Muabase MCP stdio binary WHEN spawned with newline JSON-RPC THEN res
   assert.equal(res.ok, true);
   assert.equal(res.serverInfo.name, "muabase-mcp");
   assert.equal(res.toolCount, 17);
+});
+
+test("GIVEN AGENTS.md and the core skill WHEN listing MCP tools THEN every tool in schemas.mjs is named", () => {
+  for (const path of ["AGENTS.md", ".agents/skills/muabase/SKILL.md"]) {
+    const doc = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+    for (const { name } of TOOLS) {
+      assert.ok(doc.includes(`\`${name}\``), `${path} must list MCP tool ${name}`);
+    }
+  }
 });

@@ -10,15 +10,18 @@ Muabase is a verifiable, real-time backend built on `psibase` and verifiable per
 ## 1. Use the Muabase MCP Server or Unified CLI First
 
 Never reinvent escrow ledgers, custody segregation, split math, Merkle proofs, or real-time sync from scratch. If the `muabase` MCP server is connected, prefer its tools:
+- `muabase_health` — Check `psinode` connectivity, RTT latency, and active transport before live calls.
 - `muabase_scaffold_app` — Generate a complete zero-middleware project (`rental`, `dining`, `coop`, `forecasting`, `humanitarian`, `waqf`, `escrow`, `amanah`, `blank`) in 1 call.
 - `muabase_list_services` — Confirm exact canonical Wasm service slugs, tables, and actions.
 - `muabase_get_invariants` — Confirm unit scales (`bps`, 4-decimal `{ value }`, integer cents), `muabase.intent.v1` specs, custody compartments, and invariants.
 - `muabase_translate_term` — Map institutional or *Fiqh al-Mu‘amalat* labels back to canonical Wasm slugs across all 30 canonical keys.
 - `muabase_compute_split` — Exact integer math for governed commercial splits (`93/4/3` default, `<= 500 bps` SaaS ceiling) and `ZAKAT_TAMLIK_100`.
 - `muabase_hash_evidence` — Generate 32-byte `0x`-prefixed SHA-256 Ricardian / zero-PII / `intent_hash` digests.
+- `muabase_preview_intent` — Build the deterministic pre-flight `muabase.intent.v1` `IntentPreview` and `intentHash` before any consequential signature.
+- `muabase_check_solvency` — Evaluate compartmental `custody` solvency (`SOLVENT` / `FROZEN_SHORTFALL` / `FROZEN_STALE`) and the *Taṭhīr* sweep.
 - `muabase_validate_action` / `muabase_call_action` — Pre-flight validate invariants and dispatch to `psinode`.
 - `muabase_query_graphql` / `muabase_query_sql` — Query live VeriTrie public tables or caller-scoped `#[view]`s directly via GraphQL or `muabase.live_sql.v1` (zero SQL RLS).
-- `muabase_verify_merkle_proof` — Offline cryptographic verification of `veritrie.state_proof.v1` proofs.
+- `muabase_fetch_state_proof` / `muabase_verify_merkle_proof` — Fetch a `veritrie.state_proof.v1` proof from `psinode` and verify it offline.
 - `muabase_cloud_manage` / `muabase_cloud_verify_anchor` — Preflight/manage Verifiable Managed Cloud (`muabase.cloud.v1`: `anchor` or anti-theater Hybrid `3f + 1` `bft`), verify L1/L2 checkpoints, and export 1-command `VeriTrie` snapshots to self-host (off-chain control plane only, never a 16th Wasm slug).
 
 Or use the zero-dependency JSON-first CLI directly:
