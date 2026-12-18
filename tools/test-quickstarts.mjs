@@ -223,12 +223,19 @@ test('GIVEN llms.txt, compliance.md, README.md, MUABASE_SPEC.md, AGENTS.md, and 
   // Verify README.md and doc/src/blueprints/README.md blueprint tables stay aligned with blueprints/manifest.json
   const readmeLines = docContents['README.md'].split('\n');
   const bookBpLines = readFileSync('doc/src/blueprints/README.md', 'utf8').split('\n');
+  const summaryMd = readFileSync('doc/src/SUMMARY.md', 'utf8');
+  const llmsIndex = readFileSync('llms.txt', 'utf8');
   for (const bp of BLUEPRINTS_WITH_GUIDES) {
     const fileBase = `${bp.slug}.md`;
     const readmeRow = readmeLines.find((l) => l.startsWith('|') && l.includes(`(${bp.quickstartPath})`));
     const bookRow = bookBpLines.find((l) => l.startsWith('|') && l.includes(`(${fileBase})`));
     assert.ok(readmeRow, `README.md missing blueprint table row for ${bp.quickstartPath}`);
     assert.ok(bookRow, `doc/src/blueprints/README.md missing blueprint table row for ${fileBase}`);
+    // Titles come from blueprints/manifest.json verbatim
+    assert.ok(readmeRow.startsWith(`| **${bp.title}** |`), `README.md row for ${bp.slug} must use manifest title`);
+    assert.ok(bookRow.startsWith(`| **${bp.title}** |`), `doc/src/blueprints/README.md row for ${bp.slug} must use manifest title`);
+    assert.ok(summaryMd.includes(`[${bp.title}](blueprints/${fileBase})`), `doc/src/SUMMARY.md must use manifest title for ${bp.slug}`);
+    assert.ok(llmsIndex.includes(`[${bp.title} (\`${bp.quickstartPath}\`)]`), `llms.txt must use manifest title for ${bp.slug}`);
     for (const svc of bp.services) {
       assert.ok(readmeRow.includes(`\`${svc}\``), `README.md row for ${bp.slug} missing service \`${svc}\``);
       assert.ok(bookRow.includes(`\`${svc}\``), `doc/src/blueprints/README.md row for ${bp.slug} missing service \`${svc}\``);

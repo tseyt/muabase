@@ -3,14 +3,14 @@
 - [Introduction](README.md)
 
 - [Reference Apps & Blueprints](blueprints/README.md)
-  - [P2P Rental Marketplace](blueprints/fashion-guild.md)
-  - [Verified Dining & Pairwise Curation](blueprints/beli-competitor.md)
-  - [Real Estate & Solar Cooperative](blueprints/mizanvest.md)
-  - [Principal-Protected Forecasting](blueprints/irfan-markets.md)
-  - [Zero-Fee Humanitarian & Zakat Corridor](blueprints/humanitarian-corridor.md)
-  - [Programmable Waqf & Masjid Treasury OS](blueprints/waqf-masjid-treasury.md)
-  - [Milestone Escrow & 2-of-3 Arbitration](blueprints/escrow-tahkim.md)
-  - [Amanah Full-Reserve & Shura Co-Custody Cooperative](blueprints/amanah-cooperative.md)
+  - [P2P Luxury / Equipment Rental (93%/4%/3% Split)](blueprints/fashion-guild.md)
+  - [Verified Dining & Curation (Bayyinah + Condorcet)](blueprints/beli-competitor.md)
+  - [Real Estate & Solar Co-Op + B2B Invoice Netting](blueprints/mizanvest.md)
+  - [Positive-Sum Ethical Forecasting (Principal-Protected)](blueprints/irfan-markets.md)
+  - [Zero-Fee Zakat Tamlik 100% Humanitarian Corridor](blueprints/humanitarian-corridor.md)
+  - [Programmable Waqf & Public Square Treasury OS](blueprints/waqf-masjid-treasury.md)
+  - [Commercial Milestone Escrow + 2-of-3 Tahkim Arbitration](blueprints/escrow-tahkim.md)
+  - [Amanah Full-Reserve Custody & Shura Co-Custody Cooperative](blueprints/amanah-cooperative.md)
 
 - [Specifications](specifications/README.md)
 
