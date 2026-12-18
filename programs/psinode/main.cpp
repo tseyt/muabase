@@ -578,6 +578,197 @@ inline std::string toJsonString(std::string_view s)
    return std::string(out.begin(), out.end());
 }
 
+inline psio::json::any sqlLiteralToJsonAny(const veritrie::SqlLiteral& lit)
+{
+   using Kind = veritrie::SqlLiteral::Kind;
+   switch (lit.kind)
+   {
+      case Kind::Null:
+         return psio::json::any{psio::json::null_t{}};
+      case Kind::Bool:
+         return psio::json::any{lit.bool_val};
+      case Kind::Int64:
+         return psio::json::any{lit.i64_val};
+      case Kind::Uint64:
+         return psio::json::any{static_cast<std::int64_t>(lit.u64_val)};
+      case Kind::String:
+      case Kind::Hex:
+         return psio::json::any{lit.str_val};
+      case Kind::Param:
+         throw std::runtime_error("Unbound SQL parameter in live_sql view()");
+   }
+   return psio::json::any{psio::json::null_t{}};
+}
+
+inline psio::json::any buildViewArgsJson(const psio::Schema&                    schema,
+                                         const psio::schema_types::AnyType&     paramsType,
+                                         const std::vector<veritrie::SqlLiteral>& args)
+{
+   psio::json::any_object obj;
+   const auto*            resolved = paramsType.resolve(schema);
+   if (!resolved || args.empty())
+      return psio::json::any{std::move(obj)};
+
+   auto bindMembers = [&](const std::vector<psio::schema_types::Member>& members)
+   {
+      if (args.size() > members.size())
+         throw std::runtime_error("Too many arguments supplied to SQL view()");
+      for (std::size_t i = 0; i < args.size(); ++i)
+         obj.push_back(psio::json::entry{members[i].name, sqlLiteralToJsonAny(args[i])});
+   };
+
+   if (const auto* o = std::get_if<psio::schema_types::Object>(&resolved->value))
+      bindMembers(o->members);
+   else if (const auto* s = std::get_if<psio::schema_types::Struct>(&resolved->value))
+      bindMembers(s->members);
+   return psio::json::any{std::move(obj)};
+}
+
+inline std::vector<std::string> splitJsonArrayRows(std::string_view jsonText)
+{
+   while (!jsonText.empty() && std::isspace(static_cast<unsigned char>(jsonText.front())))
+      jsonText.remove_prefix(1);
+   while (!jsonText.empty() && std::isspace(static_cast<unsigned char>(jsonText.back())))
+      jsonText.remove_suffix(1);
+   if (jsonText.empty())
+      return {};
+   if (jsonText.front() == '{')
+      return {std::string(jsonText)};
+   if (jsonText.front() != '[' || jsonText.back() != ']')
+      return {};
+
+   std::vector<std::string> rows;
+   bool                     inStr  = false;
+   bool                     escape = false;
+   int                      depth  = 0;
+   std::size_t              start  = std::string_view::npos;
+   for (std::size_t i = 1; i + 1 < jsonText.size(); ++i)
+   {
+      const char c = jsonText[i];
+      if (inStr)
+      {
+         if (escape)
+            escape = false;
+         else if (c == '\\')
+            escape = true;
+         else if (c == '"')
+            inStr = false;
+         continue;
+      }
+      if (c == '"')
+      {
+         inStr = true;
+         continue;
+      }
+      if (c == '{')
+      {
+         if (depth == 0)
+            start = i;
+         ++depth;
+      }
+      else if (c == '}')
+      {
+         if (depth > 0 && --depth == 0 && start != std::string_view::npos)
+         {
+            rows.emplace_back(jsonText.substr(start, i - start + 1));
+            start = std::string_view::npos;
+         }
+      }
+   }
+   return rows;
+}
+
+inline bool isPublicSqlTable(const std::vector<std::string>&  publicTables,
+                             std::string_view                 service,
+                             std::string_view                 tableName,
+                             const std::optional<std::string>& rawSchemaName)
+{
+   if (rawSchemaName && rawSchemaName->starts_with("public:"))
+      return true;
+   const std::string exact    = std::string(service) + "." + std::string(tableName);
+   const std::string wildcard = std::string(service) + ".*";
+   for (const auto& entry : publicTables)
+   {
+      if (entry == exact || entry == wildcard)
+         return true;
+   }
+   return false;
+}
+
+inline void sortSqlJsonRows(std::vector<std::string>&                rows,
+                            const std::vector<veritrie::SqlOrderBy>& orderBy)
+{
+   if (orderBy.empty() || rows.size() <= 1)
+      return;
+
+   auto parseRow = [](const std::string& row) -> psio::json::any
+   {
+      std::string             buf = row;
+      psio::json_token_stream s(buf.data());
+      return psio::from_json<psio::json::any>(s);
+   };
+
+   std::vector<std::pair<std::string, psio::json::any>> parsed;
+   parsed.reserve(rows.size());
+   for (auto& r : rows)
+      parsed.emplace_back(std::move(r), parseRow(r));
+
+   auto compareAny = [](const psio::json::any* a, const psio::json::any* b) -> int
+   {
+      if (!a && !b)
+         return 0;
+      if (!a)
+         return -1;
+      if (!b)
+         return 1;
+      auto getInt = [](const psio::json::any& v) -> std::optional<std::int64_t>
+      {
+         if (const auto* i64 = v.get_if<std::int64_t>())
+            return *i64;
+         if (const auto* i32 = v.get_if<std::int32_t>())
+            return static_cast<std::int64_t>(*i32);
+         return std::nullopt;
+      };
+      if (auto ia = getInt(*a), ib = getInt(*b); ia && ib)
+         return (*ia < *ib) ? -1 : ((*ia > *ib) ? 1 : 0);
+      if (const auto* sa = a->get_if<std::string>(), *sb = b->get_if<std::string>(); sa && sb)
+         return sa->compare(*sb);
+      if (const auto* ba = a->get_if<bool>(), *bb = b->get_if<bool>(); ba && bb)
+         return (*ba == *bb) ? 0 : (*ba ? 1 : -1);
+      return 0;
+   };
+
+   auto findField = [](const psio::json::any& objAny,
+                       std::string_view       col) -> const psio::json::any*
+   {
+      const auto* obj = objAny.get_if<psio::json::any_object>();
+      if (!obj)
+         return nullptr;
+      for (const auto& e : *obj)
+         if (e.key == col)
+            return &e.value;
+      return nullptr;
+   };
+
+   std::stable_sort(
+       parsed.begin(), parsed.end(),
+       [&](const auto& lhs, const auto& rhs)
+       {
+          for (const auto& clause : orderBy)
+          {
+             const int cmp = compareAny(findField(lhs.second, clause.column.column),
+                                        findField(rhs.second, clause.column.column));
+             if (cmp != 0)
+                return clause.descending ? (cmp > 0) : (cmp < 0);
+          }
+          return false;
+       });
+
+   rows.clear();
+   for (auto& [raw, _] : parsed)
+      rows.push_back(std::move(raw));
+}
+
 std::vector<char> pkcs11TokenKey(const std::string& uri)
 {
    return psio::composite_key(std::uint16_t{0}, std::uint8_t{0}, uri);
@@ -1261,6 +1452,7 @@ void to_config(const PsinodeConfig& config, ConfigFile& file)
    file.keep("", "database-cache-size");
    file.keep("", "database-delta-quota");
    file.keep("", "database-auto-compact");
+   file.keep("", "public-table");
    file.keep("", "mount");
    file.keep("", "passphrase-file");
    //
@@ -1355,6 +1547,7 @@ void run(const std::string&              db_path,
          const veritrie::StoreConfig&    db_conf,
          veritrie::NodeExecutionMode     node_mode,
          std::uint64_t                   anchor_interval,
+         const std::vector<std::string>& public_tables,
          AccountNumber                   producer,
          std::shared_ptr<CompoundProver> prover,
          std::string_view                passphrase,
@@ -2522,7 +2715,8 @@ void run(const std::string&              db_path,
          }
       };
 
-      http_config->query_live_sql = [sharedState](std::vector<char> json, auto callback)
+      http_config->query_live_sql =
+          [sharedState, public_tables](std::vector<char> json, auto callback)
       {
          try
          {
@@ -2577,111 +2771,225 @@ void run(const std::string&              db_path,
                         toJsonString(parsed.error) + "}");
                return;
             }
-            if (parsed.query->source_kind != veritrie::LiveSqlSourceKind::Table ||
-                !parsed.query->joins.empty())
+            if (!parsed.query->joins.empty())
             {
                callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
-                        "\"error\":\"Only single-table read-only SELECT queries are supported\"}");
+                        "\"error\":\"Only single-source read-only SELECT or view() queries are supported\"}");
                return;
             }
 
             auto          system = sharedState->getSystemContext();
             psio::finally returnSystem{[&]() { sharedState->addSystemContext(std::move(system)); }};
 
-            auto     rev = system->sharedDatabase.getHead();
-            Database db{system->sharedDatabase, rev};
-            auto     session = db.startRead();
-
+            auto                rev    = system->sharedDatabase.getHead();
             const AccountNumber svcAcc{*svcSlug};
-            auto                schema = loadServiceSchema(db, svcAcc);
-            if (!schema || !schema->database)
-            {
-               callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
-                        "\"error\":\"Service database schema not found in packages registry\"}");
-               return;
-            }
-
-            const TableInfo* tableInfo = nullptr;
-            if (auto dbIt = schema->database->find("service"); dbIt != schema->database->end())
-            {
-               const auto& targetName = parsed.query->source_name;
-               const auto  suffix     = "::" + targetName;
-               for (const auto& t : dbIt->second)
-               {
-                  const auto tName = t.str();
-                  if (tName == targetName || (t.name && t.name->ends_with(suffix)))
-                  {
-                     tableInfo = &t;
-                     break;
-                  }
-               }
-            }
-            if (!tableInfo)
-            {
-               callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
-                        "\"error\":" +
-                        toJsonString("Table not found in service schema: " +
-                                     parsed.query->source_name) +
-                        "}");
-               return;
-            }
-
-            psio::schema_types::CompiledSchema cschema{
-                schema->types, psibase_types(), {&tableInfo->type}};
-            const auto* resolved = tableInfo->type.resolve(schema->types);
-            const auto* cty      = resolved ? cschema.get(resolved) : nullptr;
-            if (!cty)
-            {
-               callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
-                        "\"error\":\"Failed to compile table row schema\"}");
-               return;
-            }
-
-            const auto prefix = psio::composite_key(svcAcc, tableInfo->table, std::uint8_t{0});
-            std::vector<char>  cursor  = prefix;
             const std::uint64_t offset = parsed.query->offset.value_or(0);
             const std::uint64_t limit =
                 std::min<std::uint64_t>(parsed.query->limit.value_or(100), 1000);
-            std::uint64_t            matched          = 0;
-            std::size_t              scanned          = 0;
-            constexpr std::size_t    kMaxSqlScanRows  = 65536;
-            std::vector<std::string> rows;
 
-            while (scanned < kMaxSqlScanRows && rows.size() < limit)
+            std::optional<ServiceSchema> schema;
             {
-               auto kv = db.kvGreaterEqualRaw(
-                   DbId::service, psio::input_stream{cursor.data(), cursor.size()}, prefix.size());
-               if (!kv)
-                  break;
-               ++scanned;
-               cursor.assign(kv->key.pos, kv->key.end);
-               cursor.push_back('\0');
-
-               std::vector<char>              rowJsonVec;
-               psio::vector_stream            rowStream{rowJsonVec};
-               const std::span<const char>    valSpan{
-                   kv->value.pos, static_cast<std::size_t>(kv->value.end - kv->value.pos)};
-               psio::schema_types::FracParser parser{
-                   psio::FracStream{valSpan}, cty, cschema.builtin};
-               psio::schema_types::to_json(parser, rowStream);
-               std::string rowJson(rowJsonVec.begin(), rowJsonVec.end());
-
-               if (!veritrie::matches_json_row(*parsed.query, rowJson))
-                  continue;
-               if (matched++ < offset)
-                  continue;
-               rows.push_back(std::move(rowJson));
+               Database db{system->sharedDatabase, rev};
+               auto     session = db.startRead();
+               schema           = loadServiceSchema(db, svcAcc);
             }
+            if (!schema)
+            {
+               callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                        "\"error\":\"Service schema not found in packages registry\"}");
+               return;
+            }
+
+            std::string              sourceLabel = parsed.query->source_name;
+            std::vector<std::string> matchedRows;
+
+            if (parsed.query->source_kind == veritrie::LiveSqlSourceKind::View)
+            {
+               AccountNumber callerAcc = svcAcc;
+               if (!env.account.empty())
+               {
+                  callerAcc = AccountNumber{env.account};
+                  if (callerAcc == AccountNumber{} || callerAcc.str() != env.account)
+                  {
+                     callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                              "\"error\":\"Invalid X-Psibase-Account header\"}");
+                     return;
+                  }
+               }
+
+               auto actIt = schema->actions.find(parsed.query->source_name);
+               if (actIt == schema->actions.end() || !actIt->second.result)
+               {
+                  callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                           "\"error\":" +
+                           toJsonString("View function not found in service schema: " +
+                                        parsed.query->source_name) +
+                           "}");
+                  return;
+               }
+
+               psio::schema_types::CompiledSchema cschema{
+                   schema->types,
+                   psibase_types(),
+                   {&actIt->second.params, &*actIt->second.result}};
+               const auto* paramResolved = actIt->second.params.resolve(schema->types);
+               const auto* paramCty      = paramResolved ? cschema.get(paramResolved) : nullptr;
+               const auto* resResolved   = actIt->second.result->resolve(schema->types);
+               const auto* resCty        = resResolved ? cschema.get(resResolved) : nullptr;
+               if (!paramCty || !resCty)
+               {
+                  callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                           "\"error\":\"Failed to compile SQL view schema\"}");
+                  return;
+               }
+
+               Action act{
+                   .sender  = callerAcc,
+                   .service = svcAcc,
+                   .method  = MethodNumber{parsed.query->source_name},
+                   .rawData = {},
+               };
+               psio::json::any     viewArgs = buildViewArgsJson(
+                   schema->types, actIt->second.params, parsed.query->view_args);
+               psio::vector_stream vs{act.rawData};
+               psio::schema_types::to_frac(*paramCty, viewArgs, vs, cschema.builtin);
+
+               BlockContext      viewBc{*system, rev};
+               SignedTransaction trx;
+               TransactionTrace  trace;
+               auto&             atrace = trace.actionTraces.emplace_back();
+               TransactionContext tc{viewBc, trx, trace, DbMode::rpc()};
+               tc.execNonTrxAction(0, act, atrace);
+               if (atrace.error)
+               {
+                  callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                           "\"error\":" +
+                           toJsonString(*atrace.error) + "}");
+                  return;
+               }
+
+               std::vector<char>              retJsonVec;
+               psio::vector_stream            retStream{retJsonVec};
+               psio::schema_types::FracParser parser{
+                   psio::FracStream{std::span<const char>{atrace.rawRetval}}, resCty,
+                   cschema.builtin};
+               psio::schema_types::to_json(parser, retStream);
+               const std::string_view retView(retJsonVec.data(), retJsonVec.size());
+               for (auto& rowJson : splitJsonArrayRows(retView))
+               {
+                  if (veritrie::matches_json_row(*parsed.query, rowJson))
+                     matchedRows.push_back(std::move(rowJson));
+               }
+            }
+            else
+            {
+               if (!schema->database)
+               {
+                  callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                           "\"error\":\"Service database schema not found in packages registry\"}");
+                  return;
+               }
+
+               const TableInfo* tableInfo = nullptr;
+               if (auto dbIt = schema->database->find("service"); dbIt != schema->database->end())
+               {
+                  const auto& targetName = parsed.query->source_name;
+                  const auto  suffix     = "::" + targetName;
+                  for (const auto& t : dbIt->second)
+                  {
+                     const auto tName = t.str();
+                     if (tName == targetName || (t.name && t.name->ends_with(suffix)))
+                     {
+                        tableInfo = &t;
+                        break;
+                     }
+                  }
+               }
+               if (!tableInfo)
+               {
+                  callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                           "\"error\":" +
+                           toJsonString("Table not found in service schema: " +
+                                        parsed.query->source_name) +
+                           "}");
+                  return;
+               }
+
+               sourceLabel = tableInfo->str();
+               if (!isPublicSqlTable(public_tables, *svcSlug, sourceLabel, tableInfo->name))
+               {
+                  callback("{\"ok\":false,\"status\":403,\"version\":\"muabase.live_sql.v1\","
+                           "\"error\":" +
+                           toJsonString("TableAccessGate: direct read of private table '" +
+                                        sourceLabel +
+                                        "' is denied; query an explicit #[view] or opt the table "
+                                        "into --public-table") +
+                           "}");
+                  return;
+               }
+
+               psio::schema_types::CompiledSchema cschema{
+                   schema->types, psibase_types(), {&tableInfo->type}};
+               const auto* resolved = tableInfo->type.resolve(schema->types);
+               const auto* cty      = resolved ? cschema.get(resolved) : nullptr;
+               if (!cty)
+               {
+                  callback("{\"ok\":false,\"status\":422,\"version\":\"muabase.live_sql.v1\","
+                           "\"error\":\"Failed to compile table row schema\"}");
+                  return;
+               }
+
+               Database          db{system->sharedDatabase, rev};
+               auto              session = db.startRead();
+               const auto        prefix = psio::composite_key(svcAcc, tableInfo->table, std::uint8_t{0});
+               std::vector<char> cursor = prefix;
+               std::size_t       scanned = 0;
+               constexpr std::size_t kMaxSqlScanRows = 65536;
+               const bool            hasOrderBy      = !parsed.query->order_by.empty();
+
+               while (scanned < kMaxSqlScanRows &&
+                      (hasOrderBy || matchedRows.size() < offset + limit))
+               {
+                  auto kv = db.kvGreaterEqualRaw(
+                      DbId::service, psio::input_stream{cursor.data(), cursor.size()},
+                      prefix.size());
+                  if (!kv)
+                     break;
+                  ++scanned;
+                  cursor.assign(kv->key.pos, kv->key.end);
+                  cursor.push_back('\0');
+
+                  std::vector<char>           rowJsonVec;
+                  psio::vector_stream         rowStream{rowJsonVec};
+                  const std::span<const char> valSpan{
+                      kv->value.pos, static_cast<std::size_t>(kv->value.end - kv->value.pos)};
+                  psio::schema_types::FracParser parser{
+                      psio::FracStream{valSpan}, cty, cschema.builtin};
+                  psio::schema_types::to_json(parser, rowStream);
+                  std::string rowJson(rowJsonVec.begin(), rowJsonVec.end());
+
+                  if (!veritrie::matches_json_row(*parsed.query, rowJson))
+                     continue;
+                  matchedRows.push_back(std::move(rowJson));
+               }
+            }
+
+            sortSqlJsonRows(matchedRows, parsed.query->order_by);
+            const std::size_t startIdx =
+                static_cast<std::size_t>(std::min<std::uint64_t>(offset, matchedRows.size()));
+            const std::size_t endIdx = static_cast<std::size_t>(
+                std::min<std::uint64_t>(startIdx + limit, matchedRows.size()));
 
             std::string body =
                 "{\"ok\":true,\"version\":\"muabase.live_sql.v1\",\"service\":" +
-                toJsonString(*svcSlug) + ",\"table\":" + toJsonString(tableInfo->str()) +
-                ",\"count\":" + std::to_string(rows.size()) + ",\"rows\":[";
-            for (std::size_t i = 0; i < rows.size(); ++i)
+                toJsonString(*svcSlug) + ",\"source\":" + toJsonString(sourceLabel) +
+                ",\"table\":" + toJsonString(sourceLabel) +
+                ",\"count\":" + std::to_string(endIdx - startIdx) + ",\"rows\":[";
+            for (std::size_t i = startIdx; i < endIdx; ++i)
             {
-               if (i > 0)
+               if (i > startIdx)
                   body.push_back(',');
-               body += rows[i];
+               body += matchedRows[i];
             }
             body += "]}";
 
@@ -2759,6 +3067,7 @@ int main(int argc, char* argv[])
    auto                     keys            = std::make_shared<CompoundProver>();
    std::string              passphrase;
    std::vector<std::string> pkcs11_modules;
+   std::vector<std::string> public_tables;
    std::vector<listen_spec> listen;
    std::vector<MountArg>    mountpoints;
    std::vector<std::string> root_ca;
@@ -2837,6 +3146,10 @@ int main(int argc, char* argv[])
        po::value(&db_auto_compact)->default_value({std::size_t(256) << 20}, "256 MiB"),
        "VeriTrie WAL byte threshold triggering automatic checkpointing and compaction (0 = "
        "manual).");
+   opt("public-table",
+       po::value(&public_tables)->composing()->default_value({}, "")->value_name("service.table"),
+       "Explicitly opt a service table into direct muabase.live_sql.v1 reads (all tables are "
+       "private by default and require #[view] queries unless opted in)");
 #ifdef PSIBASE_ENABLE_SSL
    opt("tls-trustfile", po::value(&root_ca)->default_value({}, "")->value_name("path"),
        "A list of trusted Certification Authorities in PEM format");
@@ -2994,7 +3307,7 @@ int main(int argc, char* argv[])
       while (true)
       {
          restart.args.reset();
-         run(db_path, db_template, store_cfg, *parsed_mode, anchor_interval,
+         run(db_path, db_template, store_cfg, *parsed_mode, anchor_interval, public_tables,
              AccountNumber{producer}, keys, passphrase, pkcs11_modules, listen, mountpoints,
              http_timeout, service_threads, root_ca, tls_cert, tls_key, extra_options, restart);
          if (!restart.args || !restart.args->restart)

@@ -909,8 +909,11 @@ namespace psibase::http
                                  if constexpr (std::is_same_v<std::decay_t<decltype(val)>,
                                                               std::string>)
                                  {
-                                    (*session)(builder.error(bhttp::status::unprocessable_entity,
-                                                             val, true, "application/json"));
+                                    const auto status =
+                                        val.find("\"status\":403") != std::string::npos
+                                            ? bhttp::status::forbidden
+                                            : bhttp::status::unprocessable_entity;
+                                    (*session)(builder.error(status, val, true, "application/json"));
                                  }
                                  else
                                  {
