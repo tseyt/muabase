@@ -24,11 +24,9 @@ To stay directly comparable with modern embedded-logic backend benchmarks (such 
 
 Prerequisites: `g++` (C++20), OpenSSL (`libssl-dev`), and optionally SQLite (`libsqlite3-dev`).
 
-```bash
-# Build via CMake with VeriTrie tests, proof tool, benchmarks, and SQLite comparison
-cmake -G Ninja -S libraries/veritrie -B build-native -DCMAKE_BUILD_TYPE=Release -DVERITRIE_BUILD_BENCH=ON
-cmake --build build-native -j
+See [`libraries/veritrie/README.md`](../libraries/veritrie/README.md#build-test--benchmark) for the CMake build command (builds tests, proof tool, benchmarks, and optional SQLite comparison into `build-native/`).
 
+```bash
 # Run full storage, ModeRuntime, Merkle, and fanout benchmarks
 ./build-native/veritrie_bench
 ./build-native/realtime_fanout_bench

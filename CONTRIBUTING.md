@@ -66,13 +66,7 @@ If you built the native C++ proof tool (`build-native/veritrie-proof-tool`), enf
 REQUIRE_PROOF_TOOL=1 node --test tools/test-verify-merkle-proof.mjs
 ```
 
-For full C++/Wasm builds (uses Ninja when installed; omit `-G Ninja` for Unix Makefiles):
-
-```bash
-cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=build/psidk
-cmake --build build -j "$(nproc)"
-ctest --test-dir build -j "$(nproc)" --output-on-failure
-```
+For full C++/Wasm builds, see [`doc/BUILD_FROM_SOURCE.md`](doc/BUILD_FROM_SOURCE.md).
 
 ## Code Style & Conventions
 
