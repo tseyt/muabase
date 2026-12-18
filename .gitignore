@@ -14,7 +14,6 @@ coverage/
 !.vscode/README.md
 !.vscode/*.sample
 !.vscode/scripts/
-!.vscode/workspaces/
 .zed/*
 !.zed/*.sample
 .trunk

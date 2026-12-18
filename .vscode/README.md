@@ -2,11 +2,13 @@
 
 The default files included in the .vscode directory end in ".sample". To use them, duplicate them inside the .vscode directory, and rename the duplicates to remove the trailing ".sample" from the filename. Only the sample files should be checked into source control, allowing you to customize the real files locally to meet your personal development needs.
 
-The four default files are:
+The sample files are:
 1. c_cpp_properties.json: Provides better intellisense
-2. psibase.code-snippets: Shortcuts for common psibase activities
-3. settings.json: Default formatter settings
-4. tasks.json: Buttons in the blue taskbar at the bottom of the VSCode UI to aid in building/testing your services
+2. launch.json: Debugger launch configurations
+3. settings.json: Default formatter and rust-analyzer settings
+4. tasks.json: Buttons in the blue taskbar at the bottom of the VSCode UI to aid in building/testing your services (delegates to `.editor-shared/scripts/`)
+
+`scripts/env-setup.sh` copies every sample into place in one step.
 
 ## Getting build/test UI buttons
 
