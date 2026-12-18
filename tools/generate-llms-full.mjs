@@ -146,7 +146,6 @@ export function collectSections(repoRoot = REPO_ROOT) {
         { path: "llms.txt", label: "Canonical Machine Context & Quick Reference" },
         { path: "OPINIONS.md", label: "Design Convictions & Architectural Trade-offs" },
         { path: "AGENTS.md", label: "AI Agent Instructions & Hard Rules" },
-        { path: "README.md", label: "Repository Overview, Capabilities Matrix & Quickstarts" },
       ],
     },
     {
@@ -181,8 +180,6 @@ export function collectSections(repoRoot = REPO_ROOT) {
       title: "Part 4: Agent Skills & Zero-Dependency CLI / MCP Tooling",
       files: [
         { path: ".agents/skills/muabase/SKILL.md", label: "Core Muabase Skill" },
-        { path: ".agents/skills/muabase-studio/SKILL.md", label: "Muabase Studio Skill" },
-        { path: ".agents/skills/muabase-humanitarian-waqf/SKILL.md", label: "Humanitarian & Waqf Skill" },
         { path: "tools/muabase-cli/README.md", label: "@muabase/cli Reference" },
         { path: "tools/muabase-mcp/README.md", label: "@muabase/mcp Server Reference" },
       ],
