@@ -47,10 +47,7 @@ Use this skill for high-assurance institutional, cooperative, and charitable wor
 
 ## 5. Agency, Anti-Coercion & Toil-Automation Rule
 
-- Enforce custody, *Tamlik*, and *shurut* rules in Wasm; never leave invariants as UI promises.
-- Always present a pre-flight `IntentPreview` (`muabase.intent.v1`) and require an explicit `intent_hash`; never pre-check approvals or hide defaults.
-- Never score or rank people (`creds` uses Circle-governed domain badges only).
-- Automate double-entry receipts, *Taṭhīr* entries, selective-disclosure encryption, and offline Merkle verification so human *waqt* and *ʿaql* are preserved.
+Follow the core agency rule in `.agents/skills/muabase/SKILL.md`: enforce custody, *Tamlik*, and *shurut* rules in Wasm (with `IntentPreview` / explicit `intent_hash`, no human ranking, and automated receipts, *Taṭhīr* entries, selective-disclosure encryption, and offline Merkle verification).
 
 ## Reference Quickstarts
 

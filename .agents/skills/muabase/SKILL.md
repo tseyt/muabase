@@ -105,20 +105,6 @@ const units = centsToQuantity(12_500); // { value: 1250000 }
 ```
 
 ### Zero-PII OAuth / Supabase Auth Migration (`@muabase/headless-sdk/auth`)
-Verify Google, Apple, or Supabase OIDC JWTs, bind a browser passkey in `"auth-delg"`, issue a recallable `"creds"` `domain_badge`, and seal PII off-chain in one call (`migrateOAuthAccount`, or `buildOAuthToPasskeyMigrationPlan` for manual inspection):
-```ts
-import { migrateOAuthAccount } from "@muabase/headless-sdk/auth";
-
-await migrateOAuthAccount(client, {
-  provider: "supabase",
-  idToken: sessionJwt,
-  jwk: providerPublicJwk,
-  appSalt: process.env.MUABASE_OAUTH_SALT!,
-  account: "alice",
-  recoveryAccount: "alice-guardian",
-  passkey: webAuthnCredential,
-  allowedServices: ["evals", "staged-tx", "groups", "lease"],
-});
-```
+Verify Google, Apple, or Supabase OIDC JWTs, bind a browser passkey in `"auth-delg"`, issue a recallable `"creds"` `domain_badge`, and seal PII off-chain via `migrateOAuthAccount` (or `buildOAuthToPasskeyMigrationPlan`). See `llms.txt` or `README.md` for the full snippet.
 
 For full reference, read `llms.txt` in the repository root.

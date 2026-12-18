@@ -18,11 +18,7 @@ Muabase Studio (`packages/user/Studio/ui`) is the browser-based developer consol
 
 ## Agency, Anti-Coercion & Toil-Automation Rule in Studio
 
-When modifying Studio UI pages or invariant simulators:
-1. Enforce commercial, custodial, and privacy invariants in Wasm/SDK validation rather than cosmetic UI warnings.
-2. Always render a deterministic pre-flight `IntentPreview` (`muabase.intent.v1`) separating *What the System Guarantees* from *What You Are Choosing* and pass an explicit `intent_hash` on consequential action forms.
-3. Never render global numeric person-scores, human leaderboards, engagement feeds, pre-checked opt-ins, or silent financial defaults.
-4. Automate split calculations, SHA-256 evidence/intent hashing, and Merkle proof checks to protect human *waqt* and *ʿaql*.
+Follow the core agency rule in `.agents/skills/muabase/SKILL.md`. In Studio UI pages and simulators, enforce invariants in Wasm/SDK validation, render `IntentPreview` (`muabase.intent.v1`) with an explicit `intent_hash` on consequential forms, never render human scores/leaderboards or pre-checked defaults, and automate split, SHA-256, and Merkle checks.
 
 ## Running Studio Locally
 
