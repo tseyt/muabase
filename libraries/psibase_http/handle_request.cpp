@@ -928,6 +928,74 @@ namespace psibase::http
             return;
          }
          else if (req_target.starts_with("/api/") &&
+                  req_target.find("/preview/") != beast::string_view::npos &&
+                  server.http_config->preview_action_gateway)
+         {
+            auto handler = server.http_config->preview_action_gateway;
+            l.unlock();
+            if (req.method() == bhttp::verb::options)
+            {
+               return send(builder.ok({}, "text/plain", nullptr, true));
+            }
+            if (req.method() != bhttp::verb::post)
+            {
+               return send(builder.methodNotAllowed(req.target(), req.method_string(),
+                                                    "POST, OPTIONS", true));
+            }
+            std::string account;
+            if (auto iter = req.find("X-Psibase-Account"); iter != req.end())
+               account = std::string(iter->value());
+            std::string payload(req.body().begin(), req.body().end());
+            if (payload.empty())
+               payload = "{}";
+
+            std::vector<char>   body;
+            psio::vector_stream stream{body};
+            body.push_back('{');
+            psio::to_json(std::string_view{"target"}, stream);
+            body.push_back(':');
+            psio::to_json(std::string_view{req_target.data(), req_target.size()}, stream);
+            body.push_back(',');
+            psio::to_json(std::string_view{"account"}, stream);
+            body.push_back(':');
+            psio::to_json(std::string_view{account}, stream);
+            body.push_back(',');
+            psio::to_json(std::string_view{"body"}, stream);
+            body.push_back(':');
+            body.insert(body.end(), payload.begin(), payload.end());
+            body.push_back('}');
+
+            send.pause_read = true;
+            handler(
+                std::move(body),
+                [session = send.shared_from_this(), builder](generic_json_result result)
+                {
+                   session->post(
+                       [session, builder, result = std::move(result)]()
+                       {
+                          session->pause_read = false;
+                          std::visit(
+                              [&](const auto& val)
+                              {
+                                 if constexpr (std::is_same_v<std::decay_t<decltype(val)>,
+                                                              std::string>)
+                                 {
+                                    (*session)(builder.error(bhttp::status::unprocessable_entity,
+                                                             val, true, "application/json"));
+                                 }
+                                 else
+                                 {
+                                    (*session)(builder.ok(val(), "application/json", nullptr, true));
+                                 }
+                              },
+                              result);
+                          if (session->can_read())
+                             session->do_read();
+                       });
+                });
+            return;
+         }
+         else if (req_target.starts_with("/api/") &&
                   req_target.find("/action/") != beast::string_view::npos &&
                   server.http_config->dispatch_action_gateway)
          {

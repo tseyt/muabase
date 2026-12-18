@@ -1,5 +1,6 @@
 #include <veritrie/live_sql.hpp>
 #include <veritrie/node_mode.hpp>
+#include <veritrie/pinned_handle.hpp>
 #include <veritrie/proof.hpp>
 #include <veritrie/realtime_bus.hpp>
 #include <psibase/ConfigFile.hpp>
@@ -38,6 +39,7 @@
 #include <boost/program_options/variables_map.hpp>
 
 #include <charconv>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -568,6 +570,39 @@ inline std::optional<std::string> parseSqlGatewayService(std::string_view target
    if (acc == psibase::AccountNumber{} || acc.str() != slug)
       return std::nullopt;
    return std::string(slug);
+}
+
+inline std::optional<veritrie::ActionGatewayRoute> parsePreviewGatewayPath(std::string_view target)
+{
+   const auto pos = target.find("/preview/");
+   if (pos == std::string_view::npos)
+      return std::nullopt;
+   std::string rewritten;
+   rewritten.reserve(target.size());
+   rewritten.append(target.substr(0, pos));
+   rewritten.append("/action/");
+   rewritten.append(target.substr(pos + 9));
+   return veritrie::parse_action_gateway_path(rewritten);
+}
+
+inline veritrie::StreamPriority classifyStreamPriority(std::string_view service,
+                                                       std::string_view method) noexcept
+{
+   if (service == "custody" &&
+       (method.find("withdraw") != std::string_view::npos ||
+        method.find("exit") != std::string_view::npos ||
+        method.find("Exit") != std::string_view::npos ||
+        method.find("Withdraw") != std::string_view::npos ||
+        method.find("recover") != std::string_view::npos))
+   {
+      return veritrie::StreamPriority::ExitCritical;
+   }
+   if (method.find("qabd") != std::string_view::npos ||
+       method.find("Qabd") != std::string_view::npos)
+   {
+      return veritrie::StreamPriority::ExitCritical;
+   }
+   return veritrie::StreamPriority::Standard;
 }
 
 inline std::string toJsonString(std::string_view s)
@@ -1452,6 +1487,7 @@ void to_config(const PsinodeConfig& config, ConfigFile& file)
    file.keep("", "database-cache-size");
    file.keep("", "database-delta-quota");
    file.keep("", "database-auto-compact");
+   file.keep("", "database-dax-archive");
    file.keep("", "public-table");
    file.keep("", "mount");
    file.keep("", "passphrase-file");
@@ -1548,6 +1584,7 @@ void run(const std::string&              db_path,
          veritrie::NodeExecutionMode     node_mode,
          std::uint64_t                   anchor_interval,
          const std::vector<std::string>& public_tables,
+         const std::string&              db_dax_archive,
          AccountNumber                   producer,
          std::shared_ptr<CompoundProver> prover,
          std::string_view                passphrase,
@@ -1805,14 +1842,16 @@ void run(const std::string&              db_path,
    // The callback is *not* posted to chainContext. It can run concurrently.
    node.chain().onChangeRunQueue([&] { runQueue.notify(); });
 
-   auto realtimeBus  = std::make_shared<veritrie::RealtimeEventBus>(1024);
-   auto commitSeq    = std::make_shared<std::atomic<std::uint64_t>>(0);
-   auto prevRevMutex = std::make_shared<std::mutex>();
-   auto prevRevPtr   = std::make_shared<ConstRevisionPtr>(system->sharedDatabase.getHead());
+   auto realtimeBus   = std::make_shared<veritrie::RealtimeEventBus>(1024);
+   auto commitSeq     = std::make_shared<std::atomic<std::uint64_t>>(0);
+   auto prevRevMutex  = std::make_shared<std::mutex>();
+   auto prevRevPtr    = std::make_shared<ConstRevisionPtr>(system->sharedDatabase.getHead());
+   auto archiveRing   = std::make_shared<std::deque<std::pair<BlockNum, ConstRevisionPtr>>>();
+   auto archiveMutex  = std::make_shared<std::mutex>();
 
    node.chain().onCommit(
-       [sharedState, node_mode, anchor_interval, realtimeBus, commitSeq, prevRevMutex,
-        prevRevPtr](BlockHeaderState* state)
+       [sharedState, node_mode, anchor_interval, db_dax_archive, realtimeBus, commitSeq,
+        prevRevMutex, prevRevPtr, archiveRing, archiveMutex](BlockHeaderState* state)
        {
           if (!state || !state->revision)
              return;
@@ -1821,6 +1860,7 @@ void run(const std::string&              db_path,
               (node_mode == veritrie::NodeExecutionMode::Bft) ||
               (node_mode == veritrie::NodeExecutionMode::Anchor && anchor_interval > 0 &&
                (seq % anchor_interval) == 0);
+          const bool has_subscribers = realtimeBus->subscriber_count() > 0;
 
           ConstRevisionPtr prevRev;
           {
@@ -1828,6 +1868,26 @@ void run(const std::string&              db_path,
              prevRev     = *prevRevPtr;
              *prevRevPtr = state->revision;
           }
+
+          ConstRevisionPtr archiveCandidate;
+          BlockNum         archiveBlockNum = 0;
+          if (!db_dax_archive.empty())
+          {
+             std::lock_guard lk{*archiveMutex};
+             archiveRing->emplace_back(state->info.header.blockNum, state->revision);
+             while (archiveRing->size() > 256)
+                archiveRing->pop_front();
+             if (emit_checkpoint && !archiveRing->empty() &&
+                 archiveRing->front().first + 100 <= state->info.header.blockNum)
+             {
+                archiveBlockNum  = archiveRing->front().first;
+                archiveCandidate = archiveRing->front().second;
+                archiveRing->pop_front();
+             }
+          }
+
+          if (!has_subscribers && !emit_checkpoint && !archiveCandidate)
+             return;
 
           auto          sys = sharedState->getSystemContext();
           psio::finally returnSys{[&]() { sharedState->addSystemContext(std::move(sys)); }};
@@ -1841,7 +1901,7 @@ void run(const std::string&              db_path,
           };
 
           std::optional<veritrie::AnchoredDiffProof> diffOpt;
-          if (prevRev)
+          if (has_subscribers && prevRev)
              diffOpt = sys->sharedDatabase.proveDiff(prevRev, state->revision, DbId::service, anchor,
                                                      true);
 
@@ -1897,6 +1957,27 @@ void run(const std::string&              db_path,
                                                std::move(tableName), bucket.changes, stateRootHex,
                                                diffJson);
                 }
+             }
+          }
+
+          if (archiveCandidate)
+          {
+             try
+             {
+                const auto extPath = std::filesystem::path(db_dax_archive) /
+                                     ("block_" + std::to_string(archiveBlockNum) + ".dax");
+                sys->sharedDatabase.archiveFinalizedExtent(archiveCandidate, DbId::service, extPath,
+                                                           archiveBlockNum, archiveBlockNum,
+                                                           state->info.header.blockNum);
+                PSIBASE_LOG(psibase::loggers::generic::get(), info)
+                    << "Archived finalized DAX extent block=" << archiveBlockNum
+                    << " head=" << state->info.header.blockNum << " path=" << extPath.string();
+             }
+             catch (const std::exception& e)
+             {
+                PSIBASE_LOG(psibase::loggers::generic::get(), warning)
+                    << "DAX extent archival skipped for block=" << archiveBlockNum << ": "
+                    << e.what();
              }
           }
 
@@ -2548,8 +2629,210 @@ void run(const std::string&              db_path,
          }
       };
 
+      struct PreviewPoolOwner
+      {
+         veritrie::SegmentAllocator sal;
+         veritrie::CowArt           art;
+         veritrie::PinnedStatePool  pool;
+
+         explicit PreviewPoolOwner(const std::filesystem::path& scratchDir)
+             : sal(scratchDir, veritrie::SalConfig{.segment_bytes = 256 * 1024}),
+               art(sal),
+               pool(veritrie::PinnedPoolConfig{
+                   .arena_capacity_bytes      = 64 * 1024,
+                   .max_standard_handles      = 256,
+                   .max_exit_critical_handles = 64,
+                   .max_cached_arenas         = 256,
+               })
+         {
+         }
+      };
+      auto previewPool = std::make_shared<PreviewPoolOwner>(
+          std::filesystem::path(db_path) / ".preview_sal");
+
+      http_config->preview_action_gateway =
+          [sharedState, previewPool](std::vector<char> json, auto callback)
+      {
+         try
+         {
+            json.push_back('\0');
+            psio::json_token_stream stream(json.data());
+            auto                    env   = psio::from_json<ActionGatewayEnvelope>(stream);
+            auto                    route = parsePreviewGatewayPath(env.target);
+            if (!route)
+            {
+               callback(veritrie::format_action_revert_json(
+                   "unknown", "unknown", "Invalid preview gateway path"));
+               return;
+            }
+
+            const AccountNumber serviceAcc{route->service};
+            if (serviceAcc == AccountNumber{} || serviceAcc.str() != route->service)
+            {
+               callback(veritrie::format_action_revert_json(
+                   route->service, route->method, "Invalid target service account"));
+               return;
+            }
+
+            AccountNumber senderAcc = serviceAcc;
+            if (!env.account.empty())
+            {
+               senderAcc = AccountNumber{env.account};
+               if (senderAcc == AccountNumber{} || senderAcc.str() != env.account)
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method, "Invalid X-Psibase-Account header"));
+                  return;
+               }
+            }
+
+            const auto priority = classifyStreamPriority(route->service, route->method);
+            std::optional<veritrie::PinnedStateHandle> handle;
+            try
+            {
+               handle.emplace(
+                   previewPool->pool.acquire(previewPool->art, veritrie::ArtRoot{}, priority));
+            }
+            catch (const veritrie::PinnedQuotaExceeded&)
+            {
+               if (priority == veritrie::StreamPriority::ExitCritical)
+               {
+                  previewPool->pool.evict_standard_under_pressure(4);
+                  handle.emplace(
+                      previewPool->pool.acquire(previewPool->art, veritrie::ArtRoot{}, priority));
+               }
+               else
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method,
+                      "Preview pool saturated; retry or prioritize ExitCritical action"));
+                  return;
+               }
+            }
+            psio::finally abortHandle{[&]()
+                                      {
+                                         if (handle)
+                                            handle->abort();
+                                      }};
+
+            Action act{
+                .sender  = senderAcc,
+                .service = serviceAcc,
+                .method  = MethodNumber{route->method},
+                .rawData = {},
+            };
+
+            auto          system = sharedState->getSystemContext();
+            psio::finally returnSystem{[&]() { sharedState->addSystemContext(std::move(system)); }};
+
+            auto rev = system->sharedDatabase.getHead();
+            {
+               Database db{system->sharedDatabase, rev};
+               auto     session = db.startRead();
+               auto     code    = db.kvGet<CodeRow>(CodeRow::db, codeKey(serviceAcc));
+               if (!code)
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method, "Target service account not found"));
+                  return;
+               }
+               auto schema = loadServiceSchema(db, serviceAcc);
+               if (!schema)
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method, "Service schema not found in packages registry"));
+                  return;
+               }
+               auto actIt = schema->actions.find(route->method);
+               if (actIt == schema->actions.end())
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method, "Action method not found in service schema"));
+                  return;
+               }
+               psio::schema_types::CompiledSchema cschema{
+                   schema->types, psibase_types(), {&actIt->second.params}};
+               const auto* resolved = actIt->second.params.resolve(schema->types);
+               const auto* cty      = resolved ? cschema.get(resolved) : nullptr;
+               if (!cty)
+               {
+                  callback(veritrie::format_action_revert_json(
+                      route->service, route->method, "Failed to compile action parameter schema"));
+                  return;
+               }
+               psio::json::any bodyVal = env.body.get_if<psio::json::null_t>()
+                                             ? psio::json::any{psio::json::any_object{}}
+                                             : env.body;
+               psio::vector_stream vs{act.rawData};
+               psio::schema_types::to_frac(*cty, bodyVal, vs, cschema.builtin);
+            }
+
+            // Record speculative preview key in bounded mmap arena (quota-checked, O(1) abort)
+            const std::string arenaKey = route->service + "/" + route->method;
+            handle->put({reinterpret_cast<const std::byte*>(arenaKey.data()), arenaKey.size()},
+                        {reinterpret_cast<const std::byte*>(act.rawData.data()),
+                         act.rawData.size()});
+
+            // Non-mutating speculative Wasm execution (enableUndo=true, commit=false)
+            BlockContext previewBc{*system, rev, system->sharedDatabase.createWriter(), true};
+            previewBc.start(previewBc.getHeadBlockTime() + Seconds(1));
+            Transaction trx;
+            trx.tapos.expiration =
+                std::chrono::time_point_cast<Seconds>(previewBc.current.header.time) + Seconds(10);
+            trx.tapos.flags = Tapos::do_not_broadcast_flag;
+            trx.actions.push_back(act);
+            SignedTransaction strx{.transaction = std::move(trx)};
+            TransactionTrace  trace;
+            try
+            {
+               previewBc.exec(strx, trace, std::nullopt, true, false);
+            }
+            catch (const std::exception& e)
+            {
+               callback(veritrie::format_action_revert_json(
+                   route->service, route->method, trace.error.value_or(std::string(e.what()))));
+               return;
+            }
+            if (trace.error)
+            {
+               callback(veritrie::format_action_revert_json(
+                   route->service, route->method, *trace.error));
+               return;
+            }
+
+            const std::string canonicalIntent =
+                "{\"version\":\"muabase.intent.v1\",\"service\":" + toJsonString(route->service) +
+                ",\"method\":" + toJsonString(route->method) +
+                ",\"account\":" + toJsonString(senderAcc.str()) +
+                ",\"rawDataHex\":" +
+                toJsonString(veritrie::bytes_to_hex(
+                    {reinterpret_cast<const std::byte*>(act.rawData.data()),
+                     act.rawData.size()})) +
+                "}";
+            const auto intentDigest = sha256(canonicalIntent.data(), canonicalIntent.size());
+            const auto intentHashHex = veritrie::bytes_to_hex(
+                {reinterpret_cast<const std::byte*>(intentDigest.data()), intentDigest.size()});
+
+            std::string ok_body =
+                "{\"ok\":true,\"status\":200,\"version\":\"muabase.intent.v1\",\"preview\":true,"
+                "\"service\":" +
+                toJsonString(route->service) + ",\"method\":" + toJsonString(route->method) +
+                ",\"account\":" + toJsonString(senderAcc.str()) + ",\"priority\":" +
+                toJsonString(priority == veritrie::StreamPriority::ExitCritical ? "exit_critical"
+                                                                                : "standard") +
+                ",\"intentHash\":" + toJsonString(intentHashHex) + "}";
+            callback(
+                [ok_body = std::move(ok_body)]() mutable
+                { return std::vector<char>(ok_body.begin(), ok_body.end()); });
+         }
+         catch (const std::exception& e)
+         {
+            callback(veritrie::format_action_revert_json("gateway", "preview", e.what()));
+         }
+      };
+
       http_config->dispatch_action_gateway =
-          [sharedState, &chainContext, &node](std::vector<char> json, auto callback)
+          [sharedState, &chainContext, &node, node_mode](std::vector<char> json, auto callback)
       {
          try
          {
@@ -2561,6 +2844,15 @@ void run(const std::string&              db_path,
             {
                callback(veritrie::format_action_revert_json(
                    "unknown", "unknown", "Invalid action gateway path"));
+               return;
+            }
+            if (node_mode != veritrie::NodeExecutionMode::Standalone)
+            {
+               callback(veritrie::format_action_revert_json(
+                   route->service, route->method,
+                   "Unsigned gateway dispatch is disabled in anchor/bft mode; use "
+                   "/api/<service>/preview/<method> for IntentPreview or submit a signed "
+                   "transaction"));
                return;
             }
 
@@ -3074,6 +3366,7 @@ int main(int argc, char* argv[])
    std::string              tls_cert;
    std::string              tls_key;
    std::string              db_sync_str;
+   std::string              db_dax_archive;
    byte_size                db_cache_size;
    byte_size                db_delta_quota;
    byte_size                db_auto_compact;
@@ -3146,6 +3439,10 @@ int main(int argc, char* argv[])
        po::value(&db_auto_compact)->default_value({std::size_t(256) << 20}, "256 MiB"),
        "VeriTrie WAL byte threshold triggering automatic checkpointing and compaction (0 = "
        "manual).");
+   opt("database-dax-archive",
+       po::value<std::string>(&db_dax_archive)->default_value("")->value_name("dir"),
+       "Optional directory for read-only DaxExtentView archival of finalized epochs (>= 100 "
+       "blocks behind head).");
    opt("public-table",
        po::value(&public_tables)->composing()->default_value({}, "")->value_name("service.table"),
        "Explicitly opt a service table into direct muabase.live_sql.v1 reads (all tables are "
@@ -3308,8 +3605,9 @@ int main(int argc, char* argv[])
       {
          restart.args.reset();
          run(db_path, db_template, store_cfg, *parsed_mode, anchor_interval, public_tables,
-             AccountNumber{producer}, keys, passphrase, pkcs11_modules, listen, mountpoints,
-             http_timeout, service_threads, root_ca, tls_cert, tls_key, extra_options, restart);
+             db_dax_archive, AccountNumber{producer}, keys, passphrase, pkcs11_modules, listen,
+             mountpoints, http_timeout, service_threads, root_ca, tls_cert, tls_key, extra_options,
+             restart);
          if (!restart.args || !restart.args->restart)
          {
             PSIBASE_LOG(psibase::loggers::generic::get(), info) << "Shutdown";

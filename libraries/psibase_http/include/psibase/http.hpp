@@ -230,6 +230,7 @@ namespace psibase::http
       generic_json_t      get_state_proof         = {};
       generic_json_t      get_realtime_sse        = {};
       generic_json_t      dispatch_action_gateway = {};
+      generic_json_t      preview_action_gateway  = {};
       generic_json_t      query_live_sql          = {};
       // This contains some cached state that the reader thread might modify
       mutable std::atomic<http_status> status;
