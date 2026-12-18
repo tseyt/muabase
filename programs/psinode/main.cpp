@@ -3370,7 +3370,6 @@ int main(int argc, char* argv[])
    byte_size                db_cache_size;
    byte_size                db_delta_quota;
    byte_size                db_auto_compact;
-   byte_size                db_size;
    Timeout                  http_timeout;
    std::size_t              service_threads;
    PsinodeServiceConfig     extra_options;
