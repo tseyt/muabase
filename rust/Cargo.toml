@@ -1,7 +1,6 @@
 [workspace]
 resolver = "2"
 members = [
-    "burst-transfer",
     "cargo-psibase",
     "fracpack",
     "gen-cpp-doc",
@@ -29,7 +28,6 @@ members = [
 ]
 
 default-members = [
-    "burst-transfer",
     "cargo-psibase",
     "fracpack",
     "gen-cpp-doc",
