@@ -31,5 +31,4 @@ System apps are responsible for core consensus, authorization, and state verific
 - `nft` *(docs pending)*
 - [sites](sites.md)
 - `symbol` *(docs pending)*
-- `tokens` *(docs pending)*
 - Muabase canonical user protocol services (`claims`, `custody`, `escrow`, `evals`, `groups`, `lease`, `netting`, `payrails`, `riskpool`, `tokens`, `waqf`, `yields`; alongside system services `auth-delg`, `creds`, and `staged-tx` above) — see [Reference Apps & Blueprints](../blueprints/README.md)
