@@ -3,6 +3,7 @@
 #include <boost/filesystem/operations.hpp>
 #include <psibase/Socket.hpp>
 #include <psibase/nativeTables.hpp>
+#include <veritrie/dax_extent.hpp>
 
 #include <algorithm>
 #include <array>
@@ -207,7 +208,8 @@ namespace psibase
       std::mutex          subjectiveMutex;
       IndependentRevision subjective;
 
-      static constexpr std::size_t kMerkleStripes = 8;
+      static constexpr std::size_t kMaxMerkleStripes     = 8;
+      static constexpr std::size_t kMaxStripeMemoEntries = 65536;
       struct alignas(64) MerkleStripe
       {
          std::mutex           mutex;
@@ -217,11 +219,16 @@ namespace psibase
       };
       struct MerklePool
       {
-         std::array<std::unique_ptr<MerkleStripe>, kMerkleStripes> stripes;
+         std::vector<std::unique_ptr<MerkleStripe>> stripes;
          explicit MerklePool(veritrie::CowArt& art)
          {
-            for (std::size_t i = 0; i < kMerkleStripes; ++i)
-               stripes[i] = std::make_unique<MerkleStripe>(art);
+            const std::size_t hw =
+                static_cast<std::size_t>(std::thread::hardware_concurrency());
+            const std::size_t count =
+                std::clamp<std::size_t>(hw == 0 ? 4 : hw, 1, kMaxMerkleStripes);
+            stripes.reserve(count);
+            for (std::size_t i = 0; i < count; ++i)
+               stripes.push_back(std::make_unique<MerkleStripe>(art));
          }
       };
       std::shared_ptr<MerklePool> merklePool;
@@ -229,18 +236,31 @@ namespace psibase
       template <typename Fn>
       decltype(auto) withMerkleizer(Fn&& fn)
       {
-         const std::size_t home =
-             std::hash<std::thread::id>{}(std::this_thread::get_id()) % kMerkleStripes;
-         for (std::size_t probe = 0; probe < kMerkleStripes; ++probe)
+         const std::size_t count = merklePool->stripes.size();
+         const std::size_t home  = std::hash<std::thread::id>{}(std::this_thread::get_id()) % count;
+         auto run_bounded = [&](MerkleStripe& stripe) -> decltype(auto)
          {
-            auto&            stripe = *merklePool->stripes[(home + probe) % kMerkleStripes];
+            struct CacheGuard
+            {
+               veritrie::Merkleizer& m;
+               ~CacheGuard()
+               {
+                  if (m.cache_size() > kMaxStripeMemoEntries)
+                     m.clear_cache();
+               }
+            } guard{stripe.merkle};
+            return fn(stripe.merkle);
+         };
+         for (std::size_t probe = 0; probe < count; ++probe)
+         {
+            auto&            stripe = *merklePool->stripes[(home + probe) % count];
             std::unique_lock lk{stripe.mutex, std::try_to_lock};
             if (lk.owns_lock())
-               return fn(stripe.merkle);
+               return run_bounded(stripe);
          }
          auto&           home_stripe = *merklePool->stripes[home];
          std::lock_guard lk{home_stripe.mutex};
-         return fn(home_stripe.merkle);
+         return run_bounded(home_stripe);
       }
 
       static constexpr auto numPersistentDatabases =
@@ -339,7 +359,15 @@ namespace psibase
       {
          std::lock_guard lock{topMutex};
          session.upsert_roots(topRoot, revisionById(blockId), r.roots);
-         topRootDirty = true;
+         if (store && store->config().sync == veritrie::SyncPolicy::Full)
+         {
+            session.set_top_root(topRoot);
+            topRootDirty = false;
+         }
+         else
+         {
+            topRootDirty = true;
+         }
       }
 
       std::span<DbPtr> persistent()
@@ -657,6 +685,18 @@ namespace psibase
              return merkle.prove_diff_roots(
                  pre_root, post_root, std::move(anchor), redact_values);
           });
+   }
+
+   void SharedDatabase::archiveFinalizedExtent(const ConstRevisionPtr&      revision,
+                                               DbId                         db,
+                                               const std::filesystem::path& path,
+                                               std::uint64_t                epochMin,
+                                               std::uint64_t                epochMax,
+                                               std::uint64_t                headEpoch)
+   {
+      const auto root = impl->resolveProofRoot(revision, db);
+      veritrie::DaxExtentView::compact_from_art(
+          path, impl->store->art(), root, epochMin, epochMax, headEpoch);
    }
 
    struct SubjectiveRevision

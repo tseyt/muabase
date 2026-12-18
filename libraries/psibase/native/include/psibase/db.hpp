@@ -175,6 +175,13 @@ namespace psibase
           DbId                        db            = DbId::service,
           veritrie::BlockHeaderAnchor anchor        = {},
           bool                        redact_values = false);
+
+      void archiveFinalizedExtent(const ConstRevisionPtr&      revision,
+                                  DbId                         db,
+                                  const std::filesystem::path& path,
+                                  std::uint64_t                epochMin,
+                                  std::uint64_t                epochMax,
+                                  std::uint64_t                headEpoch);
    };
 
    struct DatabaseImpl;

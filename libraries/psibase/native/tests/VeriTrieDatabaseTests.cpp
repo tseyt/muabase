@@ -2,6 +2,7 @@
 
 #include <psibase/Socket.hpp>
 #include <psibase/db.hpp>
+#include <veritrie/dax_extent.hpp>
 #include <veritrie/detail/temp_dir.hpp>
 
 #include <atomic>
@@ -485,4 +486,55 @@ TEST_CASE("SharedDatabase::proveDiff builds verifiable incremental proofs and sk
    CHECK(diff->proof.mutations[0].value_redacted);
 
    CHECK(!shared.proveDiff(rev2, rev2, DbId::service, anchor2, true).has_value());
+}
+
+TEST_CASE("SharedDatabase persists SyncPolicy::Full revisions immediately and archives finalized DAX extents")
+{
+   veritrie::detail::ScopedTempDir dir{"psibase_veritrie_full_dax"};
+   const auto                      store_dir = dir.path / "store";
+   const auto                      dax_path  = dir.path / "epoch_1.dax";
+   const Checksum256               id1       = make_block_id(1);
+   veritrie::Checksum256           expected_root{};
+
+   {
+      SharedDatabase shared{store_dir,
+                            veritrie::StoreConfig{
+                                .segment_bytes = 256 * 1024,
+                                .sync          = veritrie::SyncPolicy::Full,
+                            },
+                            veritrie::OpenMode::Create};
+      auto           writer = shared.createWriter();
+      Database       db{shared, shared.getHead()};
+
+      ConstRevisionPtr rev1;
+      {
+         auto ws = db.startWrite(writer);
+         db.kvPutRaw(DbId::service, to_stream("hist/a"), to_stream("alpha"));
+         db.kvPutRaw(DbId::service, to_stream("hist/b"), to_stream("beta"));
+         rev1 = ws.writeRevision(id1);
+      }
+      expected_root = shared.computeStateRoot(rev1, DbId::service);
+
+      // Active epoch (< 100 epochs finalized) must be rejected
+      CHECK_THROWS_AS(shared.archiveFinalizedExtent(rev1, DbId::service, dax_path, 1, 1, 50),
+                      std::invalid_argument);
+      // Finalized epoch (>= 100 epochs behind head) succeeds and anchors the exact Merkle root
+      shared.archiveFinalizedExtent(rev1, DbId::service, dax_path, 1, 1, 101);
+   }
+
+   auto dax = veritrie::DaxExtentView::open_readonly(dax_path, true);
+   REQUIRE(dax.is_open());
+   CHECK(dax.merkle_root() == expected_root);
+   const std::string_view ka = "hist/a";
+   auto                   va = dax.get_view({reinterpret_cast<const std::byte*>(ka.data()), ka.size()});
+   REQUIRE(va.has_value());
+   CHECK(std::string_view(reinterpret_cast<const char*>(va->data()), va->size()) == "alpha");
+
+   // Reopen store and confirm rev1 written under SyncPolicy::Full survived without setHead()
+   SharedDatabase reopened{store_dir, veritrie::StoreConfig{.segment_bytes = 256 * 1024},
+                           veritrie::OpenMode::ReadOnly};
+   auto           rw       = reopened.createWriter();
+   auto           foundRev = reopened.getRevision(*rw, id1);
+   REQUIRE(foundRev != nullptr);
+   CHECK(reopened.computeStateRoot(foundRev, DbId::service) == expected_root);
 }
