@@ -1375,7 +1375,6 @@ void run(const std::string&              db_path,
    auto sharedState = std::make_shared<psibase::SharedState>(
        SharedDatabase{db_path, db_conf, veritrie::OpenMode::Resize}, WasmCache{128});
    auto system      = sharedState->getSystemContext();
-   auto proofSystem = sharedState->getSystemContext();
 
    Secrets secrets{std::filesystem::path(db_path) / "secrets", passphrase};
 
