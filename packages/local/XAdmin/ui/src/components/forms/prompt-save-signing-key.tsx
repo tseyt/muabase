@@ -13,7 +13,7 @@ import { Input } from "@shared/shadcn/ui/input";
 import { Label } from "@shared/shadcn/ui/label";
 
 import { CopyButton } from "../copy-button";
-import { PasswordVisibilityButton } from "../password-visibility-button";
+import { PasswordVisibilityButton } from "@shared/components/password-visibility-button";
 
 export const PromptSaveSigningKey = ({
     account,
