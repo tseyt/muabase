@@ -1,5 +1,5 @@
-# Multi-stage image for running Muabase psinode in standalone, anchor, or BFT mode
-# without requiring local Nix/CMake/WASI toolchains.
+# Multi-stage image shipping the standalone VeriTrie native tools (proof tool and
+# benchmarks) without requiring local Nix/CMake/WASI toolchains.
 FROM ubuntu:24.04 AS builder
 
 ARG BUILD_TYPE=Release
@@ -33,17 +33,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     libssl3t64 \
     libsqlite3-0 \
-    && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /data
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /build-db/veritrie-proof-tool /usr/local/bin/veritrie-proof-tool
 COPY --from=builder /build-db/veritrie_bench /usr/local/bin/veritrie_bench
 COPY --from=builder /build-db/realtime_fanout_bench /usr/local/bin/realtime_fanout_bench
-
-# When prebuilt psidk/bin/psinode is supplied during release packaging, copy it into PATH
-ARG PSINODE_BIN=""
-VOLUME ["/data"]
-EXPOSE 8080
 
 LABEL org.opencontainers.image.source="https://github.com/tseyt/muabase" \
       org.opencontainers.image.description="Muabase verifiable runtime & DWAL Merkle tools" \
