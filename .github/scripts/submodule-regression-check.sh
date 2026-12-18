@@ -3,15 +3,9 @@ set -eo pipefail
 declare -A PR_MAP
 declare -A BASE_MAP
 
-if [[ $BUILDKITE == true ]]; then
-    [[ -z $BUILDKITE_PULL_REQUEST_BASE_BRANCH ]] && echo "Unable to find BUILDKITE_PULL_REQUEST_BASE_BRANCH ENV. Skipping submodule regression check." && exit 0
-    BASE_BRANCH="$(echo "$BUILDKITE_PULL_REQUEST_BASE_BRANCH" | sed 's.^/..')"
-    CURRENT_BRANCH="$(echo "$BUILDKITE_BRANCH" | sed 's.^/..')"
-else
-    [[ -z $GITHUB_BASE_REF ]] && echo "Cannot find \$GITHUB_BASE_REF, so we have nothing to compare submodules to. Skipping submodule regression check." && exit 0
-    BASE_BRANCH=$GITHUB_BASE_REF
-    CURRENT_BRANCH="refs/remotes/pull/$PR_NUMBER/merge"
-fi
+[[ -z $GITHUB_BASE_REF ]] && echo "Cannot find \$GITHUB_BASE_REF, so we have nothing to compare submodules to. Skipping submodule regression check." && exit 0
+BASE_BRANCH=$GITHUB_BASE_REF
+CURRENT_BRANCH="refs/remotes/pull/$PR_NUMBER/merge"
 
 echo "getting submodule info for $CURRENT_BRANCH"
 while read -r a b; do
